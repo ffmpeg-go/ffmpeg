@@ -234,6 +234,13 @@ func (f *Frame) Copy() (*Frame, error) {
 		}
 		return dst, nil
 	}
+	if f.surface != nil {
+		dst, err := f.Pool().NewFrame()
+		if err != nil {
+			return nil, err
+		}
+		return f.transferTo(dst)
+	}
 	if err := dst.AllocateImage(); err != nil {
 		return nil, err
 	}

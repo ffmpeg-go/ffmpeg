@@ -42,6 +42,9 @@ type Graph struct {
 	// filters in the description. ResampleOptions are the options of the aresample filters that the graph adds.
 	ScaleOptions, ResampleOptions map[string]string
 
+	// Device is the device for the filters that need one. It can be nil. The graph does not release it.
+	Device *avutil.Device
+
 	converters int     // The number of conversion filters.
 	sinks      []*Link // The inputs of the filters without outputs, until they are at the end.
 }

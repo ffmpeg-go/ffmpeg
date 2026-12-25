@@ -62,6 +62,7 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `internal/components` | Imports all components, so that a command has them |
 | `cmd/ffmpeg`, `cmd/ffprobe` | The commands |
 | `internal/testmedia` | Sounds and files for tests |
+| `internal/hardwaretest` | A device in the memory of the program, for the tests of frames in a device |
 
 ### Add a component
 
@@ -93,6 +94,7 @@ The command sends all frames through a filter graph, also if the user gives no f
 | `options.go`, `specifier.go` | Read the arguments, and find the options that belong to a stream |
 | `input.go`, `decode.go` | Read packets, correct their times and decode them |
 | `graph.go` | Connect decoders, filter graphs and encoders |
+| `device.go` | Open the devices, and select a device for each decoder |
 | `videosync.go` | Repeat or drop frames for a constant frame rate |
 | `selection.go`, `encode.go` | Select the streams of each output, and encode or copy them |
 | `syncqueue.go` | Stop all streams at the end of the shortest one |
@@ -128,6 +130,37 @@ To add a pixel format, add its properties to the table in `avutil`. The readers 
 Packets and frames use buffers from `avutil.NewBuffer`. A buffer counts its owners, and it goes back to a pool when the last owner calls `Release`. A decoder can give its caller the memory of the packet. Thus, do not change the data of a packet or a frame that a function gives you.
 
 A callback gets each frame or packet. It must copy the data, or call `Retain` on the buffer, if it needs the data after it returns.
+
+### Frames in a device
+
+A graphics card has its own memory. A copy between this memory and the program is slow. Thus a frame can stay in the device from the decoder through the filters to the encoder. A filter graph moves only a reference to the frame.
+
+| Type in `avutil` | Function |
+| --- | --- |
+| `DeviceType` | An interface to devices, such as Vulkan. A module registers it, and a user gives its name |
+| `Device` | A connection to one device. `Derive` connects a different interface to the same hardware |
+| `SurfacePool` | Supplies the frames of one format and size. A frame goes back to the pool when its last owner releases it |
+| `Surface` | The memory of one frame in the device. `Frame.Surface` returns it, and the frame then has no planes |
+
+These functions move a frame:
+
+| Function | Result |
+| --- | --- |
+| `SurfacePool.Upload`, `Frame.Download` | A copy of the frame in the device or in the program |
+| `Frame.Map` | The same memory as a frame with a different format, without a copy. To map it back gives the original frame |
+
+In a filter graph, `Properties.Pool` is the pool of the frames on a link. The graph copies it from the input to the output of each filter. The filters `hwupload`, `hwdownload` and `hwmap` set it. The filter `crop` cannot change the start of a frame in a device, so it only sets `Frame.Crop`. A filter or an encoder in the device must obey this field.
+
+The option `-hwaccel` asks for a device. If the device does not open, the command stops. If the device opens but cannot decode the stream, the command shows a warning and uses the Go decoder.
+
+To add a type of device, make a module in `gpu`:
+
+1. Write a `DeviceDriver` and a `PoolDriver`, and register them with `avutil.RegisterDeviceType`. If the device can share memory, the pool also implements `PoolMapper`.
+2. For a decoder, call `avcodec.RegisterAccelerator`. It replaces the Go decoder if the user asks for the device. It gets the device in `Parameters.Device`, and returns `avutil.ErrUnsupported` for a stream that the device cannot decode.
+3. For an encoder, set the field `Devices` of its descriptor. It gets the pool of the frames in `Parameters.Pool`.
+4. If a codec has a session in the device, give it the method `Close`.
+
+`internal/hardwaretest` is a small example. Its device is a part of the memory of the program. The tests in `cmd/ffmpeg/device_test.go` use it to count the copies. They show that no download occurs between the decoder and the encoder, and that nothing stays open at the end. These tests need no graphics card.
 
 ## Acceleration levels
 
@@ -252,7 +285,8 @@ A vector shift by a variable number of bits is very slow in Go 1.27, because it 
 
 These parts give an error:
 
-- Options for components that are not in the port yet, such as subtitles and hardware acceleration.
+- Options for components that are not in the port yet, such as subtitles.
+- The types of devices, because their modules are not in the port yet. The options and the filters for devices are ready.
 - The hash functions MurmurHash3 and RIPEMD in the checksum muxers.
 - WAV files with codecs other than PCM.
 - Channel layouts with a custom order.
@@ -269,6 +303,12 @@ These parts have a different behaviour:
 - The resampler corrects two defects of FFmpeg. FFmpeg gives incorrect sound when it mixes three channels or more with 32-bit integers, and when it uses noise shaping for 32-bit output.
 - A float sample that is much too large becomes the largest integer, as in the C code of FFmpeg. The assembly code of FFmpeg gives the lowest integer.
 - A float sample that is exactly between two 16-bit integers becomes the even integer, as in the C code and the x86 assembly code of FFmpeg. The ARM assembly code of FFmpeg rounds it up. Thus the comparison tests on ARM disable that code with `-cpuflags 0`.
+
+These parts for devices have a different behaviour:
+
+- If a device cannot decode a stream, the command shows a warning. FFmpeg shows no message at the usual level.
+- `hwmap` copies the frames of a program to the device if the filter before it did not write them there. FFmpeg does not support this. With the mode `direct`, the port also gives an error.
+- After `-stream_loop` starts the file again, the command does not add the filter `scale` for frames in a device, because this filter cannot use them.
 
 These parts of `ffprobe` have a different behaviour:
 

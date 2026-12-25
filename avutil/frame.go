@@ -35,6 +35,7 @@ type Frame struct {
 	Interlaced    bool
 	TopFieldFirst bool // The top field is shown first. This is important only for an interlaced frame.
 	Picture       PictureType
+	Crop          Crop
 
 	// These fields are for audio.
 	SampleFormat SampleFormat
@@ -42,8 +43,13 @@ type Frame struct {
 	Layout       ChannelLayout
 	Samples      int // The number of samples in each channel.
 
-	buffer *Buffer
+	buffer  *Buffer
+	surface *Surface // It is nil if the frame is not in the memory of a device. Then Data is empty.
 }
+
+// Crop is the part of the image at each side that a device must not show. Only a frame in a device has it, because it is
+// not possible to change the start of its planes.
+type Crop struct{ Left, Top, Right, Bottom int }
 
 // PictureType tells which other pictures a codec used for the data of a picture.
 type PictureType byte
@@ -82,6 +88,7 @@ func (f *Frame) setBuffer(b *Buffer) {
 // Release makes the frame empty and releases its memory. Then the frame can be used again.
 func (f *Frame) Release() {
 	f.setBuffer(nil)
+	f.surface.release()
 	*f = Frame{Data: f.Data[:0]}
 }
 
@@ -90,6 +97,7 @@ func (f *Frame) Share() *Frame {
 	shared := *f
 	shared.Data = slices.Clone(f.Data)
 	shared.buffer.Retain()
+	shared.surface.retain()
 	return &shared
 }
 
@@ -101,7 +109,12 @@ func (f *Frame) Take() *Frame {
 }
 
 // Writable tells if nothing else uses the memory of the frame.
-func (f *Frame) Writable() bool { return f.buffer != nil && f.buffer.references.Load() == 1 }
+func (f *Frame) Writable() bool {
+	if f.surface != nil {
+		return f.surface.owners.others.Load() == 0
+	}
+	return f.buffer != nil && f.buffer.references.Load() == 1 && !f.buffer.readOnly
+}
 
 // Type returns the type of the frame.
 func (f *Frame) Type() MediaType {
@@ -122,7 +135,7 @@ func (f *Frame) CopyProperties(src *Frame) {
 	f.PTS, f.Duration = src.PTS, src.Duration
 	f.SampleAspect, f.Color = src.SampleAspect, src.Color
 	f.Interlaced, f.TopFieldFirst = src.Interlaced, src.TopFieldFirst
-	f.Key, f.Picture = src.Key, src.Picture
+	f.Key, f.Picture, f.Crop = src.Key, src.Picture, src.Crop
 }
 
 // Trim keeps a part of an audio frame and changes the times to agree. It does not copy samples.

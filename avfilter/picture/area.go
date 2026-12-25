@@ -188,15 +188,26 @@ func (c *crop) ConfigureInput(in *avfilter.Link) error {
 
 // align moves a position to a chroma sample, if the user did not ask for an exact position.
 func (c *crop) align(x, y *int) {
-	if !c.exact {
-		*x &^= 1<<c.descriptor.ChromaShiftX - 1
-		*y &^= 1<<c.descriptor.ChromaShiftY - 1
+	if c.exact {
+		return
 	}
+	shiftX, shiftY := c.descriptor.ChromaShiftX, c.descriptor.ChromaShiftY
+	if c.hardware() {
+		shiftX, shiftY = 1, 1 // The format of the pixels is not known.
+	}
+	*x &^= 1<<shiftX - 1
+	*y &^= 1<<shiftY - 1
 }
+
+// hardware tells if the frames are in a device. Then the filter changes only the field Crop of the frames.
+func (c *crop) hardware() bool { return c.descriptor.Flags&avutil.PixelHardware != 0 }
 
 // ConfigureOutput implements [avfilter.OutputConfigurer].
 func (c *crop) ConfigureOutput(out *avfilter.Link) error {
-	out.Width, out.Height, out.SampleAspect = c.width, c.height, c.aspect
+	out.SampleAspect = c.aspect
+	if !c.hardware() {
+		out.Width, out.Height = c.width, c.height
+	}
 	return nil
 }
 
@@ -220,6 +231,14 @@ func (c *crop) FilterFrame(in *avfilter.Link, frame *avutil.Frame) error {
 	place(&c.top, y, in.Height-c.height)
 	c.align(&c.left, &c.top)
 
+	if c.hardware() {
+		crop := &frame.Crop
+		crop.Left += c.left
+		crop.Top += c.top
+		crop.Right = frame.Width - crop.Left - crop.Right - c.width
+		crop.Bottom = frame.Height - crop.Top - crop.Bottom - c.height
+		return out.Push(frame)
+	}
 	frame.Width, frame.Height = c.width, c.height
 	steps := c.descriptor.PixelSteps()
 	for p := range frame.Data {

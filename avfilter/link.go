@@ -49,6 +49,10 @@ type Properties struct {
 	FrameRate     avutil.Rational // Zero if the rate is not known or not constant.
 	Color         avutil.Color    // The colors, without the primaries and the transfer function.
 
+	// Pool is the origin of the frames if they are in the memory of a device. If the pixel format is not the format of
+	// the pool, the frames are mapped frames of the pool.
+	Pool *avutil.SurfacePool
+
 	// These properties are for audio.
 	SampleFormat avutil.SampleFormat
 	SampleRate   int
@@ -145,6 +149,9 @@ func (l *Link) configureVideo(in *Link) error {
 		if l.Height == 0 {
 			l.Height = in.Height
 		}
+		if !l.Src.Type.Hardware && l.PixelFormat == in.PixelFormat && l.Width == in.Width && l.Height == in.Height {
+			l.Pool = in.Pool
+		}
 	}
 	if l.TimeBase == (avutil.Rational{}) {
 		l.TimeBase = avutil.Microseconds
@@ -213,13 +220,31 @@ func (c *Context) ForwardRequest() error {
 	return nil
 }
 
+// FrameSupplier is a filter that can supply the memory for the frames of its input. Thus the filter before it can write
+// directly to the memory of a device.
+type FrameSupplier interface {
+	// SupplyFrame returns a frame for the input. The result is nil if the usual memory is correct.
+	SupplyFrame(in *Link) (*avutil.Frame, error)
+}
+
 // NewVideoFrame returns a frame with the pixel format, the size and the properties of the link.
-func (l *Link) NewVideoFrame() (*avutil.Frame, error) {
-	f := &avutil.Frame{
-		PixelFormat: l.PixelFormat, Width: l.Width, Height: l.Height, SampleAspect: l.SampleAspect, Color: l.Color,
-		PTS: avutil.NoTimestamp,
+func (l *Link) NewVideoFrame() (f *avutil.Frame, err error) {
+	if s, ok := l.Dst.filter.(FrameSupplier); ok {
+		f, err = s.SupplyFrame(l)
 	}
-	return f, f.AllocateImage()
+	if f == nil && err == nil {
+		if l.Pool != nil && l.Pool.Format == l.PixelFormat {
+			f, err = l.Pool.NewFrame()
+		} else {
+			f = &avutil.Frame{PixelFormat: l.PixelFormat, Width: l.Width, Height: l.Height}
+			err = f.AllocateImage()
+		}
+	}
+	if err != nil {
+		return nil, err
+	}
+	f.Width, f.Height, f.SampleAspect, f.Color, f.PTS = l.Width, l.Height, l.SampleAspect, l.Color, avutil.NoTimestamp
+	return f, nil
 }
 
 // NewAudioFrame returns a frame with the audio format of the link.

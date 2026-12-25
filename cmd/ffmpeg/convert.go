@@ -36,6 +36,7 @@ type conversion struct {
 	log     *cmdutil.Logger
 	stop    *atomic.Bool // Another goroutine sets it to complete the output early.
 
+	devices deviceSet
 	inputs  []*inputFile
 	graphs  []*filterGraph
 	outputs []*outputFile
@@ -64,6 +65,7 @@ func (c *conversion) run() error {
 		mostRepeats:   c.errorThreshold() * 30,
 		warn:          func(message string) { c.log.Print(cmdutil.LogWarning, "%s", message) },
 	}
+	c.devices.log = c.log
 	err := c.open()
 	if err == nil {
 		err = c.process()
@@ -78,8 +80,14 @@ func (c *conversion) run() error {
 		g.close()
 	}
 	for _, f := range c.inputs {
+		for _, s := range f.streams {
+			if s.decoder != nil {
+				s.decoder.close()
+			}
+		}
 		f.in.Close()
 	}
+	c.devices.close()
 	if err == nil {
 		for _, f := range c.outputs {
 			c.log.Print(cmdutil.LogInfo, "Output #%d: wrote %d bytes in %.2f seconds", f.index, f.out.Writer.Tell(), time.Since(start).Seconds())
@@ -90,6 +98,9 @@ func (c *conversion) run() error {
 
 // open opens all files and connects them to the filter graphs.
 func (c *conversion) open() error {
+	if err := c.devices.open(c.command.optionSet); err != nil {
+		return err
+	}
 	for _, given := range c.command.optionSet["filter_complex"] {
 		if _, err := c.newFilterGraph(given.text, false); err != nil {
 			return err
