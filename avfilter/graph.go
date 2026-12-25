@@ -112,6 +112,19 @@ func (g *Graph) runOnce() error {
 	return next.activate()
 }
 
+// Run lets the filters process the frames in the graph, until the graph needs more input or a sink needs no more frames.
+func (g *Graph) Run() error {
+	for {
+		switch err := g.runOnce(); err {
+		case nil, errSourceEmpty:
+		case ErrAgain:
+			return nil
+		default:
+			return err
+		}
+	}
+}
+
 // RequestOldest runs the graph until the sink with the smallest time gets a frame.
 //
 // The error is [ErrAgain] if a source needs a frame. It is io.EOF if all sinks are at the end.

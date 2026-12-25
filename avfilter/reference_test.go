@@ -116,6 +116,9 @@ func run(t *testing.T, text string, formats avfilter.Formats) string {
 		if err != nil {
 			t.Fatal(err)
 		}
+		if rate := sink.Properties().FrameRate; frame.Duration == 0 && rate.Num > 0 && rate.Den > 0 {
+			frame.Duration = avutil.RescaleTime(1, rate.Inverse(), sink.Properties().TimeBase) // As in the command.
+		}
 		data := frameBytes(t, frame)
 		fmt.Fprintf(&out, "%d %d %d %#08x\n", frame.PTS, frame.Duration, len(data), checksum(data))
 		frame.Release()
@@ -235,6 +238,15 @@ func TestVideoReference(t *testing.T) {
 		"testsrc2=d=0.4,noformat=yuv420p",
 		"testsrc2=d=0.4,noformat=pix_fmts=yuv420p|yuv422p",
 		"testsrc2=d=0.4,format=rgb24|yuv444p|gray",
+
+		"testsrc2=d=0.4[a];testsrc2=d=0.8:s=100x240[b];[a][b]hstack",
+		"testsrc2=d=0.4:s=33x31[a];testsrc2=d=0.8:s=35x31[b];testsrc2=d=0.3:s=9x31[c];[a][b][c]hstack=3:shortest=1",
+		"testsrc2=d=0.4:s=33x31,format=nv12[a];testsrc2=d=0.8:s=33x35,format=nv12[b];[a][b]vstack=inputs=2",
+		"testsrc2=d=0.4,format=yuv422p10,split=3,vstack=3",
+		"testsrc2=d=0.4[a];color=red:d=0.8:s=320x240[b];[a][b]concat",
+		"testsrc2=d=0.4[a];testsrc2=d=0.3:r=7[b];testsrc2=d=0.1:r=30000/1001[c];[a][b][c]concat=3",
+		"testsrc2=d=0.4[a];testsrc2=d=0.8:s=64x64[b];[a][b]concat=unsafe=1,scale=100:100:flags=neighbor",
+		"testsrc2=d=0.4[a];sine=d=0.1[b];testsrc2=d=0.3[c];sine=d=0.9[d];[a][b][c][d]concat=2:1:1[v][x];[x]anullsink;[v]null",
 	} {
 		compare(t, text, avfilter.Formats{})
 	}
@@ -260,6 +272,11 @@ func TestAudioReference(t *testing.T) {
 			"sine=d=1,aresample=48000",
 			"sine=d=1,aresample=22050:osf=s16:ochl=stereo",
 			"sine=d=1,aformat=r=8000:cl=stereo",
+			"sine=d=1,apad=pad_len=3000",
+			"sine=d=1,apad=whole_dur=1.5:packet_size=1000",
+			"sine=d=1,apad,atrim=end=2",
+			"sine=d=0.5[a];sine=d=0.3:f=1000[b];[a][b]concat=v=0:a=1",
+			"testsrc2=d=1.3[a];sine=d=0.1[b];testsrc2=d=0.3[c];sine=d=0.9[d];[a][b][c][d]concat=2:1:1[v][x];[v]nullsink;[x]anull",
 		},
 		"pcm_s32le": {
 			"sine=d=1,aformat=s32,volume=0.77:precision=fixed",

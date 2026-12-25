@@ -17,6 +17,7 @@
 package main
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 
@@ -55,53 +56,81 @@ var fileKeys = []string{
 	"major_brand", "minor_version", "compatible_brands",
 }
 
-// setMetadata copies the metadata of the input and applies the changes of the user.
-func (c *conversion) setMetadata() {
-	o := c.command.output
-	m := &c.out.Metadata
-	if !o.dropInput {
-		m.Merge(&c.in.Metadata)
-		if length, _ := o.length(); length != unlimited {
+// setMetadata copies the metadata of an input and applies the changes of the user.
+func (f *outputFile) setMetadata() error {
+	o, m := f.options, &f.out.Metadata
+	if given := o.optionSet["map_metadata"]; len(given) > 0 {
+		// The user selected the input files. A negative number selects no file.
+		for _, value := range given {
+			index, rest, err := leadingNumber(value.text)
+			if err != nil || rest != "" {
+				return fmt.Errorf("option -map_metadata %s: %w", value.text, avutil.ErrUnsupported)
+			}
+			if index >= int64(len(f.conversion.inputs)) {
+				return fmt.Errorf("Invalid input file index %d while processing metadata maps", index)
+			}
+			if index >= 0 {
+				m.Merge(&f.conversion.inputs[index].in.Metadata)
+			}
+		}
+	} else if len(f.conversion.inputs) > 0 {
+		m.Merge(&f.conversion.inputs[0].in.Metadata)
+		if f.duration != unlimited {
 			m.Delete("duration")
 		}
 		for _, key := range fileKeys {
 			m.Delete(key)
 		}
-		if c.encoder != nil {
-			c.removeStale(m)
-		}
 	}
-	for _, tag := range o.metadata {
-		if tag[1] == "" {
-			m.Delete(tag[0])
+	f.removeStale(m)
+	for _, tag := range o.optionSet["metadata"] {
+		key, value, _ := strings.Cut(tag.text, "=")
+		if value == "" {
+			m.Delete(key)
 		} else {
-			m.Set(tag[0], tag[1])
+			m.Set(key, value)
 		}
 	}
+	return nil
 }
 
-// removeStale removes the metadata that describes the original encoder.
+// removeStale removes the metadata that describes the original encoder, if the file has a stream that the program
+// encodes again.
 //
 // Parameters:
 //   - m: the metadata.
-func (c *conversion) removeStale(m *avutil.Dict) {
-	o := c.command.output
+func (f *outputFile) removeStale(m *avutil.Dict) {
+	encodes := func(kind avcodec.MediaType) bool {
+		return slices.ContainsFunc(f.streams, func(stream outputStream) bool {
+			s := stream.common()
+			return !s.copied && (kind == avcodec.Unknown || s.parameters.Type == kind)
+		})
+	}
+	if !encodes(avcodec.Unknown) {
+		return
+	}
+	// has tells if an option has a value that starts with a key.
+	has := func(option, key string) bool {
+		return slices.ContainsFunc(f.options.optionSet[option], func(given givenOption) bool {
+			name, _, _ := strings.Cut(given.text, "=")
+			return name == key
+		})
+	}
 	var remove []string
 	for key := range m.All() {
-		isSet := slices.ContainsFunc(o.metadata, func(tag [2]string) bool { return tag[0] == key })
 		for _, stale := range staleKeys {
 			matches := key == stale.key || stale.prefix && strings.HasPrefix(key, stale.key)
-			if !matches || stale.audioOnly && c.source.Type != avcodec.Audio {
+			if !matches || stale.audioOnly && !encodes(avcodec.Audio) {
 				continue
 			}
-			if !isSet && !slices.Contains(o.keep, key) && !slices.Contains(o.keep, stale.key) {
+			if !has("metadata", key) && !has("keep_metadata", key) && !has("keep_metadata", stale.key) {
 				remove = append(remove, key)
 			}
 			break
 		}
 	}
 	for _, key := range remove {
-		c.log.print(logWarning, "%s: discarding metadata '%s' because the program encodes a stream again; use '-keep_metadata %s' to keep it", o.path, key, key)
+		f.out.Warn(fmt.Sprintf("discarding metadata '%s' because the program encodes a stream again; use '-keep_metadata %s' to keep it", key, key))
 		m.Delete(key)
 	}
 }

@@ -45,6 +45,30 @@ func TestRescale(t *testing.T) {
 	}
 }
 
+// TestCompareTimes compares times whose products need more than 64 bits.
+func TestCompareTimes(t *testing.T) {
+	const largest, smallest = math.MaxInt64, math.MinInt64 + 1
+	seconds, thirds := Rational{1, 1}, Rational{1, 3}
+	for _, c := range []struct {
+		a     int64
+		aBase Rational
+		b     int64
+		bBase Rational
+		want  int
+	}{
+		{1, seconds, 3, thirds, 0}, {-1, seconds, -3, thirds, 0}, {1, seconds, 4, thirds, -1}, {-1, seconds, -4, thirds, 1},
+		{0, seconds, -1, thirds, 1}, {largest, seconds, largest, thirds, 1}, {smallest, seconds, smallest, thirds, -1},
+		{smallest, thirds, largest, seconds, -1}, {largest, thirds, largest / 3, seconds, 1},
+	} {
+		if got := CompareTimes(c.a, c.aBase, c.b, c.bBase); got != c.want {
+			t.Errorf("CompareTimes(%d, %v, %d, %v) = %d, want %d", c.a, c.aBase, c.b, c.bBase, got, c.want)
+		}
+		if got := CompareTimes(c.b, c.bBase, c.a, c.aBase); got != -c.want {
+			t.Errorf("CompareTimes(%d, %v, %d, %v) = %d, want %d", c.b, c.bBase, c.a, c.aBase, got, -c.want)
+		}
+	}
+}
+
 // TestParse checks the text of image sizes, frame rates and times.
 func TestParse(t *testing.T) {
 	size := func(s string) (any, error) {

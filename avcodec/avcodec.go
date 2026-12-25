@@ -58,9 +58,20 @@ type Parameters struct {
 type Packet struct {
 	Data     []byte
 	PTS      int64 // The presentation time in the time base of the stream, or avutil.NoTimestamp.
+	DTS      int64 // The time to decode the packet, in the same time base, or avutil.NoTimestamp.
 	Duration int64 // In the same time base.
 	Position int64 // The position in the input file.
-	Corrupt  bool  // True if data is missing.
+	Stream   int   // The index of the stream in the file.
+
+	// TimeBase is the unit of the times. Demuxers and codecs do not set it, because a stream has one time base. It is
+	// for programs that send packets of different streams to one function.
+	TimeBase avutil.Rational
+
+	Key     bool // True if a decoder can start with this packet.
+	Corrupt bool // True if data is missing.
+
+	// Frame is the contents of a packet of the codec [WrappedFrame], which has no data. It is nil for other codecs.
+	Frame *avutil.Frame
 
 	buffer *avutil.Buffer
 }
@@ -89,9 +100,37 @@ func (p *Packet) SetBuffer(b *avutil.Buffer, data []byte) {
 	p.buffer, p.Data = b, data
 }
 
+// SetTimes sets the times of a packet that contains one full frame.
+//
+// Parameters:
+//   - f: the frame.
+func (p *Packet) SetTimes(f *avutil.Frame) {
+	p.PTS, p.DTS, p.Duration, p.Key = f.PTS, f.PTS, f.Duration, true
+}
+
+// Share returns a new packet that uses the same memory. Both packets must be released.
+func (p *Packet) Share() *Packet {
+	shared := *p
+	shared.buffer.Retain()
+	if p.Frame != nil {
+		shared.Frame = p.Frame.Share()
+	}
+	return &shared
+}
+
+// Take moves the contents to a new packet. The old packet becomes empty.
+func (p *Packet) Take() *Packet {
+	moved := *p
+	*p = Packet{}
+	return &moved
+}
+
 // Release makes the packet empty and releases its memory. Then the packet can be used again.
 func (p *Packet) Release() {
 	p.buffer.Release()
+	if p.Frame != nil {
+		p.Frame.Release()
+	}
 	*p = Packet{}
 }
 

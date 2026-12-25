@@ -17,14 +17,16 @@ import (
 	"testing"
 )
 
-// FuzzArguments gives bad arguments to the command. The result must have two files, or there must be an error.
+// FuzzArguments gives bad arguments to the command. The result must have an output file, or there must be an
+// error.
 func FuzzArguments(f *testing.F) {
 	f.Add("-y -i a.wav -c:a pcm_s24le -ss 1 -t 2:00 b.wav")
 	f.Add("-f rawvideo -s 4x4 -r 25 -i - -metadata a=b -frames:v 3 -")
 	f.Add("-h")
+	f.Add("-lavfi sine[a] -itsoffset 1 -i b.wav -map [a] -map 0:a:0? -shortest -c:a:0 copy -")
 	f.Fuzz(func(t *testing.T, arguments string) {
 		c, err := parseArguments(strings.Split(arguments, " "))
-		if err == nil && c.show == "" && (c.input == nil || c.output == nil) {
+		if err == nil && c.show == "" && len(c.outputs) == 0 {
 			t.Errorf("%q: a file is missing", arguments)
 		}
 	})

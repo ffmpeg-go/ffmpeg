@@ -18,6 +18,7 @@
 package avutil
 
 import (
+	"cmp"
 	"fmt"
 	"math"
 	"math/bits"
@@ -105,6 +106,41 @@ func RescaleTime(a int64, from, to Rational) int64 {
 		return a
 	}
 	return Rescale(a, int64(from.Num)*int64(to.Den), int64(from.Den)*int64(to.Num), RoundNearest)
+}
+
+// CompareTimes compares two timestamps that can have different time bases.
+//
+// Parameters:
+//   - a, aBase: the first timestamp and its time base.
+//   - b, bBase: the second timestamp and its time base.
+//
+// The result is negative if a is before b, zero if they are equal, and positive if a is after b.
+func CompareTimes(a int64, aBase Rational, b int64, bBase Rational) int {
+	return compareProducts(a, int64(aBase.Num)*int64(bBase.Den), b, int64(bBase.Num)*int64(aBase.Den))
+}
+
+// compareProducts compares a*b with c*d. The products can have 128 bits.
+//
+// Parameters:
+//   - a, b, c, d: the factors. The factors b and d must be positive.
+func compareProducts(a, b, c, d int64) int {
+	if (a < 0) != (c < 0) || a == 0 || c == 0 {
+		return cmp.Compare(a, c)
+	}
+	negative := a < 0
+	if negative {
+		a, c = -a, -c // This is also correct for the smallest number after the conversion to uint64.
+	}
+	high1, low1 := bits.Mul64(uint64(a), uint64(b))
+	high2, low2 := bits.Mul64(uint64(c), uint64(d))
+	result := cmp.Compare(high1, high2)
+	if result == 0 {
+		result = cmp.Compare(low1, low2)
+	}
+	if negative {
+		return -result
+	}
+	return result
 }
 
 // ParseRational reads a positive fraction, such as "30000/1001", "25" or "29.97".
@@ -243,4 +279,34 @@ func gcd(a, b int64) int64 {
 		a, b = b, a%b
 	}
 	return a
+}
+
+// DeltaRescaler converts the times of audio packets to a different time base. If the time base of the packets is not
+// exact, it uses the numbers of samples to calculate more accurate times.
+type DeltaRescaler struct {
+	// Next is the time that the next packet has if there is no gap, in the unit of the samples. If it is
+	// [NoTimestamp], the next result does not depend on the packets before it.
+	Next int64
+}
+
+// Rescale converts the time of one packet.
+//
+// Parameters:
+//   - ts, from: the time of the packet, and its time base.
+//   - samples, unit: the length of the packet, and the time base for one sample.
+//   - to: the time base of the result.
+func (r *DeltaRescaler) Rescale(ts int64, from Rational, samples int64, unit, to Rational) int64 {
+	exact := int64(from.Num)*int64(to.Den) <= int64(to.Num)*int64(from.Den)
+	if r.Next != NoTimestamp && samples != 0 && !exact {
+		// The correct time is between these limits, because the input is rounded.
+		b, c := int64(from.Num)*int64(unit.Den), int64(from.Den)*int64(unit.Num)
+		low, high := Rescale(2*ts-1, b, c, RoundDown)>>1, (Rescale(2*ts+1, b, c, RoundUp)+1)>>1
+		if r.Next >= 2*low-high && r.Next <= 2*high-low {
+			time := min(max(r.Next, low), high)
+			r.Next = time + samples
+			return RescaleTime(time, unit, to)
+		}
+	}
+	r.Next = RescaleTime(ts, from, unit) + samples
+	return RescaleTime(ts, from, to)
 }

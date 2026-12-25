@@ -23,6 +23,8 @@ type ID string
 const (
 	None     ID = "none"
 	RawVideo ID = "rawvideo"
+	// WrappedFrame is for packets that contain a frame of the program. A file cannot contain it.
+	WrappedFrame ID = "wrapped_avframe"
 
 	PCMS16LE ID = "pcm_s16le"
 	PCMS24LE ID = "pcm_s24le"

@@ -42,11 +42,13 @@ type comparison struct {
 //
 // The ARM assembly code of FFmpeg rounds a float sample that is exactly between two integers up. Its C code and
 // its x86 assembly code select the even integer, and the port does that on all machines. Thus the tests on ARM
-// use only the C code.
+// use only the C code. The tests without vector code also use only the C code, because the resampler then adds the
+// samples in a different order.
 //
 // Parameters: refer to [reftest.Command].
 func reference(tb testing.TB, args ...string) *exec.Cmd {
-	if runtime.GOARCH == "arm64" {
+	vectors := strings.Contains(runtime.Version(), "simd") // The version contains the experiments of the build.
+	if runtime.GOARCH == "arm64" || !vectors {
 		args = append([]string{"-cpuflags", "0"}, args...)
 	}
 	return reftest.Command(tb, args...)
@@ -328,6 +330,91 @@ func TestVideoAgainstFFmpeg(t *testing.T) {
 	}
 	for _, args := range []string{"-i noise.yuv", "-s 64x64 -stride 10,10,10 -i noise.yuv", "-s 64x64 -stride 70 -i noise.yuv", "-s 0x4 -i noise.yuv", "-s 64x64 -pix_fmt bogus -i noise.yuv"} {
 		all = append(all, comparison{args: args + " OUT/out.yuv", failure: true})
+	}
+	compareAll(t, input, all)
+}
+
+// TestGraphsAgainstFFmpeg compares the times and the contents of all packets for conversions with filters, several files
+// and changes of the format.
+func TestGraphsAgainstFFmpeg(t *testing.T) {
+	input := t.TempDir()
+	write(t, input, "a.wav", testmedia.WAVE(8000, 2, testmedia.Audio(8000, 2)))
+	write(t, input, "b.wav", testmedia.WAVE(44100, 1, testmedia.Audio(44100, 1)[:60_001]))
+	write(t, input, "noise.yuv", testmedia.Noise(300_000))
+	write(t, input, "s.pcm", testmedia.Audio(8000, 1))
+	write(t, input, "odd.pcm", testmedia.Audio(8000, 1)[:9001])
+	write(t, input, "odd.wav", testmedia.WAVE(8000, 2, testmedia.Audio(8000, 2))[:9001])
+	const (
+		video = "-f lavfi -i testsrc=d=1:s=64x48:r=10 "
+		sound = "-f lavfi -i sine=d=2:r=8000 "
+	)
+	var all []comparison
+	for _, args := range []string{
+		// Streams from the program's own sources.
+		video, sound, video + sound, sound + video, video + "-an", sound + video + "-vn",
+		"-f lavfi -i sine=d=1[out0];color=d=1:s=32x32[out1]", "-f lavfi -i testsrc=d=1:s=32x32,format=yuv420p -c copy",
+		// Changes of the format.
+		sound + "-ar 11025", sound + "-ac 2", sound + "-ch_layout 5.1 -c pcm_f32le", "-i a.wav -ac 1", "-i b.wav -ar 16000 -ac 6 -c pcm_s24le",
+		"-i a.wav -sample_fmt s32 -c pcm_s32le -dither_method triangular", "-i b.wav -c pcm_s24le -ar 48000", "-i b.wav -c pcm_u8",
+		video + "-s 32x32", video + "-pix_fmt yuv420p -sws_flags +accurate_rnd+bitexact", video + "-s 100x20 -pix_fmt gray10le -sws_flags bilinear", video + "-pix_fmt +",
+		video + "-aspect 16:9", video + "-noautoscale -s 32x32", video + "-pix_fmt nv12 -sws_flags +accurate_rnd+bitexact",
+		// Frame rates.
+		video + "-r 25", video + "-r 3", video + "-r 30000/1001", video + "-fpsmax 5", video + "-fpsmax 50", video + "-fps_mode passthrough",
+		video + "-fps_mode vfr", video + "-fps_mode cfr", "-r 7 " + video, "-r 7 " + video + "-r 10", video + "-vf setpts=PTS*1.37",
+		video + "-vf setpts=PTS*0.41 -fps_mode cfr", video + "-vf trim=0.2:0.5 -fps_mode cfr", video + "-vf fps=4", video + "-r 5 -frame_drop_threshold 0.5",
+		video + "-enc_time_base 1/1000", video + "-enc_time_base filter -vf settb=1/77", video + "-enc_time_base demux", video + "-time_base 1/90000",
+		sound + "-enc_time_base 1/1000", sound + "-time_base 1/48000",
+		// Times.
+		"-ss 0.25 " + video, "-ss 0.25 -t 0.5 " + video, video + "-ss 0.25", video + "-ss 0.31 -t 0.33", "-ss 0.7 " + sound, sound + "-ss 0.7 -to 1.1",
+		"-itsoffset 0.5 " + video, "-itsoffset 0.5 " + sound, "-itsoffset 0.5 " + video + sound, "-itsoffset -0.5 " + sound, "-itsscale 2 " + video, "-itsscale 0.5 " + video + "-c copy",
+		"-copyts -ss 0.3 " + video, "-copyts -ss 0.3 " + sound, "-copyts -ss 0.3 -t 0.5 " + video + "-ss 0.5", "-copyts -start_at_zero -ss 0.3 " + video,
+		"-sseof -0.5 -i a.wav", "-stream_loop 2 -i a.wav", "-stream_loop 1 -i a.wav -c copy", "-stream_loop -1 -i a.wav -t 3.5", "-stream_loop 2 -s 64x64 -i noise.yuv",
+		"-stream_loop 1 -s 64x64 -i noise.yuv -c copy", "-stream_loop 1 -ss 0.1 -s 64x64 -i noise.yuv", "-noaccurate_seek -ss 0.33 -i a.wav", "-i a.wav -itsoffset 1 -isync 0 -i b.wav -map 0 -map 1",
+		// The selection of streams.
+		"-i a.wav -i b.wav", "-i a.wav -i b.wav -map 1", "-i a.wav -i b.wav -map 0 -map 1", video + sound + "-map 1 -map 0", video + sound + "-map 0 -map 1 -map -0:v",
+		"-i a.wav -map 0:v? -map 0:a:0", "-i a.wav -map 0 -map 0 -c:a:1 pcm_u8 -ar:a:0 4000", video + "-i a.wav -map 0:v -map 1:a -c:a copy", "-i a.wav -c copy -map 0 -map 0 -frames:a:1 1",
+		// Limits.
+		video + "-frames:v 3", video + "-frames:v 0", sound + "-frames:a 2", video + sound + "-shortest", video + "-i a.wav -shortest -c:a copy", video + sound + "-frames:v 4",
+		video + sound + "-shortest -frames:a 1", "-f lavfi -i testsrc=d=2:s=32x32 -i b.wav -shortest", video + sound + "-shortest -c copy", video + "-f lavfi -i sine=d=0.3 -shortest -apad pad_len=4000",
+		video + "-f lavfi -i sine=d=0.3 -shortest -apad whole_dur=0.7", video + sound + "-shortest -shortest_buf_duration 5", "-i a.wav -t 0", "-i a.wav -ss 5", video + "-vf trim=start=9",
+		// Filters.
+		"-i a.wav -af volume=0.5,atrim=0.1:0.4", "-i a.wav -af aformat=sample_rates=16000:channel_layouts=mono", video + "-vf scale=20:10,hflip", video + "-vf crop=30:20:5:6,pad=64:64:3:4:red",
+		"-i a.wav -i b.wav -filter_complex concat=v=0:a=1", "-i a.wav -i b.wav -filter_complex [1][0]concat=v=0:a=1,atrim=end=1.5[x] -map [x]", "-i a.wav -filter_complex asplit[x][y] -map [x] -map [y] -ar:1 16000",
+		"-i a.wav -filter_complex [0:a]asplit[x][y];[x]volume=2[z] -map [y] -map [z]", video + video + "-filter_complex hstack", video + video + "-filter_complex [1][0]vstack=shortest=1[v] -map [v] -r 5",
+		"-filter_complex testsrc=d=1:s=32x32", "-filter_complex testsrc2=d=0.5:s=32x32[a];testsrc2=d=1:s=16x32:r=10[b];[a][b]hstack",
+		"-filter_complex sine=d=1[a];color=d=1:s=16x16[v] -map [v] -map [a]", video + "-filter_complex split[a][b];[a]vflip[c];[b][c]vstack",
+		"-lavfi color=red:d=1:s=16x16:r=5,format=rgb24", video + sound + "-filter_complex [0:v]null[v];[1:a]anull[a] -map [a] -map [v] -shortest", "-i a.wav -filter_complex anull[a] -filter_complex [a]volume=0.3",
+		"-i a.wav -filter_complex anull[a] -filter_complex [a]asetpts=PTS*2", video + "-filter_complex [0]null -filter_complex_threads 1", video + sound + video + sound + "-filter_complex [0:v][1:a][2:v][3:a]concat=2:1:1",
+		// Copies.
+		"-i a.wav -c copy", "-i a.wav -c copy -ss 0.2", "-i a.wav -c copy -ss 0.2 -copypriorss 0", "-i a.wav -c copy -t 0.4", "-ss 0.31 -i a.wav -c copy", "-copyts -ss 0.31 -i a.wav -c copy",
+		"-s 64x64 -i noise.yuv -c copy -ss 0.1", "-s 64x64 -r 10 -i noise.yuv -c copy", "-s 64x64 -i noise.yuv -c copy -r 10", "-s 64x64 -i noise.yuv -i a.wav -c copy", "-s 64x64 -i noise.yuv -i a.wav -c copy -t 0.2",
+		"-ar 8000 -f s16le -i s.pcm -c copy", "-ar 8000 -f s16le -i odd.pcm -c copy", "-i odd.wav -c copy",
+	} {
+		for _, format := range []string{"framecrc", "framemd5"} {
+			if format == "framemd5" && len(all)%4 != 0 {
+				continue
+			}
+			all = append(all, comparison{args: "-filter_threads 1 " + strings.TrimSpace(args) + " -bitexact -f " + format + " -"})
+		}
+	}
+	for _, format := range []string{
+		"crc", "md5", "hash", "streamhash", "framehash", "framecrc", "framemd5 -format_version 1", "streamhash -hash CRC32", "hash -hash sha160", "framehash -hash adler32",
+		"streamhash -hash sha512/224",
+	} {
+		all = append(all, comparison{args: "-filter_threads 1 " + video + sound + "-bitexact -f " + format + " -"}, comparison{args: "-i a.wav -c copy -f " + format + " -"})
+	}
+	for _, args := range []string{
+		"-i a.wav OUT/x.wav -ar 4000", "-i a.wav -c copy OUT/x.wav -map 0 -af volume=2", video + sound + "OUT/x.yuv -vn", "-i a.wav -t 0.2 -f null - -ss 0.2",
+		"-i a.wav -filter_complex asplit[a][b] -map [a] -f null - -map [b]", "-i a.wav -fs 10000", "-i a.wav -c copy -fs 9000", "-i a.wav -metadata title=x -metadata:s:a title=y -map_metadata 0",
+	} {
+		all = append(all, comparison{args: args + " -bitexact OUT/out.wav", out: "out.wav"})
+	}
+	for _, args := range []string{
+		"-i a.wav -map 0:v", "-i a.wav -map 2", "-i a.wav -map [x]", "-i a.wav -filter_complex asplit[a][b] -map [a]", "-i a.wav -af anull -c copy", "-i a.wav -af scale", "-i a.wav -vn -an",
+		video + "-r 5 -fpsmax 5", video + "-r 5 -fps_mode vfr", video + "-pix_fmt bogus", video + "-s 5", "-i a.wav -ch_layout bogus", "-i a.wav -c rawvideo", "-an -i a.wav -map 0", "-isync 3 -i a.wav",
+		"-f lavfi -i bogus", "-f lavfi -i anull", "-to 1 -ss 2 -i a.wav", "-i a.wav -filter_complex [3:a]anull", "-i a.wav -filter_complex [0:v]null", video + "-enc_time_base x",
+	} {
+		all = append(all, comparison{args: args + " -f framecrc -", failure: true})
 	}
 	compareAll(t, input, all)
 }

@@ -67,13 +67,15 @@ func PCMPacketSize(p *avcodec.Parameters) int {
 	return p.BlockAlign << (bits.Len64(uint64(blocks)) - 1)
 }
 
-// ReadPacket reads the next packet.
+// ReadPacket reads the next packet. A short packet at the end of the file is not corrupt.
 func (d *PCMDemuxer) ReadPacket(p *avcodec.Packet) error {
 	size := d.PacketSize
 	if size == 0 {
 		size = PCMPacketSize(&d.Stream.Parameters) // The caller can change the codec at any time.
 	}
-	return d.In.Reader.ReadPacket(p, size)
+	err := d.In.Reader.ReadPacket(p, size)
+	p.Corrupt = false
+	return err
 }
 
 // SeekTo goes to the block that contains a time.

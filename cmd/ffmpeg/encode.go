@@ -1,0 +1,491 @@
+// Encoders of the command
+// Copyright (c) 2000-2003 Fabrice Bellard
+//
+// This file is part of ffmpeg-go.
+//
+// ffmpeg-go is free software; you can redistribute it and/or
+// modify it under the terms of the GNU Lesser General Public
+// License as published by the Free Software Foundation; either
+// version 2.1 of the License, or (at your option) any later version.
+//
+// ffmpeg-go is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+// Lesser General Public License for more details.
+
+// Ported to Go from fftools/ffmpeg_enc.c and fftools/ffmpeg_mux_init.c in FFmpeg 9.1.
+
+package main
+
+import (
+	"errors"
+	"fmt"
+	"maps"
+
+	"github.com/ffmpeg-go/ffmpeg/avcodec"
+	"github.com/ffmpeg-go/ffmpeg/avfilter"
+	"github.com/ffmpeg-go/ffmpeg/avformat"
+	"github.com/ffmpeg-go/ffmpeg/avutil"
+)
+
+// encodedStream is an output stream that gets frames from a filter graph and encodes them. It implements
+// [graphReceiver].
+type encodedStream struct {
+	streamBase
+	source     *graphOutput
+	descriptor *avcodec.EncoderDescriptor
+	encoder    avcodec.Encoder // It is nil before the first frame.
+	frameBase  avutil.Rational // The time base of the frames and of the packets from the encoder.
+	frameQueue int             // The number of the stream in the queue before the encoders.
+	flushed    bool
+}
+
+// newEncodedStream makes a stream with an encoder.
+//
+// Parameters:
+//   - base: the common part of the stream.
+//   - codec: the name of the encoder, or empty for the usual codec of the file format.
+//   - input: the input stream, or nil if graph is not nil.
+//   - graph: the output of a complex filter graph, or nil.
+func newEncodedStream(base streamBase, codec string, input *inputStream, graph *graphOutput) (*encodedStream, error) {
+	kind := base.parameters.Type
+	descriptor, err := findEncoder(codec, base.file.format, kind)
+	if err != nil {
+		return nil, err
+	}
+	s := &encodedStream{streamBase: base, source: graph, descriptor: descriptor}
+	options, err := s.graphOptions(input)
+	if err != nil {
+		return nil, err
+	}
+	filters, hasFilters := base.options.text("filter")
+	if input == nil {
+		if hasFilters {
+			return nil, fmt.Errorf("Filtergraph '%s' was specified for a stream fed from a complex filtergraph. "+
+				"Simple and complex filtering cannot be used together for the same stream.", filters)
+		}
+	} else {
+		if err := input.use("encode"); err != nil {
+			return nil, err
+		}
+		if !hasFilters {
+			filters = map[avcodec.MediaType]string{avcodec.Audio: "anull", avcodec.Video: "null"}[kind]
+		}
+		g, err := base.file.conversion.newSimpleGraph(filters, input)
+		if err != nil {
+			return nil, err
+		}
+		s.source = g.outputs[0]
+	}
+	s.source.bind(s, options)
+	return s, nil
+}
+
+// findEncoder selects an encoder.
+//
+// Parameters:
+//   - name: the name of the encoder or of the codec, or empty for the usual codec of the file format.
+//   - format: the file format.
+//   - kind: the type of the stream.
+func findEncoder(name string, format *avformat.MuxerDescriptor, kind avcodec.MediaType) (*avcodec.EncoderDescriptor, error) {
+	if name == "" {
+		usual := format.UsualCodec(kind)
+		if usual == "" {
+			return nil, fmt.Errorf("Automatic encoder selection failed. Format %s has no usual codec for %s streams", format.Name, kind)
+		}
+		return avcodec.FindEncoder(usual)
+	}
+	descriptor, err := avcodec.EncoderByName(name)
+	if err != nil {
+		byID, idErr := avcodec.FindEncoder(avcodec.ID(name))
+		if idErr != nil {
+			return nil, err
+		}
+		descriptor = byID
+	}
+	if descriptor.Type != kind {
+		return nil, fmt.Errorf("encoder %s is not for %s streams", descriptor.Name, kind)
+	}
+	return descriptor, nil
+}
+
+// graphOptions reads the options that the filter graph needs.
+//
+// Parameters:
+//   - input: the input stream, or nil if the frames come from a complex filter graph.
+func (s *encodedStream) graphOptions(input *inputStream) (outputOptions, error) {
+	f, o := s.file, s.options
+	g := outputOptions{
+		name: s.name(), scale: f.options.scale, resample: f.options.resample, start: f.start, duration: f.duration,
+		noScale: !o.flag("autoscale", true),
+	}
+	switch text, _ := o.text("enc_time_base"); text {
+	case "", "0", "-1":
+	case "demux":
+		g.encoderBase = baseDemuxer
+	case "filter":
+		g.encoderBase = baseFilter
+	default:
+		base, err := parseRatio(text)
+		if err != nil {
+			return g, fmt.Errorf("Invalid time base: %s", text)
+		}
+		g.encoderBase, g.fixedBase = baseFixed, base
+	}
+	if s.parameters.Type == avcodec.Audio {
+		return g, s.audioOptions(&g)
+	}
+	return g, s.videoOptions(&g, input)
+}
+
+// audioOptions reads the options for the format of the audio.
+//
+// Parameters:
+//   - g: gets the options.
+func (s *encodedStream) audioOptions(g *outputOptions) error {
+	o := s.options
+	g.sampleRate = int(o.integer("ar", 0))
+	g.sampleFormats = s.descriptor.SampleFormats
+	if channels := int(o.integer("ac", 0)); channels > 0 {
+		g.layout = avutil.DefaultLayout(channels)
+	}
+	if text, given := o.text("ch_layout"); given {
+		layout, err := avutil.ParseLayout(text)
+		if err != nil {
+			return fmt.Errorf("Unknown channel layout: %s", text)
+		}
+		g.layout = layout
+	}
+	if text, given := o.text("sample_fmt"); given {
+		format, err := avutil.ParseSampleFormat(text)
+		if err != nil {
+			return fmt.Errorf("Invalid sample format '%s'", text)
+		}
+		g.sampleFormats = []avutil.SampleFormat{format}
+	}
+	if s.descriptor.ID.BitsPerSample() == 24 {
+		// The noise of the dither must have the correct size for the samples in the file.
+		g.resample = maps.Clone(g.resample)
+		g.resample["output_sample_bits"] = "24"
+	}
+	return nil
+}
+
+// videoOptions reads the options for the format and the frame rate of the video.
+//
+// Parameters:
+//   - g: gets the options.
+//   - input: the input stream, or nil if the frames come from a complex filter graph.
+func (s *encodedStream) videoOptions(g *outputOptions, input *inputStream) (err error) {
+	o := s.options
+	if g.rate, g.maxRate, err = s.rates(); err != nil {
+		return err
+	}
+	if text, given := o.text("s"); given {
+		if g.width, g.height, err = avutil.ParseImageSize(text); err != nil {
+			return fmt.Errorf("Invalid frame size: %s", text)
+		}
+	}
+	if text, given := o.text("pix_fmt"); given {
+		if text != "" && text[0] == '+' {
+			g.noConversion, text = true, text[1:]
+		}
+		if text != "" {
+			if g.pixelFormat, err = avutil.ParsePixelFormat(text); err != nil {
+				return err
+			}
+		}
+	}
+	if text, given := o.text("fps_mode"); given {
+		method, known := syncMethods[text]
+		if !known {
+			return fmt.Errorf("Unknown fps_mode: %s", text)
+		}
+		g.sync = method
+	}
+	hasRate := g.rate.Num != 0 || g.maxRate.Num != 0
+	if hasRate && (g.sync == syncPass || g.sync == syncVariable) {
+		return errors.New("One of -r/-fpsmax was specified together a non-CFR -vsync/-fps_mode. This is contradictory.")
+	}
+	if g.sync == syncAuto {
+		g.sync = s.usualSync(hasRate, input)
+	}
+	return nil
+}
+
+// usualSync selects the method for the times of the frames from the file format.
+//
+// Parameters:
+//   - hasRate: true if the user gave a frame rate.
+//   - input: the input stream, or nil.
+func (s *encodedStream) usualSync(hasRate bool, input *inputStream) syncMethod {
+	format := s.file.format
+	switch {
+	case hasRate || !format.VariableRate:
+		only := input != nil && len(input.file.streams) == 1 && input.file.options.time("itsoffset", 0) == 0
+		if only || s.file.conversion.command.flag("copyts", false) {
+			return syncLateConstant
+		}
+		return syncConstant
+	case format.NoTimestamps:
+		return syncPass
+	}
+	return syncVariable
+}
+
+// advance implements [outputStream].
+func (s *encodedStream) advance() error {
+	g := s.source.graph
+	if err := g.advance(); err != nil {
+		return err
+	}
+	if g.done && !s.done {
+		// The graph had no configuration, thus the stream did not get its end.
+		return s.finish()
+	}
+	return nil
+}
+
+// initialize implements [graphReceiver]. It starts the encoder.
+func (s *encodedStream) initialize(p avfilter.Properties) error {
+	s.frameBase = p.TimeBase
+	frames := avcodec.Parameters{
+		Type: p.Type, SampleFormat: p.SampleFormat, SampleRate: p.SampleRate, Layout: p.Layout,
+		PixelFormat: p.PixelFormat, Width: p.Width, Height: p.Height, SampleAspect: p.SampleAspect,
+		FrameRate: p.FrameRate, Color: p.Color,
+	}
+	var err error
+	if s.encoder, err = s.descriptor.New(&frames, avutil.NewOptions(nil)); err != nil {
+		return fmt.Errorf("encoder %s: %w", s.descriptor.Name, err)
+	}
+	s.parameters = *s.encoder.Parameters()
+	return s.setReady(p.TimeBase)
+}
+
+// receive implements [frameReceiver].
+func (s *encodedStream) receive(frame *avutil.Frame, base avutil.Rational) error {
+	if s.encoder == nil {
+		err := s.initialize(avfilter.Properties{
+			Type: s.parameters.Type, TimeBase: base, FrameRate: s.source.frameTiming.rate,
+			SampleFormat: frame.SampleFormat, SampleRate: frame.SampleRate, Layout: frame.Layout,
+			PixelFormat: frame.PixelFormat, Width: frame.Width, Height: frame.Height, SampleAspect: frame.SampleAspect, Color: frame.Color,
+		})
+		if err != nil {
+			frame.Release()
+			return err
+		}
+	}
+	end := instant{frame.PTS + frame.Duration, base}
+	s.progress = end
+	var err error
+	if queue := s.file.frames; queue == nil {
+		if err = s.encode(frame); err == errFinished {
+			err = s.flush()
+			s.done = true
+		}
+	} else if err = queue.send(s.frameQueue, frame, end); err == nil {
+		err = s.file.encodeQueued()
+	}
+	if err == errFinished {
+		s.done = true
+	}
+	if err == nil && s.done {
+		return errFinished
+	}
+	return err
+}
+
+// encodeQueued encodes the frames that are ready in the queue before the encoders.
+//
+// The error is errFinished if the queue is at its end. Then all its encoders are complete.
+func (f *outputFile) encodeQueued() error {
+	for {
+		frame, index, err := f.frames.receive()
+		switch err {
+		case nil:
+			s := f.queuedEncoder(index)
+			if err := s.encode(frame); err == errFinished {
+				f.frames.finish(index)
+			} else if err != nil {
+				return err
+			}
+		case errWait:
+			return nil
+		default:
+			for _, stream := range f.streams {
+				if s, ok := stream.(*encodedStream); ok && s.encoder != nil {
+					if err := s.flush(); err != nil && err != errFinished {
+						return err
+					}
+				}
+			}
+			return err
+		}
+	}
+}
+
+// queuedEncoder returns the stream that has a number in the queue before the encoders.
+//
+// Parameters:
+//   - index: the number.
+func (f *outputFile) queuedEncoder(index int) *encodedStream {
+	for _, stream := range f.streams {
+		if s, ok := stream.(*encodedStream); ok && s.frameQueue == index {
+			return s
+		}
+	}
+	return nil
+}
+
+// encode sends a frame to the encoder and its packets to the file.
+//
+// Parameters:
+//   - frame: the frame. It belongs to the function.
+//
+// The error is errFinished if the stream needs no more frames.
+func (s *encodedStream) encode(frame *avutil.Frame) error {
+	defer frame.Release()
+	if d := s.file.duration; d != unlimited && avutil.CompareTimes(frame.PTS, s.frameBase, d, avutil.Microseconds) >= 0 {
+		return errFinished
+	}
+	return s.encoder.Encode(frame, s.writeEncoded)
+}
+
+// writeEncoded sends a packet from the encoder to the file.
+//
+// Parameters:
+//   - p: the packet.
+func (s *encodedStream) writeEncoded(p *avcodec.Packet) error {
+	own := p.Take()
+	own.TimeBase = s.frameBase
+	return s.write(own)
+}
+
+// finish implements [graphReceiver].
+func (s *encodedStream) finish() error {
+	s.done = true
+	if queue := s.file.frames; queue != nil {
+		queue.finish(s.frameQueue)
+		return s.file.encodeQueued()
+	}
+	return s.flush()
+}
+
+// end implements [frameReceiver].
+func (s *encodedStream) end(instant) error { return s.finish() }
+
+// flush implements [outputStream].
+func (s *encodedStream) flush() error {
+	if s.flushed {
+		return nil
+	}
+	s.flushed = true
+	if s.encoder == nil {
+		return fmt.Errorf("stream %s: could not open encoder before EOF", s.name())
+	}
+	if err := s.encoder.Encode(nil, s.writeEncoded); err != nil {
+		return err
+	}
+	return s.write(nil)
+}
+
+// copiedStream is an output stream that gets its packets from an input file. It implements [packetReceiver].
+type copiedStream struct {
+	streamBase
+	input   *inputStream
+	first   int64 // The time in microseconds before which the stream does not start.
+	started bool
+}
+
+// newCopiedStream makes a stream without an encoder.
+//
+// Parameters:
+//   - base: the common part of the stream.
+//   - input: the input stream, or nil if the user selected the output of a filter graph.
+func newCopiedStream(base streamBase, input *inputStream) (*copiedStream, error) {
+	if input == nil {
+		return nil, errors.New("Streamcopy requested for output stream fed from a complex filtergraph. " +
+			"Filtering and streamcopy cannot be used together.")
+	}
+	if filters, given := base.options.text("filter"); given {
+		return nil, fmt.Errorf("Filtergraph '%s' was specified, but codec copy was selected. "+
+			"Filtering and streamcopy cannot be used together.", filters)
+	}
+	if err := input.use("copy"); err != nil {
+		return nil, err
+	}
+	s := &copiedStream{streamBase: base, input: input, first: avutil.NoTimestamp}
+	s.copied, s.ready = true, true
+	s.parameters = input.Parameters
+	rate, _, err := base.rates()
+	if err != nil {
+		return nil, err
+	}
+	if rate.Num == 0 {
+		rate = input.rate
+	}
+	timeBase := input.TimeBase
+	if s.parameters.Type == avcodec.Video && rate.Num != 0 {
+		s.parameters.FrameRate, timeBase = rate, rate.Inverse()
+	}
+	f := base.file
+	if s.options.number("copypriorss", -1) == 0 {
+		s.first = orZero(f.start)
+		if f.conversion.command.flag("copyts", false) {
+			s.first = max(s.first, input.file.in.Start+input.file.offset)
+		}
+	}
+	input.copies = append(input.copies, s)
+	return s, s.setReady(timeBase)
+}
+
+// advance implements [outputStream].
+func (s *copiedStream) advance() error { return s.input.file.step() }
+
+// receive implements [packetReceiver].
+func (s *copiedStream) receive(p *avcodec.Packet, base avutil.Rational, dts int64) error {
+	f := s.file
+	start := orZero(f.start)
+	if f.duration != unlimited && dts >= f.duration+start {
+		return s.end()
+	}
+	if !s.started {
+		key := p.Key || s.options.flag("copyinkf", false)
+		early := p.PTS != avutil.NoTimestamp && p.PTS < avutil.RescaleTime(s.first, avutil.Microseconds, base) ||
+			p.PTS == avutil.NoTimestamp && dts < s.first
+		if !key || s.first != avutil.NoTimestamp && early || f.start != avutil.NoTimestamp && dts < f.start {
+			return nil
+		}
+		s.started = true
+	}
+	own := p.Share()
+	own.TimeBase = base
+	offset := avutil.RescaleTime(start, avutil.Microseconds, base)
+	if own.DTS == avutil.NoTimestamp {
+		own.DTS = avutil.RescaleTime(dts, avutil.Microseconds, base)
+	} else if s.parameters.Type == avcodec.Audio {
+		own.PTS = own.DTS
+	}
+	own.DTS -= offset
+	if own.PTS != avutil.NoTimestamp {
+		own.PTS -= offset
+	}
+	s.progress = instant{own.DTS + own.Duration, base}
+	err := s.write(own)
+	if err == errFinished {
+		s.done = true
+	}
+	return err
+}
+
+// end implements [packetReceiver].
+func (s *copiedStream) end() error {
+	if s.done {
+		return nil
+	}
+	s.done = true
+	return s.write(nil)
+}
+
+// flush implements [outputStream].
+func (s *copiedStream) flush() error { return s.end() }

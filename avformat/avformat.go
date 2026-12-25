@@ -38,6 +38,27 @@ type Stream struct {
 	Duration int64           // In the time base. Zero if it is not known.
 
 	next int64 // The time of the next packet, for formats without timestamps.
+
+	// These fields are for output.
+	last   int64 // The time of the last packet, or avutil.NoTimestamp.
+	queued int   // The number of packets that wait for other streams.
+}
+
+// usualDuration returns the duration of a packet that has no duration. The result is zero if it is not known.
+//
+// Parameters:
+//   - size: the number of bytes in the packet.
+//   - rounding: the method for the duration of a video frame.
+func (s *Stream) usualDuration(size int, rounding avutil.Rounding) int64 {
+	switch {
+	case s.Type == avcodec.Audio && s.SampleRate > 0:
+		return avutil.RescaleTime(s.SamplesIn(size), avutil.Rational{Num: 1, Den: s.SampleRate}, s.TimeBase)
+	case s.Type == avcodec.Video && s.FrameRate.Num > 0 && s.FrameRate.Den > 0:
+		return avutil.Rescale(1, int64(s.FrameRate.Den)*int64(s.TimeBase.Den), int64(s.FrameRate.Num)*int64(s.TimeBase.Num), rounding)
+	case s.Type == avcodec.Video && int64(s.TimeBase.Num)*1000 > int64(s.TimeBase.Den):
+		return 1
+	}
+	return 0
 }
 
 // Demuxer reads one file format.
@@ -102,6 +123,9 @@ type DemuxerDescriptor struct {
 	// Probe examines the start of a file and returns a score. It is nil if the format has no header.
 	Probe func(start []byte) int
 
+	NoFile    bool // The demuxer does not read a file. The address has a different meaning.
+	FindStart bool // The time of the first packets can be different from zero.
+
 	// Open reads the header and adds the streams to the input.
 	Open func(in *Input, options *avutil.Options) (Demuxer, error)
 }
@@ -115,6 +139,12 @@ type MuxerDescriptor struct {
 
 	OnlyUsualCodecs  bool // The usual codecs are the only permitted codecs.
 	OneStreamPerType bool // The file can have only one audio stream and one video stream.
+	NoFile           bool // The muxer does not write a file.
+
+	// These fields tell how the format stores times.
+	NoTimestamps bool // The format has no times.
+	VariableRate bool // The time between two video frames can change.
+	EqualTimes   bool // Two packets of a stream can have the same time.
 
 	// New makes a muxer for an output that has all its streams.
 	New func(out *Output, options *avutil.Options) (Muxer, error)

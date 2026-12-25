@@ -12,7 +12,8 @@
 
 // Command ffmpeg converts media files. It has the same options as the ffmpeg command of FFmpeg.
 //
-// This version has one input file, one output file and the options that the first formats need.
+// It converts several input files to several output files, with filters between them. This version has the options that
+// its components need.
 package main
 
 import (
@@ -26,6 +27,7 @@ import (
 	"sync/atomic"
 
 	"github.com/ffmpeg-go/ffmpeg/avcodec"
+	"github.com/ffmpeg-go/ffmpeg/avfilter"
 	"github.com/ffmpeg-go/ffmpeg/avformat"
 	"github.com/ffmpeg-go/ffmpeg/avutil"
 )
@@ -59,7 +61,10 @@ func run(arguments []string, stdout, stderr io.Writer) int {
 		showList(stdout, c.show)
 		return exitOK
 	}
-	log.level = c.level
+	log.level = c.level()
+	for _, warning := range c.warnings {
+		log.print(logWarning, "%s", warning)
+	}
 
 	// The first interrupt completes the output file. The second interrupt stops the program immediately.
 	var stop atomic.Bool
@@ -88,20 +93,33 @@ func run(arguments []string, stdout, stderr io.Writer) int {
 	return exitOK
 }
 
-const helpText = `Usage: ffmpeg [input options] -i INPUT [output options] OUTPUT
+const helpText = `Usage: ffmpeg [general options] {[input options] -i INPUT}... {[output options] OUTPUT}...
 
-The name "-" is the standard input or output. The options of a file are before its name.
+The name "-" is the standard input or output. The options of a file are before its name. To use an option for only
+some streams, add a selection to its name. For example, -c:a is the codec for all audio, and -c:v:0 for the first video.
 
 Options for the format of a file:
   -f FORMAT           the file format
-  -c CODEC            the codec, or "copy" to keep the stream; -c:a and -c:v select one type of stream
+  -c CODEC            the codec, or "copy" to keep the stream
   -an, -vn            no audio, no video
   -ss, -t, -to TIME   the start, the duration and the end, in seconds or as hours:minutes:seconds
-  -frames:a, -frames:v COUNT   the number of frames to write
+
+Options for an output file:
+  -map INPUT[:STREAM] use this stream of an input, for example 0:a:1; -map [LABEL] uses the output of a filter
+  -af, -vf FILTERS    the filters for the audio or the video
+  -ar RATE, -ac CHANNELS, -ch_layout LAYOUT, -sample_fmt FORMAT   change the format of the audio
+  -s WIDTHxHEIGHT, -r RATE, -pix_fmt FORMAT, -aspect RATIO        change the format of the video
+  -frames COUNT       the number of frames to write
+  -shortest           stop at the end of the shortest stream
+  -fs BYTES           the largest size of the file
   -metadata KEY=VALUE          a metadata tag of the output
   -map_metadata -1    do not copy the metadata of the input
   -keep_metadata KEY  keep a tag that describes the original encoder
   -bitexact           do not write the name of the program or the date
+
+Options for an input file:
+  -itsoffset TIME     add this time to all times of the file
+  -stream_loop COUNT  read the file again this number of times; -1 has no limit
 
 Options for an input file that has no header:
   -ar RATE, -ac CHANNELS, -ch_layout LAYOUT   the format of the audio
@@ -109,8 +127,9 @@ Options for an input file that has no header:
 
 General options:
   -y                  replace an existing output file
+  -filter_complex GRAPH   filters with several inputs or outputs, for example "[0:v][1:v]hstack[v]"
   -v LEVEL            the messages to show: quiet, error, warning or info
-  -version, -formats, -encoders, -decoders, -protocols, -pix_fmts   show a list
+  -version, -formats, -encoders, -decoders, -filters, -protocols, -pix_fmts, -sample_fmts   show a list
 
 Private options of the file formats:
 `
@@ -122,7 +141,7 @@ Private options of the file formats:
 //   - name: the name of the option, without "-".
 func showList(w io.Writer, name string) {
 	switch name {
-	case "help":
+	case "h":
 		fmt.Fprint(w, helpText)
 		private := map[string]bool{}
 		for d := range avformat.Demuxers() {
@@ -150,6 +169,14 @@ func showList(w io.Writer, name string) {
 		}
 	case "protocols":
 		fmt.Fprintln(w, strings.Join(avformat.Protocols(), "\n"))
+	case "filters":
+		for d := range avfilter.Filters() {
+			fmt.Fprintf(w, "%-20s %s\n", d.Name, d.Description)
+		}
+	case "sample_fmts":
+		for _, f := range avutil.SampleFormats() {
+			fmt.Fprintf(w, "%-5s %d bits\n", f, f.Size()*8)
+		}
 	case "pix_fmts":
 		for _, f := range avutil.PixelFormats() {
 			d := f.Descriptor()

@@ -6,7 +6,7 @@ ffmpeg-go is a port of [FFmpeg](https://ffmpeg.org) to the Go language. Its goal
 
 ## Status
 
-The project is at its start. The first version of the `ffmpeg` command converts WAV files, raw PCM audio and raw video. Its output is the same as from FFmpeg, byte for byte. The [parity report](parity/README.md) shows which parts of FFmpeg are complete.
+The project is at an early stage. The `ffmpeg` command converts WAV files, raw PCM audio and raw video. It can change the sample rate, the channels, the picture size and the colors, and it can apply filters. Compressed formats such as MP4 and H.264 come later. The output is the same as from FFmpeg. The [parity report](parity/README.md) shows which parts of FFmpeg are complete.
 
 ## Try it
 
@@ -21,6 +21,13 @@ Convert a sound to 24-bit samples, or keep 10 seconds of it:
 ```
 ./ffmpeg -i in.wav -c:a pcm_s24le out.wav
 ./ffmpeg -ss 0:30 -t 10 -i in.wav out.wav
+```
+
+Make a sound louder and change its sample rate, or join two sounds:
+
+```
+./ffmpeg -i in.wav -af volume=2 -ar 48000 out.wav
+./ffmpeg -i a.wav -i b.wav -filter_complex concat=v=0:a=1 out.wav
 ```
 
 `./ffmpeg -h` shows all options.

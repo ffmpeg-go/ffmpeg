@@ -586,7 +586,7 @@ decoder,wmv2,core,yes,todo,,libavcodec/wmv2dec.c libavcodec/wmv2data.c,blockdsp 
 decoder,wmv3,core,yes,todo,,,vc1_decoder
 decoder,wmv3image,core,yes,todo,,,wmv3_decoder
 decoder,wnv1,core,yes,todo,,libavcodec/wnv1.c,
-decoder,wrapped_avframe,core,yes,todo,,libavcodec/wrapped_avframe.c,
+decoder,wrapped_avframe,core,yes,done,avcodec/wrapped,libavcodec/wrapped_avframe.c,
 decoder,ws_snd1,core,yes,todo,,libavcodec/ws-snd1.c,
 decoder,xan_dpcm,core,yes,todo,,libavcodec/dpcm.c,
 decoder,xan_wc3,core,yes,todo,,libavcodec/xan.c,
@@ -872,7 +872,7 @@ encoder,wmav1,core,yes,todo,,libavcodec/wmaenc.c libavcodec/wma.c libavcodec/wma
 encoder,wmav2,core,yes,todo,,libavcodec/wmaenc.c libavcodec/wma.c libavcodec/wma_common.c libavcodec/aactab.c,sinewin wma_freqs
 encoder,wmv1,core,yes,todo,,,msmpeg4enc
 encoder,wmv2,core,yes,todo,,libavcodec/wmv2enc.c libavcodec/wmv2data.c,msmpeg4enc wmv2dsp
-encoder,wrapped_avframe,core,yes,todo,,libavcodec/wrapped_avframe.c,
+encoder,wrapped_avframe,core,yes,done,avcodec/wrapped,libavcodec/wrapped_avframe.c,
 encoder,xbm,core,yes,todo,,libavcodec/xbmenc.c,
 encoder,xface,core,yes,todo,,libavcodec/xfaceenc.c libavcodec/xface.c,
 encoder,xsub,core,yes,todo,,libavcodec/xsubenc.c,
@@ -1286,7 +1286,7 @@ muxer,cavsvideo,core,yes,todo,,libavformat/rawenc.c,
 muxer,chromaprint,wrappers,no,todo,,libavformat/chromaprint.c,chromaprint
 muxer,codec2,core,yes,todo,,libavformat/codec2.c libavformat/rawenc.c,
 muxer,codec2raw,core,yes,todo,,libavformat/rawenc.c,
-muxer,crc,core,yes,todo,,libavformat/crcenc.c,
+muxer,crc,core,yes,done,avformat/checksum,libavformat/crcenc.c,
 muxer,dash,core,yes,todo,,libavformat/dash.c libavformat/dashenc.c libavformat/hlsplaylist.c,mp4_muxer
 muxer,data,core,yes,todo,,libavformat/rawenc.c,
 muxer,daud,core,yes,todo,,libavformat/daudenc.c,pcm_rechunk_bsf
@@ -1304,9 +1304,9 @@ muxer,filmstrip,core,yes,todo,,libavformat/filmstripenc.c libavformat/rawenc.c,
 muxer,fits,core,yes,todo,,libavformat/fitsenc.c,
 muxer,flac,core,yes,todo,,libavformat/flacenc.c libavformat/flacenc_header.c libavformat/vorbiscomment.c,
 muxer,flv,core,yes,todo,,libavformat/flvenc.c libavformat/mpeg4audio_sample_rates.c,aac_adtstoasc_bsf iso_writer
-muxer,framecrc,core,yes,todo,,libavformat/framecrcenc.c libavformat/framehash.c,
-muxer,framehash,core,yes,todo,,libavformat/hashenc.c libavformat/framehash.c,
-muxer,framemd5,core,yes,todo,,libavformat/hashenc.c libavformat/framehash.c,
+muxer,framecrc,core,yes,done,avformat/checksum,libavformat/framecrcenc.c libavformat/framehash.c,
+muxer,framehash,core,yes,done,avformat/checksum,libavformat/hashenc.c libavformat/framehash.c,
+muxer,framemd5,core,yes,done,avformat/checksum,libavformat/hashenc.c libavformat/framehash.c,
 muxer,g722,core,yes,todo,,libavformat/rawenc.c,
 muxer,g723_1,core,yes,todo,,libavformat/rawenc.c,
 muxer,g726,core,yes,todo,,libavformat/rawenc.c,
@@ -1317,7 +1317,7 @@ muxer,gxf,core,yes,todo,,libavformat/gxfenc.c,pcm_rechunk_bsf
 muxer,h261,core,yes,todo,,libavformat/rawenc.c,
 muxer,h263,core,yes,todo,,libavformat/rawenc.c,
 muxer,h264,core,yes,todo,,libavformat/rawenc.c,
-muxer,hash,core,yes,todo,,libavformat/hashenc.c,
+muxer,hash,core,yes,done,avformat/checksum,libavformat/hashenc.c,
 muxer,hds,core,yes,todo,,libavformat/hdsenc.c,flv_muxer
 muxer,hevc,core,yes,todo,,libavformat/rawenc.c,
 muxer,hls,core,yes,todo,,libavformat/hlsenc.c libavformat/hlsplaylist.c,mov_muxer mpegts_muxer webvtt_muxer
@@ -1342,7 +1342,7 @@ muxer,m4v,core,yes,todo,,libavformat/rawenc.c,
 muxer,matroska,core,yes,todo,,libavformat/matroskaenc.c libavformat/matroska.c libavformat/flacenc_header.c libavformat/vorbiscomment.c libavformat/wv.c libavformat/dovi_isom.c libavformat/opus_frame_duration_tab.c,iso_writer mpeg4audio riffenc aac_adtstoasc_bsf pgs_frame_merge_bsf vp9_superframe_bsf
 muxer,matroska_audio,core,yes,todo,,,matroska_muxer
 muxer,mcc,core,yes,todo,,libavformat/mccenc.c,smpte_436m
-muxer,md5,core,yes,todo,,libavformat/hashenc.c,
+muxer,md5,core,yes,done,avformat/checksum,libavformat/hashenc.c,
 muxer,microdvd,core,yes,todo,,libavformat/microdvdenc.c,
 muxer,mjpeg,core,yes,todo,,libavformat/rawenc.c,
 muxer,mkvtimestamp_v2,core,yes,todo,,libavformat/mkvtimestamp_v2.c,
@@ -1364,7 +1364,7 @@ muxer,mpjpeg,core,yes,todo,,libavformat/mpjpeg.c,
 muxer,mxf,core,yes,todo,,libavformat/mxfenc.c libavformat/mxf.c libavformat/golomb_tab.c libavformat/rangecoder_dec.c,iso_writer pcm_rechunk_bsf rangecoder
 muxer,mxf_d10,core,yes,todo,,,mxf_muxer
 muxer,mxf_opatom,core,yes,todo,,,mxf_muxer
-muxer,null,core,yes,todo,,libavformat/nullenc.c,
+muxer,null,core,yes,done,avformat/null,libavformat/nullenc.c,
 muxer,nut,core,yes,todo,,libavformat/nutenc.c libavformat/nut.c libavformat/mpegaudiotabs.c,riffenc
 muxer,obu,core,yes,todo,,libavformat/rawenc.c,av1_metadata_bsf
 muxer,oga,core,yes,todo,,libavformat/oggenc.c libavformat/vorbiscomment.c,ogg_muxer
@@ -1415,7 +1415,7 @@ muxer,spdif,core,yes,todo,,libavformat/spdif.c libavformat/spdifenc.c libavforma
 muxer,spx,core,yes,todo,,,ogg_muxer
 muxer,srt,core,yes,todo,,libavformat/srtenc.c,
 muxer,stream_segment,core,yes,todo,,libavformat/segment.c,
-muxer,streamhash,core,yes,todo,,libavformat/hashenc.c libavformat/framehash.c,
+muxer,streamhash,core,yes,done,avformat/checksum,libavformat/hashenc.c libavformat/framehash.c,
 muxer,sup,core,yes,todo,,libavformat/supenc.c,
 muxer,swf,core,yes,todo,,libavformat/swfenc.c libavformat/swf.c,
 muxer,tee,core,yes,todo,,libavformat/tee.c libavformat/tee_common.c,fifo_muxer
@@ -1631,7 +1631,7 @@ filter,anoisesrc,core,yes,todo,,libavfilter/asrc_anoisesrc.c,
 filter,anull,core,yes,done,avfilter/flow,libavfilter/af_anull.c,
 filter,anullsink,core,yes,done,avfilter/flow,libavfilter/asink_anullsink.c,
 filter,anullsrc,core,yes,done,avfilter/source,libavfilter/asrc_anullsrc.c,
-filter,apad,core,yes,todo,,libavfilter/af_apad.c,
+filter,apad,core,yes,done,avfilter/sound,libavfilter/af_apad.c,
 filter,aperms,core,yes,todo,,libavfilter/f_perms.c,
 filter,aphasemeter,core,yes,todo,,libavfilter/avf_aphasemeter.c,
 filter,aphaser,core,yes,todo,,libavfilter/af_aphaser.c libavfilter/generate_wave_table.c,
@@ -1737,7 +1737,7 @@ filter,colorspectrum,core,yes,todo,,libavfilter/vsrc_testsrc.c,
 filter,colortemperature,core,yes,todo,,libavfilter/vf_colortemperature.c,
 filter,compand,core,yes,todo,,libavfilter/af_compand.c,
 filter,compensationdelay,core,yes,todo,,libavfilter/af_compensationdelay.c,
-filter,concat,core,yes,todo,,libavfilter/avf_concat.c,
+filter,concat,core,yes,done,avfilter/flow,libavfilter/avf_concat.c,
 filter,convolution,core,yes,todo,,libavfilter/vf_convolution.c,
 filter,convolution_opencl,gpu,no,todo,,libavfilter/vf_convolution_opencl.c libavfilter/opencl.c,opencl
 filter,convolve,core,yes,todo,,libavfilter/vf_convolve.c libavfilter/framesync.c,
@@ -1859,7 +1859,7 @@ filter,histeq,gpl,yes,todo,,libavfilter/vf_histeq.c,gpl
 filter,histogram,core,yes,todo,,libavfilter/vf_histogram.c,
 filter,hqdn3d,gpl,yes,todo,,libavfilter/vf_hqdn3d.c,gpl
 filter,hqx,core,yes,todo,,libavfilter/vf_hqx.c,
-filter,hstack,core,yes,todo,,libavfilter/vf_stack.c libavfilter/framesync.c,
+filter,hstack,core,yes,done,avfilter/picture,libavfilter/vf_stack.c libavfilter/framesync.c,
 filter,hstack_qsv,gpu,no,todo,,libavfilter/vf_stack_qsv.c libavfilter/framesync.c,libmfx qsvvpp
 filter,hstack_vaapi,gpu,no,todo,,libavfilter/vf_stack_vaapi.c libavfilter/framesync.c libavfilter/vaapi_vpp.c,vaapi_1
 filter,hsvhold,core,yes,todo,,libavfilter/vf_hsvkey.c,
@@ -2135,7 +2135,7 @@ filter,volumedetect,core,yes,todo,,libavfilter/af_volumedetect.c,
 filter,vpp_amf,gpu,no,todo,,libavfilter/vf_vpp_amf.c libavfilter/scale_eval.c libavfilter/vf_amf_common.c,amf
 filter,vpp_qsv,gpu,no,todo,,libavfilter/vf_vpp_qsv.c,libmfx qsvvpp
 filter,vqe_amf,gpu,no,todo,,libavfilter/vf_vqe_amf.c libavfilter/vf_amf_common.c,amf windows_h
-filter,vstack,core,yes,todo,,libavfilter/vf_stack.c libavfilter/framesync.c,
+filter,vstack,core,yes,done,avfilter/picture,libavfilter/vf_stack.c libavfilter/framesync.c,
 filter,vstack_qsv,gpu,no,todo,,libavfilter/vf_stack_qsv.c libavfilter/framesync.c,libmfx qsvvpp
 filter,vstack_vaapi,gpu,no,todo,,libavfilter/vf_stack_vaapi.c libavfilter/framesync.c libavfilter/vaapi_vpp.c,vaapi_1
 filter,w3fdif,core,yes,todo,,libavfilter/vf_w3fdif.c,
@@ -2228,7 +2228,7 @@ indev,gdigrab,core,no,todo,,libavdevice/gdigrab.c,CreateDIBSection bmp_decoder
 indev,iec61883,wrappers,no,todo,,libavdevice/iec61883.c,libiec61883 dv_demuxer
 indev,jack,wrappers,no,todo,,libavdevice/jack.c libavdevice/timefilter.c,libjack sem_timedwait dispatch_dispatch_h
 indev,kmsgrab,gpu,no,todo,,libavdevice/kmsgrab.c,libdrm
-indev,lavfi,core,yes,todo,,libavdevice/lavfi.c,avfilter
+indev,lavfi,core,yes,done,avdevice/lavfi,libavdevice/lavfi.c,avfilter
 indev,libcdio,wrappers,no,todo,,libavdevice/libcdio.c,libcdio
 indev,libdc1394,wrappers,no,todo,,libavdevice/libdc1394.c,libdc1394
 indev,openal,wrappers,no,todo,,libavdevice/openal-dec.c,openal

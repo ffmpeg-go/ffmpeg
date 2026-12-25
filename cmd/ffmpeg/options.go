@@ -20,64 +20,298 @@ package main
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"math"
-	"strconv"
+	"os"
+	"slices"
 	"strings"
 
+	"github.com/ffmpeg-go/ffmpeg/avcodec"
 	"github.com/ffmpeg-go/ffmpeg/avformat"
 	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/ffmpeg-go/ffmpeg/swresample"
+	"github.com/ffmpeg-go/ffmpeg/swscale"
 )
 
 // unlimited is the value of a time or a count without a limit.
 const unlimited = math.MaxInt64
 
+// optionScope tells where a user can give an option.
+type optionScope int
+
+const (
+	forInput    optionScope = 1 << iota // For the next input file.
+	forOutput                           // For the next output file.
+	forStream                           // For some streams of the file. The name can have a stream specifier.
+	forMetadata                         // For the metadata of the file. A specifier can select different metadata.
+
+	forCommand optionScope = 0 // For the full command.
+	forFiles               = forInput | forOutput
+)
+
+// optionValue tells what the text after the name of an option is.
+type optionValue int
+
+const (
+	valueText optionValue = iota
+	valueNone             // There is no text. The name with the prefix "no" sets the opposite.
+	valueInteger
+	valueNumber
+	valueTime
+)
+
+// option describes an option of the command.
+type option struct {
+	scope optionScope
+	value optionValue
+	check func(value string) error // It can be nil.
+}
+
+// options contains all options that are not private options of a component.
+var options = map[string]*option{}
+
+// aliases gives the full form of the options that are a short form of a different option.
+var aliases = map[string]string{
+	"codec": "c", "acodec": "c:a", "vcodec": "c:v", "scodec": "c:s", "dcodec": "c:d",
+	"af": "filter:a", "vf": "filter:v", "aframes": "frames:a", "vframes": "frames:v", "dframes": "frames:d",
+	"channel_layout": "ch_layout", "lavfi": "filter_complex", "loglevel": "v", "help": "h",
+}
+
+// shown lists the options that show a list and stop the program.
+var shown = strings.Fields("h version formats muxers demuxers encoders decoders protocols filters pix_fmts sample_fmts")
+
+// define adds options.
+//
+// Parameters:
+//   - scope, value: refer to [option].
+//   - names: the names, with a space between them.
+func define(scope optionScope, value optionValue, names string) {
+	for name := range strings.FieldsSeq(names) {
+		options[name] = &option{scope: scope, value: value}
+	}
+}
+
+func init() {
+	define(forCommand, valueNone, strings.Join(shown, " "))
+	define(forCommand, valueNone, "y n hide_banner stdin stats copyts start_at_zero auto_conversion_filters xerror")
+	define(forCommand, valueText, "v filter_complex filter_threads stats_period")
+	define(forCommand, valueInteger, "filter_complex_threads")
+	define(forCommand, valueNumber, "max_error_rate dts_error_threshold frame_drop_threshold")
+
+	define(forFiles, valueText, "f")
+	define(forFiles, valueTime, "ss t to")
+	define(forFiles, valueNone, "an vn sn dn bitexact")
+	define(forFiles|forStream, valueText, "c r s pix_fmt sample_fmt ch_layout flags fflags threads")
+	define(forFiles|forStream, valueInteger, "ar ac")
+
+	define(forInput, valueTime, "sseof itsoffset")
+	define(forInput, valueInteger, "seek_timestamp stream_loop isync")
+	define(forInput, valueNone, "accurate_seek find_stream_info")
+	define(forInput|forStream, valueInteger, "reinit_filter drop_changed guess_layout_max")
+	define(forInput|forStream, valueNumber, "itsscale")
+
+	define(forOutput, valueText, "map")
+	define(forOutput|forMetadata, valueText, "metadata map_metadata keep_metadata")
+	define(forOutput, valueNone, "shortest")
+	define(forOutput, valueNumber, "shortest_buf_duration")
+	define(forOutput, valueInteger, "fs map_chapters")
+	define(forOutput|forStream, valueText, "filter fps_mode fpsmax time_base enc_time_base aspect apad")
+	define(forOutput|forStream, valueNone, "autoscale copyinkf")
+	define(forOutput|forStream, valueInteger, "frames copypriorss")
+
+	options["v"].check = func(value string) error {
+		_, err := parseLogLevel(value)
+		return err
+	}
+	bitExact := func(value string) error {
+		// The usual value is "+bitexact". The other flags have no effect on the components of this version.
+		if strings.Trim(value, "+") != "bitexact" {
+			return fmt.Errorf("flag %q: %w", value, avutil.ErrUnsupported)
+		}
+		return nil
+	}
+	options["flags"].check, options["fflags"].check = bitExact, bitExact
+	options["metadata"].check = func(value string) error {
+		if key, _, found := strings.Cut(value, "="); !found || key == "" {
+			return fmt.Errorf("%q does not have the form key=value", value)
+		}
+		return nil
+	}
+}
+
+// parseNumber reads a number, such as "44100" or "44.1k".
+//
+// Parameters:
+//   - text: the text.
+//   - integer: true if the number must be an integer.
+func parseNumber(text string, integer bool) (float64, error) {
+	o := avutil.NewOptions(map[string]string{"value": text})
+	number := o.Float("value", 0, math.Inf(-1), math.Inf(1))
+	if o.Err() != nil || integer && number != math.Trunc(number) {
+		return 0, fmt.Errorf("%q is not the correct type of number", text)
+	}
+	return number, nil
+}
+
+// parse examines the value of an option.
+//
+// Parameters:
+//   - value: the text.
+func (o *option) parse(value string) (err error) {
+	switch o.value {
+	case valueInteger, valueNumber:
+		_, err = parseNumber(value, o.value == valueInteger)
+	case valueTime:
+		_, err = avutil.ParseDuration(value)
+	}
+	if err == nil && o.check != nil {
+		err = o.check(value)
+	}
+	return err
+}
+
+// givenOption is an option that the user gave.
+type givenOption struct {
+	specifier streamSpecifier
+	text      string // Its form is correct for the option.
+}
+
+// optionSet contains the options of a file or of the full command. The names have their full form.
+type optionSet map[string][]givenOption
+
+// text returns the value of an option that is not for one stream. The last value has priority.
+//
+// Parameters:
+//   - name: the full name of the option.
+func (s optionSet) text(name string) (value string, given bool) {
+	if values := s[name]; len(values) > 0 {
+		return values[len(values)-1].text, true
+	}
+	return "", false
+}
+
+// flag tells if an option without a value is set.
+//
+// Parameters:
+//   - name: the name of the option.
+//   - standard: the result if the user did not give the option.
+func (s optionSet) flag(name string, standard bool) bool {
+	if value, given := s.text(name); given {
+		return value == "1"
+	}
+	return standard
+}
+
+// time returns the value of an option in microseconds.
+//
+// Parameters:
+//   - name: the name of the option.
+//   - standard: the result if the user did not give the option.
+func (s optionSet) time(name string, standard int64) int64 {
+	if value, given := s.text(name); given {
+		standard, _ = avutil.ParseDuration(value) // The value is correct, because parse examined it.
+	}
+	return standard
+}
+
+// number returns the value of an option.
+//
+// Parameters:
+//   - name: the name of the option.
+//   - standard: the result if the user did not give the option.
+func (s optionSet) number(name string, standard float64) float64 {
+	if value, given := s.text(name); given {
+		standard, _ = parseNumber(value, false)
+	}
+	return standard
+}
+
+// integer returns the value of an option that is an integer.
+//
+// Parameters:
+//   - name: the name of the option.
+//   - standard: the result if the user did not give the option.
+func (s optionSet) integer(name string, standard int64) int64 {
+	if value, given := s.text(name); given {
+		number, _ := parseNumber(value, true)
+		return int64(min(number, 1<<62))
+	}
+	return standard
+}
+
+// forStream selects the options for one stream. In the result, each option has a maximum of one value.
+//
+// Parameters:
+//   - streams: the streams of the file.
+//   - index: the number of the stream.
+func (s optionSet) forStream(streams []*avcodec.Parameters, index int) optionSet {
+	selected := optionSet{}
+	for name, values := range s {
+		if options[name].scope&forStream == 0 {
+			continue
+		}
+		for _, value := range slices.Backward(values) {
+			if value.specifier.matches(streams, index) {
+				selected[name] = []givenOption{value}
+				break
+			}
+		}
+	}
+	return selected
+}
+
 // fileOptions contains the options that a user gives before a file name.
 type fileOptions struct {
-	path   string
-	format string
-
-	// These options are for one type of stream. The key is "a" or "v".
-	codecs   map[string]string
-	frames   map[string]int64
-	disabled map[string]bool
-
-	start    int64 // In microseconds, or avutil.NoTimestamp.
-	duration int64 // In microseconds, or unlimited.
-	end      int64 // In microseconds, or unlimited.
-
-	// This map has the texts of the options for the format of audio and video, such as "ar" and "pix_fmt".
-	media map[string]string
-
-	metadata    [][2]string
-	keep        []string // The metadata of the input to keep after encoding.
-	dropInput   bool     // Do not copy the metadata of the input.
-	bitExact    bool
-	private     map[string]string
-	privateName map[string]bool // The private options that a component used.
+	optionSet
+	path            string
+	private         map[string]string
+	usedPrivate     map[string]bool // The private options that a component used.
+	scale, resample map[string]string
 }
 
 // newFileOptions returns the default options.
 func newFileOptions() *fileOptions {
 	return &fileOptions{
-		codecs: map[string]string{}, frames: map[string]int64{}, disabled: map[string]bool{},
-		media: map[string]string{}, private: map[string]string{}, privateName: map[string]bool{},
-		start: avutil.NoTimestamp, duration: unlimited, end: unlimited,
+		optionSet: optionSet{}, private: map[string]string{}, usedPrivate: map[string]bool{},
+		scale: map[string]string{}, resample: map[string]string{},
 	}
 }
 
 // length returns the duration from the options -t and -to.
-func (f *fileOptions) length() (int64, error) {
-	if f.duration != unlimited || f.end == unlimited {
-		return f.duration, nil // The option -t has priority.
+//
+// Parameters:
+//   - warn: gets a message if the user gave the two options.
+func (f *fileOptions) length(warn func(string)) (int64, error) {
+	duration, end := f.time("t", unlimited), f.time("to", unlimited)
+	if duration < 0 {
+		return 0, errors.New("the value of -t must not be negative")
 	}
-	start := int64(0)
-	if f.start != avutil.NoTimestamp {
-		start = f.start
+	if end == unlimited {
+		return duration, nil
 	}
-	if f.end <= start {
+	if duration != unlimited {
+		warn("-t and -to cannot be used together; using -t")
+		return duration, nil
+	}
+	start := f.time("ss", 0)
+	if end <= start {
 		return 0, errors.New("the value of -to is smaller than the value of -ss")
 	}
-	return f.end - start, nil
+	return end - start, nil
+}
+
+// disabled tells if the user disabled a type of stream.
+//
+// Parameters:
+//   - t: the type.
+func (f *fileOptions) disabled(t avcodec.MediaType) bool {
+	return f.flag(map[avcodec.MediaType]string{avcodec.Audio: "an", avcodec.Video: "vn"}[t], false)
+}
+
+// bitExact tells if the file must not contain the version of the program or the date.
+func (f *fileOptions) bitExact() bool {
+	_, given := f.text("fflags")
+	return given || f.flag("bitexact", false)
 }
 
 // privateFor selects the private options that a component has.
@@ -89,7 +323,7 @@ func (f *fileOptions) privateFor(d *avformat.Descriptor) map[string]string {
 	for name, value := range f.private {
 		if d.HasOption(name) {
 			selected[name] = value
-			f.privateName[name] = true
+			f.usedPrivate[name] = true
 		}
 	}
 	return selected
@@ -97,196 +331,33 @@ func (f *fileOptions) privateFor(d *avformat.Descriptor) map[string]string {
 
 // checkPrivate returns an error if a private option is not for one of the components of the file.
 func (f *fileOptions) checkPrivate() error {
-	for name := range f.private {
-		if !f.privateName[name] {
+	for _, name := range slices.Sorted(maps.Keys(f.private)) {
+		if !f.usedPrivate[name] {
 			return fmt.Errorf("option %s not found", name)
 		}
 	}
 	return nil
 }
 
-// commandLine is the result of [parseArguments].
-type commandLine struct {
-	input, output *fileOptions
-	overwrite     bool
-	level         logLevel
-	show          string // The name of a list to show, or empty.
-}
-
-// option describes an option of the command.
-type option struct {
-	hasValue bool
-	set      func(c *commandLine, f *fileOptions, stream, value string) error
-}
-
-// flag makes an option without a value.
+// addOther stores an option that is not in the list of options.
 //
 // Parameters:
-//   - set: the function that changes the options.
-func flag(set func(c *commandLine, f *fileOptions)) option {
-	return option{set: func(c *commandLine, f *fileOptions, _, _ string) error {
-		set(c, f)
-		return nil
-	}}
-}
-
-// duration makes an option that has a time as its value.
-//
-// Parameters:
-//   - field: a function that returns the field for the time.
-func duration(field func(f *fileOptions) *int64) option {
-	return option{true, func(_ *commandLine, f *fileOptions, _, value string) (err error) {
-		*field(f), err = avutil.ParseDuration(value)
-		return err
-	}}
-}
-
-// media makes an option for the format of audio or video.
-//
-// Parameters:
-//   - name: the usual name of the option.
-func media(name string) option {
-	return option{true, func(_ *commandLine, f *fileOptions, _, value string) error {
-		f.media[name] = value
-		return nil
-	}}
-}
-
-// codec makes an option that selects a codec.
-//
-// Parameters:
-//   - streams: the types of streams, or empty if the user gives the type after the name of the option.
-func codec(streams string) option {
-	return option{true, func(_ *commandLine, f *fileOptions, stream, value string) error {
-		return forStreams(streams+stream, func(t string) { f.codecs[t] = value })
-	}}
-}
-
-// show makes an option that shows a list and stops the program.
-//
-// Parameters:
-//   - name: the name of the list.
-func show(name string) option {
-	return flag(func(c *commandLine, _ *fileOptions) { c.show = name })
-}
-
-// options contains all options that are not private options of a component. It gets its contents in init,
-// because the help text uses it.
-var options map[string]option
-
-func init() {
-	ignore := flag(func(*commandLine, *fileOptions) {})
-	bitExact := option{true, func(_ *commandLine, f *fileOptions, _, value string) error {
-		// The usual value is "+bitexact". The other flags have no effect on the formats of this version.
-		for name := range strings.FieldsFuncSeq(value, func(c rune) bool { return c == '+' }) {
-			if name != "bitexact" {
-				return fmt.Errorf("flag %q: %w", name, avutil.ErrUnsupported)
-			}
-			f.bitExact = true
-		}
-		return nil
-	}}
-	level := option{true, func(c *commandLine, _ *fileOptions, _, value string) (err error) {
-		c.level, err = parseLogLevel(value)
-		return err
-	}}
-	options = map[string]option{
-		"y":           flag(func(c *commandLine, _ *fileOptions) { c.overwrite = true }),
-		"n":           flag(func(c *commandLine, _ *fileOptions) { c.overwrite = false }),
-		"hide_banner": ignore,
-		"nostdin":     ignore,
-		"stats":       ignore,
-		"nostats":     ignore,
-		"v":           level,
-		"loglevel":    level,
-
-		"h":         show("help"),
-		"help":      show("help"),
-		"version":   show("version"),
-		"formats":   show("formats"),
-		"muxers":    show("muxers"),
-		"demuxers":  show("demuxers"),
-		"encoders":  show("encoders"),
-		"decoders":  show("decoders"),
-		"protocols": show("protocols"),
-		"pix_fmts":  show("pix_fmts"),
-
-		"f": {true, func(_ *commandLine, f *fileOptions, _, value string) error {
-			f.format = value
-			return nil
-		}},
-		"c":      codec(""),
-		"codec":  codec(""),
-		"acodec": codec("a"),
-		"vcodec": codec("v"),
-		"an":     flag(func(_ *commandLine, f *fileOptions) { f.disabled["a"] = true }),
-		"vn":     flag(func(_ *commandLine, f *fileOptions) { f.disabled["v"] = true }),
-		"ss":     duration(func(f *fileOptions) *int64 { return &f.start }),
-		"t":      duration(func(f *fileOptions) *int64 { return &f.duration }),
-		"to":     duration(func(f *fileOptions) *int64 { return &f.end }),
-		"frames": {true, func(_ *commandLine, f *fileOptions, stream, value string) error {
-			count, err := strconv.ParseInt(value, 10, 64)
-			if err != nil || count < 0 {
-				return fmt.Errorf("%q is not a number of frames", value)
-			}
-			return forStreams(stream, func(t string) { f.frames[t] = count })
-		}},
-
-		"ar":             media("ar"),
-		"ac":             media("ac"),
-		"ch_layout":      media("ch_layout"),
-		"channel_layout": media("ch_layout"),
-		"sample_fmt":     media("sample_fmt"),
-		"s":              media("s"),
-		"r":              media("r"),
-		"pix_fmt":        media("pix_fmt"),
-
-		"metadata": {true, func(_ *commandLine, f *fileOptions, _, value string) error {
-			key, text, found := strings.Cut(value, "=")
-			if !found || key == "" {
-				return fmt.Errorf("%q does not have the form key=value", value)
-			}
-			f.metadata = append(f.metadata, [2]string{key, text})
-			return nil
-		}},
-		"map_metadata": {true, func(_ *commandLine, f *fileOptions, _, value string) error {
-			if value != "0" && value != "-1" {
-				return fmt.Errorf("value %q: %w", value, avutil.ErrUnsupported)
-			}
-			f.dropInput = value == "-1"
-			return nil
-		}},
-		"keep_metadata": {true, func(_ *commandLine, f *fileOptions, _, value string) error {
-			f.keep = append(f.keep, value)
-			return nil
-		}},
-		"bitexact": flag(func(_ *commandLine, f *fileOptions) { f.bitExact = true }),
-		"fflags":   bitExact,
-		"flags":    bitExact,
-	}
-}
-
-// forStreams calls a function for each type of stream that a stream specifier selects.
-//
-// Parameters:
-//   - specifier: the text after the colon in the name of an option, such as "a", "v:0" or an empty text.
-//   - set: the function. It gets "a" or "v".
-func forStreams(specifier string, set func(t string)) error {
-	switch strings.TrimSuffix(specifier, ":0") {
-	case "", "0":
-		set("a")
-		set("v")
-	case "a":
-		set("a")
-	case "v":
-		set("v")
+//   - name, value: the option.
+func (f *fileOptions) addOther(name, value string) error {
+	switch {
+	case isPrivate(name):
+		f.private[name] = value
+	case slices.Contains(swscale.OptionNames, name):
+		f.scale[name] = value
+	case slices.Contains(swresample.OptionNames, name):
+		f.resample[name] = value
 	default:
-		return fmt.Errorf("stream specifier %q: %w", specifier, avutil.ErrUnsupported)
+		return fmt.Errorf("unrecognized option '%s'. This version has only some of the FFmpeg options; -h shows them", name)
 	}
 	return nil
 }
 
-// isPrivate tells if a component has a private option.
+// isPrivate tells if a file format has a private option.
 //
 // Parameters:
 //   - name: the name of the option.
@@ -304,76 +375,171 @@ func isPrivate(name string) bool {
 	return false
 }
 
+// commandLine is the result of [parseArguments].
+type commandLine struct {
+	optionSet       // The options for the full command.
+	inputs, outputs []*fileOptions
+	show            string // The name of a list to show, or empty.
+	warnings        []string
+}
+
+// level returns the level of the messages to show.
+func (c *commandLine) level() logLevel {
+	if value, given := c.text("v"); given {
+		level, _ := parseLogLevel(value)
+		return level
+	}
+	return logInfo
+}
+
+// addFile completes the options of a file.
+//
+// Parameters:
+//   - f: the options.
+//   - path: the name of the file.
+//   - scope: forInput or forOutput.
+func (c *commandLine) addFile(f *fileOptions, path string, scope optionScope) error {
+	f.path = path
+	kind, files := "input", &c.inputs
+	if scope == forOutput {
+		kind, files = "output", &c.outputs
+	}
+	for name := range f.optionSet {
+		if options[name].scope&scope == 0 {
+			return fmt.Errorf("option %s cannot be applied to %s file %s; "+
+				"move this option before the file that it belongs to", name, kind, path)
+		}
+	}
+	*files = append(*files, f)
+	return nil
+}
+
+// findOption finds an option from its name on the command line.
+//
+// Parameters:
+//   - text: the name, with its stream specifier.
+//
+// The result is nil if the option is not in the list. The value is the result of an option without a value.
+func findOption(text string) (o *option, name, specifier, value string) {
+	name, specifier, _ = strings.Cut(text, ":")
+	if alias, isAlias := aliases[name]; isAlias {
+		var prefix string
+		if name, prefix, _ = strings.Cut(alias, ":"); prefix != "" {
+			specifier = prefix
+		}
+	}
+	if o := options[name]; o != nil {
+		return o, name, specifier, "1"
+	}
+	if opposite, isOpposite := strings.CutPrefix(name, "no"); isOpposite {
+		if o := options[opposite]; o != nil && o.value == valueNone && !slices.Contains(shown, opposite) {
+			return o, opposite, specifier, "0"
+		}
+	}
+	return nil, text, "", ""
+}
+
 // parseArguments reads the arguments of the command. The options before a file name are for that file.
 //
 // Parameters:
 //   - arguments: the arguments without the name of the program.
 func parseArguments(arguments []string) (*commandLine, error) {
-	c := &commandLine{level: logInfo}
+	c := &commandLine{optionSet: optionSet{}}
 	f := newFileOptions()
+	onlyName := false // The argument before this one was "--".
 	for i := 0; i < len(arguments); i++ {
 		argument := arguments[i]
-		if len(argument) < 2 || argument[0] != '-' {
-			if c.output != nil {
-				return nil, fmt.Errorf("more than one output file: %w", avutil.ErrUnsupported)
-			}
-			f.path = argument
-			c.output, f = f, newFileOptions()
+		if argument == "--" && !onlyName {
+			onlyName = true
 			continue
 		}
-		// value returns the next argument.
-		value := func() (string, error) {
+		if len(argument) < 2 || argument[0] != '-' || onlyName {
+			if err := c.addFile(f, argument, forOutput); err != nil {
+				return nil, err
+			}
+			f, onlyName = newFileOptions(), false
+			continue
+		}
+		argument = argument[1:]
+		// next returns the argument after the option.
+		next := func() (string, error) {
 			i++
 			if i == len(arguments) {
-				return "", fmt.Errorf("missing argument for option '%s'", argument[1:])
+				return "", fmt.Errorf("missing argument for option '%s'", argument)
 			}
 			return arguments[i], nil
 		}
-		if argument == "-i" {
-			if c.input != nil {
-				return nil, fmt.Errorf("more than one input file: %w", avutil.ErrUnsupported)
+		if argument == "i" {
+			path, err := next()
+			if err == nil {
+				err = c.addFile(f, path, forInput)
 			}
-			path, err := value()
 			if err != nil {
 				return nil, err
 			}
-			f.path = path
-			c.input, f = f, newFileOptions()
+			f = newFileOptions()
 			continue
 		}
 
-		name, stream, _ := strings.Cut(argument[1:], ":")
-		o, known := options[name]
-		if !known {
-			if !isPrivate(name) {
-				return nil, fmt.Errorf("unrecognized option '%s'. This version has only some of the FFmpeg options; -h shows them", name)
-			}
-			text, err := value()
-			if err != nil {
+		// The value of the option -/NAME is in a file.
+		argument, fromFile := strings.CutPrefix(argument, "/")
+		o, name, specifier, value := findOption(argument)
+		if o == nil || o.value != valueNone {
+			var err error
+			if value, err = next(); err != nil {
 				return nil, err
 			}
-			f.private[name] = text
+			if fromFile {
+				contents, err := os.ReadFile(value)
+				if err != nil {
+					return nil, fmt.Errorf("reading the value for option '%s' from file: %w", name, err)
+				}
+				value = string(contents)
+			}
+		}
+		if o == nil {
+			if err := f.addOther(name, value); err != nil {
+				return nil, err
+			}
 			continue
 		}
-		var text string
-		if o.hasValue {
-			var err error
-			if text, err = value(); err != nil {
-				return nil, err
+		if slices.Contains(shown, name) {
+			c.show = name
+			return c, nil
+		}
+		given := givenOption{text: value}
+		err := o.parse(value)
+		if err == nil && o.scope&forStream != 0 {
+			var rest string
+			if given.specifier, rest, err = parseSpecifier(specifier); err == nil && rest != "" {
+				err = fmt.Errorf("trailing garbage at the end of a stream specifier: %s", rest)
+			}
+		} else if err == nil && specifier != "" && !(o.scope&forMetadata != 0 && specifier == "g") {
+			if o.scope&forMetadata == 0 || strings.IndexByte("scp", specifier[0]) < 0 {
+				err = fmt.Errorf("the option does not accept the specifier %q", specifier)
+			} else {
+				// The formats of this version store only the metadata of the file.
+				c.warnings = append(c.warnings, fmt.Sprintf("The option -%s has no effect: %v", argument, avutil.ErrUnsupported))
+				continue
 			}
 		}
-		if err := o.set(c, f, stream, text); err != nil {
-			return nil, fmt.Errorf("option -%s: %w", name, err)
+		if err != nil {
+			return nil, fmt.Errorf("option -%s: %w", argument, err)
 		}
+		set := f.optionSet
+		if o.scope == forCommand {
+			set = c.optionSet
+		}
+		set[name] = append(set[name], given)
 	}
-	if c.show != "" {
-		return c, nil
+	if len(f.optionSet) > 0 || len(f.private) > 0 {
+		c.warnings = append(c.warnings, "Trailing option(s) found in the command: may be ignored.")
 	}
-	if c.input == nil {
-		return nil, errors.New("no input file; -h shows how to use the command")
+	if c.flag("y", false) && c.flag("n", false) {
+		return nil, errors.New("both -y and -n supplied")
 	}
-	if c.output == nil {
-		return nil, errors.New("at least one output file must be specified")
+	if len(c.outputs) == 0 {
+		return nil, errors.New("at least one output file must be specified; -h shows how to use the command")
 	}
 	return c, nil
 }

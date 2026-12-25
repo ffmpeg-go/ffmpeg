@@ -20,6 +20,7 @@ package avformat
 import (
 	"encoding/binary"
 	"errors"
+	"fmt"
 	"io"
 )
 
@@ -54,6 +55,15 @@ func (w *Writer) Seekable() bool { return w.resource.Seekable() }
 
 // Tell returns the position of the next byte.
 func (w *Writer) Tell() int64 { return w.start + int64(w.next) }
+
+// Size returns the size of the output. As in FFmpeg, it does not include the bytes in the buffer if the output is
+// seekable and already has some bytes.
+func (w *Writer) Size() int64 {
+	if w.Seekable() && w.start > 0 {
+		return w.start
+	}
+	return w.Tell()
+}
 
 // Err returns the first error.
 func (w *Writer) Err() error { return w.err }
@@ -110,6 +120,15 @@ func (w *Writer) Write(p []byte) {
 	}
 	copy(w.buffer[w.next:], p)
 	w.next = end
+}
+
+// Printf writes formatted text.
+//
+// Parameters:
+//   - format: the format, as in [fmt.Printf].
+//   - values: the values.
+func (w *Writer) Printf(format string, values ...any) {
+	w.Write(fmt.Appendf(nil, format, values...))
 }
 
 // SeekTo goes to a position in the output. If the output is not seekable, only the positions in the buffer are
