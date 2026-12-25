@@ -16,6 +16,7 @@ package components
 
 import (
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/bsf"
+	_ "github.com/ffmpeg-go/ffmpeg/avcodec/flac"
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/pcm"
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/rawvideo"
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/wrapped"
@@ -26,6 +27,7 @@ import (
 	_ "github.com/ffmpeg-go/ffmpeg/avfilter/source"
 	_ "github.com/ffmpeg-go/ffmpeg/avformat/checksum"
 	_ "github.com/ffmpeg-go/ffmpeg/avformat/file"
+	_ "github.com/ffmpeg-go/ffmpeg/avformat/flac"
 	_ "github.com/ffmpeg-go/ffmpeg/avformat/null"
 	_ "github.com/ffmpeg-go/ffmpeg/avformat/pcm"
 	_ "github.com/ffmpeg-go/ffmpeg/avformat/rawvideo"

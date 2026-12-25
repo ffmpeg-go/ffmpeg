@@ -192,7 +192,7 @@ decoder,ffvhuff,core,yes,todo,,,huffyuv_decoder
 decoder,ffwavesynth,core,yes,todo,,libavcodec/ffwavesynth.c,
 decoder,fic,core,yes,todo,,libavcodec/fic.c,golomb
 decoder,fits,core,yes,todo,,libavcodec/fitsdec.c libavcodec/fits.c,
-decoder,flac,core,yes,todo,,libavcodec/flacdec.c libavcodec/flacdata.c libavcodec/flacdsp.c libavcodec/flac.c,
+decoder,flac,core,yes,done,avcodec/flac,libavcodec/flacdec.c libavcodec/flacdata.c libavcodec/flacdsp.c libavcodec/flac.c,
 decoder,flashsv,core,yes,todo,,libavcodec/flashsv.c,inflate_wrapper
 decoder,flashsv2,core,yes,todo,,libavcodec/flashsv.c,inflate_wrapper
 decoder,flic,core,yes,todo,,libavcodec/flicvideo.c,
@@ -674,7 +674,7 @@ encoder,ffv1,core,yes,todo,,libavcodec/ffv1enc.c libavcodec/ffv1_parse.c libavco
 encoder,ffv1_vulkan,gpu,no,todo,,libavcodec/ffv1enc.c libavcodec/ffv1.c libavcodec/ffv1_vulkan.c libavcodec/ffv1enc_vulkan.c,vulkan spirv_compiler vulkan_seg_gather
 encoder,ffvhuff,core,yes,todo,,,huffyuv_encoder
 encoder,fits,core,yes,todo,,libavcodec/fitsenc.c,
-encoder,flac,core,yes,todo,,libavcodec/flacenc.c libavcodec/flacdata.c libavcodec/flacencdsp.c,bswapdsp lpc
+encoder,flac,core,yes,done,avcodec/flac,libavcodec/flacenc.c libavcodec/flacdata.c libavcodec/flacencdsp.c,bswapdsp lpc
 encoder,flashsv,core,yes,todo,,libavcodec/flashsvenc.c,zlib
 encoder,flashsv2,core,yes,todo,,libavcodec/flashsv2enc.c,deflate_wrapper
 encoder,flv,core,yes,todo,,libavcodec/flvenc.c,h263_encoder
@@ -975,7 +975,7 @@ demuxer,evc,core,yes,todo,,libavformat/evcdec.c libavformat/rawdec.c,evc_frame_m
 demuxer,ffmetadata,core,yes,todo,,libavformat/ffmetadec.c,
 demuxer,filmstrip,core,yes,todo,,libavformat/filmstripdec.c,
 demuxer,fits,core,yes,todo,,libavcodec/fits.c libavformat/fitsdec.c,
-demuxer,flac,core,yes,todo,,libavformat/flacdec.c libavformat/rawdec.c libavformat/flac_picture.c libavformat/oggparsevorbis.c libavformat/replaygain.c libavformat/vorbiscomment.c,flac_parser
+demuxer,flac,core,yes,in_progress,avformat/flac,libavformat/flacdec.c libavformat/rawdec.c libavformat/flac_picture.c libavformat/oggparsevorbis.c libavformat/replaygain.c libavformat/vorbiscomment.c,flac_parser
 demuxer,flic,core,yes,todo,,libavformat/flic.c,
 demuxer,flv,core,yes,todo,,libavformat/flvdec.c,
 demuxer,fourxm,core,yes,todo,,libavformat/4xm.c,
@@ -1302,7 +1302,7 @@ muxer,ffmetadata,core,yes,todo,,libavformat/ffmetaenc.c,
 muxer,fifo,core,yes,todo,,libavformat/fifo.c,threads
 muxer,filmstrip,core,yes,todo,,libavformat/filmstripenc.c libavformat/rawenc.c,
 muxer,fits,core,yes,todo,,libavformat/fitsenc.c,
-muxer,flac,core,yes,todo,,libavformat/flacenc.c libavformat/flacenc_header.c libavformat/vorbiscomment.c,
+muxer,flac,core,yes,in_progress,avformat/flac,libavformat/flacenc.c libavformat/flacenc_header.c libavformat/vorbiscomment.c,
 muxer,flv,core,yes,todo,,libavformat/flvenc.c libavformat/mpeg4audio_sample_rates.c,aac_adtstoasc_bsf iso_writer
 muxer,framecrc,core,yes,done,avformat/checksum,libavformat/framecrcenc.c libavformat/framehash.c,
 muxer,framehash,core,yes,done,avformat/checksum,libavformat/hashenc.c libavformat/framehash.c,
@@ -1467,7 +1467,7 @@ parser,dvd_nav,core,yes,todo,,libavcodec/dvd_nav_parser.c,
 parser,dvdsub,core,yes,todo,,libavcodec/dvdsub_parser.c,
 parser,evc,core,yes,todo,,libavcodec/evc_parser.c,evcparse
 parser,ffv1,core,yes,todo,,libavcodec/ffv1_parser.c libavcodec/ffv1_parse.c libavcodec/ffv1.c,rangecoder
-parser,flac,core,yes,todo,,libavcodec/flac_parser.c libavcodec/flacdata.c libavcodec/flac.c,
+parser,flac,core,yes,done,avcodec/flac,libavcodec/flac_parser.c libavcodec/flacdata.c libavcodec/flac.c,
 parser,ftr,core,yes,todo,,libavcodec/ftr_parser.c,adts_header mpeg4audio
 parser,g723_1,core,yes,todo,,libavcodec/g723_1_parser.c,
 parser,g729,core,yes,todo,,libavcodec/g729_parser.c,

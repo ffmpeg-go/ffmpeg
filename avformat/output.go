@@ -49,6 +49,14 @@ type Output struct {
 // FFmpeg, because the port must make the same files.
 const encoderName = "Lavf63.16.100"
 
+// Vendor returns the name of the program for formats that always need a name.
+func (out *Output) Vendor() string {
+	if out.BitExact {
+		return "ffmpeg"
+	}
+	return encoderName
+}
+
 // NewOutput makes an output.
 //
 // Parameters:

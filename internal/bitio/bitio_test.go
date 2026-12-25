@@ -14,6 +14,7 @@ package bitio
 
 import (
 	"math/rand/v2"
+	"slices"
 	"testing"
 )
 
@@ -189,5 +190,49 @@ func BenchmarkVLC(b *testing.B) {
 		if r.VLC(v); r.Left() < 16 {
 			r.SetPosition(0)
 		}
+	}
+}
+
+// TestGolomb writes and reads numbers with all parameters.
+func TestGolomb(t *testing.T) {
+	r := rand.New(rand.NewPCG(3, 4))
+	for k := range 31 {
+		w := NewWriter(nil)
+		w.Bits(3, 5)
+		values := make([]int32, 500)
+		for i := range values {
+			values[i] = int32(r.Uint32()) >> min(31, r.IntN(32)+max(25-k, 0))
+			w.Golomb(Zigzag(values[i]), k)
+		}
+		data := w.Bytes()
+		reader := NewReader(data)
+		reader.Skip(3)
+		got := make([]int32, len(values))
+		if !reader.SignedGolombs(got, k, 1<<20, 0) || !slices.Equal(got, values) {
+			t.Fatalf("k %d: the values are different", k)
+		}
+	}
+	// A code with limit-1 zeros contains a number of a different size, and one more zero is an error.
+	reader := NewReader([]byte{0b0001_1010, 0b0000_1000})
+	if v := reader.Golomb(1, 4, 3); v != 0b101+1 {
+		t.Errorf("escape: got %d", v)
+	}
+	if v := reader.Golomb(1, 4, 3); v != NoGolomb {
+		t.Errorf("too many zeros: got %d", v)
+	}
+}
+
+func BenchmarkSignedGolombs(b *testing.B) {
+	r := rand.New(rand.NewPCG(3, 4))
+	w := NewWriter(nil)
+	values := make([]int32, 4096)
+	for range values {
+		w.Golomb(uint32(r.IntN(2000)), 9)
+	}
+	data := w.Bytes()
+	b.SetBytes(int64(len(values)))
+	for b.Loop() {
+		reader := NewReader(data)
+		reader.SignedGolombs(values, 9, 1<<20, 0)
 	}
 }
