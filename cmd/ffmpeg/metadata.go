@@ -23,6 +23,7 @@ import (
 
 	"github.com/ffmpeg-go/ffmpeg/avcodec"
 	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/ffmpeg-go/ffmpeg/internal/cmdutil"
 )
 
 // staleKeys lists metadata that is not true after the program encodes a stream again.
@@ -62,7 +63,7 @@ func (f *outputFile) setMetadata() error {
 	if given := o.optionSet["map_metadata"]; len(given) > 0 {
 		// The user selected the input files. A negative number selects no file.
 		for _, value := range given {
-			index, rest, err := leadingNumber(value.text)
+			index, rest, err := cmdutil.LeadingNumber(value.text)
 			if err != nil || rest != "" {
 				return fmt.Errorf("option -map_metadata %s: %w", value.text, avutil.ErrUnsupported)
 			}

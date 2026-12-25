@@ -19,17 +19,14 @@ package main
 import (
 	"fmt"
 	"io"
-	"maps"
 	"os"
 	"os/signal"
-	"slices"
 	"strings"
 	"sync/atomic"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec"
-	"github.com/ffmpeg-go/ffmpeg/avfilter"
 	"github.com/ffmpeg-go/ffmpeg/avformat"
-	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/ffmpeg-go/ffmpeg/internal/cmdutil"
+	_ "github.com/ffmpeg-go/ffmpeg/internal/components"
 )
 
 func main() { os.Exit(run(os.Args[1:], os.Stdout, os.Stderr)) }
@@ -51,19 +48,19 @@ const (
 //
 // The result is the exit code.
 func run(arguments []string, stdout, stderr io.Writer) int {
-	log := &logger{logInfo, stderr}
+	log := &cmdutil.Logger{Level: cmdutil.LogInfo, Out: stderr}
 	c, err := parseArguments(arguments)
 	if err != nil {
-		log.print(logError, "Error: %v", err)
+		log.Print(cmdutil.LogError, "Error: %v", err)
 		return exitError
 	}
 	if c.show != "" {
 		showList(stdout, c.show)
 		return exitOK
 	}
-	log.level = c.level()
+	log.Level = c.level()
 	for _, warning := range c.warnings {
-		log.print(logWarning, "%s", warning)
+		log.Print(cmdutil.LogWarning, "%s", warning)
 	}
 
 	// The first interrupt completes the output file. The second interrupt stops the program immediately.
@@ -79,15 +76,15 @@ func run(arguments []string, stdout, stderr io.Writer) int {
 
 	conversion := &conversion{command: c, log: log, stop: &stop}
 	if err := conversion.run(); err != nil {
-		log.print(logError, "Error: %v", err)
+		log.Print(cmdutil.LogError, "Error: %v", err)
 		return exitError
 	}
 	switch {
 	case stop.Load():
-		log.print(logInfo, "Exiting normally, received signal")
+		log.Print(cmdutil.LogInfo, "Exiting normally, received signal")
 		return exitInterrupted
 	case conversion.tooManyErrors():
-		log.print(logError, "Error: too many packets are damaged")
+		log.Print(cmdutil.LogError, "Error: too many packets are damaged")
 		return exitTooManyBad
 	}
 	return exitOK
@@ -155,65 +152,7 @@ func showList(w io.Writer, name string) {
 				fmt.Fprintf(w, "  output %s: -%s\n", m.Name, strings.Join(m.Options, ", -"))
 			}
 		}
-	case "version":
-		fmt.Fprintf(w, "ffmpeg version %s-go\nA Go port of FFmpeg. This is not the official FFmpeg program.\n", avutil.Version)
-	case "formats", "muxers", "demuxers":
-		showFormats(w, name != "muxers", name != "demuxers")
-	case "encoders":
-		for e := range avcodec.Encoders() {
-			showCodec(w, &e.Descriptor)
-		}
-	case "decoders":
-		for d := range avcodec.Decoders() {
-			showCodec(w, &d.Descriptor)
-		}
-	case "protocols":
-		fmt.Fprintln(w, strings.Join(avformat.Protocols(), "\n"))
-	case "filters":
-		for d := range avfilter.Filters() {
-			fmt.Fprintf(w, "%-20s %s\n", d.Name, d.Description)
-		}
-	case "sample_fmts":
-		for _, f := range avutil.SampleFormats() {
-			fmt.Fprintf(w, "%-5s %d bits\n", f, f.Size()*8)
-		}
-	case "pix_fmts":
-		for _, f := range avutil.PixelFormats() {
-			d := f.Descriptor()
-			fmt.Fprintf(w, "%-20s %d components, %d bits\n", f, d.Components, d.BitsPerPixel())
-		}
-	}
-}
-
-// showCodec writes one row for a decoder or an encoder.
-//
-// Parameters:
-//   - w: the output.
-//   - d: the decoder or the encoder.
-func showCodec(w io.Writer, d *avcodec.Descriptor) {
-	fmt.Fprintf(w, "%-5s %-20s %s\n", d.Type, d.Name, d.LongName)
-}
-
-// showFormats writes one row for each file format. "D" shows that it can be read, and "E" that it can be
-// written.
-//
-// Parameters:
-//   - w: the output.
-//   - input, output: the types of formats to show.
-func showFormats(w io.Writer, input, output bool) {
-	type row struct{ flags, longName string }
-	rows := map[string]row{}
-	if input {
-		for d := range avformat.Demuxers() {
-			rows[d.Name] = row{"D", d.LongName}
-		}
-	}
-	if output {
-		for m := range avformat.Muxers() {
-			rows[m.Name] = row{rows[m.Name].flags + "E", m.LongName}
-		}
-	}
-	for _, name := range slices.Sorted(maps.Keys(rows)) {
-		fmt.Fprintf(w, "%-2s %-10s %s\n", rows[name].flags, name, rows[name].longName)
+	default:
+		cmdutil.ShowList(w, "ffmpeg", name)
 	}
 }

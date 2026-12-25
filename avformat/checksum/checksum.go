@@ -20,35 +20,19 @@
 package checksum
 
 import (
-	"crypto/md5"
-	"crypto/sha1"
-	"crypto/sha256"
-	"crypto/sha512"
-	"fmt"
-	"hash"
+	stdhash "hash"
 	"hash/adler32"
-	"hash/crc32"
-	"maps"
-	"slices"
-	"strings"
 
 	"github.com/ffmpeg-go/ffmpeg/avcodec"
 	"github.com/ffmpeg-go/ffmpeg/avformat"
 	"github.com/ffmpeg-go/ffmpeg/avutil"
 	avadler32 "github.com/ffmpeg-go/ffmpeg/avutil/adler32"
+	"github.com/ffmpeg-go/ffmpeg/avutil/hash"
 )
 
 // softwareName is the name of the program in the header. It has the same contents as in FFmpeg, because the port must
 // make the same files.
 const softwareName = "Lavf63.16.100"
-
-// algorithms contains the hash functions that a user can select. The names are the same as in FFmpeg.
-var algorithms = map[string]func() hash.Hash{
-	"MD5": md5.New, "SHA160": sha1.New, "SHA224": sha256.New224, "SHA256": sha256.New, "SHA384": sha512.New384,
-	"SHA512": sha512.New, "SHA512/224": sha512.New512_224, "SHA512/256": sha512.New512_256,
-	"CRC32":   func() hash.Hash { return crc32.NewIEEE() },
-	"adler32": func() hash.Hash { return adler32.New() },
-}
 
 func init() {
 	register := func(name, longName string, newMuxer func(*avformat.Output, *avutil.Options) (avformat.Muxer, error), options ...string) {
@@ -70,7 +54,7 @@ func init() {
 // crc writes one Adler-32 checksum of all packets.
 type crc struct {
 	avformat.RawMuxer
-	hash.Hash32
+	stdhash.Hash32
 }
 
 // newCRC makes the muxer crc.
@@ -158,43 +142,23 @@ func (m *frameCRC) WritePacket(p *avcodec.Packet) error {
 	return nil
 }
 
-// checksum is a hash function with its name.
-type checksum struct {
-	hash.Hash
-	name string
-}
-
 // newChecksum makes the checksum that the option hash selects.
 //
 // Parameters:
 //   - options: the private options.
 //   - usual: the default algorithm.
-func newChecksum(options *avutil.Options, usual string) checksum {
-	name := options.String("hash", usual)
-	for known, newHash := range algorithms {
-		if strings.EqualFold(name, known) {
-			return checksum{newHash(), known}
-		}
+func newChecksum(options *avutil.Options, usual string) *hash.Hash {
+	h := avutil.Option(options, "hash", nil, hash.New)
+	if h == nil {
+		h, _ = hash.New(usual) // The usual algorithm always exists.
 	}
-	return avutil.Option(options, "hash", checksum{}, func(string) (checksum, error) {
-		return checksum{}, fmt.Errorf("%q is not one of %v", name, slices.Sorted(maps.Keys(algorithms)))
-	})
-}
-
-// of returns the hash value of a text.
-//
-// Parameters:
-//   - data: the bytes.
-func (c checksum) of(data []byte) string {
-	c.Reset()
-	c.Write(data)
-	return fmt.Sprintf("%x", c.Sum(nil))
+	return h
 }
 
 // fileHash writes one hash value of all packets.
 type fileHash struct {
 	avformat.RawMuxer
-	checksum
+	*hash.Hash
 }
 
 // newFileHash returns the function that makes the muxer hash or md5.
@@ -215,7 +179,7 @@ func (m *fileHash) WritePacket(p *avcodec.Packet) error {
 
 // WriteTrailer writes the hash value.
 func (m *fileHash) WriteTrailer() error {
-	m.Out.Writer.Printf("%s=%x\n", m.name, m.Sum(nil))
+	m.Out.Writer.Printf("%s=%x\n", m.Name, m.Sum(nil))
 	return nil
 }
 
@@ -239,13 +203,13 @@ func newDescribed(out *avformat.Output, options *avutil.Options) described {
 // Parameters:
 //   - contents: the type of the checksums.
 //   - columns: the names of the columns.
-//   - c: the hash function.
-func (m *described) writeHeader(contents, columns string, c checksum) {
+//   - h: the hash function.
+func (m *described) writeHeader(contents, columns string, h *hash.Hash) {
 	w := m.Out.Writer
-	w.Printf("#format: %s checksums\n#version: %d\n#hash: %s\n", contents, m.version, c.name)
+	w.Printf("#format: %s checksums\n#version: %d\n#hash: %s\n", contents, m.version, h.Name)
 	for i, s := range m.Out.Streams {
 		if len(s.Extradata) > 0 {
-			w.Printf("#extradata %d, %31d, %s\n", i, len(s.Extradata), c.of(s.Extradata))
+			w.Printf("#extradata %d, %31d, %s\n", i, len(s.Extradata), h.Of(s.Extradata))
 		}
 	}
 	writeStreams(m.Out)
@@ -255,7 +219,7 @@ func (m *described) writeHeader(contents, columns string, c checksum) {
 // streamHash writes one hash value for each stream.
 type streamHash struct {
 	described
-	hashes []checksum
+	hashes []*hash.Hash
 	sizes  []int64
 }
 
@@ -294,7 +258,7 @@ func (m *streamHash) WriteTrailer() error {
 		if m.version > 1 {
 			m.Out.Writer.Printf("%d, %11d, %x\n", i, m.sizes[i], c.Sum(nil))
 		} else {
-			m.Out.Writer.Printf("%d,%c,%s=%x\n", i, m.Out.Streams[i].Type.String()[0], c.name, c.Sum(nil))
+			m.Out.Writer.Printf("%d,%c,%s=%x\n", i, m.Out.Streams[i].Type.String()[0], c.Name, c.Sum(nil))
 		}
 	}
 	return nil
@@ -303,7 +267,7 @@ func (m *streamHash) WriteTrailer() error {
 // frameHash writes one line with a hash value for each packet.
 type frameHash struct {
 	described
-	checksum
+	*hash.Hash
 }
 
 // newFrameHash returns the function that makes the muxer framehash or framemd5.
@@ -318,12 +282,12 @@ func newFrameHash(usual string) func(*avformat.Output, *avutil.Options) (avforma
 
 // WriteHeader describes the streams.
 func (m *frameHash) WriteHeader() error {
-	m.writeHeader("frame", "#stream#, dts,        pts, duration,     size, hash", m.checksum)
+	m.writeHeader("frame", "#stream#, dts,        pts, duration,     size, hash", m.Hash)
 	return nil
 }
 
 // WritePacket writes the line for a packet.
 func (m *frameHash) WritePacket(p *avcodec.Packet) error {
-	m.Out.Writer.Printf("%d, %10d, %10d, %8d, %8d, %s\n", p.Stream, p.DTS, p.PTS, p.Duration, len(p.Data), m.of(p.Data))
+	m.Out.Writer.Printf("%d, %10d, %10d, %8d, %8d, %s\n", p.Stream, p.DTS, p.PTS, p.Duration, len(p.Data), m.Of(p.Data))
 	return nil
 }

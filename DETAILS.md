@@ -54,9 +54,13 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avfilter` | The filter graph: its description, the selection of formats, and the links between the filters |
 | `avfilter/flow`, `avfilter/picture`, `avfilter/sound`, `avfilter/source` | The filters for times and formats, for pictures and for audio, and the sources |
 | `avfilter/draw` | Rectangles, masks and text in all pixel formats |
+| `avutil/hash` | The hash functions, by their FFmpeg names |
 | `avutil/eval` | The expressions in the options of the filters |
 | `internal/libm` | Sine, cosine, exponential and Bessel functions that give the same result on all processors |
-| `cmd/ffmpeg` | The command. `components.go` imports all components |
+| `internal/textformat` | The output formats of `ffprobe`: default, compact, CSV, flat, INI, JSON and XML |
+| `internal/cmdutil` | The parts that the commands have in common, such as stream specifiers and messages |
+| `internal/components` | Imports all components, so that a command has them |
+| `cmd/ffmpeg`, `cmd/ffprobe` | The commands |
 | `internal/testmedia` | Sounds and files for tests |
 
 ### Add a component
@@ -65,7 +69,7 @@ A component registers itself in an `init` function. A program gets the component
 
 1. Make a package below `avcodec` or `avformat`, and write its `Descriptor`.
 2. Use the common types where possible. A raw audio format embeds `avformat.PCMDemuxer`. A format without a header embeds `avformat.RawMuxer`. A new PCM codec is one more row in the `formats` table.
-3. Import the package in `cmd/ffmpeg/components.go`.
+3. Import the package in `internal/components/components.go`.
 4. Add comparisons to `cmd/ffmpeg/reference_test.go`, and a fuzz test for each demuxer and decoder.
 5. Change the row in the parity ledger.
 
@@ -266,6 +270,13 @@ These parts have a different behaviour:
 - A float sample that is much too large becomes the largest integer, as in the C code of FFmpeg. The assembly code of FFmpeg gives the lowest integer.
 - A float sample that is exactly between two 16-bit integers becomes the even integer, as in the C code and the x86 assembly code of FFmpeg. The ARM assembly code of FFmpeg rounds it up. Thus the comparison tests on ARM disable that code with `-cpuflags 0`.
 
+These parts of `ffprobe` have a different behaviour:
+
+- FFmpeg shows 424 bytes as the size of a packet that contains a picture of a filter graph. This is the size of a structure in its memory. The port shows 0, because the packet has no data.
+- The port does not have `-show_log` yet. The hash functions `murmur3` and `RIPEMD` are also not available yet.
+- The sections for programs, stream groups and chapters are empty, because the present file formats do not have them.
+- `-show_program_version` shows the version of the port and of the Go compiler.
+
 These parts of the picture scaler have a different behaviour:
 
 - When color primaries or transfer functions change, a few values are different by 1 in 65535 for 16-bit formats. Near black, the difference can be larger, but it is not visible. The C library and the Go library do not round the power function in the same way.
@@ -279,9 +290,9 @@ These parts of the picture scaler have a different behaviour:
 
 ## Comparison with the C version
 
-A test calls `reftest.FFmpeg` to run the C program and get its output. The variable `FFMPEG_REFERENCE` gives the path of the program. If the variable is not set, the test is skipped. CI always sets it for these tests.
+A test calls `reftest.FFmpeg` to run the C program and get its output. `reftest.Probe` prepares the C version of `ffprobe`. The variable `FFMPEG_REFERENCE` gives the path of the program. If the variable is not set, the test is skipped. CI always sets it for these tests.
 
-The tests in `cmd/ffmpeg` run the port and the C program with the same arguments and compare all output bytes. The tests also contain checksums from FATE, so a test without the C program is still useful. For example, `avfilter/testdata/pixfmt.txt` has all 1132 checksums of the FATE group `pixfmt`.
+The tests in `cmd/ffmpeg` and `cmd/ffprobe` run the port and the C program with the same arguments and compare all output bytes. The tests also contain checksums from FATE, so a test without the C program is still useful. For example, `avfilter/testdata/pixfmt.txt` has all 1132 checksums of the FATE group `pixfmt`.
 
 To look for bad input that causes a failure, run a fuzz test. For example: `go test ./avformat/wav -fuzz FuzzDemuxer -fuzztime 1m`.
 

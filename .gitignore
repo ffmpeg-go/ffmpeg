@@ -1,3 +1,5 @@
 /.reference/
 *.test
 *.out
+/ffmpeg
+/ffprobe

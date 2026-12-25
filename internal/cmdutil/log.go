@@ -10,34 +10,34 @@
 // MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
 // Lesser General Public License for more details.
 
-package main
+package cmdutil
 
 import (
 	"fmt"
 	"io"
 )
 
-// logLevel selects the messages to show. A larger value shows more messages. The values are the same as in
+// LogLevel selects the messages to show. A larger value shows more messages. The values are the same as in
 // FFmpeg.
-type logLevel int
+type LogLevel int
 
 const (
-	logError   logLevel = 16
-	logWarning logLevel = 24
-	logInfo    logLevel = 32
+	LogError   LogLevel = 16
+	LogWarning LogLevel = 24
+	LogInfo    LogLevel = 32
 )
 
 // logLevels gives the names of the levels.
-var logLevels = map[string]logLevel{
-	"quiet": -8, "panic": 0, "fatal": 8, "error": logError, "warning": logWarning, "info": logInfo,
+var logLevels = map[string]LogLevel{
+	"quiet": -8, "panic": 0, "fatal": 8, "error": LogError, "warning": LogWarning, "info": LogInfo,
 	"verbose": 40, "debug": 48, "trace": 56,
 }
 
-// parseLogLevel reads a level, which can be a name or a number.
+// ParseLogLevel reads a level, which can be a name or a number.
 //
 // Parameters:
 //   - s: the text.
-func parseLogLevel(s string) (logLevel, error) {
+func ParseLogLevel(s string) (LogLevel, error) {
 	if level, ok := logLevels[s]; ok {
 		return level, nil
 	}
@@ -45,22 +45,22 @@ func parseLogLevel(s string) (logLevel, error) {
 	if _, err := fmt.Sscan(s, &n); err != nil {
 		return 0, fmt.Errorf("%q is not a log level", s)
 	}
-	return logLevel(n), nil
+	return LogLevel(n), nil
 }
 
-// logger shows messages.
-type logger struct {
-	level logLevel
-	out   io.Writer
+// Logger shows messages.
+type Logger struct {
+	Level LogLevel
+	Out   io.Writer
 }
 
-// print shows a message on its own line.
+// Print shows a message on its own line.
 //
 // Parameters:
 //   - level: the level of the message.
 //   - format, values: refer to [fmt.Printf].
-func (l *logger) print(level logLevel, format string, values ...any) {
-	if level <= l.level {
-		fmt.Fprintf(l.out, format+"\n", values...)
+func (l *Logger) Print(level LogLevel, format string, values ...any) {
+	if level <= l.Level {
+		fmt.Fprintf(l.Out, format+"\n", values...)
 	}
 }

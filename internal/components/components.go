@@ -10,9 +10,10 @@
 // MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
 // Lesser General Public License for more details.
 
-package main
+// Package components contains no code. A program that imports it gets all components of the core module, because each
+// package registers its components when the program starts.
+package components
 
-// The command includes all components. Each package registers its components when the program starts.
 import (
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/pcm"
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/rawvideo"

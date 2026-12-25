@@ -23,6 +23,7 @@ import (
 
 	"github.com/ffmpeg-go/ffmpeg/avcodec"
 	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/ffmpeg-go/ffmpeg/internal/cmdutil"
 )
 
 // frameReceiver gets decoded frames.
@@ -115,7 +116,7 @@ func (d *decoder) decode(p *avcodec.Packet) error {
 	if err != nil {
 		d.errors++
 		c := d.stream.file.conversion
-		c.log.print(logError, "Error while decoding a packet: %v", err)
+		c.log.Print(cmdutil.LogError, "Error while decoding a packet: %v", err)
 		if c.command.flag("xerror", false) {
 			return err
 		}

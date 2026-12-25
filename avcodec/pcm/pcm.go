@@ -151,6 +151,9 @@ func (f *format) newDecoder(stream *avcodec.Parameters, _ *avutil.Options) (avco
 	}
 	d := &decoder{codec: c}
 	d.parameters.SampleFormat = f.sample
+	if f.sample == avutil.SampleS32 {
+		d.parameters.BitsPerRawSample = f.id().BitsPerSample()
+	}
 	if f.scaled() {
 		bits := stream.BitsPerCodedSample
 		if bits < 1 || bits > 24 {
@@ -176,7 +179,7 @@ func (d *decoder) Decode(packet *avcodec.Packet, emit func(*avutil.Frame) error)
 	f := &d.frame
 	defer f.Release()
 	f.SampleFormat, f.SampleRate, f.Layout = d.format.sample, d.parameters.SampleRate, d.parameters.Layout
-	f.Samples, f.PTS, f.Duration = count, packet.PTS, packet.Duration
+	f.Samples, f.PTS, f.Duration, f.Key = count, packet.PTS, packet.Duration, true
 
 	if packet.Buffer() != nil && d.format.sameBytes() {
 		f.SetBuffer(packet.Buffer())

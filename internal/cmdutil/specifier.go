@@ -15,7 +15,8 @@
 
 // Ported to Go from fftools/cmdutils.c and fftools/ffmpeg_opt.c in FFmpeg 9.1.
 
-package main
+// Package cmdutil contains the functions that the commands have in common.
+package cmdutil
 
 import (
 	"errors"
@@ -27,8 +28,8 @@ import (
 	"github.com/ffmpeg-go/ffmpeg/avutil"
 )
 
-// streamSpecifier selects streams of a file. The text after the colon in "-c:a:1" is a stream specifier.
-type streamSpecifier struct {
+// StreamSpecifier selects streams of a file. The text after the colon in "-c:a:1" is a stream specifier.
+type StreamSpecifier struct {
 	index  int // The number of the stream in the streams that satisfy the other conditions, or -1 for all.
 	kind   avcodec.MediaType
 	other  bool // The type of the stream is one that the program does not support yet.
@@ -41,13 +42,13 @@ type streamSpecifier struct {
 // errRepeated shows that a specifier has two conditions of the same type.
 var errRepeated = errors.New("the stream specifier has the same type of condition two times")
 
-// parseSpecifier reads a stream specifier.
+// ParseSpecifier reads a stream specifier.
 //
 // Parameters:
 //   - text: the text. It can be empty.
 //
 // The rest is the text after the specifier.
-func parseSpecifier(text string) (s streamSpecifier, rest string, err error) {
+func ParseSpecifier(text string) (s StreamSpecifier, rest string, err error) {
 	s.index = -1
 	hasKind, hasList := false, false
 	// list reads the number that selects a list of streams.
@@ -56,7 +57,7 @@ func parseSpecifier(text string) (s streamSpecifier, rest string, err error) {
 			return 0, "", errRepeated
 		}
 		hasList = true
-		return leadingNumber(text)
+		return LeadingNumber(text)
 	}
 	for text != "" {
 		next := byte(0)
@@ -65,7 +66,7 @@ func parseSpecifier(text string) (s streamSpecifier, rest string, err error) {
 		}
 		switch first := text[0]; {
 		case first >= '0' && first <= '9':
-			index, rest, err := leadingNumber(text)
+			index, rest, err := LeadingNumber(text)
 			s.index = int(index)
 			return s, strings.TrimPrefix(rest, ":"), err
 		case strings.IndexByte("vasdtV", first) >= 0 && !isAlphanumeric(next):
@@ -121,11 +122,11 @@ func isAlphanumeric(c byte) bool {
 	return c >= '0' && c <= '9' || c|0x20 >= 'a' && c|0x20 <= 'z'
 }
 
-// leadingNumber reads the number at the start of a text.
+// LeadingNumber reads the number at the start of a text.
 //
 // Parameters:
 //   - text: the text. The number can be hexadecimal, such as "0x100".
-func leadingNumber(text string) (number int64, rest string, err error) {
+func LeadingNumber(text string) (number int64, rest string, err error) {
 	end := 0
 	if strings.HasPrefix(text, "0x") {
 		end = 2
@@ -141,12 +142,12 @@ func leadingNumber(text string) (number int64, rest string, err error) {
 	return number, text[end:], nil
 }
 
-// matches tells if the specifier selects a stream.
+// Matches tells if the specifier selects a stream.
 //
 // Parameters:
 //   - streams: the streams of the file.
 //   - index: the number of the stream.
-func (s *streamSpecifier) matches(streams []*avcodec.Parameters, index int) bool {
+func (s *StreamSpecifier) Matches(streams []*avcodec.Parameters, index int) bool {
 	if !s.accepts(streams[index]) {
 		return false
 	}
@@ -166,7 +167,7 @@ func (s *streamSpecifier) matches(streams []*avcodec.Parameters, index int) bool
 //
 // Parameters:
 //   - p: the format of the stream.
-func (s *streamSpecifier) accepts(p *avcodec.Parameters) bool {
+func (s *StreamSpecifier) accepts(p *avcodec.Parameters) bool {
 	switch {
 	case s.never || s.other || s.hasID && s.id != 0: // The identifier of each stream is zero in the present formats.
 		return false

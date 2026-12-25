@@ -35,7 +35,11 @@ type Stream struct {
 	avcodec.Parameters
 
 	TimeBase avutil.Rational // The unit of the times in the packets.
+	Start    int64           // The time of the first packet, or avutil.NoTimestamp if it is not known.
 	Duration int64           // In the time base. Zero if it is not known.
+
+	// AverageRate is the mean frame rate that the file gives. Zero if it is not known.
+	AverageRate avutil.Rational
 
 	next int64 // The time of the next packet, for formats without timestamps.
 
@@ -113,7 +117,7 @@ func (d *Descriptor) HasOption(name string) bool { return slices.Contains(d.Opti
 const (
 	ProbeScoreMax       = 100
 	ProbeScoreExtension = 50 // Only the file name agrees.
-	probeScoreRetry     = 25 // Try again with more data if the score is not larger.
+	probeScoreRetry     = 25 // Try again with more data if the score is not larger. Also the score without a file.
 )
 
 // DemuxerDescriptor describes a demuxer.

@@ -20,6 +20,7 @@ package main
 import (
 	"errors"
 	"fmt"
+	"github.com/ffmpeg-go/ffmpeg/internal/cmdutil"
 	"slices"
 	"sync/atomic"
 	"time"
@@ -32,7 +33,7 @@ import (
 // operations is always the same, and the queues stay short.
 type conversion struct {
 	command *commandLine
-	log     *logger
+	log     *cmdutil.Logger
 	stop    *atomic.Bool // Another goroutine sets it to complete the output early.
 
 	inputs  []*inputFile
@@ -47,7 +48,7 @@ type conversion struct {
 // Parameters:
 //   - o: the options of the file.
 func (c *conversion) warner(o *fileOptions) func(string) {
-	return func(message string) { c.log.print(logWarning, "%s: %s", o.path, message) }
+	return func(message string) { c.log.Print(cmdutil.LogWarning, "%s: %s", o.path, message) }
 }
 
 // errorThreshold returns the largest correct change of the times between two packets, in seconds.
@@ -61,7 +62,7 @@ func (c *conversion) run() error {
 	c.syncSettings = syncSettings{
 		dropThreshold: c.command.number("frame_drop_threshold", 0),
 		mostRepeats:   c.errorThreshold() * 30,
-		warn:          func(message string) { c.log.print(logWarning, "%s", message) },
+		warn:          func(message string) { c.log.Print(cmdutil.LogWarning, "%s", message) },
 	}
 	err := c.open()
 	if err == nil {
@@ -81,7 +82,7 @@ func (c *conversion) run() error {
 	}
 	if err == nil {
 		for _, f := range c.outputs {
-			c.log.print(logInfo, "Output #%d: wrote %d bytes in %.2f seconds", f.index, f.out.Writer.Tell(), time.Since(start).Seconds())
+			c.log.Print(cmdutil.LogInfo, "Output #%d: wrote %d bytes in %.2f seconds", f.index, f.out.Writer.Tell(), time.Since(start).Seconds())
 		}
 	}
 	return err
@@ -99,9 +100,9 @@ func (c *conversion) open() error {
 			return fmt.Errorf("opening input file %s: %w", o.path, err)
 		}
 		f := c.inputs[len(c.inputs)-1]
-		c.log.print(logInfo, "Input #%d: %s, %s", f.index, f.in.Format.Name, o.path)
+		c.log.Print(cmdutil.LogInfo, "Input #%d: %s, %s", f.index, f.in.Format.Name, o.path)
 		for _, s := range f.streams {
-			c.log.print(logInfo, "  Stream #%d:%d: %s", f.index, s.index, describe(&s.Parameters))
+			c.log.Print(cmdutil.LogInfo, "  Stream #%d:%d: %s", f.index, s.index, cmdutil.Describe(&s.Parameters))
 		}
 	}
 	for _, o := range c.command.outputs {

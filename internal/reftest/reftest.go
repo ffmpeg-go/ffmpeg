@@ -17,6 +17,7 @@ import (
 	"bytes"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"runtime"
 	"strings"
 	"testing"
@@ -38,16 +39,37 @@ const EnvFFmpeg = "FFMPEG_REFERENCE"
 //   - args: the arguments for ffmpeg. The function adds the arguments that make the output quiet.
 func Command(tb testing.TB, args ...string) *exec.Cmd {
 	tb.Helper()
-	program := os.Getenv(EnvFFmpeg)
-	if program == "" {
-		tb.Skipf("%s is not set. Run \"make reference\" to build the C version.", EnvFFmpeg)
-	}
+	program := reference(tb)
 	general := []string{"-nostdin", "-hide_banner", "-loglevel", "error"}
 	vectors := strings.Contains(runtime.Version(), "simd") // The version contains the experiments of the build.
 	if runtime.GOARCH == "arm64" || !vectors {
 		general = append(general, "-cpuflags", "0")
 	}
 	return exec.CommandContext(tb.Context(), program, append(general, args...)...)
+}
+
+// Probe prepares the C ffprobe program, which is in the same directory. Refer to [Command].
+//
+// Parameters:
+//   - tb: the current test or benchmark.
+//   - args: the arguments for ffprobe.
+func Probe(tb testing.TB, args ...string) *exec.Cmd {
+	tb.Helper()
+	program := filepath.Join(filepath.Dir(reference(tb)), "ffprobe")
+	return exec.CommandContext(tb.Context(), program, append([]string{"-loglevel", "error"}, args...)...)
+}
+
+// reference returns the path of the C ffmpeg program. The function skips the test if there is none.
+//
+// Parameters:
+//   - tb: the current test or benchmark.
+func reference(tb testing.TB) string {
+	tb.Helper()
+	program := os.Getenv(EnvFFmpeg)
+	if program == "" {
+		tb.Skipf("%s is not set. Run \"make reference\" to build the C version.", EnvFFmpeg)
+	}
+	return program
 }
 
 // FFmpeg runs the C ffmpeg program and returns its standard output.

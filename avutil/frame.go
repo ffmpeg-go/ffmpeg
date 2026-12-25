@@ -24,6 +24,8 @@ type Frame struct {
 	PTS      int64 // The presentation time in the time base of the stream, or NoTimestamp.
 	Duration int64 // In the same time base.
 
+	Key bool // True if a decoder can start with this frame.
+
 	// These fields are for video.
 	PixelFormat   PixelFormat
 	Width, Height int
@@ -32,6 +34,7 @@ type Frame struct {
 	Color         Color
 	Interlaced    bool
 	TopFieldFirst bool // The top field is shown first. This is important only for an interlaced frame.
+	Picture       PictureType
 
 	// These fields are for audio.
 	SampleFormat SampleFormat
@@ -40,6 +43,25 @@ type Frame struct {
 	Samples      int // The number of samples in each channel.
 
 	buffer *Buffer
+}
+
+// PictureType tells which other pictures a codec used for the data of a picture.
+type PictureType byte
+
+// These are the usual values of [PictureType]. The value is the letter that FFmpeg shows.
+const (
+	PictureUnknown PictureType = 0
+	PictureI       PictureType = 'I' // No other pictures.
+	PictureP       PictureType = 'P' // Pictures before it.
+	PictureB       PictureType = 'B' // Pictures before and after it.
+)
+
+// String returns the letter for the type.
+func (t PictureType) String() string {
+	if t == PictureUnknown {
+		return "?"
+	}
+	return string(rune(t))
 }
 
 // SetBuffer connects a frame to the memory of its planes. The frame adds its own reference.
@@ -100,6 +122,7 @@ func (f *Frame) CopyProperties(src *Frame) {
 	f.PTS, f.Duration = src.PTS, src.Duration
 	f.SampleAspect, f.Color = src.SampleAspect, src.Color
 	f.Interlaced, f.TopFieldFirst = src.Interlaced, src.TopFieldFirst
+	f.Key, f.Picture = src.Key, src.Picture
 }
 
 // Trim keeps a part of an audio frame and changes the times to agree. It does not copy samples.

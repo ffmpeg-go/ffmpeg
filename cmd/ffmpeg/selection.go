@@ -25,6 +25,7 @@ import (
 
 	"github.com/ffmpeg-go/ffmpeg/avcodec"
 	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/ffmpeg-go/ffmpeg/internal/cmdutil"
 )
 
 // streamMap is one stream that the option -map selects.
@@ -146,14 +147,14 @@ func (c *conversion) addMap(maps []streamMap, text string) ([]streamMap, error) 
 		return append(maps, streamMap{label: label}), nil
 	}
 	rest, negative := strings.CutPrefix(text, "-")
-	index, rest, err := leadingNumber(rest)
+	index, rest, err := cmdutil.LeadingNumber(rest)
 	if err != nil {
 		index = 0 // As in FFmpeg, the specifier is then for the first file.
 	}
 	if index < 0 || index >= int64(len(c.inputs)) {
 		return nil, fmt.Errorf("Invalid input file index: %d.", index)
 	}
-	specifier, rest, err := parseSpecifier(strings.TrimPrefix(rest, ":"))
+	specifier, rest, err := cmdutil.ParseSpecifier(strings.TrimPrefix(rest, ":"))
 	if err != nil {
 		return nil, fmt.Errorf("Invalid stream specifier: %s: %w", text, err)
 	}
@@ -166,12 +167,12 @@ func (c *conversion) addMap(maps []streamMap, text string) ([]streamMap, error) 
 			return nil, fmt.Errorf("Stream map '%s' matches no streams.", text)
 		}
 		return slices.DeleteFunc(maps, func(m streamMap) bool {
-			return m.label == "" && m.stream.file == f && specifier.matches(f.parameters, m.stream.index)
+			return m.label == "" && m.stream.file == f && specifier.Matches(f.parameters, m.stream.index)
 		}), nil
 	}
 	found, disabled := false, false
 	for i, s := range f.streams {
-		if !specifier.matches(f.parameters, i) {
+		if !specifier.Matches(f.parameters, i) {
 			continue
 		}
 		if s.off {
