@@ -51,6 +51,16 @@ func CheckImageSize(width, height int) error {
 	return fmt.Errorf("picture size %dx%d is invalid", width, height)
 }
 
+// PixelSteps returns the largest number of bytes from one value of a component to its next value, for each plane.
+// For a bitstream format, the results are numbers of bits.
+func (d *PixelDescriptor) PixelSteps() [4]int {
+	var steps [4]int
+	for _, c := range d.Component {
+		steps[c.Plane] = max(steps[c.Plane], c.Step)
+	}
+	return steps
+}
+
 // ImageLinesizes returns the number of bytes in one row of each plane, without padding.
 //
 // Parameters:
@@ -178,5 +188,96 @@ func (f *Frame) CopyImage(dst []byte) error {
 			binary.LittleEndian.PutUint32(dst[i:], binary.NativeEndian.Uint32(f.Data[1][i:]))
 		}
 	}
+	return nil
+}
+
+// AllocateImage gives a frame new memory for its pixels. Set the pixel format, the width and the height first.
+// The old memory of the frame is released. The contents are not defined.
+func (f *Frame) AllocateImage() error {
+	linesizes, err := ImageLinesizes(f.PixelFormat, f.Width)
+	if err != nil {
+		return err
+	}
+	const alignment = 64
+	for p := range linesizes {
+		linesizes[p] = (linesizes[p] + alignment - 1) &^ (alignment - 1)
+	}
+	sizes := ImagePlaneSizes(f.PixelFormat, f.Height, linesizes)
+	total := 0
+	for _, size := range sizes {
+		total += size
+	}
+	f.setBuffer(NewBuffer(total))
+	f.Linesize, f.Data = linesizes, f.Data[:0]
+	rest := f.buffer.Data
+	for _, size := range sizes {
+		if size == 0 {
+			break
+		}
+		f.Data = append(f.Data, rest[:size:size])
+		rest = rest[size:]
+	}
+	return nil
+}
+
+// Copy returns a new frame with its own memory and the same contents.
+func (f *Frame) Copy() (*Frame, error) {
+	dst := &Frame{
+		PixelFormat: f.PixelFormat, Width: f.Width, Height: f.Height,
+		SampleFormat: f.SampleFormat, SampleRate: f.SampleRate, Layout: f.Layout, Samples: f.Samples,
+	}
+	dst.CopyProperties(f)
+	if f.Type() == MediaAudio {
+		dst.AllocateAudio()
+		for p := range dst.Data {
+			copy(dst.Data[p], f.Data[p])
+		}
+		return dst, nil
+	}
+	if err := dst.AllocateImage(); err != nil {
+		return nil, err
+	}
+	rows, err := ImageLinesizes(f.PixelFormat, f.Width)
+	if err != nil {
+		return nil, err
+	}
+	d := f.PixelFormat.Descriptor()
+	for p := range d.Planes() {
+		CopyRows(dst.Data[p], f.Data[p], dst.Linesize[p], f.Linesize[p], rows[p], d.PlaneHeight(p, f.Height))
+	}
+	if d.Flags&PixelPalette != 0 {
+		copy(dst.Data[1], f.Data[1])
+	}
+	return dst, nil
+}
+
+// CopyRows copies a rectangle of bytes.
+//
+// Parameters:
+//   - dst, src: the first rows.
+//   - dstStride, srcStride: the numbers of bytes from one row to the next.
+//   - width: the number of bytes in a row.
+//   - height: the number of rows.
+func CopyRows(dst, src []byte, dstStride, srcStride, width, height int) {
+	if dstStride == srcStride && width == dstStride {
+		copy(dst[:width*height], src)
+		return
+	}
+	for y := range height {
+		copy(dst[y*dstStride:][:width], src[y*srcStride:])
+	}
+}
+
+// MakeWritable gives a frame its own copy of the data if something else also uses the memory.
+func (f *Frame) MakeWritable() error {
+	if f.Writable() {
+		return nil
+	}
+	dst, err := f.Copy()
+	if err != nil {
+		return err
+	}
+	f.Release()
+	*f = *dst
 	return nil
 }

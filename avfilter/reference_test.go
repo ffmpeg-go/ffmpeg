@@ -1,0 +1,287 @@
+// This file is part of ffmpeg-go.
+//
+// ffmpeg-go is free software; you can redistribute it and/or
+// modify it under the terms of the GNU Lesser General Public
+// License as published by the Free Software Foundation; either
+// version 2.1 of the License, or (at your option) any later version.
+//
+// ffmpeg-go is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+// Lesser General Public License for more details.
+// Package reftest runs the C version of FFmpeg, so that tests can compare the port with it.
+
+package avfilter_test
+
+import (
+	"fmt"
+	"hash/adler32"
+	"io"
+	"strings"
+	"testing"
+
+	"github.com/ffmpeg-go/ffmpeg/avfilter"
+	_ "github.com/ffmpeg-go/ffmpeg/avfilter/flow"
+	_ "github.com/ffmpeg-go/ffmpeg/avfilter/picture"
+	_ "github.com/ffmpeg-go/ffmpeg/avfilter/sound"
+	_ "github.com/ffmpeg-go/ffmpeg/avfilter/source"
+	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/ffmpeg-go/ffmpeg/internal/reftest"
+)
+
+// checksum returns the Adler-32 checksum that the muxer framecrc of FFmpeg writes. Its start value is zero.
+//
+// Parameters:
+//   - data: the bytes.
+func checksum(data []byte) uint32 {
+	const modulus = 65521
+	sum := adler32.Checksum(data) // The start value is one.
+	low, high := sum&0xFFFF, sum>>16
+	low = (low + modulus - 1) % modulus
+	high = (high + modulus - uint32(len(data)%modulus)) % modulus
+	return high<<16 | low
+}
+
+// frameBytes returns the samples of a frame as the encoders for raw data write them.
+//
+// Parameters:
+//   - f: the frame.
+func frameBytes(t *testing.T, f *avutil.Frame) []byte {
+	if f.Type() == avutil.MediaVideo {
+		size, err := avutil.ImageSize(f.PixelFormat, f.Width, f.Height)
+		if err != nil {
+			t.Fatal(err)
+		}
+		image := make([]byte, size)
+		if err := f.CopyImage(image); err != nil {
+			t.Fatal(err)
+		}
+		return image
+	}
+	size := f.SampleFormat.Size()
+	if !f.SampleFormat.Planar() {
+		return f.Data[0][:f.Samples*f.Layout.Channels*size]
+	}
+	var out []byte
+	for i := range f.Samples {
+		for _, plane := range f.Data {
+			out = append(out, plane[i*size:][:size]...)
+		}
+	}
+	return out
+}
+
+// newGraph makes a graph from a description that has one output, and a sink for this output.
+//
+// Parameters:
+//   - text: the description.
+//   - formats: the formats that the sink permits.
+func newGraph(text string, formats avfilter.Formats) (*avfilter.Graph, *avfilter.Sink, error) {
+	g := &avfilter.Graph{}
+	_, outputs, err := g.Parse(text)
+	if err != nil {
+		return g, nil, err
+	}
+	if len(outputs) != 1 {
+		return g, nil, fmt.Errorf("the graph has %d outputs, want 1", len(outputs))
+	}
+	sink, err := g.AddSink("out", outputs[0].Type(false), formats)
+	if err != nil {
+		return g, nil, err
+	}
+	if err := avfilter.Connect(outputs[0].Filter, outputs[0].Index, sink.Context(), 0); err != nil {
+		return g, nil, err
+	}
+	return g, sink, g.Configure()
+}
+
+// run describes each frame of a graph with the same text as the muxer framecrc.
+//
+// Parameters:
+//   - text: the description of the graph.
+//   - formats: the formats that the encoder supports.
+func run(t *testing.T, text string, formats avfilter.Formats) string {
+	t.Helper()
+	g, sink, err := newGraph(text, formats)
+	defer g.Close()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out strings.Builder
+	for {
+		frame, err := sink.Read()
+		if err == io.EOF {
+			return out.String()
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		data := frameBytes(t, frame)
+		fmt.Fprintf(&out, "%d %d %d %#08x\n", frame.PTS, frame.Duration, len(data), checksum(data))
+		frame.Release()
+	}
+}
+
+// reference is [run] with the C version of FFmpeg.
+//
+// Parameters:
+//   - text: the description of the graph.
+//   - args: more arguments for the output.
+func reference(t *testing.T, text string, args ...string) string {
+	t.Helper()
+	command := append([]string{"-filter_complex", text + "[out]", "-map", "[out]", "-fps_mode", "passthrough",
+		"-enc_time_base", "filter", "-c:v", "rawvideo"}, args...)
+	var out strings.Builder
+	for line := range strings.Lines(string(reftest.FFmpeg(t, append(command, "-f", "framecrc", "-")...))) {
+		if line[0] != '#' {
+			f := strings.FieldsFunc(line, func(r rune) bool { return r == ',' || r == ' ' || r == '\n' })
+			fmt.Fprintf(&out, "%s %s %s %s\n", f[2], f[3], f[4], f[5])
+		}
+	}
+	return out.String()
+}
+
+// compare runs a graph with the two versions and compares all frames.
+//
+// Parameters:
+//   - text: the description of the graph.
+//   - formats: the formats that the encoder supports.
+//   - args: more arguments for the output of FFmpeg.
+func compare(t *testing.T, text string, formats avfilter.Formats, args ...string) {
+	t.Run(text, func(t *testing.T) {
+		t.Parallel()
+		want := reference(t, text, args...)
+		if want == "" {
+			t.Fatal("FFmpeg made no frames")
+		}
+		got := run(t, text, formats)
+		if got == want {
+			return
+		}
+		a, b := strings.Split(got, "\n"), strings.Split(want, "\n")
+		for i := range min(len(a), len(b)) {
+			if a[i] != b[i] {
+				t.Fatalf("frame %d of %d: got %q, want %q of %d", i, len(a)-1, a[i], b[i], len(b)-1)
+			}
+		}
+		t.Fatalf("got %d frames, want %d", len(a)-1, len(b)-1)
+	})
+}
+
+// TestVideoReference compares the video filters and sources with FFmpeg.
+func TestVideoReference(t *testing.T) {
+	for _, text := range []string{
+		"testsrc=d=2:s=322x242",
+		"testsrc=d=1:decimals=3:r=30000/1001:sar=4/3",
+		"testsrc=s=60x20:d=1",
+		"testsrc2=d=2",
+		"testsrc2=d=1:s=177x144:alpha=100,format=yuva420p",
+		"testsrc2=d=1:s=99x51,format=yuv422p10",
+		"testsrc2=d=0.4,format=rgb0",
+		"testsrc2=d=0.4,format=gbrp12",
+		"testsrc2=d=0.4,format=nv12",
+		"testsrc2=d=0.4,format=bgra",
+		"color=red:d=0.2",
+		"color=c=0x12345678:s=33x17:d=0.2,format=yuva444p",
+		"rgbtestsrc=d=0.1",
+		"rgbtestsrc=d=0.1:co=1,format=bgr24",
+		"rgbtestsrc=d=0.1,format=rgb48",
+		"rgbtestsrc=d=0.1,format=bgra64",
+		"rgbtestsrc=d=0.1,format=x2rgb10",
+		"rgbtestsrc=d=0.1:co=1,format=gbrap10",
+		"nullsrc=d=0.2:s=16x16,format=gray",
+
+		"testsrc2=d=0.4,crop=100:50",
+		"testsrc2=d=0.4,crop=in_w/2:in_h/3:n*5:t*100",
+		"testsrc2=d=0.4,crop=101:51:3:3:exact=1",
+		"testsrc2=d=0.4,crop=iw-16:ih:keep_aspect=1,format=yuv444p",
+		"testsrc=d=0.4,crop=w=77:h=ow/2:x=9:y=11,null",
+		"testsrc2=d=0.4,pad=400:300:20:10:red",
+		"testsrc2=d=0.4,pad=iw+31:ih+15:-1:-1:blue@0.5,format=yuva422p",
+		"testsrc2=d=0.4,pad=aspect=16/9:color=white",
+		"testsrc2=d=0.4,pad=w=oh*2:h=ih*2:x=ow-iw:y=oh-ih",
+		"testsrc=d=0.4,hflip",
+		"testsrc2=d=0.4,hflip,format=yuv420p10",
+		"testsrc2=d=0.4,hflip,format=gbrp10",
+		"testsrc2=d=0.4,vflip,hflip,format=nv12",
+		"testsrc2=d=0.4,vflip,format=gray16",
+		"testsrc2=d=1,hflip=enable='between(t,0.2,0.6)'",
+		"testsrc2=d=0.4,setsar=4:3,setdar=16/9,pad=aspect=2",
+
+		"testsrc2=d=2,trim=0.5:1.5",
+		"testsrc2=d=2,trim=start_frame=3:end_frame=9,setpts=PTS-STARTPTS",
+		"testsrc2=d=2,trim=duration=0.3",
+		"testsrc2=d=1,setpts=N*3/TB/25",
+		"testsrc2=d=1,setpts='if(gt(N,3),PREV_INPTS*2+STARTT,N/3)'",
+		"testsrc2=d=1,settb=1/1000,setpts=PTS+T*10",
+		"testsrc2=d=1,settb=AVTB",
+		"testsrc2=d=1,fps=10",
+		"testsrc2=d=1,fps=60:round=up",
+		"testsrc2=d=1,fps=30000/1001:start_time=0.5",
+		"testsrc2=d=1,fps=7:eof_action=pass",
+		"testsrc2=d=1,fps=source_fps/3:round=zero",
+		"testsrc2=d=0.4,noformat=yuv420p",
+		"testsrc2=d=0.4,noformat=pix_fmts=yuv420p|yuv422p",
+		"testsrc2=d=0.4,format=rgb24|yuv444p|gray",
+	} {
+		compare(t, text, avfilter.Formats{})
+	}
+}
+
+// TestAudioReference compares the audio filters and sources with FFmpeg.
+func TestAudioReference(t *testing.T) {
+	noise := "aevalsrc='mod(n*n,777)/777-0.5|random(0)-0.5':d=0.5"
+	for codec, graphs := range map[string][]string{
+		"pcm_s16le": {
+			"sine=d=1",
+			"sine=f=1000.7:b=4:r=48000:d=2",
+			"sine=d=0.5:samples_per_frame='1602-n'",
+			"anullsrc=d=0.3",
+			"anullsrc=cl=5.1:r=48000:n=500:d=0.1,aformat=s16",
+			"sine=d=1,volume=0.3:precision=fixed",
+			"sine=d=1,volume=20dB:precision=fixed",
+			"sine=d=1,volume=-0.3:precision=fixed",
+			"sine=d=1,atrim=0.25:0.75",
+			"sine=d=1,atrim=start_sample=100:end_sample=5000,asetpts=PTS-STARTPTS",
+			"sine=d=1,asetpts=N/SR/TB",
+			"sine=d=1,asettb=1/1000",
+			"sine=d=1,aresample=48000",
+			"sine=d=1,aresample=22050:osf=s16:ochl=stereo",
+			"sine=d=1,aformat=r=8000:cl=stereo",
+		},
+		"pcm_s32le": {
+			"sine=d=1,aformat=s32,volume=0.77:precision=fixed",
+			"sine=d=1,aresample=osf=s32,volume=30:precision=fixed",
+		},
+		"pcm_u8": {
+			"sine=d=1,aformat=u8,volume=1.77:precision=fixed",
+			"anullsrc=d=0.1,aformat=u8",
+		},
+		"pcm_f32le": {
+			"sine=d=1,volume=0.3",
+			"sine=d=1,volume=0.3:enable='gte(t,0.5)'",
+			"sine=d=1,volume='1-t':eval=frame",
+			noise + ",volume=volume=-6dB",
+		},
+		"pcm_f64le": {
+			noise,
+			"aevalsrc='mod(440*2*PI*t,1)-0.5':s=8000:n=100:d=0.2",
+			"aevalsrc='n/100000|ch|nb_out_channels':c=3.0:d=0.1",
+			noise + ",volume=0.3:precision=double",
+			noise + ",aeval='val(0)*0.5|val(1)-val(0)|t'",
+			noise + ",aeval='val(ch)/2':c=same",
+			noise + ",aeval='val(9)':c=mono",
+		},
+	} {
+		name := strings.TrimSuffix(strings.TrimPrefix(codec, "pcm_"), "le")
+		format, err := avutil.ParseSampleFormat(map[string]string{"f32": "flt", "f64": "dbl"}[name])
+		if err != nil {
+			if format, err = avutil.ParseSampleFormat(name); err != nil {
+				t.Fatal(err)
+			}
+		}
+		for _, text := range graphs {
+			compare(t, text, avfilter.Formats{SampleFormats: avfilter.NewList(format)}, "-c:a", codec)
+		}
+	}
+}

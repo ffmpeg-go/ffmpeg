@@ -44,9 +44,11 @@ func (r Rational) String() string { return fmt.Sprintf("%d/%d", r.Num, r.Den) }
 type Rounding int
 
 const (
-	RoundNearest Rounding = iota // To the nearest integer. A half goes away from zero.
-	RoundDown                    // Toward minus infinity.
-	RoundUp                      // Toward plus infinity.
+	RoundNearest  Rounding = iota // To the nearest integer. A half goes away from zero.
+	RoundDown                     // Toward minus infinity.
+	RoundUp                       // Toward plus infinity.
+	RoundZero                     // Toward zero.
+	RoundInfinity                 // Away from zero.
 )
 
 // Rescale returns a*b/c. The product can have 128 bits.
@@ -76,7 +78,7 @@ func Rescale(a, b, c int64, rounding Rounding) int64 {
 	switch rounding {
 	case RoundNearest:
 		add = uint64(c / 2)
-	case RoundUp:
+	case RoundUp, RoundInfinity:
 		add = uint64(c - 1)
 	}
 	high, low := bits.Mul64(uint64(a), uint64(b))
@@ -190,6 +192,49 @@ func Reduce(num, den, limit int64) (r Rational, exact bool) {
 		num, den = den, num-den*x
 	}
 	return Rational{int(n1), int(d1)}, den == 0
+}
+
+// FromFloat returns the fraction that is the nearest to a number.
+//
+// Parameters:
+//   - v: the number.
+//   - limit: the largest value for the numerator and the denominator.
+//
+// The denominator is zero if the number is too large or not a number.
+func FromFloat(v float64, limit int) Rational {
+	switch {
+	case math.IsNaN(v):
+		return Rational{}
+	case math.Abs(v) > math.MaxInt32+3:
+		return Rational{int(math.Copysign(1, v)), 0}
+	}
+	_, exponent := math.Frexp(v)
+	den := int64(1) << (62 - max(exponent-1, 0))
+	num := int64(math.Floor(v*float64(den) + 0.5))
+	negative := num < 0
+	if negative {
+		num = -num
+	}
+	r, _ := Reduce(num, den, int64(limit))
+	if (r.Num == 0 || r.Den == 0) && v != 0 && limit > 0 && limit < math.MaxInt32 {
+		r, _ = Reduce(num, den, math.MaxInt32)
+	}
+	if negative {
+		r.Num = -r.Num
+	}
+	return r
+}
+
+// Float returns the value of the fraction.
+func (r Rational) Float() float64 { return float64(r.Num) / float64(r.Den) }
+
+// Mul returns the product of two fractions.
+//
+// Parameters:
+//   - b: the other fraction.
+func (r Rational) Mul(b Rational) Rational {
+	product, _ := Reduce(int64(r.Num)*int64(b.Num), int64(r.Den)*int64(b.Den), math.MaxInt32)
+	return product
 }
 
 // gcd returns the greatest common divisor of two positive integers.

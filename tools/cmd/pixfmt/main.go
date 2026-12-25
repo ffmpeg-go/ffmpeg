@@ -35,6 +35,7 @@ var (
 	numberPattern    = regexp.MustCompile(`\.(nb_components|log2_chroma_w|log2_chroma_h)\s*=\s*(\d+)`)
 	componentPattern = regexp.MustCompile(`\{\s*(\d+),\s*(\d+),\s*(-?\d+),\s*(\d+),\s*(\d+)\s*\}`)
 	macroPattern     = regexp.MustCompile(`(?m)^#define (BAYER\d+_DESC_COMMON) ((?:.*\\\n)*.*)`)
+	memberPattern    = regexp.MustCompile(`(?m)^    AV_PIX_FMT_(\w+),`)
 	flagPattern      = regexp.MustCompile(`AV_PIX_FMT_FLAG_(\w+)`)
 )
 
@@ -65,7 +66,11 @@ func run(args []string, out io.Writer) error {
 	if err != nil {
 		return err
 	}
-	table, err := generate(string(source))
+	header, err := os.ReadFile(filepath.Join(args[0], "libavutil", "pixfmt.h"))
+	if err != nil {
+		return err
+	}
+	table, err := generate(string(source), string(header))
 	if err != nil {
 		return err
 	}
@@ -77,7 +82,9 @@ func run(args []string, out io.Writer) error {
 //
 // Parameters:
 //   - source: the text of pixdesc.c.
-func generate(source string) ([]byte, error) {
+//   - header: the text of pixfmt.h. It gives the order of the formats, which has an effect on the selection of a
+//     format.
+func generate(source, header string) ([]byte, error) {
 	_, table, found := strings.Cut(source, "av_pix_fmt_descriptors[AV_PIX_FMT_NB] = {")
 	if !found {
 		return nil, errors.New("the table is not in pixdesc.c")
@@ -87,6 +94,7 @@ func generate(source string) ([]byte, error) {
 		table = regexp.MustCompile(`(?m)^ +`+macro[1]+`$`).ReplaceAllLiteralString(table, macro[2])
 	}
 
+	names := map[string]string{}
 	var constants, rows strings.Builder
 	for _, entry := range entryPattern.FindAllStringSubmatch(table, -1) {
 		id, body := "PixelFormat"+strings.ReplaceAll(entry[1], "_", ""), entry[2]
@@ -118,7 +126,7 @@ func generate(source string) ([]byte, error) {
 		if a := aliasPattern.FindStringSubmatch(body); a != nil {
 			alias = a
 		}
-		fmt.Fprintf(&constants, "%s // %s\n", id, name[1])
+		names[entry[1]] = fmt.Sprintf("%s // %s\n", id, name[1])
 		fmt.Fprintf(&rows, "%s: {%q, %q, %s, %s, %s, %s, [4]PixelComponent{%s}},\n", id, name[1], alias[len(alias)-1], numbers["nb_components"],
 			numbers["log2_chroma_w"], numbers["log2_chroma_h"], strings.Join(flags, "|"), strings.Join(components, ", "))
 	}
@@ -126,13 +134,21 @@ func generate(source string) ([]byte, error) {
 		return nil, fmt.Errorf("the C table has %d formats, but only %d agree with the pattern", n, strings.Count(rows.String(), "\n"))
 	}
 
-	text := header + "// The pixel formats of FFmpeg.\nconst (\n_ PixelFormat = iota // The value of PixelNone.\n" + constants.String() + ")\n\n" +
+	for _, member := range memberPattern.FindAllStringSubmatch(header, -1) {
+		constants.WriteString(names[member[1]])
+		delete(names, member[1])
+	}
+	if len(names) > 0 {
+		return nil, fmt.Errorf("pixfmt.h does not have these formats: %v", names)
+	}
+
+	text := notice + "// The pixel formats of FFmpeg.\nconst (\n_ PixelFormat = iota // The value of PixelNone.\n" + constants.String() + ")\n\n" +
 		"// pixelDescriptors describes each pixel format.\nvar pixelDescriptors = [...]PixelDescriptor{\n" + rows.String() + "}\n"
 	return format.Source([]byte(text))
 }
 
-// header is the start of the generated file.
-const header = `// pixel format descriptor
+// notice is the start of the generated file.
+const notice = `// pixel format descriptor
 // Copyright (c) 2009 Michael Niedermayer <michaelni@gmx.at>
 //
 // This file is part of ffmpeg-go.

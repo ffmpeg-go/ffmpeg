@@ -22,16 +22,14 @@ import (
 )
 
 // MediaType is the type of a stream.
-type MediaType int
+type MediaType = avutil.MediaType
 
+// These are the values of [MediaType].
 const (
-	Unknown MediaType = iota
-	Audio
-	Video
+	Unknown = avutil.MediaUnknown
+	Audio   = avutil.MediaAudio
+	Video   = avutil.MediaVideo
 )
-
-// String returns the FFmpeg name of the type.
-func (t MediaType) String() string { return [...]string{"unknown", "audio", "video"}[t] }
 
 // Parameters describes an encoded stream. It is AVCodecParameters in FFmpeg.
 type Parameters struct {
@@ -51,6 +49,9 @@ type Parameters struct {
 	// These fields are for video.
 	PixelFormat   avutil.PixelFormat
 	Width, Height int
+	SampleAspect  avutil.Rational // The width of a pixel divided by its height. Zero if it is not known.
+	FrameRate     avutil.Rational // Zero if it is not known.
+	Color         avutil.Color
 }
 
 // Packet holds encoded data.

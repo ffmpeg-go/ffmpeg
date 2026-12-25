@@ -47,6 +47,10 @@ Install the Go version that `go.work` gives. Then use these commands:
 | `avformat/riff` | The parts that WAV will have in common with AVI and other formats |
 | `avformat/file` | The protocols `file`, `pipe` and `fd` |
 | `swresample` | Conversion of the sample format, the sample rate and the channels, with dither. The command does not use the conversion of the rate and the channels yet |
+| `avfilter` | The filter graph: its description, the selection of formats, and the links between the filters. The command does not use it yet |
+| `avfilter/flow`, `avfilter/picture`, `avfilter/sound`, `avfilter/source` | The filters for times and formats, for pictures and for audio, and the sources |
+| `avfilter/draw` | Rectangles, masks and text in all pixel formats |
+| `avutil/eval` | The expressions in the options of the filters |
 | `internal/libm` | Sine, cosine, exponential and Bessel functions that give the same result on all processors |
 | `cmd/ffmpeg` | The command. `components.go` imports all components |
 | `internal/testmedia` | Sounds and files for tests |
@@ -60,6 +64,15 @@ A component registers itself in an `init` function. A program gets the component
 3. Import the package in `cmd/ffmpeg/components.go`.
 4. Add comparisons to `cmd/ffmpeg/reference_test.go`, and a fuzz test for each demuxer and decoder.
 5. Change the row in the parity ledger.
+
+### Add a filter
+
+1. Write the `Descriptor` in a package below `avfilter`. Its `New` function reads the options.
+2. Add the interfaces that the filter needs. Most filters need only `FilterFrame`. If the filter does not support all formats, it also needs `Negotiate`.
+3. Use the common parts where possible. A source of pictures is one more call of `register` in `avfilter/source`. An audio source embeds `tone`.
+4. Add graphs to `avfilter/reference_test.go`. The test compares the times and the data of each frame with the C program.
+
+A filter that needs its own queue has the method `Activate`. The graph calls it when a frame, a request or the end of a stream comes. `Context.Step` has the usual steps for a filter with one input and one output.
 
 ### Memory
 
@@ -140,6 +153,17 @@ These are the times to convert one second of audio on one core. They include the
 | The same, 64-bit float calculation | 2.2 | 1.7 |
 | 5.1 to stereo, 48 kHz, 32-bit float | 1.3 | 0.9 |
 
+These are the times of complete graphs for one second of audio, or for 25 frames of 1280x720 video, on one core. The pictures have the format `yuv420p`.
+
+| Graph | Time (ms) |
+| --- | ---: |
+| `crop=640:360` | 0.1 |
+| `vflip` | 2.1 |
+| `pad=1300:740:10:10` | 2.6 |
+| `hflip` | 9.3 |
+| `testsrc2` | 13.6 |
+| `sine,volume=0.5` | 0.24 |
+
 ## Differences from FFmpeg
 
 The command accepts one input file and one output file. It has no filters and no `-map` option. These parts give an error:
@@ -153,6 +177,9 @@ These parts have a different behaviour:
 - The command does not ask before it replaces a file. It stops, unless you use `-y`.
 - The messages on the terminal are shorter.
 - The command does not show the chapters and the ID3 tags of a WAV file.
+- In an expression, a minus sign before `while`, `taylor` or `root` changes the sign of the result. FFmpeg ignores it.
+- The functions of an expression use the package `math`. Thus the last bits of a sine can be different.
+- The filter `volume` does not use the replay gain of a file. Filters do not accept commands while they operate.
 - The resampler corrects two defects of FFmpeg. FFmpeg gives incorrect sound when it mixes three channels or more with 32-bit integers, and when it uses noise shaping for 32-bit output.
 - A float sample that is much too large becomes the largest integer, as in the C code of FFmpeg. The assembly code of FFmpeg gives the lowest integer.
 - A float sample that is exactly between two 16-bit integers becomes the even integer, as in the C code and the x86 assembly code of FFmpeg. The ARM assembly code of FFmpeg rounds it up. Thus the comparison tests on ARM disable that code with `-cpuflags 0`.
