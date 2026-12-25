@@ -20,11 +20,13 @@ package flac
 import (
 	"errors"
 	"fmt"
-	"math"
 
 	"github.com/ffmpeg-go/ffmpeg/avcodec"
 	"github.com/ffmpeg-go/ffmpeg/avcodec/flac"
 	"github.com/ffmpeg-go/ffmpeg/avformat"
+	"github.com/ffmpeg-go/ffmpeg/avformat/cover"
+	"github.com/ffmpeg-go/ffmpeg/avformat/flacpicture"
+	"github.com/ffmpeg-go/ffmpeg/avformat/id3"
 	"github.com/ffmpeg-go/ffmpeg/avformat/vorbiscomment"
 	"github.com/ffmpeg-go/ffmpeg/avutil"
 )
@@ -33,36 +35,56 @@ func init() {
 	avformat.RegisterMuxer(&avformat.MuxerDescriptor{
 		Descriptor: avformat.Descriptor{
 			Name: "flac", LongName: "raw FLAC", Extensions: []string{"flac"},
-			Options: []string{"write_header", "metadata_header_padding"},
+			Options: []string{"write_header"},
 		},
-		AudioCodec: flac.ID, OnlyUsualCodecs: true, OneStreamPerType: true, NoTimestamps: true, New: newMuxer,
+		AudioCodec: flac.ID, VideoCodec: avcodec.PNG, NoTimestamps: true, New: newMuxer,
 	})
 }
 
 // maxBlock is the largest size of a metadata block.
 const maxBlock = 1<<24 - 1
 
+// usualPadding is the number of empty bytes that let other programs change the metadata later.
+const usualPadding = 8192
+
 // muxer writes a FLAC file.
 type muxer struct {
-	out     *avformat.Output
-	header  bool
-	padding int
-	info    []byte // The last STREAMINFO block from the encoder.
+	cover.Queue
+	header   bool
+	info     []byte                               // The last STREAMINFO block from the encoder.
+	pictures map[*avformat.Stream]*avcodec.Packet // The pictures come into the file in the order of the streams.
 }
 
 // newMuxer makes a muxer.
 //
 // Parameters:
-//   - out: the output.
+//   - out: the output. It must have one stream of FLAC. The other streams are pictures.
 //   - options: the private options.
 func newMuxer(out *avformat.Output, options *avutil.Options) (avformat.Muxer, error) {
-	m := &muxer{out: out, header: options.Bool("write_header", true)}
-	m.padding = options.Int("metadata_header_padding", -1, -1, math.MaxInt32)
-	if m.padding < 0 {
-		m.padding = 8192
+	m := &muxer{Queue: cover.Queue{Out: out}, header: options.Bool("write_header", true), pictures: map[*avformat.Stream]*avcodec.Packet{}}
+	m.Init(m)
+	for i, s := range out.Streams {
+		switch {
+		case s.Type == avcodec.Audio && m.Audio == nil && s.ID == flac.ID:
+			m.Audio = s
+		case s.Type == avcodec.Audio:
+			return nil, errors.New("invalid audio stream. Exactly one FLAC audio stream is required")
+		case s.Type != avcodec.Video:
+			return nil, errors.New("only audio streams and pictures are allowed in FLAC")
+		case !s.Attached():
+			out.Warn(fmt.Sprintf("Video stream #%d is not an attached picture. Ignoring", i))
+		case s.ID == avcodec.GIF:
+			return nil, fmt.Errorf("GIF image support: %w", avutil.ErrUnsupported)
+		case !m.header:
+			return nil, errors.New("can't write attached pictures without a header")
+		default:
+			m.Missing++
+		}
 	}
-	m.padding = min(m.padding, maxBlock)
-	layout := out.Streams[0].Layout
+	if m.Audio == nil {
+		return nil, errors.New("no audio stream present")
+	}
+	layout := m.Audio.Layout
 	if layout.Mask == 0 || layout.Mask&^maxMask != 0 || flac.UsualLayout(layout) {
 		return m, nil
 	}
@@ -85,8 +107,8 @@ func (m *muxer) writeBlock(kind flac.BlockType, data []byte, last bool) {
 	if last {
 		first |= 0x80
 	}
-	m.out.Writer.Write([]byte{first, byte(len(data) >> 16), byte(len(data) >> 8), byte(len(data))})
-	m.out.Writer.Write(data)
+	m.Out.Writer.Write([]byte{first, byte(len(data) >> 16), byte(len(data) >> 8), byte(len(data))})
+	m.Out.Writer.Write(data)
 }
 
 // WriteHeader implements [avformat.Muxer].
@@ -94,40 +116,87 @@ func (m *muxer) WriteHeader() error {
 	if !m.header {
 		return nil
 	}
-	info := flac.FindStreamInfo(m.out.Streams[0].Extradata)
+	info := flac.FindStreamInfo(m.Audio.Extradata)
 	if info == nil {
 		return fmt.Errorf("the stream has no STREAMINFO block: %w", avutil.ErrInvalidData)
 	}
-	m.out.Writer.WriteString(flac.Marker)
+	m.Out.Writer.WriteString(flac.Marker)
 	m.writeBlock(flac.BlockStreamInfo, info, false)
-	comments := vorbiscomment.Append(nil, &m.out.Metadata, m.out.Vendor())
+	if m.Missing > 0 {
+		return nil
+	}
+	return m.StartAudio()
+}
+
+// WritePicture implements [cover.Handler].
+func (m *muxer) WritePicture(s *avformat.Stream, p *avcodec.Packet) error {
+	m.pictures[s] = p.Share()
+	return nil
+}
+
+// StartAudio implements [cover.Handler]. It writes the pictures and the metadata.
+func (m *muxer) StartAudio() error {
+	if !m.header {
+		return nil
+	}
+	used := map[int]bool{}
+	for _, s := range m.Out.Streams {
+		p := m.pictures[s]
+		if p == nil {
+			continue
+		}
+		block, err := flacpicture.Append(nil, s, p.Data)
+		p.Release()
+		kind := id3.PictureType(s)
+		if err == nil && used[kind] && (kind == id3.FileIcon || kind == id3.OtherFileIcon) {
+			err = fmt.Errorf("duplicate attachment for type '%s'", id3.PictureTypes[kind])
+		}
+		if err == nil {
+			used[kind] = true
+			m.writeBlock(flac.BlockPicture, block, false)
+		} else if m.Out.Detection&avformat.DetectExplode != 0 {
+			return err
+		} else {
+			m.Out.Warn(err.Error())
+		}
+	}
+	m.pictures = nil
+	padding := m.Out.HeaderPadding
+	if padding < 0 {
+		padding = usualPadding
+	}
+	padding = min(padding, maxBlock)
+	comments := vorbiscomment.Append(nil, &m.Out.Metadata, m.Out.Vendor())
 	if len(comments) >= maxBlock-3 {
 		return errors.New("the metadata is too large")
 	}
-	m.writeBlock(flac.BlockVorbisComment, comments, m.padding == 0)
-	if m.padding > 0 {
-		m.writeBlock(flac.BlockPadding, make([]byte, m.padding), true)
+	m.writeBlock(flac.BlockVorbisComment, comments, padding == 0)
+	if padding > 0 {
+		m.writeBlock(flac.BlockPadding, make([]byte, padding), true)
 	}
 	return nil
 }
 
-// WritePacket implements [avformat.Muxer].
-func (m *muxer) WritePacket(p *avcodec.Packet) error {
+// WriteAudio implements [cover.Handler].
+func (m *muxer) WriteAudio(p *avcodec.Packet) error {
 	if info := p.SideData.Get(avcodec.SideNewExtradata); len(info) == flac.StreamInfoSize {
 		m.info = info
 	}
-	m.out.Writer.Write(p.Data)
+	m.Out.Writer.Write(p.Data)
 	return nil
 }
 
 // WriteTrailer implements [avformat.Muxer]. It writes the last STREAMINFO block at the start of the file.
 func (m *muxer) WriteTrailer() error {
+	if err := m.Finish(); err != nil {
+		return err
+	}
 	if !m.header || m.info == nil {
 		return nil
 	}
-	w := m.out.Writer
+	w := m.Out.Writer
 	if !w.Seekable() {
-		m.out.Warn("unable to rewrite FLAC header.")
+		m.Out.Warn("unable to rewrite FLAC header.")
 		return nil
 	}
 	end := w.Tell()

@@ -35,6 +35,9 @@ func TestCheckValues(t *testing.T) {
 			t.Errorf("%s: got %#x, want %#x", test.name, got, test.want)
 		}
 	}
+	if got := ANSI16Reflected.Update(0, []byte("123456789")); got != 0xBB3D {
+		t.Errorf("ARC: got %#x, want 0xbb3d", got)
+	}
 }
 
 // TestParts verifies that the size of the calls has no effect on the result.
@@ -44,7 +47,9 @@ func TestParts(t *testing.T) {
 	for i := range data {
 		data[i] = byte(r.Uint32())
 	}
-	for _, table := range []*Table{ATM8, ANSI16, IEEE24, IEEE32} {
+	for _, table := range []interface {
+		Update(uint32, []byte) uint32
+	}{ATM8, ANSI16, IEEE24, IEEE32, ANSI16Reflected} {
 		want := table.Update(0, data)
 		got, rest := uint32(0), data
 		for len(rest) > 0 {

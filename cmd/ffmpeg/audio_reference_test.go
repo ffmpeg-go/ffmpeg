@@ -13,10 +13,14 @@
 package main
 
 import (
+	"bytes"
+	"fmt"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
+	"github.com/ffmpeg-go/ffmpeg/internal/mpegtest"
 	"github.com/ffmpeg-go/ffmpeg/internal/reftest"
 	"github.com/ffmpeg-go/ffmpeg/internal/testmedia"
 )
@@ -70,5 +74,25 @@ func TestFLACAgainstFFmpeg(t *testing.T) {
 	}
 	reftest.FFmpeg(t, "-i", filepath.Join(input, "many.wav"), filepath.Join(input, "many.flac"))
 	all = append(all, decodeAll("many.flac", "flac")...)
+	compareAll(t, input, all)
+}
+
+// TestMPEGAudioAgainstFFmpeg compares the decoders for MPEG audio, and the files with this audio.
+func TestMPEGAudioAgainstFFmpeg(t *testing.T) {
+	input := t.TempDir()
+	writeAudio(t, input)
+	var all []comparison
+	for _, s := range mpegtest.Streams {
+		name := strings.ReplaceAll(s.Name, " ", "_") + ".mp" + strconv.Itoa(s.Layer)
+		write(t, input, name, bytes.Join(s.Frames(40), nil))
+		all = append(all, comparison{args: fmt.Sprintf("-c:a mp%d -i %s -bitexact -f framecrc -", s.Layer, name), plain: true})
+		all = append(all, decodeAll(name, map[int]string{1: "framecrc", 2: "mp2", 3: "mp3"}[s.Layer])...)
+	}
+	for _, options := range []string{"-id3v2_version 3", "-id3v2_version 0 -write_id3v1 1", "-write_xing 0 -metadata date=2026-12-25"} {
+		all = append(all, comparison{args: "-i layer_3.mp3 -c copy -metadata title=text -metadata comment=näher " + options + " OUT/a.mp3", out: "a.mp3"})
+	}
+	all = append(all, comparison{args: "-ss 0.4 -i layer_3.mp3 -c copy -bitexact -f framecrc -"})
+	reftest.FFmpeg(t, "-i", filepath.Join(input, "sound.wav"), filepath.Join(input, "sound.mp2"))
+	all = append(all, decodeAll("sound.mp2", "mp2")...)
 	compareAll(t, input, all)
 }

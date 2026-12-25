@@ -153,6 +153,9 @@ func NewParser(id ID) *Parser {
 	return nil
 }
 
+// Next returns the position after the last frame, in the same units as the position that the first call of Parse got.
+func (p *Parser) Next() int64 { return p.next }
+
 // Describe gives the stream the properties that a decoder usually finds. Refer to [Describer].
 //
 // Parameters:

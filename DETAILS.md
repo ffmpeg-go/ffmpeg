@@ -42,16 +42,18 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avutil` | Buffers, frames, sample formats, pixel formats, channel layouts, times and metadata |
 | `avcodec` | The interfaces for decoders, encoders, parsers and bitstream filters, and their registries |
 | `avcodec/bsf` | The bitstream filters that operate on all codecs |
-| `avcodec/pcm`, `avcodec/flac`, `avcodec/rawvideo` | The codecs |
+| `avcodec/pcm`, `avcodec/flac`, `avcodec/mpegaudio`, `avcodec/rawvideo` | The codecs. `mpegaudio` has the decoders for MP1, MP2 and MP3 |
 | `avcodec/wrapped` | A codec that sends a frame through the packet functions without a copy |
 | `avformat` | The interfaces for demuxers, muxers and protocols, the work that all formats have in common, and buffered input and output |
-| `avformat/wav`, `avformat/flac`, `avformat/pcm`, `avformat/rawvideo` | The file formats |
+| `avformat/wav`, `avformat/flac`, `avformat/mp3`, `avformat/pcm`, `avformat/rawvideo` | The file formats |
 | `avformat/raw` | A demuxer for files that contain only the packets of one codec. The parser of the codec finds the packets |
 | `avformat/vorbiscomment` | The metadata of FLAC and Ogg files |
+| `avformat/id3`, `avformat/flacpicture`, `avformat/replaygain`, `avformat/language` | ID3 tags, the pictures of FLAC and Ogg files, the replay gain, and the codes of languages |
+| `avformat/cover` | The part that muxers for audio files with pictures have in common |
 | `avformat/checksum`, `avformat/null` | Muxers for tests: they write checksums, or discard the packets |
 | `avdevice/lavfi` | An input that gets its streams from a filter graph |
 | `avformat/riff` | The parts that WAV will have in common with AVI and other formats |
-| `avformat/file` | The protocols `file`, `pipe` and `fd` |
+| `avformat/file` | The protocols `file`, `pipe`, `fd` and `md5` |
 | `swresample` | Conversion of the sample format, the sample rate and the channels, with dither |
 | `swscale` | Conversion of the size, the pixel format and the colors of pictures |
 | `avfilter` | The filter graph: its description, the selection of formats, and the links between the filters |
@@ -69,6 +71,7 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `cmd/ffmpeg`, `cmd/ffprobe` | The commands |
 | `internal/codectest` | Functions that encode and decode in the tests of the audio codecs |
 | `internal/testmedia` | Sounds and files for tests |
+| `internal/mpegtest` | MPEG audio for tests |
 | `internal/hardwaretest` | A device in the memory of the program, for the tests of frames in a device |
 
 ### Add a component
@@ -113,6 +116,9 @@ The type `avformat.Output` has the work that all muxers have in common. It puts 
 3. If an encoder has a delay, set `InitialPadding` and use `avcodec.FrameTimes` for the times of the packets.
 4. A decoder does not remove samples. `avcodec.OpenDecoder` does this, from the fields `SkipStart` and `SkipEnd` of the packets.
 5. If a decoder writes samples with fewer bits than their format, set `BitsPerRawSample` and `Frame.RawBits`.
+6. If more than one decoder can decode a codec, set `Preferred` for the decoder that FFmpeg uses by default.
+
+A demuxer for a format with ID3v2 tags uses `id3.WithTags`. A muxer that writes pictures before the audio embeds `cover.Queue`, which keeps the audio until all pictures are there.
 
 ### Add a parser or a bitstream filter
 
@@ -283,6 +289,15 @@ This table compares the full command with the C version. Each test converts 20 m
 | Raw video, `-s 1280x720` | 100 | 339 | 652 |
 | Raw video, `-pix_fmt rgb24` | 131 | 527 | 508 |
 
+This table compares the decoders for an MP3 file of 10.7 minutes and an MP2 file of 5 minutes. The command discards the decoded audio (`-f null`). The values are in milliseconds.
+
+| Decoder | C version | Port, vector code | Port, plain Go |
+| --- | ---: | ---: | ---: |
+| `mp3float` (the default for MP3) | 533 | 323 | 484 |
+| `mp3` | 744 | 394 | 506 |
+| `mp2float` | 329 | 363 | 474 |
+| `mp2` (the default for MP2) | 439 | 370 | 470 |
+
 The C version starts several threads and sends each packet through them. The audio packets are small, so this has a large effect. Do not expect the same difference for complex codecs. The C version is faster when the resampler or the scaler does most of the work, because its assembly code is faster than the vector code of the port.
 
 These are the speeds of the conversion functions for 2,048 samples on one core:
@@ -358,8 +373,8 @@ These parts have a different behaviour:
 - The command does not ask before it replaces a file. It stops, unless you use `-y`.
 - The messages on the terminal are shorter.
 - The command ignores metadata for one stream (`-metadata:s`) and gives a warning, because WAV files and raw files cannot store it.
-- The command does not show the chapters and the ID3 tags of a WAV file.
-- The command does not read or write the pictures, the cue sheet and the seek table of a FLAC file. A seek in a FLAC file reads the packets from the start.
+- The command does not find the size of a JPEG or PNG picture in an audio file, because the decoders for these formats are not in the port yet. FLAC files contain the size. For MP3 files, copy only the audio (`-map 0:a`).
+- If a frame of MPEG audio is too short for its contents, the decoder reads zeros. FFmpeg reads the bytes that are in the memory after the frame.
 - In an expression, a minus sign before `while`, `taylor` or `root` changes the sign of the result. FFmpeg ignores it.
 - The functions of an expression use the package `math`. Thus the last bits of a sine can be different.
 - The filter `volume` does not use the replay gain of a file. Filters do not accept commands while they operate.
@@ -396,6 +411,8 @@ These parts of the picture scaler have a different behaviour:
 A test calls `reftest.FFmpeg` to run the C program and get its output. `reftest.Probe` prepares the C version of `ffprobe`. The variable `FFMPEG_REFERENCE` gives the path of the program. If the variable is not set, the test is skipped. CI always sets it for these tests.
 
 The tests in `cmd/ffmpeg` and `cmd/ffprobe` run the port and the C program with the same arguments and compare all output bytes. The tests also contain checksums from FATE, so a test without the C program is still useful. For example, `avfilter/testdata/pixfmt.txt` has all 1132 checksums of the FATE group `pixfmt`.
+
+`scripts/fate.sh` runs the tests of FATE with the commands of the port. For example: `scripts/fate.sh ffmpeg-9.1 fate-suite work fate-mp3`. Some of these tests start small C programs, and `tools/cmd/fatetest` replaces these programs. Not all tests are possible now, because many of them use formats and options that are not in the port yet.
 
 To look for bad input that causes a failure, run a fuzz test. For example: `go test ./avformat/wav -fuzz FuzzDemuxer -fuzztime 1m`.
 

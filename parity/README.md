@@ -5,24 +5,24 @@ Run `make parity` to update it.
 
 | Component | Done | In progress | Total | Built in |
 | --- | ---: | ---: | ---: | ---: |
-| decoder | 34 | 1 | 609 | 513 |
+| decoder | 42 | 1 | 609 | 513 |
 | encoder | 32 | 0 | 273 | 175 |
-| demuxer | 22 | 2 | 371 | 363 |
-| muxer | 30 | 2 | 189 | 187 |
-| parser | 1 | 0 | 69 | 69 |
+| demuxer | 24 | 1 | 371 | 363 |
+| muxer | 33 | 1 | 189 | 187 |
+| parser | 2 | 0 | 69 | 69 |
 | bsf | 1 | 0 | 55 | 55 |
 | filter | 41 | 4 | 596 | 473 |
-| protocol | 0 | 3 | 57 | 30 |
+| protocol | 1 | 3 | 57 | 30 |
 | indev | 1 | 0 | 20 | 4 |
 | outdev | 0 | 0 | 10 | 3 |
 | hwaccel | 0 | 0 | 89 | 0 |
-| **All** | 162 | 12 | 2338 | 1872 |
+| **All** | 177 | 10 | 2338 | 1872 |
 
 | Module | Done | In progress | Total | Built in |
 | --- | ---: | ---: | ---: | ---: |
-| core | 162 | 12 | 1846 | 1829 |
+| core | 177 | 10 | 1846 | 1829 |
 | gpl | 0 | 0 | 44 | 43 |
 | x264 | 0 | 0 | 2 | 0 |
 | gpu | 0 | 0 | 303 | 0 |
 | wrappers | 0 | 0 | 143 | 0 |
-| **All** | 162 | 12 | 2338 | 1872 |
+| **All** | 177 | 10 | 2338 | 1872 |
