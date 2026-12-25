@@ -490,6 +490,20 @@ func (w *Writer) Quantity(key string, value int64, unit string) {
 	w.String(key, w.quantity(float64(value), true, unit == Byte, unit))
 }
 
+// Decibel writes a factor in decibels.
+//
+// Parameters:
+//   - key: the name of the field.
+//   - factor: the factor.
+func (w *Writer) Decibel(key string, factor float64) {
+	value := 20 * math.Log10(factor)
+	text := strconv.FormatFloat(value, 'f', 1, 64)
+	if math.IsInf(value, 0) {
+		text = strings.TrimPrefix(strings.ToLower(text), "+")
+	}
+	w.String(key, text)
+}
+
 // Byte is the unit of a quantity of data.
 const Byte = "byte"
 

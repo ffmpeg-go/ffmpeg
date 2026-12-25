@@ -57,6 +57,9 @@ type Properties struct {
 	SampleFormat avutil.SampleFormat
 	SampleRate   int
 	Layout       avutil.ChannelLayout
+
+	// SideData is the information from the first frame that a filter needs for its configuration.
+	SideData avutil.FrameDataList
 }
 
 // Link is a connection between two filters. It has a queue of frames.
@@ -106,6 +109,9 @@ func (l *Link) frameSource() *Link {
 // input.
 func (l *Link) configure() error {
 	src, in := l.Src, l.frameSource()
+	if in != nil {
+		l.SideData = in.SideData // The filter can remove information from it.
+	}
 	if c, ok := src.filter.(OutputConfigurer); ok {
 		if err := c.ConfigureOutput(l); err != nil {
 			return fmt.Errorf("configuration of the output of filter %s: %w", src.Name, err)

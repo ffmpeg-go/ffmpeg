@@ -294,6 +294,15 @@ type Encoder interface {
 	Encode(frame *avutil.Frame, emit func(*Packet) error) error
 }
 
+// Exporter is a decoder that has values from the stream for the user.
+type Exporter interface {
+	// Exported returns the values. A program can call it before the first packet.
+	Exported() []ExportedValue
+}
+
+// ExportedValue is one value of an [Exporter] as text.
+type ExportedValue struct{ Name, Value string }
+
 // Closer is a decoder or an encoder that has resources outside of the program, such as a session of a device.
 type Closer interface{ Close() }
 

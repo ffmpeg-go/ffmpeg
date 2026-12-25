@@ -175,6 +175,7 @@ func (p *probe) showFrame(w *textformat.Writer, frame *avutil.Frame, packet *avc
 		if p.selection.section("frame_tags") {
 			_ = showTags(w, "frame_tags", &frame.Metadata) // As in FFmpeg, an incorrect text does not stop the program.
 		}
+		p.showFrameData(w, frame.SideData)
 	}()
 	w.StringOr("media_type", s.Type.String(), s.Type != avcodec.Unknown, "unknown")
 	w.Integer("stream_index", int64(index))
@@ -285,6 +286,11 @@ func (p *probe) showStream(w *textformat.Writer, index int, section string) erro
 	case avcodec.Subtitle:
 		integerOrMissing(w, "width", int64(s.Width))
 		integerOrMissing(w, "height", int64(s.Height))
+	}
+	if e, found := s.decoder.(avcodec.Exporter); found && p.private {
+		for _, v := range e.Exported() {
+			w.String(v.Name, v.Value)
+		}
 	}
 	w.StringOr("id", fmt.Sprintf("0x%x", s.Code), p.in.Format.ShowCodes, "N/A")
 	rate, average := s.BaseRate, s.AverageRate

@@ -1,0 +1,71 @@
+//go:build goexperiment.simd
+
+// This file is part of ffmpeg-go.
+//
+// ffmpeg-go is free software; you can redistribute it and/or
+// modify it under the terms of the GNU Lesser General Public
+// License as published by the Free Software Foundation; either
+// version 2.1 of the License, or (at your option) any later version.
+//
+// ffmpeg-go is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+// Lesser General Public License for more details.
+
+package audiodsp
+
+import "simd/archsimd"
+
+func init() {
+	supported := archsimd.X86.AVX2()
+	Overlap.Add("avx2", overlapAVX2, supported)
+	Scale.Add("avx2", scaleAVX2, supported)
+	MulAdd.Add("avx2", mulAddAVX2, supported)
+}
+
+// reversed is the order of the elements that turns a vector around.
+var reversed = [8]uint32{7, 6, 5, 4, 3, 2, 1, 0}
+
+// overlapAVX2 is the AVX2 version of [Overlap].
+//
+// Parameters: refer to Overlap.
+func overlapAVX2(dst, last, next, window []float32) {
+	n := len(dst) / 2
+	reverse := archsimd.LoadUint32x8Array(&reversed)
+	i := 0
+	for ; i+8 <= n; i += 8 {
+		s0, w0 := archsimd.LoadFloat32x8(last[i:]), archsimd.LoadFloat32x8(window[i:])
+		s1 := archsimd.LoadFloat32x8(next[n-8-i:]).Permute(reverse)
+		w1 := archsimd.LoadFloat32x8(window[2*n-8-i:]).Permute(reverse)
+		s0.Mul(w1).Sub(s1.Mul(w0)).Store(dst[i:])
+		s0.Mul(w0).Add(s1.Mul(w1)).Permute(reverse).Store(dst[2*n-8-i:])
+	}
+	archsimd.ClearAVXUpperBits()
+	overlapFrom(i, dst, last, next, window)
+}
+
+// scaleAVX2 is the AVX2 version of [Scale].
+//
+// Parameters: refer to Scale.
+func scaleAVX2(dst, src []float32, factor float32) {
+	f := archsimd.BroadcastFloat32x8(factor)
+	i := 0
+	for ; i+8 <= len(src); i += 8 {
+		archsimd.LoadFloat32x8(src[i:]).Mul(f).Store(dst[i:])
+	}
+	archsimd.ClearAVXUpperBits()
+	scale(dst[i:], src[i:], factor)
+}
+
+// mulAddAVX2 is the AVX2 version of [MulAdd].
+//
+// Parameters: refer to MulAdd.
+func mulAddAVX2(dst, src []float32, factor float32) {
+	f := archsimd.BroadcastFloat32x8(factor)
+	i := 0
+	for ; i+8 <= len(src); i += 8 {
+		archsimd.LoadFloat32x8(dst[i:]).Add(archsimd.LoadFloat32x8(src[i:]).Mul(f)).Store(dst[i:])
+	}
+	archsimd.ClearAVXUpperBits()
+	mulAdd(dst[i:], src[i:], factor)
+}

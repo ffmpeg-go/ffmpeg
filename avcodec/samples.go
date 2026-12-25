@@ -348,5 +348,13 @@ func (d *trimmer) Decode(packet *Packet, emit func(*avutil.Frame) error) error {
 	})
 }
 
+// Exported implements [Exporter].
+func (d *trimmer) Exported() []ExportedValue {
+	if e, found := d.Decoder.(Exporter); found {
+		return e.Exported()
+	}
+	return nil
+}
+
 // Close implements [Closer].
 func (d *trimmer) Close() { Close(d.Decoder) }

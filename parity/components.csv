@@ -5,9 +5,9 @@ decoder,aac_fixed,core,yes,todo,,libavcodec/aac/aacdec.c libavcodec/aac/aacdec_t
 decoder,aac_latm,core,yes,todo,,,aac_decoder aac_latm_parser
 decoder,aac_mediacodec,gpu,no,todo,,libavcodec/mediacodecdec.c,mediacodec aac_adtstoasc_bsf aac_parser
 decoder,aasc,core,yes,todo,,libavcodec/aasc.c libavcodec/msrledec.c,
-decoder,ac3,core,yes,todo,,libavcodec/ac3dec_float.c libavcodec/ac3dec_data.c libavcodec/ac3.c libavcodec/kbdwin.c libavcodec/ac3tab.c libavcodec/ac3_channel_layout_tab.c,ac3_parser ac3dsp bswapdsp
+decoder,ac3,core,yes,done,avcodec/ac3,libavcodec/ac3dec_float.c libavcodec/ac3dec_data.c libavcodec/ac3.c libavcodec/kbdwin.c libavcodec/ac3tab.c libavcodec/ac3_channel_layout_tab.c,ac3_parser ac3dsp bswapdsp
 decoder,ac3_at,gpu,no,todo,,libavcodec/audiotoolboxdec.c,audiotoolbox ac3_parser
-decoder,ac3_fixed,core,yes,todo,,libavcodec/ac3dec_fixed.c libavcodec/ac3dec_data.c libavcodec/ac3.c libavcodec/kbdwin.c libavcodec/ac3tab.c libavcodec/ac3_channel_layout_tab.c,ac3_parser ac3dsp bswapdsp
+decoder,ac3_fixed,core,yes,done,avcodec/ac3,libavcodec/ac3dec_fixed.c libavcodec/ac3dec_data.c libavcodec/ac3.c libavcodec/kbdwin.c libavcodec/ac3tab.c libavcodec/ac3_channel_layout_tab.c,ac3_parser ac3dsp bswapdsp
 decoder,acelp_kelvin,core,yes,todo,,libavcodec/g729dec.c libavcodec/lsp.c libavcodec/celp_filters.c libavcodec/acelp_filters.c libavcodec/acelp_pitch_delay.c libavcodec/acelp_vectors.c libavcodec/g729postfilter.c,audiodsp celp_math
 decoder,adpcm_4xm,core,yes,todo,,libavcodec/adpcm.c libavcodec/adpcm_data.c,
 decoder,adpcm_adx,core,yes,todo,,libavcodec/adxdec.c libavcodec/adx.c,
@@ -172,7 +172,7 @@ decoder,dvvideo,core,yes,todo,,libavcodec/dvdec.c libavcodec/dv.c libavcodec/dvd
 decoder,dxa,core,yes,todo,,libavcodec/dxa.c,zlib
 decoder,dxtory,core,yes,todo,,libavcodec/dxtory.c,
 decoder,dxv,core,yes,todo,,libavcodec/dxv.c,lzf texturedsp
-decoder,eac3,core,yes,todo,,libavcodec/eac3_data.c,ac3_decoder
+decoder,eac3,core,yes,done,avcodec/ac3,libavcodec/eac3_data.c,ac3_decoder
 decoder,eac3_at,gpu,no,todo,,libavcodec/audiotoolboxdec.c,audiotoolbox ac3_parser
 decoder,eacmv,core,yes,todo,,libavcodec/eacmv.c,
 decoder,eamad,core,yes,todo,,libavcodec/eamad.c libavcodec/eaidct.c libavcodec/mpeg12.c libavcodec/mpeg12data.c,aandcttables blockdsp bswapdsp
@@ -884,7 +884,7 @@ encoder,zmbv,core,yes,todo,,libavcodec/zmbvenc.c,deflate_wrapper
 demuxer,aa,core,yes,todo,,libavformat/aadec.c,
 demuxer,aac,core,yes,todo,,libavformat/aacdec.c libavformat/apetag.c libavformat/img2.c libavformat/rawdec.c,
 demuxer,aax,core,yes,todo,,libavformat/aaxdec.c,
-demuxer,ac3,core,yes,todo,,libavformat/ac3dec.c libavformat/rawdec.c,ac3_parser
+demuxer,ac3,core,yes,done,avformat/ac3,libavformat/ac3dec.c libavformat/rawdec.c,ac3_parser
 demuxer,ac4,core,yes,todo,,libavformat/ac4dec.c,
 demuxer,ace,core,yes,todo,,libavformat/acedec.c,
 demuxer,acm,core,yes,todo,,libavformat/acm.c libavformat/rawdec.c,
@@ -969,7 +969,7 @@ demuxer,dvdvideo,wrappers,no,todo,,libavformat/dvdvideodec.c libavformat/dvdclut
 demuxer,dxa,core,yes,todo,,libavformat/dxa.c,riffdec
 demuxer,ea,core,yes,todo,,libavformat/electronicarts.c,
 demuxer,ea_cdata,core,yes,todo,,libavformat/eacdata.c,
-demuxer,eac3,core,yes,todo,,libavformat/ac3dec.c libavformat/rawdec.c,ac3_parser
+demuxer,eac3,core,yes,done,avformat/ac3,libavformat/ac3dec.c libavformat/rawdec.c,ac3_parser
 demuxer,epaf,core,yes,todo,,libavformat/epafdec.c libavformat/pcm.c,
 demuxer,evc,core,yes,todo,,libavformat/evcdec.c libavformat/rawdec.c,evc_frame_merge_bsf evc_parser
 demuxer,ffmetadata,core,yes,todo,,libavformat/ffmetadec.c,
@@ -1253,7 +1253,7 @@ demuxer,xwma,core,yes,todo,,libavformat/xwma.c,riffdec
 demuxer,yop,core,yes,todo,,libavformat/yop.c,
 demuxer,yuv4mpegpipe,core,yes,todo,,libavformat/yuv4mpegdec.c,
 muxer,a64,core,yes,todo,,libavformat/a64.c libavformat/rawenc.c,
-muxer,ac3,core,yes,todo,,libavformat/rawenc.c,
+muxer,ac3,core,yes,done,avformat/ac3,libavformat/rawenc.c,
 muxer,ac4,core,yes,todo,,libavformat/ac4enc.c,
 muxer,adts,core,yes,todo,,libavformat/adtsenc.c libavformat/apetag.c libavformat/img2.c libavformat/id3v2enc.c,mpeg4audio
 muxer,adx,core,yes,todo,,libavformat/rawenc.c,
@@ -1295,7 +1295,7 @@ muxer,dirac,core,yes,todo,,libavformat/rawenc.c,
 muxer,dnxhd,core,yes,todo,,libavformat/rawenc.c,
 muxer,dts,core,yes,todo,,libavformat/rawenc.c,
 muxer,dv,core,yes,todo,,libavformat/dvenc.c,dvprofile
-muxer,eac3,core,yes,todo,,libavformat/rawenc.c,
+muxer,eac3,core,yes,done,avformat/ac3,libavformat/rawenc.c,
 muxer,evc,core,yes,todo,,libavformat/rawenc.c,
 muxer,f4v,core,yes,todo,,,mov_muxer
 muxer,ffmetadata,core,yes,todo,,libavformat/ffmetaenc.c,
@@ -1443,7 +1443,7 @@ muxer,wv,core,yes,todo,,libavformat/wvenc.c libavformat/wv.c libavformat/apetag.
 muxer,yuv4mpegpipe,core,yes,todo,,libavformat/yuv4mpegenc.c,
 parser,aac,core,yes,todo,,libavcodec/aac_parser.c libavcodec/aac_ac3_parser.c,adts_header mpeg4audio
 parser,aac_latm,core,yes,todo,,libavcodec/latm_parser.c,
-parser,ac3,core,yes,todo,,libavcodec/aac_ac3_parser.c libavcodec/ac3tab.c libavcodec/ac3_channel_layout_tab.c,
+parser,ac3,core,yes,done,avcodec/ac3,libavcodec/aac_ac3_parser.c libavcodec/ac3tab.c libavcodec/ac3_channel_layout_tab.c,
 parser,adx,core,yes,todo,,libavcodec/adx_parser.c,
 parser,ahx,gpl,yes,todo,,libavcodec/ahx_parser.c,lgpl_gpl
 parser,amr,core,yes,todo,,libavcodec/amr_parser.c,
@@ -1523,7 +1523,7 @@ bsf,dovi_split,core,yes,todo,,libavcodec/bsf/dovi_split.c,hevcparse
 bsf,dts2pts,core,yes,todo,,libavcodec/bsf/dts2pts.c,cbs_h264 h264parse cbs_h265 hevc_parser
 bsf,dump_extradata,core,yes,done,avcodec/bsf,libavcodec/bsf/dump_extradata.c,
 bsf,dv_error_marker,core,yes,todo,,libavcodec/bsf/dv_error_marker.c,
-bsf,eac3_core,core,yes,todo,,libavcodec/bsf/eac3_core.c,ac3_parser
+bsf,eac3_core,core,yes,done,avcodec/ac3,libavcodec/bsf/eac3_core.c,ac3_parser
 bsf,eia608_to_smpte436m,core,yes,todo,,libavcodec/bsf/eia608_to_smpte436m.c,smpte_436m
 bsf,evc_frame_merge,core,yes,todo,,libavcodec/bsf/evc_frame_merge.c,evcparse
 bsf,extract_extradata,core,yes,todo,,libavcodec/bsf/extract_extradata.c libavcodec/av1_parse.c libavcodec/h2645_parse.c,

@@ -221,10 +221,15 @@ func TestImageSizes(t *testing.T) {
 
 // TestLayouts checks the text of layouts that are not in the table of standard layouts.
 func TestLayouts(t *testing.T) {
-	for text, want := range map[string]string{"FL+FR": "stereo", "FL+LFE": "2 channels (FL+LFE)", "0x3": "stereo", "3c": "2.1", "3C": "3 channels"} {
+	for text, want := range map[string]string{"FL+FR": "stereo", "FL+LFE": "2 channels (FL+LFE)", "0x3": "stereo", "3c": "2.1", "3C": "3 channels", "2 channels (FL+LFE)": "2 channels (FL+LFE)"} {
 		l, err := ParseLayout(text)
 		if err != nil || l.String() != want {
 			t.Errorf("%s: got %q and error %v, want %q", text, l, err, want)
+		}
+	}
+	for _, text := range []string{"3 channels (FL+LFE)", "2 channels (FL+LFE", "x channels (FL+LFE)", "2 channels (FL+LFE)."} {
+		if l, err := ParseLayout(text); err == nil {
+			t.Errorf("%s: got %v, not an error", text, l)
 		}
 	}
 }

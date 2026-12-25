@@ -168,7 +168,7 @@ func (s *Source) Negotiate() error {
 func (s *Source) ConfigureOutput(out *Link) error {
 	p := &s.properties
 	out.TimeBase, out.FrameRate, out.SampleAspect = p.TimeBase, p.FrameRate, p.SampleAspect
-	out.Width, out.Height, out.Pool = p.Width, p.Height, p.Pool
+	out.Width, out.Height, out.Pool, out.SideData = p.Width, p.Height, p.Pool, p.SideData
 	p.Layout = out.Layout
 	return nil
 }

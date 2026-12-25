@@ -154,7 +154,7 @@ func (b *matrixBuilder) build() {
 			b.split(backLeft, backCenter, root2)
 		case b.has(sideLeft):
 			b.split(sideLeft, backCenter, root2)
-		case b.has(frontLeft) && encoding != MatrixEncodingNone:
+		case b.has(frontLeft) && encoding != avutil.MatrixEncodingNone:
 			gain := surround
 			if b.missing(backLeft) || b.missing(sideLeft) {
 				gain *= root2
@@ -231,10 +231,10 @@ func (b *matrixBuilder) surround(in int) {
 	switch encoding := b.options.MatrixEncoding; {
 	case !b.has(frontLeft):
 		b.join(frontCenter, in, level*root2)
-	case encoding == MatrixEncodingNone:
+	case encoding == avutil.MatrixEncodingNone:
 		b.pair(frontLeft, in, level)
 	default:
-		if encoding == MatrixEncodingDPLII {
+		if encoding == avutil.MatrixEncodingDPLII {
 			near = rootDPLII
 		}
 		b.gains[frontLeft][in] -= float64(level * near)
