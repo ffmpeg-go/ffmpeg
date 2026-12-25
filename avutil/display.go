@@ -68,7 +68,7 @@ var srgb = curve{
 		case v < 0.0031308:
 			return 12.92 * v
 		}
-		return a*math.Pow(v, 1/2.4) - (a - 1)
+		return float64(a*math.Pow(v, 1/2.4)) - (a - 1)
 	},
 }
 
@@ -88,14 +88,14 @@ var pq = curve{
 		if e < pqC1 {
 			return 0
 		}
-		return 10000 * math.Pow((e-pqC1)/(pqC2-pqC3*e), 1/pqN)
+		return 10000 * math.Pow((e-pqC1)/(pqC2-float64(pqC3*e)), 1/pqN)
 	},
 	func(v float64) float64 {
 		if v < 0 {
 			return 0
 		}
 		l := math.Pow(v/10000, pqN)
-		return math.Pow((pqC1+pqC2*l)/(1+pqC3*l), pqM)
+		return math.Pow((pqC1+float64(pqC2*l))/(1+float64(pqC3*l)), pqM)
 	},
 }
 
@@ -117,7 +117,7 @@ var hlg = curve{
 		case v <= 1.0/12:
 			return math.Sqrt(3 * v)
 		}
-		return hlgA*math.Log(12*v-hlgB) + hlgC
+		return float64(hlgA*math.Log(float64(12*v)-hlgB)) + hlgC
 	},
 }
 
@@ -147,7 +147,7 @@ func each(f func(v float64) float64) func(v *[3]float64) {
 //   - white, black: the light of white and of black.
 func relative(c curve, white, black float64) Display {
 	return Display{
-		each(func(v float64) float64 { return (white-black)*c.toLight(v) + black }),
+		each(func(v float64) float64 { return float64((white-black)*c.toLight(v)) + black }),
 		each(func(v float64) float64 { return c.toValue((v - black) / (white - black)) }),
 	}
 }
@@ -186,12 +186,12 @@ func cinema(white, black float64) Display {
 		func(v *[3]float64) {
 			for i, part := range parts {
 				light := math.Pow(max(v[i], 0), 2.6) * peak / scale
-				v[i] = light*(part*white-part*black) + part*black
+				v[i] = float64(light*(float64(part*white)-float64(part*black))) + float64(part*black)
 			}
 		},
 		func(v *[3]float64) {
 			for i, part := range parts {
-				light := (v[i] - part*black) / (part*white - part*black)
+				light := (v[i] - float64(part*black)) / (float64(part*white) - float64(part*black))
 				v[i] = math.Pow(max(light, 0)*scale/peak, 1/2.6)
 			}
 		},
@@ -202,13 +202,13 @@ func cinema(white, black float64) Display {
 //
 // Parameters: refer to [relative].
 func broadcast(white, black float64) Display {
-	gamma := max(1.2+0.42*math.Log10(white/1000), 1)
+	gamma := max(1.2+float64(0.42*math.Log10(white/1000)), 1)
 	beta := math.Sqrt(3 * math.Pow(black/white, 1/gamma))
-	luma := func(v *[3]float64) float64 { return 0.2627*v[0] + 0.6780*v[1] + 0.0593*v[2] }
+	luma := func(v *[3]float64) float64 { return float64(0.2627*v[0]) + float64(0.6780*v[1]) + float64(0.0593*v[2]) }
 	return Display{
 		func(v *[3]float64) {
 			for i := range v {
-				v[i] = hlg.toLight((1-beta)*v[i] + beta)
+				v[i] = hlg.toLight(float64((1-beta)*v[i]) + beta)
 			}
 			scale := white * math.Pow(max(luma(v), 0), gamma-1)
 			for i := range v {

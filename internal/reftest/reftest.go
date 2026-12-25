@@ -17,6 +17,8 @@ import (
 	"bytes"
 	"os"
 	"os/exec"
+	"runtime"
+	"strings"
 	"testing"
 )
 
@@ -25,6 +27,11 @@ const EnvFFmpeg = "FFMPEG_REFERENCE"
 
 // Command prepares the C ffmpeg program. The caller can set the directory and the input before it runs the
 // program. The function skips the test if FFMPEG_REFERENCE is not set.
+//
+// The ARM assembly code of FFmpeg rounds a float sample that is exactly between two integers up. Its C code and
+// its x86 assembly code select the even integer, and the port does that on all machines. Thus the tests on ARM
+// use only the C code. The tests without vector code also use only the C code, because the resampler then adds the
+// samples in a different order.
 //
 // Parameters:
 //   - tb: the current test or benchmark.
@@ -35,7 +42,12 @@ func Command(tb testing.TB, args ...string) *exec.Cmd {
 	if program == "" {
 		tb.Skipf("%s is not set. Run \"make reference\" to build the C version.", EnvFFmpeg)
 	}
-	return exec.CommandContext(tb.Context(), program, append([]string{"-nostdin", "-hide_banner", "-loglevel", "error"}, args...)...)
+	general := []string{"-nostdin", "-hide_banner", "-loglevel", "error"}
+	vectors := strings.Contains(runtime.Version(), "simd") // The version contains the experiments of the build.
+	if runtime.GOARCH == "arm64" || !vectors {
+		general = append(general, "-cpuflags", "0")
+	}
+	return exec.CommandContext(tb.Context(), program, append(general, args...)...)
 }
 
 // FFmpeg runs the C ffmpeg program and returns its standard output.

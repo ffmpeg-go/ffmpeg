@@ -33,7 +33,7 @@ type matrix3 [3][3]float32
 func (a *matrix3) mul(b *matrix3) (out matrix3) {
 	for y := range out {
 		for x := range out {
-			out[y][x] = a[y][0]*b[0][x] + a[y][1]*b[1][x] + a[y][2]*b[2][x]
+			out[y][x] = float32(a[y][0]*b[0][x]) + float32(a[y][1]*b[1][x]) + float32(a[y][2]*b[2][x])
 		}
 	}
 	return out
@@ -45,7 +45,7 @@ func (a *matrix3) mul(b *matrix3) (out matrix3) {
 //   - v: the color.
 func (a *matrix3) apply(v [3]float32) (out [3]float32) {
 	for i := range out {
-		out[i] = a[i][0]*v[0] + a[i][1]*v[1] + a[i][2]*v[2]
+		out[i] = float32(a[i][0]*v[0]) + float32(a[i][1]*v[1]) + float32(a[i][2]*v[2])
 	}
 	return out
 }
@@ -59,11 +59,11 @@ func (a *matrix3) inverse() (out matrix3) {
 		}
 	}
 	adjoint := [3][3]float64{
-		{m[1][1]*m[2][2] - m[2][1]*m[1][2], -(m[0][1]*m[2][2] - m[2][1]*m[0][2]), m[0][1]*m[1][2] - m[1][1]*m[0][2]},
-		{-(m[1][0]*m[2][2] - m[2][0]*m[1][2]), m[0][0]*m[2][2] - m[2][0]*m[0][2], -(m[0][0]*m[1][2] - m[1][0]*m[0][2])},
-		{m[1][0]*m[2][1] - m[2][0]*m[1][1], -(m[0][0]*m[2][1] - m[2][0]*m[0][1]), m[0][0]*m[1][1] - m[1][0]*m[0][1]},
+		{float64(m[1][1]*m[2][2]) - float64(m[2][1]*m[1][2]), -(float64(m[0][1]*m[2][2]) - float64(m[2][1]*m[0][2])), float64(m[0][1]*m[1][2]) - float64(m[1][1]*m[0][2])},
+		{-(float64(m[1][0]*m[2][2]) - float64(m[2][0]*m[1][2])), float64(m[0][0]*m[2][2]) - float64(m[2][0]*m[0][2]), -(float64(m[0][0]*m[1][2]) - float64(m[1][0]*m[0][2]))},
+		{float64(m[1][0]*m[2][1]) - float64(m[2][0]*m[1][1]), -(float64(m[0][0]*m[2][1]) - float64(m[2][0]*m[0][1])), float64(m[0][0]*m[1][1]) - float64(m[1][0]*m[0][1])},
 	}
-	scale := 1 / (m[0][0]*adjoint[0][0] + m[1][0]*adjoint[0][1] + m[2][0]*adjoint[0][2])
+	scale := 1 / (float64(m[0][0]*adjoint[0][0]) + float64(m[1][0]*adjoint[0][1]) + float64(m[2][0]*adjoint[0][2]))
 	for y := range out {
 		for x := range out {
 			out[y][x] = float32(scale * adjoint[y][x])
@@ -93,7 +93,7 @@ func lightToXYZ(g avutil.Gamut) (out matrix3) {
 	inverse := out.inverse()
 	x, z := xz(g.White)
 	for i := range out {
-		scale := inverse[i][0]*x + inverse[i][1] + inverse[i][2]*z
+		scale := float32(inverse[i][0]*x) + inverse[i][1] + float32(inverse[i][2]*z)
 		out[0][i], out[1][i], out[2][i] = scale*out[0][i], scale, scale*out[2][i]
 	}
 	return out
@@ -176,7 +176,7 @@ const pqSize = 1024
 // Parameters:
 //   - v: the value, from 0 to 1.
 func pqLight(v float32) float32 {
-	position := min(max(v, 0), 1) * (pqSize - 1)
+	position := float32(min(max(v, 0), 1) * (pqSize - 1))
 	i := int(position)
 	return blend(pqTable[i], pqTable[i+1], position-float32(i))
 }
@@ -187,7 +187,7 @@ func pqLight(v float32) float32 {
 //   - light: the light in candelas for each square metre.
 func pqValue(light float32) float32 {
 	v := pow32(max(light*1e-4, 0), pqM1)
-	return pow32((pqC1+pqC2*v)/(1+pqC3*v), pqM2)
+	return pow32((pqC1+float32(pqC2*v))/(1+float32(pqC3*v)), pqM2)
 }
 
 // pow32 returns x to the power y. It is faster than [math.Pow], and has enough precision for the type.
@@ -207,7 +207,7 @@ func pow32(x, y float32) float32 {
 // Parameters:
 //   - a, b: the values.
 //   - x: the part of b.
-func blend(a, b, x float32) float32 { return b*x + a*(1-x) }
+func blend(a, b, x float32) float32 { return float32(b*x) + float32(a*(1-float32(x))) }
 
 // smoothStep returns a value that changes smoothly from 0 to 1.
 //

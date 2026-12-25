@@ -74,7 +74,7 @@ type rgbToYUV struct{ y, u, v [3]int32 }
 //   - m: the matrix for the opposite direction.
 func newRGBToYUV(m matrix) *rgbToYUV {
 	if m == defaultMatrix {
-		fixed := func(v float64) int32 { return int32(v*(1<<rgbToYUVShift) + 0.5) }
+		fixed := func(v float64) int32 { return int32(float64(v*(1<<rgbToYUVShift)) + 0.5) }
 		return &rgbToYUV{
 			y: [3]int32{fixed(0.299 * 219 / 255), fixed(0.587 * 219 / 255), fixed(0.114 * 219 / 255)},
 			u: [3]int32{-fixed(0.169 * 224 / 255), -fixed(0.331 * 224 / 255), fixed(0.500 * 224 / 255)},

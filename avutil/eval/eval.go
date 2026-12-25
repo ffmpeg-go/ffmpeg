@@ -75,7 +75,7 @@ type node struct {
 }
 
 // eval calculates the operation.
-func (n *node) eval(e *Expression) float64 { return n.scale * n.run(e, n) }
+func (n *node) eval(e *Expression) float64 { return float64(n.scale * n.run(e, n)) }
 
 // Parse reads an expression.
 //

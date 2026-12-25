@@ -180,7 +180,7 @@ func nearest(v float64, limit float64) Rational {
 	n0, d0, n1, d1 := 0.0, 1.0, 1.0, 0.0
 	for x := v; ; {
 		whole := math.Floor(x)
-		n, d := whole*n1+n0, whole*d1+d0
+		n, d := float64(whole*n1)+n0, float64(whole*d1)+d0
 		if n > limit || d > limit {
 			break
 		}
@@ -246,7 +246,7 @@ func FromFloat(v float64, limit int) Rational {
 	}
 	_, exponent := math.Frexp(v)
 	den := int64(1) << (62 - max(exponent-1, 0))
-	num := int64(math.Floor(v*float64(den) + 0.5))
+	num := int64(math.Floor(float64(v*float64(den)) + 0.5))
 	negative := num < 0
 	if negative {
 		num = -num

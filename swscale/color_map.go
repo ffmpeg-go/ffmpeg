@@ -42,7 +42,9 @@ const (
 type ipt struct{ i, p, t float32 }
 
 // saturation returns the distance from gray.
-func (v ipt) saturation() float32 { return float32(math.Sqrt(float64(v.p*v.p + v.t*v.t))) }
+func (v ipt) saturation() float32 {
+	return float32(math.Sqrt(float64(float32(v.p*v.p) + float32(v.t*v.t))))
+}
 
 // hue returns the hue as an angle.
 func (v ipt) hue() float32 { return float32(math.Atan2(float64(v.t), float64(v.p))) }
@@ -68,7 +70,7 @@ func (d hueVector) color(i, c float32) ipt { return ipt{i, c * d.p, c * d.t} }
 // cones converts a color to the light that the eye measures, with the perceptual quantizer.
 func (v ipt) cones() [3]float32 {
 	return [3]float32{
-		v.i + 0.0975689*v.p + 0.205226*v.t, v.i - 0.1138760*v.p + 0.133217*v.t, v.i + 0.0326151*v.p - 0.676887*v.t,
+		v.i + float32(0.0975689*v.p) + float32(0.205226*v.t), v.i - float32(0.1138760*v.p) + float32(0.133217*v.t), v.i + float32(0.0326151*v.p) - float32(0.676887*v.t),
 	}
 }
 
@@ -90,7 +92,7 @@ func toIPT(light [3]float32, m *matrix3) ipt {
 	c := m.apply(light)
 	l, s := pqValue(c[0]), pqValue(c[2])
 	n := pqValue(c[1])
-	return ipt{0.4000*l + 0.4000*n + 0.2000*s, 4.4550*l - 4.8510*n + 0.3960*s, 0.8056*l + 0.3572*n - 1.1628*s}
+	return ipt{float32(0.4000*l) + float32(0.4000*n) + float32(0.2000*s), float32(4.4550*l) - float32(4.8510*n) + float32(0.3960*s), float32(0.8056*l) + float32(0.3572*n) - float32(1.1628*s)}
 }
 
 // screen describes a display.
@@ -179,15 +181,15 @@ func (s *screen) saturate(hue float32) (brightness, saturation float32) {
 	at := func(i, least float32) point {
 		return point{min(max(i, s.lowest), s.peak), s.desaturate(i, d, least, 0.5)}
 	}
-	a, b := at(low.i+square*size, 0), at(low.i+ratio*size, 0)
+	a, b := at(low.i+float32(square*size), 0), at(low.i+float32(ratio*size), 0)
 	for size > largestStep {
 		size *= ratio
 		if a.c > b.c {
 			high, b = b, a
-			a = at(low.i+square*size, low.c-largestStep)
+			a = at(low.i+float32(square*size), low.c-largestStep)
 		} else {
 			low, a = a, b
-			b = at(low.i+ratio*size, high.c-largestStep)
+			b = at(low.i+float32(ratio*size), high.c-largestStep)
 		}
 	}
 	if a.c > b.c {
@@ -213,7 +215,7 @@ func (s *screen) clip(v ipt, hue float32) ipt {
 	// Dark colors and gray colors use a smaller exponent. Thus noise does not become brighter.
 	relative := max((v.i-s.lowest)/(peak-s.lowest), 0)
 	gamma := clipGamma * pow32(relative, 3) * min(c/peakSaturation, 1)
-	at := func(x float32) ipt { return d.color(peak+(v.i-peak)*pow32(x, gamma), c*x) }
+	at := func(x float32) ipt { return d.color(peak+float32((v.i-peak)*pow32(x, gamma)), c*x) }
 	low, high, x := float32(0), float32(1), float32(0.5)
 	for step := max(v.i*largestStep, 1e-7); ; {
 		if s.shows(at(x)) {
@@ -241,8 +243,8 @@ func softClip(v, source, target float32) float32 {
 		return v
 	}
 	a := -j * j * (peak - 1) / (j*j - 2*j + peak)
-	b := (j*j - 2*j*peak + peak) / max(1e-6, peak-1)
-	scale := (b*b + 2*b*j + j*j) / (b - a)
+	b := (j*j - float32(2*j*peak) + peak) / max(1e-6, peak-1)
+	scale := (float32(b*b) + float32(2*b*j) + j*j) / (b - a)
 	return scale * (x + a) / (x + b) * target
 }
 
@@ -267,10 +269,10 @@ func newToneCurve(src, dst *screen, intent Intent) (t toneCurve) {
 		t.setKnee(src, dst)
 	case IntentSaturation:
 		t.scale = (dst.peak - dst.lowest) / (src.peak - src.lowest)
-		t.offset = dst.lowest - src.lowest*t.scale
+		t.offset = dst.lowest - float32(src.lowest*t.scale)
 	case IntentRelativeColorimetric:
 		t.scale = src.peak / (src.peak - src.lowest) / (dst.peak / (dst.peak - dst.lowest))
-		t.offset = dst.lowest - src.lowest*t.scale
+		t.offset = dst.lowest - float32(src.lowest*t.scale)
 	default:
 		t.scale = 1
 	}
@@ -296,9 +298,9 @@ func (t *toneCurve) setKnee(src, dst *screen) {
 	slope = pow32(slope, (1-perceptualContrast)*ratio)
 	low, high := src.lowest-t.knee, src.peak-t.knee
 	lowOut, highOut := dst.lowest-t.kneeOut, dst.peak-t.kneeOut
-	t.below = [2]float32{(lowOut - slope*low) / (low * low), slope}
+	t.below = [2]float32{(lowOut - float32(slope*low)) / (low * low), slope}
 	square := 2 * high * high
-	t.above = [3]float32{(slope*high - highOut) / (high * square), -3 * (slope*high - highOut) / square, slope}
+	t.above = [3]float32{(float32(slope*high) - highOut) / (high * square), -3 * (float32(slope*high) - highOut) / square, slope}
 }
 
 // apply converts the brightness of a color. It also reduces the saturation if the brightness changes much.
@@ -309,15 +311,15 @@ func (t *toneCurve) apply(v ipt) ipt {
 	i := v.i
 	if t.perceptual {
 		if i -= t.knee; i > 0 {
-			i = ((t.above[0]*i+t.above[1])*i + t.above[2]) * i
+			i = (float32((float32(t.above[0]*i)+t.above[1])*i) + t.above[2]) * i
 		} else {
-			i = (t.below[0]*i + t.below[1]) * i
+			i = (float32(t.below[0]*i) + t.below[1]) * i
 		}
 		i += t.kneeOut
 	} else {
-		i = t.scale*i + t.offset
+		i = float32(t.scale*i) + t.offset
 	}
-	size := func(i float32) float32 { return ((i-6)*i + 9) * i } // The approximate range of colors for a brightness.
+	size := func(i float32) float32 { return (float32((i-6)*i) + 9) * i } // The approximate range of colors for a brightness.
 	scale := smaller(v.i/i, size(i)/size(v.i))
 	return ipt{i, v.p * scale, v.t * scale}
 }
@@ -400,7 +402,7 @@ func (m *colorMapper) convert(values [3]float64) (out [3]uint16) {
 	values = [3]float64{float64(light[0]), float64(light[1]), float64(light[2])}
 	m.dst.display.Values(&values)
 	for i, v := range values {
-		if scaled := float32(v)*math.MaxUint16 + 0.5; scaled > 0 { // This is false if v is not a number.
+		if scaled := float32(float32(v)*math.MaxUint16) + 0.5; scaled > 0 { // This is false if v is not a number.
 			out[i] = uint16(min(scaled, math.MaxUint16))
 		}
 	}
