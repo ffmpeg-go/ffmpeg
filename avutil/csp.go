@@ -68,7 +68,7 @@ type Chromaticity struct{ X, Y Rational }
 func (c Chromaticity) XZ() (x, z float64) {
 	unit := float64(c.X.Den) * float64(c.Y.Num)
 	x = float64(c.X.Num) * float64(c.Y.Den) / unit
-	z = (float64(c.X.Den)*float64(c.Y.Den) - float64(c.X.Num)*float64(c.Y.Den) - float64(c.Y.Num)*float64(c.X.Den)) / unit
+	z = (float64(float64(c.X.Den)*float64(c.Y.Den)) - float64(float64(c.X.Num)*float64(c.Y.Den)) - float64(float64(c.Y.Num)*float64(c.X.Den))) / unit
 	return x, z
 }
 

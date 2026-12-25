@@ -23,10 +23,15 @@ import "math"
 
 // double is the sum of two numbers. The low part is smaller than the last bit of the high part. This gives
 // approximately 106 bits of precision.
+//
+// These calculations are correct only if the program rounds each result. On some processors, Go can join a
+// multiplication and an addition to one fused operation, which does not round the product. An explicit conversion to
+// float64 prevents this. The functions convert their parameters because the compiler can put them into their callers.
 type double struct{ high, low float64 }
 
 // twoSum returns the exact sum of two numbers.
 func twoSum(a, b float64) double {
+	a, b = float64(a), float64(b)
 	s := a + b
 	v := s - a
 	return double{s, (a - (s - v)) + (b - v)}
@@ -34,7 +39,7 @@ func twoSum(a, b float64) double {
 
 // twoProduct returns the exact product of two numbers.
 func twoProduct(a, b float64) double {
-	p := a * b
+	p := float64(a * b)
 	return double{p, math.FMA(a, b, -p)}
 }
 
@@ -52,9 +57,9 @@ func (x double) mul(y double) double {
 
 // div returns x / n.
 func (x double) div(n float64) double {
-	q := x.high / n
+	q := float64(x.high / n)
 	p := twoProduct(q, n)
-	return twoSum(q, ((x.high-p.high)-p.low+x.low)/n)
+	return twoSum(q, ((x.high-p.high)-p.low+float64(x.low))/n)
 }
 
 // These constants have three parts, so that a product with a large integer is still accurate.

@@ -233,7 +233,7 @@ func (a *axis) kernel(one int64) func(d int64) int64 {
 			if x < 1 {
 				c = libm.Cos(x * math.Pi)
 			}
-			return math.Copysign(math.Pow(math.Abs(c), power), c)*0.5 + 0.5
+			return float64(math.Copysign(math.Pow(math.Abs(c), power), c)*0.5) + 0.5
 		})
 	case Area:
 		return func(d int64) int64 {
@@ -302,10 +302,10 @@ func (a *axis) bicubic(one int64) func(d int64) int64 {
 //   - x: the distance from the start of the section.
 func spline(a, b, c, d, x float64) float64 {
 	for x > 1 {
-		a, b, c, d = 0, b+2.0*c+3.0*d, c+3.0*d, -b-3.0*c-6.0*d
+		a, b, c, d = 0, b+float64(2.0*c)+float64(3.0*d), c+float64(3.0*d), -b-float64(3.0*c)-float64(6.0*d)
 		x--
 	}
-	return ((d*x+c)*x+b)*x + a
+	return float64((float64((float64(d*x)+c)*x)+b)*x) + a
 }
 
 // removeSmallWeights moves the filters to the left if their first weights are almost zero. It returns the number of

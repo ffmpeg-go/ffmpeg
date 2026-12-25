@@ -111,8 +111,8 @@ func (b *matrixBuilder) pair(out, in int, gain float64) {
 //   - in: the input.
 //   - gain: the gain.
 func (b *matrixBuilder) split(out, in int, gain float64) {
-	b.gains[out][in] += gain
-	b.gains[right(out)][in] += gain
+	b.gains[out][in] += float64(gain)
+	b.gains[right(out)][in] += float64(gain)
 }
 
 // join adds the left and the right input to one output.
@@ -122,8 +122,8 @@ func (b *matrixBuilder) split(out, in int, gain float64) {
 //   - in: the input on the left side.
 //   - gain: the gain.
 func (b *matrixBuilder) join(out, in int, gain float64) {
-	b.gains[out][in] += gain
-	b.gains[out][right(in)] += gain
+	b.gains[out][in] += float64(gain)
+	b.gains[out][right(in)] += float64(gain)
 }
 
 // build applies the rules for each input loudspeaker that the output does not have.
@@ -164,7 +164,7 @@ func (b *matrixBuilder) build() {
 		case b.has(frontLeft):
 			b.split(frontLeft, backCenter, surround*root2)
 		case b.has(frontCenter):
-			b.gains[frontCenter][backCenter] += surround * root2
+			b.gains[frontCenter][backCenter] += float64(surround * root2)
 		}
 	}
 	if b.missing(backLeft) {
@@ -237,10 +237,10 @@ func (b *matrixBuilder) surround(in int) {
 		if encoding == MatrixEncodingDPLII {
 			near = rootDPLII
 		}
-		b.gains[frontLeft][in] -= level * near
-		b.gains[frontLeft][right(in)] -= level * root2
-		b.gains[right(frontLeft)][in] += level * root2
-		b.gains[right(frontLeft)][right(in)] += level * near
+		b.gains[frontLeft][in] -= float64(level * near)
+		b.gains[frontLeft][right(in)] -= float64(level * root2)
+		b.gains[right(frontLeft)][in] += float64(level * root2)
+		b.gains[right(frontLeft)][right(in)] += float64(level * near)
 	}
 }
 

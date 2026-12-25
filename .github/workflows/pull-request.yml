@@ -27,6 +27,8 @@ jobs:
           level: simd
       - name: Check the format
         run: test -z "$(gofmt -l . | tee /dev/stderr)"
+      - name: Find fused operations
+        run: go run ./tools/cmd/fused $(go list -m -f '{{.Dir}}/...')
       - name: Check the parity ledger
         run: go run ./tools/cmd/parity check
       - name: Find the affected packages
@@ -39,13 +41,14 @@ jobs:
           cat affected.txt >> "$GITHUB_OUTPUT"
 
   test:
-    name: Test (${{ matrix.level }})
+    name: Test (${{ matrix.runner }}, ${{ matrix.level }})
     needs: select
     if: needs.select.outputs.packages != ''
-    runs-on: ubuntu-24.04
+    runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
       matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
         level: [simd, nosimd]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

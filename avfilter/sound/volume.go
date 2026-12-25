@@ -138,7 +138,7 @@ func (v *volume) update() error {
 	}
 	v.values[volumeLast] = v.gain
 	if v.precision == precisionFixed {
-		v.fixed = int(v.gain*256 + 0.5)
+		v.fixed = int(float64(v.gain*256) + 0.5)
 		v.gain = float64(v.fixed) / 256
 	}
 	return nil

@@ -152,7 +152,7 @@ func (f *filter[T]) build() {
 //   - distance: the distance from the center of the filter, in input samples.
 //   - sine: the sine of pi*distance, if the factor is 1.
 func (f *filter[T]) window(distance, sine float64) float64 {
-	x := math.Pi * distance * f.factor
+	x := float64(math.Pi * distance * f.factor)
 	y := 1.0
 	switch {
 	case x == 0:
