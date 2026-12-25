@@ -46,6 +46,10 @@ type Parameters struct {
 	BitsPerCodedSample int
 	BitsPerRawSample   int // The number of bits with information in each decoded sample. Zero if it is not known.
 	BlockAlign         int // The number of bytes that belong together, or zero.
+	FrameSize          int // The number of samples of each channel in a packet. Zero if it changes or is not known.
+	InitialPadding     int // The number of samples that the encoder added at the start.
+	TrailingPadding    int // The number of samples that the encoder added at the end.
+	SeekPreroll        int // The number of samples to decode before a new position gives correct samples.
 
 	// These fields are for video.
 	PixelFormat   avutil.PixelFormat
@@ -139,6 +143,10 @@ type Packet struct {
 	Key     bool // True if a decoder can start with this packet.
 	Corrupt bool // True if data is missing.
 
+	// SkipStart and SkipEnd are the numbers of samples to remove from the start and the end of the decoded audio. The start
+	// can continue in the next packets.
+	SkipStart, SkipEnd int
+
 	Discard bool // True if a decoder needs the packet, but its frames must not be shown.
 
 	SideData SideDataList
@@ -219,7 +227,8 @@ type Decoder interface {
 
 // Encoder converts frames to packets.
 type Encoder interface {
-	// Parameters returns the format of the packets.
+	// Parameters returns the format of the packets. If FrameSize is not zero, all audio frames except the last one must have
+	// this number of samples, and the times of the frames and packets are numbers of samples. [OpenEncoder] does this.
 	Parameters() *Parameters
 
 	// Encode encodes one frame and calls emit for each complete packet. A nil frame shows the end of the
@@ -254,6 +263,9 @@ type Descriptor struct {
 	Type     MediaType
 
 	Devices []DeviceSupport // It is empty for a codec that does not use a device.
+
+	// Options lists the names of the options that the codec reads.
+	Options []string
 }
 
 // DecoderDescriptor describes a decoder.
@@ -271,6 +283,13 @@ type EncoderDescriptor struct {
 	// SampleFormats lists the formats that an audio encoder accepts, with the best one first.
 	// For a video encoder that accepts all pixel formats, it is empty.
 	SampleFormats []avutil.SampleFormat
+	// SampleRates and Layouts list the values that an audio encoder accepts. They are empty if it accepts all values.
+	SampleRates []int
+	Layouts     []avutil.ChannelLayout
+
+	// SmallLastFrame is true if the last audio frame can have fewer samples than FrameSize. If it is false, [OpenEncoder]
+	// fills the last frame with silence.
+	SmallLastFrame bool
 
 	// New makes an encoder for frames with the given format.
 	New func(frames *Parameters, options *avutil.Options) (Encoder, error)

@@ -186,6 +186,14 @@ func (l *Link) pull() error {
 	return nil
 }
 
+// KeepsSamples tells if the graph does not change the contents of the frames, but only their properties.
+func (g *Graph) KeepsSamples() bool {
+	return !slices.ContainsFunc(g.Filters, func(c *Context) bool {
+		t := c.Type
+		return !t.KeepsSamples && len(c.Outputs) > 0 && t.Name != "buffer" && t.Name != "abuffer"
+	})
+}
+
 // Close releases the filters and all frames in the graph.
 func (g *Graph) Close() {
 	for _, c := range g.Filters {

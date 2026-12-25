@@ -33,12 +33,12 @@ func init() {
 	avfilter.Register(&avfilter.Descriptor{
 		Name: "trim", Description: "Pick one continuous section from the input, drop the rest.",
 		Options: options("start_frame", "end_frame"), Aliases: aliases,
-		Inputs: avfilter.VideoPads, Outputs: avfilter.VideoPads, New: newTrim,
+		Inputs: avfilter.VideoPads, Outputs: avfilter.VideoPads, KeepsSamples: true, New: newTrim,
 	})
 	avfilter.Register(&avfilter.Descriptor{
 		Name: "atrim", Description: "Pick one continuous section from the input, drop the rest.",
 		Options: options("start_sample", "end_sample"), Aliases: aliases,
-		Inputs: avfilter.AudioPads, Outputs: avfilter.AudioPads, New: newTrim,
+		Inputs: avfilter.AudioPads, Outputs: avfilter.AudioPads, KeepsSamples: true, New: newTrim,
 	})
 }
 

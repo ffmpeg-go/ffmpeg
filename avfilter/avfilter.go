@@ -71,6 +71,9 @@ type Descriptor struct {
 	// from the first input.
 	Hardware bool
 
+	// KeepsSamples is true if the filter does not change the contents of the frames, but only their properties.
+	KeepsSamples bool
+
 	// New makes the filter for a context. It can change the pads of the context.
 	New func(c *Context, options *avutil.Options) (Filter, error)
 }

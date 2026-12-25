@@ -87,15 +87,20 @@ func (d *decoder) open() (err error) {
 	parameters := d.stream.Parameters
 	parameters.Device = d.device
 	if d.accelerator != nil {
-		if d.codec, err = d.accelerator.New(&parameters, avutil.NewOptions(nil)); err == nil {
+		if d.codec, err = avcodec.OpenDecoder(d.accelerator, &parameters, d.stream.TimeBase, d.options(d.accelerator)); err == nil {
 			return nil
 		}
 		d.stopAcceleration(err)
 	}
-	if d.codec, err = d.descriptor.New(&parameters, avutil.NewOptions(nil)); err != nil {
+	if d.codec, err = avcodec.OpenDecoder(d.descriptor, &parameters, d.stream.TimeBase, d.options(d.descriptor)); err != nil {
 		return fmt.Errorf("decoder %s: %w", d.descriptor.Name, err)
 	}
 	return nil
+}
+
+// options returns the options for a decoder.
+func (d *decoder) options(descriptor *avcodec.DecoderDescriptor) *avutil.Options {
+	return d.stream.options.forCodec(&descriptor.Descriptor, d.stream.file.options)
 }
 
 // close releases the resources of the decoder.

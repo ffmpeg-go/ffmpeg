@@ -21,6 +21,7 @@ import (
 	"errors"
 	"slices"
 
+	"github.com/ffmpeg-go/ffmpeg/avcodec"
 	"github.com/ffmpeg-go/ffmpeg/avutil"
 )
 
@@ -30,19 +31,130 @@ var errWait = errors.New("more data is necessary")
 // queueElement is a frame or a packet.
 type queueElement interface{ Release() }
 
-// queued is an element together with the time of its end.
-type queued[T queueElement] struct {
-	element T
-	end     instant
+// queueStore holds the elements of one stream.
+type queueStore[T queueElement] interface {
+	// push adds an element. The time is the end of the element.
+	push(element T, end instant)
+	// next returns the end of the element that pop returns. The result is false if there is no complete element. The
+	// parameter tells if the stream has no more elements.
+	next(finished bool) (end instant, ready bool)
+	// pop removes the next element.
+	pop() T
+	// tail returns the first known end of an element.
+	tail() instant
+	// sent returns the number of elements that push got.
+	sent() int64
+	// release releases all elements.
+	release()
 }
+
+// elementList is a [queueStore] that does not change the elements.
+type elementList[T queueElement] struct {
+	elements []T
+	ends     []instant
+	count    int64
+}
+
+// push implements [queueStore].
+func (l *elementList[T]) push(element T, end instant) {
+	l.elements, l.ends = append(l.elements, element), append(l.ends, end)
+	l.count++
+}
+
+// next implements [queueStore].
+func (l *elementList[T]) next(bool) (instant, bool) {
+	if len(l.elements) == 0 {
+		return noInstant, false
+	}
+	return l.ends[0], true
+}
+
+// pop implements [queueStore].
+func (l *elementList[T]) pop() T {
+	element := l.elements[0]
+	l.elements, l.ends = slices.Delete(l.elements, 0, 1), slices.Delete(l.ends, 0, 1)
+	return element
+}
+
+// tail implements [queueStore].
+func (l *elementList[T]) tail() instant {
+	for _, end := range l.ends {
+		if end.known() {
+			return end
+		}
+	}
+	return noInstant
+}
+
+// sent implements [queueStore].
+func (l *elementList[T]) sent() int64 { return l.count }
+
+// release implements [queueStore].
+func (l *elementList[T]) release() {
+	for _, e := range l.elements {
+		e.Release()
+	}
+	l.elements, l.ends = nil, nil
+}
+
+// sampleStore is a [queueStore] that divides and joins audio frames, so that all frames have the same size. Only the last
+// frame can be smaller.
+type sampleStore struct {
+	avcodec.SampleQueue
+	size    int
+	samples int64 // The number of samples that push got.
+}
+
+// push implements [queueStore].
+func (s *sampleStore) push(frame *avutil.Frame, end instant) {
+	s.samples += int64(frame.Samples)
+	s.Push(frame, end.base)
+}
+
+// after returns the end of a frame that starts with the first sample.
+//
+// Parameters:
+//   - samples: the number of samples in the frame.
+func (s *sampleStore) after(samples int) instant {
+	first, base := s.First()
+	if first.PTS == avutil.NoTimestamp {
+		return noInstant
+	}
+	return instant{first.PTS + avutil.RescaleTime(int64(samples), avutil.Rational{Num: 1, Den: first.SampleRate}, base), base}
+}
+
+// next implements [queueStore].
+func (s *sampleStore) next(finished bool) (instant, bool) {
+	if s.Samples() == 0 || s.Samples() < s.size && !finished {
+		return noInstant, false
+	}
+	return s.after(min(s.size, s.Samples())), true
+}
+
+// pop implements [queueStore].
+func (s *sampleStore) pop() *avutil.Frame { return s.Pop(min(s.size, s.Samples())) }
+
+// tail implements [queueStore].
+func (s *sampleStore) tail() instant {
+	if s.Samples() == 0 {
+		return noInstant
+	}
+	first, _ := s.First()
+	return s.after(max(first.Samples, s.size))
+}
+
+// sent implements [queueStore].
+func (s *sampleStore) sent() int64 { return s.samples / int64(s.size) }
+
+// release implements [queueStore].
+func (s *sampleStore) release() { s.Release() }
 
 // queueStream is a stream of a [syncQueue].
 type queueStream[T queueElement] struct {
-	elements []queued[T]
+	store    queueStore[T]
 	head     instant // The end of the last element that came to the queue.
 	limiting bool    // The end of this stream is the end of the other streams.
 	finished bool
-	sent     int64
 	longest  int64 // The largest number of elements.
 }
 
@@ -72,7 +184,7 @@ func newSyncQueue[T queueElement](longest int64) *syncQueue[T] {
 //   - longest: the largest number of elements of the stream.
 func (q *syncQueue[T]) add(limiting bool, longest int64) int {
 	index := len(q.streams)
-	q.streams = append(q.streams, queueStream[T]{head: noInstant, limiting: limiting, longest: longest})
+	q.streams = append(q.streams, queueStream[T]{store: &elementList[T]{}, head: noInstant, limiting: limiting, longest: longest})
 	q.limiting = q.limiting || limiting
 	return index
 }
@@ -100,9 +212,9 @@ func (q *syncQueue[T]) send(index int, element T, end instant) error {
 		element.Release()
 		return errFinished
 	}
-	s.elements = append(s.elements, queued[T]{element, end})
+	s.store.push(element, end)
 	q.update(index, end)
-	if s.sent++; s.sent >= s.longest {
+	if s.store.sent() >= s.longest {
 		q.finish(index)
 	}
 	return nil
@@ -186,14 +298,11 @@ func (q *syncQueue[T]) take() (element T, index int, err error) {
 	ended := 0
 	for i := range q.streams {
 		s := &q.streams[i]
-		if len(s.elements) > 0 {
-			first := s.elements[0]
-			if !q.limiting || !first.end.known() || q.head >= 0 && !q.streams[q.head].head.before(first.end) {
-				s.elements = slices.Delete(s.elements, 0, 1)
-				return first.element, i, nil
-			}
+		end, ready := s.store.next(s.finished)
+		if ready && (!q.limiting || !end.known() || q.head >= 0 && !q.streams[q.head].head.before(end)) {
+			return s.store.pop(), i, nil
 		}
-		if q.finished || s.finished && len(s.elements) == 0 {
+		if q.finished || s.finished && !ready {
 			ended++
 		}
 	}
@@ -216,12 +325,8 @@ func (q *syncQueue[T]) overflow() bool {
 		return false
 	}
 	s := &q.streams[last]
-	at := slices.IndexFunc(s.elements, func(e queued[T]) bool { return e.end.known() })
-	if at < 0 {
-		return false
-	}
-	tail := s.elements[at].end
-	if !tail.before(s.head) || s.head.in(avutil.Microseconds)-tail.in(avutil.Microseconds) < q.longest {
+	tail := s.store.tail()
+	if !tail.known() || !tail.before(s.head) || s.head.in(avutil.Microseconds)-tail.in(avutil.Microseconds) < q.longest {
 		return false
 	}
 	tail.time++
@@ -242,9 +347,6 @@ func (q *syncQueue[T]) overflow() bool {
 // release releases the elements that are still in the queue.
 func (q *syncQueue[T]) release() {
 	for i := range q.streams {
-		for _, e := range q.streams[i].elements {
-			e.element.Release()
-		}
-		q.streams[i].elements = nil
+		q.streams[i].store.release()
 	}
 }

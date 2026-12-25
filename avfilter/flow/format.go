@@ -29,7 +29,7 @@ func init() {
 	video := []string{"pix_fmts", "color_spaces", "color_ranges", "alpha_modes", "chroma_locations"}
 	avfilter.Register(&avfilter.Descriptor{
 		Name: "format", Description: "Convert the input video to one of the specified pixel formats.",
-		Options: video, Inputs: avfilter.VideoPads, Outputs: avfilter.VideoPads,
+		Options: video, Inputs: avfilter.VideoPads, Outputs: avfilter.VideoPads, KeepsSamples: true,
 		New: func(c *avfilter.Context, o *avutil.Options) (avfilter.Filter, error) {
 			return newFormat(c, o, false), nil
 		},
@@ -37,7 +37,7 @@ func init() {
 	avfilter.Register(&avfilter.Descriptor{
 		Name:        "noformat",
 		Description: "Force libavfilter not to use any of the specified pixel formats for the input to the next filter.",
-		Options:     video, Inputs: avfilter.VideoPads, Outputs: avfilter.VideoPads,
+		Options:     video, Inputs: avfilter.VideoPads, Outputs: avfilter.VideoPads, KeepsSamples: true,
 		New: func(c *avfilter.Context, o *avutil.Options) (avfilter.Filter, error) {
 			return newFormat(c, o, true), nil
 		},
@@ -46,7 +46,7 @@ func init() {
 		Name: "aformat", Description: "Convert the input audio to one of the specified formats.",
 		Options: []string{"sample_fmts", "sample_rates", "channel_layouts"},
 		Aliases: map[string]string{"f": "sample_fmts", "r": "sample_rates", "cl": "channel_layouts"},
-		Inputs:  avfilter.AudioPads, Outputs: avfilter.AudioPads,
+		Inputs:  avfilter.AudioPads, Outputs: avfilter.AudioPads, KeepsSamples: true,
 		New: func(c *avfilter.Context, o *avutil.Options) (avfilter.Filter, error) {
 			rate := func(s string) (int, error) {
 				r := avutil.NewOptions(map[string]string{"rate": s})

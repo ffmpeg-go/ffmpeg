@@ -97,7 +97,9 @@ type outputOptions struct {
 	pixelFormat   avutil.PixelFormat
 	width, height int
 	sampleFormats []avutil.SampleFormat
+	sampleRates   []int
 	sampleRate    int
+	layouts       []avutil.ChannelLayout
 	layout        avutil.ChannelLayout
 
 	noConversion    bool
@@ -447,16 +449,18 @@ func (out *graphOutput) connect(graph *avfilter.Graph, pad avfilter.OpenPad) err
 		if p.SampleFormat != avutil.SampleNone {
 			formats["sample_fmts"] = p.SampleFormat.String()
 		} else if len(o.sampleFormats) > 0 {
-			var names []string
-			for _, f := range o.sampleFormats {
-				names = append(names, f.String())
-			}
-			formats["sample_fmts"] = strings.Join(names, "|")
+			formats["sample_fmts"] = joined(o.sampleFormats)
 		}
 		if p.SampleRate != 0 {
 			formats["sample_rates"] = strconv.Itoa(p.SampleRate)
+		} else if len(o.sampleRates) > 0 {
+			formats["sample_rates"] = joined(o.sampleRates)
 		}
-		set("channel_layouts", p.Layout.Channels != 0, p.Layout)
+		if p.Layout.Channels != 0 {
+			formats["channel_layouts"] = p.Layout.String()
+		} else if len(o.layouts) > 0 {
+			formats["channel_layouts"] = joined(o.layouts)
+		}
 	}
 	if len(formats) > 0 {
 		if err := c.add(filter, "format_out_"+o.name, formats); err != nil {
@@ -485,6 +489,18 @@ func (out *graphOutput) connect(graph *avfilter.Graph, pad avfilter.OpenPad) err
 	}
 	out.sink = sink
 	return c.connect(sink.Context(), 0)
+}
+
+// joined returns the values for an option of a filter, with "|" between them.
+//
+// Parameters:
+//   - values: the values.
+func joined[T any](values []T) string {
+	var names []string
+	for _, v := range values {
+		names = append(names, fmt.Sprint(v))
+	}
+	return strings.Join(names, "|")
 }
 
 // parsePadOptions reads the options of the filter apad.
@@ -851,6 +867,9 @@ func (out *graphOutput) read() error {
 		case out.finished:
 			frame.Release()
 			continue
+		}
+		if frame.RawBits != 0 && !out.graph.graph.KeepsSamples() {
+			frame.RawBits = 0
 		}
 		p := out.sink.Properties()
 		base := p.TimeBase

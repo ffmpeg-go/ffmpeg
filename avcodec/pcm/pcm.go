@@ -180,6 +180,7 @@ func (d *decoder) Decode(packet *avcodec.Packet, emit func(*avutil.Frame) error)
 	defer f.Release()
 	f.SampleFormat, f.SampleRate, f.Layout = d.format.sample, d.parameters.SampleRate, d.parameters.Layout
 	f.Samples, f.PTS, f.Duration, f.Key = count, packet.PTS, packet.Duration, true
+	f.RawBits = d.parameters.BitsPerRawSample
 
 	if packet.Buffer() != nil && d.format.sameBytes() {
 		f.SetBuffer(packet.Buffer())
