@@ -65,6 +65,9 @@ type Input struct {
 	rawSize int               // The number of bytes in the queue raw.
 	parsed  []*avcodec.Packet // The frames of the parsers.
 	ahead   []*avcodec.Packet // The packets that the search for the stream information read. They come first.
+
+	// MetadataUpdated tells that the metadata changed while the program read the file. The program can clear it.
+	MetadataUpdated bool
 }
 
 // InputOptions controls [OpenInput]. The zero value selects the format from the contents of the file.
@@ -229,6 +232,9 @@ func (in *Input) findFormat(name string) (*DemuxerDescriptor, int) {
 		}
 	}
 }
+
+// ProbeSize returns the number of bytes that the program reads for the stream information.
+func (in *Input) ProbeSize() int64 { return int64(in.options.probeSize) }
 
 // StreamLimit returns the largest permitted number of streams.
 func (in *Input) StreamLimit() int { return in.options.maxStreams }

@@ -76,8 +76,8 @@ func NewWriter(version int, magic string) *Writer {
 // Parameters:
 //   - padding: the number of empty bytes. A negative number selects the usual one.
 func (w *Writer) Finish(padding int) []byte {
-	w.data = append(w.data, make([]byte, max(min(padding, maxTag-(len(w.data)-headerSize)), minPadding))...)
-	putSize7(w.data[6:], len(w.data)-headerSize)
+	w.data = append(w.data, make([]byte, max(min(padding, maxTag-(len(w.data)-HeaderSize)), minPadding))...)
+	putSize7(w.data[6:], len(w.data)-HeaderSize)
 	return w.data
 }
 
