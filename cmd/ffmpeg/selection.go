@@ -384,7 +384,7 @@ func (s *streamBase) readOptions() error {
 	o := s.options
 	s.most = o.integer("frames", unlimited)
 	if text, given := o.text("time_base"); given {
-		base, err := parseRatio(text)
+		base, err := avutil.ParseRational(text)
 		if err != nil {
 			return fmt.Errorf("Invalid time base: %s", text)
 		}
@@ -394,21 +394,13 @@ func (s *streamBase) readOptions() error {
 		s.target.Tag = parseTag(text)
 	}
 	if text, given := o.text("aspect"); given && s.target.Type == avcodec.Video {
-		aspect, err := parseRatio(text)
+		aspect, err := avutil.ParseRational(text)
 		if err != nil {
 			return fmt.Errorf("Invalid aspect ratio: %s", text)
 		}
 		s.aspect = aspect
 	}
 	return nil
-}
-
-// parseRatio reads a positive fraction. The separator can also be a colon.
-//
-// Parameters:
-//   - text: the text, such as "16:9".
-func parseRatio(text string) (avutil.Rational, error) {
-	return avutil.ParseRational(strings.Replace(text, ":", "/", 1))
 }
 
 // rates returns the frame rate and the largest frame rate that the user gave. They can be zero.

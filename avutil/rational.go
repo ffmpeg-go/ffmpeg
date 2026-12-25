@@ -196,13 +196,13 @@ func compareProducts(a, b, c, d int64) int {
 	return result
 }
 
-// ParseRational reads a positive fraction, such as "30000/1001", "25" or "29.97".
+// ParseRational reads a positive fraction, such as "30000/1001", "16:9", "25" or "29.97".
 //
 // Parameters:
 //   - s: the text.
 func ParseRational(s string) (Rational, error) {
 	bad := fmt.Errorf("%q is not a positive fraction", s)
-	if num, den, isFraction := strings.Cut(s, "/"); isFraction {
+	if num, den, isFraction := strings.Cut(strings.Replace(s, ":", "/", 1), "/"); isFraction {
 		n, errNum := strconv.ParseInt(num, 10, 32)
 		d, errDen := strconv.ParseInt(den, 10, 32)
 		if errNum != nil || errDen != nil || n <= 0 || d <= 0 {

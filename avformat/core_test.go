@@ -364,3 +364,20 @@ func BenchmarkReadPacket(b *testing.B) {
 	}
 	b.ReportMetric(float64(b.Elapsed().Nanoseconds())/float64(b.N)/10000, "ns/packet")
 }
+
+// TestNumberedAddress makes the names of the files in a sequence.
+func TestNumberedAddress(t *testing.T) {
+	for _, c := range []struct {
+		pattern string
+		number  int64
+		want    string // Empty if the pattern is not correct.
+	}{
+		{"a%d.chk", 5, "a5.chk"}, {"a%03d%%", 5, "a005%"}, {"%2d", 123, "123"}, {"%03d", -5, "-005"}, {"a", 1, ""},
+		{"%d%d", 1, ""}, {"%", 1, ""}, {"%5", 1, ""}, {"%s", 1, ""}, {"%99999999999d", 1, ""},
+	} {
+		got, err := NumberedAddress(c.pattern, c.number)
+		if got != c.want || (err == nil) != (c.want != "") {
+			t.Errorf("%q: got %q and %v, want %q", c.pattern, got, err, c.want)
+		}
+	}
+}

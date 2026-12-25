@@ -33,6 +33,7 @@ import (
 	"github.com/ffmpeg-go/ffmpeg/avcodec"
 	"github.com/ffmpeg-go/ffmpeg/avcodec/vorbis"
 	"github.com/ffmpeg-go/ffmpeg/avcodec/xiph"
+	"github.com/ffmpeg-go/ffmpeg/avformat/replaygain"
 	"github.com/ffmpeg-go/ffmpeg/avutil"
 )
 
@@ -76,6 +77,9 @@ func (v *vorbisMapping) header(packet []byte) (bool, error) {
 		return true, v.readFormat(packet)
 	case 1:
 		if v.updateComments(packet) {
+			if len(packet) > 10 {
+				replaygain.FromMetadata(&v.o.Metadata).Export(&v.o.Parameters)
+			}
 			v.shortenComments()
 		}
 		return true, nil

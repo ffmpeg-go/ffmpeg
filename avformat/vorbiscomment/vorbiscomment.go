@@ -21,11 +21,13 @@ package vorbiscomment
 
 import (
 	"bytes"
+	"encoding/base64"
 	"encoding/binary"
 	"fmt"
 	"strings"
 
 	"github.com/ffmpeg-go/ffmpeg/avformat"
+	"github.com/ffmpeg-go/ffmpeg/avformat/flacpicture"
 	"github.com/ffmpeg-go/ffmpeg/avutil"
 )
 
@@ -147,6 +149,28 @@ func Append(dst []byte, tags *avutil.Dict, vendor string, chapters ...*avformat.
 //   - s: the text.
 func appendText(dst []byte, s string) []byte {
 	return append(binary.LittleEndian.AppendUint32(dst, uint32(len(s))), s...)
+}
+
+// Pictures returns a function for the parameter special of [Read]. It adds the pictures and the chapters in the comments to
+// a file.
+//
+// Parameters:
+//   - in: the file.
+func Pictures(in *avformat.Input) func(key, value string) bool {
+	chapters := Chapters(in)
+	return func(key, value string) bool {
+		if !strings.EqualFold(key, "METADATA_BLOCK_PICTURE") {
+			return chapters(key, value)
+		}
+		block, err := base64.RawStdEncoding.DecodeString(strings.TrimRight(value, "="))
+		if err == nil && len(block) > 0 {
+			err = flacpicture.Read(in, block, false)
+		}
+		if err != nil {
+			in.Warn("Failed to parse cover art block.")
+		}
+		return true
+	}
 }
 
 // Chapters returns a function for the parameter special of [Read]. It adds the chapters in the comments to a file.

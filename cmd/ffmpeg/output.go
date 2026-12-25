@@ -123,8 +123,12 @@ func (c *conversion) openOutput(o *fileOptions) error {
 		return err
 	}
 	f.out = avformat.NewOutput(nil, f.format)
+	f.out.Address = path
 	f.out.BitExact = o.bitExact()
 	f.out.Warn = c.warner(o)
+	if f.duration != unlimited {
+		f.out.Duration = f.duration
+	}
 	if err := f.selectStreams(); err != nil {
 		return err
 	}

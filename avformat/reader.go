@@ -71,6 +71,9 @@ func (r *Reader) Size() int64 { return r.size }
 // Tell returns the position of the next byte.
 func (r *Reader) Tell() int64 { return r.position - int64(r.end-r.next) }
 
+// Earliest returns the lowest position to which the reader can go if the input is not seekable.
+func (r *Reader) Earliest() int64 { return r.position - int64(r.end) }
+
 // EOF tells if a read operation reached the end of the input, or found an error.
 func (r *Reader) EOF() bool { return r.eof }
 

@@ -20,6 +20,7 @@ import (
 	"iter"
 	"maps"
 	"slices"
+	"strings"
 )
 
 // Registry is a list of components of one type. T is the descriptor of a component.
@@ -42,8 +43,22 @@ func (r *Registry[T]) Add(name string, component *T) {
 	r.components[name] = component
 }
 
-// Get returns the component with a name, or nil.
-func (r *Registry[T]) Get(name string) *T { return r.components[name] }
+// Get returns the component with a name, or nil. Some components have several names with commas between them, such as
+// "matroska,webm". It is possible to use each of these names.
+//
+// Parameters:
+//   - name: the name.
+func (r *Registry[T]) Get(name string) *T {
+	if component := r.components[name]; component != nil || name == "" {
+		return component
+	}
+	for _, names := range slices.Sorted(maps.Keys(r.components)) {
+		if slices.Contains(strings.Split(names, ","), name) {
+			return r.components[names]
+		}
+	}
+	return nil
+}
 
 // All returns the components in the order of their names.
 func (r *Registry[T]) All() iter.Seq[*T] {

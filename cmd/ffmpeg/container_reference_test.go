@@ -75,3 +75,46 @@ func TestStreamProperties(t *testing.T) {
 		}
 	}
 }
+
+// TestMatroskaAgainstFFmpeg compares the files that the muxers for Matroska and WebM write, and the contents that the
+// demuxer finds in files of the C version.
+func TestMatroskaAgainstFFmpeg(t *testing.T) {
+	input := t.TempDir()
+	write(t, input, "in.wav", testmedia.WAVE(8000, 2, testmedia.Audio(8000, 2)))
+	write(t, input, "s.srt", []byte("1\n00:00:00,100 --> 00:00:00,500\nHello\n\n2\n00:00:00,600 --> 00:00:00,900\n<i>World</i>\n"))
+	write(t, input, "tags.txt", []byte(";FFMETADATA1\ntitle=T\nartist=A\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=0\nEND=500\ntitle=One\n"))
+	in := func(name string) string { return filepath.Join(input, name) }
+	reftest.FFmpeg(t, "-i", in("in.wav"), "-i", in("s.srt"), "-i", in("tags.txt"), "-f", "lavfi", "-i", "testsrc=s=64x48:r=25:d=1",
+		"-map", "3", "-map", "0", "-map", "0", "-map", "1", "-c:v", "rawvideo", "-pix_fmt", "yuv420p", "-c:a:0", "flac", "-c:a:1", "pcm_s16le",
+		"-c:s", "ass", "-map_metadata", "2", "-map_chapters", "2", "-metadata:s:1", "language=ger", "-disposition:2", "forced",
+		"-attach", in("s.srt"), "-metadata:s:t", "mimetype=text/plain", "-bitexact", in("in.mkv"))
+	reftest.FFmpeg(t, "-i", in("in.mkv"), "-map", "0:v", "-map", "0:a", "-c", "copy", "-bitexact", "-live", "1", in("live.mkv"))
+	reftest.FFmpeg(t, "-i", in("in.mkv"), "-map", "0:v", "-map", "0:a", "-c", "copy", "-bitexact", "-map_metadata", "-1", "-cues_to_front", "1", in("front.mkv"))
+
+	var all []comparison
+	for _, options := range []string{
+		"", "-live 1", "-cues_to_front 1", "-reserve_index_space 3000", "-cluster_size_limit 9000",
+		"-cluster_time_limit 200", "-write_crc32 0", "-metadata_header_padding 500", "-default_mode infer", "-default_mode infer_no_subs",
+		"-default_mode passthrough", "-allow_raw_vfw 1", "-flipped_raw_rgb 1", "-metadata title=New -metadata:s:0 DURATION=5",
+		"-disposition:1 original+comment", "-metadata:s:v stereo_mode=left_right", "-ss 0.3 -t 0.4", "-output_ts_offset 5", "-map -0:t",
+		"-color_trc smpte2084 -color_primaries 9 -colorspace bt2020nc -color_range tv", "-sar 4:3", "-chroma_sample_location topleft",
+		"-field_order tt", "-avoid_negative_ts make_zero -output_ts_offset -1",
+	} {
+		all = append(all, comparison{args: "-i in.mkv -map 0 -c copy " + options + " -bitexact OUT/out.mkv", out: "out.mkv"})
+	}
+	for _, name := range []string{"in.mkv", "live.mkv", "front.mkv"} {
+		for _, options := range []string{"", "-ss 0.5", "-ss 0.9", "-ss 5"} {
+			all = append(all, comparison{args: options + " -i " + name + " -map 0 -c copy -f framecrc -"})
+		}
+		all = append(all, comparison{args: "-i pipe: -map 0 -c copy -f framecrc -", stdin: name})
+	}
+	all = append(all,
+		comparison{args: "-i in.mkv -map 0 -c copy -bitexact -f matroska -"},
+		comparison{args: "-i in.mkv -map 0:a -c copy -bitexact OUT/out.mka", out: "out.mka"},
+		comparison{args: "-i in.wav -c:a flac -bitexact OUT/out.mka", out: "out.mka"},
+		comparison{args: "-i in.mkv -map 0 -c copy OUT/out.webm", out: "out.webm", failure: true},
+		comparison{args: "-i in.mkv -map 0 -c copy -reserve_index_space 40 OUT/out.mkv", out: "out.mkv", failure: true},
+		comparison{args: "-i in.mkv -map 0 -c copy -cues_to_front 1 -live 1 -bitexact OUT/out.mkv", out: "out.mkv"},
+	)
+	compareAll(t, input, all)
+}

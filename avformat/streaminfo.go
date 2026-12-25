@@ -108,6 +108,9 @@ func (r *readState) absorb(found *avcodec.Parameters) {
 	r.codec.ID, r.codec.Type, r.codec.Tag = old.ID, old.Type, old.Tag
 	r.codec.Extradata, r.codec.SideData = old.Extradata, old.SideData
 	r.codec.Device, r.codec.Pool = nil, nil
+	if c := &r.codec; c.Type == avcodec.Audio && c.BitRate == 0 {
+		c.BitRate = int64(c.SampleRate) * int64(c.Layout.Channels) * int64(c.ID.BitsPerSample())
+	}
 }
 
 // openDecoder starts the decoder of a stream for the search.
@@ -120,6 +123,7 @@ func (in *Input) openDecoder(s *Stream) bool {
 	r := &s.read
 	descriptor, err := avcodec.FindDecoder(s.ID)
 	if err != nil {
+		r.info.state, r.info.missing = decoderMissing, s.ID
 		return false
 	}
 	parameters := r.codec

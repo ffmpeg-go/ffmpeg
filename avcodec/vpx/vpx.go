@@ -39,10 +39,7 @@ func init() {
 type size struct{ width, height int }
 
 // vp8 reads the headers of VP8 frames.
-type vp8 struct {
-	last  size
-	color avutil.Color
-}
+type vp8 struct{ last size }
 
 // setKey records the type of a frame.
 //
@@ -74,39 +71,18 @@ func (v *vp8) Parse(p *avcodec.Parser, stream *avcodec.Parameters, data []byte) 
 		p.Height = int(binary.LittleEndian.Uint16(data[8:]) & 0x3FFF)
 		p.CodedWidth, p.CodedHeight = (p.Width+15)&^15, (p.Height+15)&^15
 		v.last = size{p.Width, p.Height}
-		if len(data) >= 12 {
-			v.color = vp8Color(data[10], data[11])
-		}
 	}
 	return data, len(data)
 }
 
-// Describe implements [avcodec.Describer].
+// Describe implements [avcodec.Describer]. It does not set the colors, because FFmpeg only gets them from decoded frames.
 func (v *vp8) Describe(stream *avcodec.Parameters) bool {
 	if v.last.width == 0 {
 		return false
 	}
 	stream.Width, stream.Height = v.last.width, v.last.height
 	stream.PixelFormat = avutil.PixelFormatYUV420P
-	stream.Color.Override(v.color)
 	return true
-}
-
-// vp8Color reads the color properties. They are the first two bits of an arithmetic code with equal probabilities.
-//
-// Parameters:
-//   - first, second: the first two bytes of the code.
-func vp8Color(first, second byte) avutil.Color {
-	c := avutil.Color{Space: avutil.SpaceBT470BG, Range: avutil.RangeLimited}
-	full := first >= 64
-	if first >= 128 {
-		c.Space = avutil.SpaceUnspecified
-		full = int(first-128)*2+int(second>>7) >= 127
-	}
-	if full {
-		c.Range = avutil.RangeFull
-	}
-	return c
 }
 
 // vp9 reads the headers of VP9 frames.
