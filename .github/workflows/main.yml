@@ -1,0 +1,38 @@
+# Build and test the full project after each merge.
+name: Main
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Test (${{ matrix.runner }}, ${{ matrix.level }})
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+        level: [simd, nosimd]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup
+        with:
+          level: ${{ matrix.level }}
+      - name: List all packages
+        id: all
+        run: echo "packages=$(go list -m -f '{{.Dir}}/...' | tr '\n' ' ')" >> "$GITHUB_OUTPUT"
+      - name: Check the parity ledger
+        run: go run ./tools/cmd/parity check
+      - name: Build for Windows and macOS
+        run: |
+          GOOS=windows GOARCH=amd64 go build ${{ steps.all.outputs.packages }}
+          GOOS=darwin GOARCH=arm64 go build ${{ steps.all.outputs.packages }}
+      - uses: ./.github/actions/test
+        with:
+          packages: ${{ steps.all.outputs.packages }}
+          reference: "true"

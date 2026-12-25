@@ -1,0 +1,58 @@
+# Test only the packages that a pull request can break.
+name: Pull request
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  select:
+    name: Select packages
+    runs-on: ubuntu-24.04
+    outputs:
+      packages: ${{ steps.affected.outputs.packages }}
+      reference: ${{ steps.affected.outputs.reference }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: ./.github/actions/setup
+        with:
+          level: simd
+      - name: Check the format
+        run: test -z "$(gofmt -l . | tee /dev/stderr)"
+      - name: Check the parity ledger
+        run: go run ./tools/cmd/parity check
+      - name: Find the affected packages
+        id: affected
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          go run ./tools/cmd/affected "$BASE" > affected.txt
+          cat affected.txt
+          cat affected.txt >> "$GITHUB_OUTPUT"
+
+  test:
+    name: Test (${{ matrix.level }})
+    needs: select
+    if: needs.select.outputs.packages != ''
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        level: [simd, nosimd]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup
+        with:
+          level: ${{ matrix.level }}
+      - uses: ./.github/actions/test
+        with:
+          packages: ${{ needs.select.outputs.packages }}
+          reference: ${{ needs.select.outputs.reference }}

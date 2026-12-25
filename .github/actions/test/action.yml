@@ -1,0 +1,32 @@
+name: Test packages
+description: Examine and test Go packages, and compare them with the C version of FFmpeg.
+inputs:
+  packages:
+    description: The packages to test, with a space between them.
+    required: true
+  reference:
+    description: Set to "true" if a test needs the C version of FFmpeg.
+    required: true
+runs:
+  using: composite
+  steps:
+    - if: inputs.reference == 'true'
+      id: reference
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: .reference
+        key: reference-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/build-reference.sh') }}
+    - if: inputs.reference == 'true' && steps.reference.outputs.cache-hit != 'true'
+      shell: bash
+      run: |
+        sudo apt-get update
+        sudo apt-get install --yes --no-install-recommends nasm zlib1g-dev libbz2-dev
+        scripts/build-reference.sh .reference
+    - shell: bash
+      env:
+        PACKAGES: ${{ inputs.packages }}
+        FFMPEG_REFERENCE: ${{ inputs.reference == 'true' && format('{0}/.reference/bin/ffmpeg', github.workspace) || '' }}
+      run: |
+        read -ra packages <<< "$PACKAGES"
+        go vet "${packages[@]}"
+        go test "${packages[@]}"
