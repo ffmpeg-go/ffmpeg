@@ -133,6 +133,7 @@ These parts have a different behaviour:
 - The messages on the terminal are shorter.
 - The command does not show the chapters and the ID3 tags of a WAV file.
 - A float sample that is much too large becomes the largest integer, as in the C code of FFmpeg. The assembly code of FFmpeg gives the lowest integer.
+- A float sample that is exactly between two 16-bit integers becomes the even integer, as in the C code and the x86 assembly code of FFmpeg. The ARM assembly code of FFmpeg rounds it up. Thus the comparison tests on ARM disable that code with `-cpuflags 0`.
 
 ## Comparison with the C version
 
