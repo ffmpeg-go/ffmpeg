@@ -23,6 +23,7 @@ import (
 	"fmt"
 	"math"
 	"math/bits"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -44,6 +45,15 @@ type Expression struct {
 	constants []float64
 	functions []Function
 	context   any
+	used      map[string]bool
+}
+
+// Uses tells if the expression contains at least one of some constants.
+//
+// Parameters:
+//   - names: the names of the constants.
+func (e *Expression) Uses(names ...string) bool {
+	return slices.ContainsFunc(names, func(name string) bool { return e.used[name] })
 }
 
 // Function is a function that a program adds to the expressions.
@@ -74,7 +84,7 @@ func (n *node) eval(e *Expression) float64 { return n.scale * n.run(e, n) }
 //   - constants: the names of the constants. [Expression.Eval] gets their values in the same order.
 //   - functions: the functions that the program adds.
 func Parse(text string, constants []string, functions ...Function) (*Expression, error) {
-	p := parser{constants: constants, functions: functions}
+	p := parser{constants: constants, functions: functions, used: map[string]bool{}}
 	p.rest = strings.Map(func(r rune) rune {
 		if strings.ContainsRune(" \t\n\v\f\r", r) {
 			return -1
@@ -88,7 +98,7 @@ func Parse(text string, constants []string, functions ...Function) (*Expression,
 	if err != nil {
 		return nil, fmt.Errorf("expression %q: %w", text, err)
 	}
-	return &Expression{root: root, functions: functions}, nil
+	return &Expression{root: root, functions: functions, used: p.used}, nil
 }
 
 // Eval calculates the expression.
@@ -457,6 +467,7 @@ type parser struct {
 	rest      string
 	constants []string
 	functions []Function
+	used      map[string]bool // The constants in the expression.
 	depth     int
 }
 
@@ -605,6 +616,7 @@ func (p *parser) primary() (*node, error) {
 	for i, constant := range p.constants {
 		if constant == name {
 			p.rest = p.rest[len(name):]
+			p.used[constant] = true
 			return &node{scale: 1, index: i, run: func(e *Expression, n *node) float64 { return e.constants[n.index] }}, nil
 		}
 	}

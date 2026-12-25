@@ -90,7 +90,8 @@ func parseOptions(text string) Options {
 	values := map[string]string{}
 	for option := range strings.SplitSeq(optionNames.Replace(text), ":") {
 		name, value, _ := strings.Cut(option, "=")
-		if !strings.Contains(name, "_color_matrix") && !strings.Contains(name, "_range") && name != "interl" {
+		if !strings.Contains(name, "_color_matrix") && !strings.Contains(name, "_range") &&
+			!strings.Contains(name, "_primaries") && !strings.Contains(name, "_transfer") && name != "interl" {
 			values[name] = value
 		}
 	}
@@ -123,6 +124,14 @@ func setColors(src, dst *avutil.Frame, text string) {
 			src.Color.Range = ranges[value]
 		case "out_range":
 			dst.Color.Range = ranges[value]
+		case "in_primaries", "out_primaries":
+			frame := map[string]*avutil.Frame{"in_primaries": src, "out_primaries": dst}[name]
+			for frame.Color.Primaries = 0; frame.Color.Primaries.String() != value && frame.Color.Primaries < 255; frame.Color.Primaries++ {
+			}
+		case "in_transfer", "out_transfer":
+			frame := map[string]*avutil.Frame{"in_transfer": src, "out_transfer": dst}[name]
+			for frame.Color.Transfer = 0; frame.Color.Transfer.String() != value && frame.Color.Transfer < 255; frame.Color.Transfer++ {
+			}
 		case "interl":
 			src.Interlaced, dst.Interlaced = true, true
 		}
@@ -213,6 +222,9 @@ func compareAll(t *testing.T, from string, width, height int, conversions []conv
 			if from != c.to && strings.HasPrefix(from, "gbr") && strings.HasPrefix(c.to, "gbr") && width == c.width {
 				// FFmpeg writes only a half of the last row for some formats.
 				ignoreLastRow(to, c.width, c.height, got, want)
+			}
+			if strings.Contains(c.options, "intent=") {
+				alignWords(got, want)
 			}
 			if !bytes.Equal(got, want) {
 				t.Error(difference(to, c.width, c.height, got, want))

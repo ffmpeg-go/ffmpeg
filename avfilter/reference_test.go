@@ -190,6 +190,18 @@ func TestVideoReference(t *testing.T) {
 		"rgbtestsrc=d=0.1,format=x2rgb10",
 		"rgbtestsrc=d=0.1:co=1,format=gbrap10",
 		"nullsrc=d=0.2:s=16x16,format=gray",
+		"yuvtestsrc=d=0.1",
+
+		"yuvtestsrc=d=0.1:s=99x50,format=yuva444p12",
+		"yuvtestsrc=d=0.1,format=vyu444",
+		"yuvtestsrc=d=0.1,format=vuyx",
+		"yuvtestsrc=d=0.1,format=ayuv64",
+		"yuvtestsrc=d=0.1,format=xv30",
+		"yuvtestsrc=d=0.1,format=v30x",
+		"yuvtestsrc=d=0.1,format=xv36",
+		"yuvtestsrc=d=0.1,format=nv42",
+		"yuvtestsrc=d=0.1,format=p412",
+		"yuvtestsrc=d=0.1,format=yuv444p10msb",
 
 		"testsrc2=d=0.4,crop=100:50",
 		"testsrc2=d=0.4,crop=in_w/2:in_h/3:n*5:t*100",

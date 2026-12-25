@@ -434,9 +434,10 @@ func (w monoWriter[T]) write(dst *picture, r *rows[T], s *scratch) {
 		errors[width] = last
 	}
 	if rest := width & 7; rest != 0 {
+		value := byte(bits) ^ w.invert
 		if mode != modeAny { // FFmpeg does not move the last bits to the left in the other method.
-			bits <<= 8 - rest
+			value <<= 8 - rest
 		}
-		row[width>>3] = byte(bits) ^ w.invert
+		row[width>>3] = value
 	}
 }

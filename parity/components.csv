@@ -2004,8 +2004,8 @@ filter,roberts_opencl,gpu,no,todo,,libavfilter/vf_convolution_opencl.c libavfilt
 filter,rotate,core,yes,todo,,libavfilter/vf_rotate.c,
 filter,rubberband,wrappers,no,todo,,libavfilter/af_rubberband.c,librubberband
 filter,sab,gpl,yes,todo,,libavfilter/vf_sab.c,gpl swscale
-filter,scale,core,yes,todo,,libavfilter/vf_scale.c libavfilter/scale_eval.c libavfilter/framesync.c,swscale
-filter,scale2ref,core,yes,todo,,libavfilter/vf_scale.c libavfilter/scale_eval.c libavfilter/framesync.c,swscale
+filter,scale,core,yes,done,avfilter/picture,libavfilter/vf_scale.c libavfilter/scale_eval.c libavfilter/framesync.c,swscale
+filter,scale2ref,core,yes,done,avfilter/picture,libavfilter/vf_scale.c libavfilter/scale_eval.c libavfilter/framesync.c,swscale
 filter,scale_cuda,gpu,no,todo,,libavfilter/vf_scale_cuda.c libavfilter/scale_eval.c libavfilter/scale_filters.c libavfilter/cuda/load_helper.c,ffnvcodec cuda_nvcc cuda_llvm
 filter,scale_d3d11,gpu,no,todo,,libavfilter/vf_scale_d3d11.c libavfilter/scale_eval.c,d3d11va
 filter,scale_d3d12,gpu,no,todo,,libavfilter/vf_scale_d3d12.c libavfilter/scale_eval.c,d3d12va ID3D12VideoProcessor
@@ -2156,7 +2156,7 @@ filter,yadif,core,yes,todo,,libavfilter/vf_yadif.c libavfilter/yadif_common.c,
 filter,yadif_cuda,gpu,no,todo,,libavfilter/vf_yadif_cuda.c libavfilter/yadif_common.c libavfilter/cuda/load_helper.c,ffnvcodec cuda_nvcc cuda_llvm
 filter,yadif_videotoolbox,gpu,no,todo,,libavfilter/vf_yadif_videotoolbox.m libavfilter/metal/utils.m libavfilter/yadif_common.c,metal corevideo videotoolbox
 filter,yaepblur,core,yes,todo,,libavfilter/vf_yaepblur.c,
-filter,yuvtestsrc,core,yes,todo,,libavfilter/vsrc_testsrc.c,
+filter,yuvtestsrc,core,yes,done,avfilter/source,libavfilter/vsrc_testsrc.c,
 filter,zmq,wrappers,no,todo,,libavfilter/f_zmq.c,libzmq
 filter,zoneplate,core,yes,todo,,libavfilter/vsrc_testsrc.c,
 filter,zoompan,core,yes,todo,,libavfilter/vf_zoompan.c,swscale

@@ -229,3 +229,34 @@ func SupportsInput(f avutil.PixelFormat) bool { return bothWays[f] || inputOnly[
 // Parameters:
 //   - f: the pixel format.
 func SupportsOutput(f avutil.PixelFormat) bool { return bothWays[f] || outputOnly[f] }
+
+// SupportsSpace tells if the scaler can use a color matrix.
+//
+// Parameters:
+//   - s: the matrix.
+func SupportsSpace(s avutil.ColorSpace) bool {
+	switch s {
+	case avutil.SpaceUnspecified, avutil.SpaceRGB, avutil.SpaceBT709, avutil.SpaceBT470BG, avutil.SpaceSMPTE170M,
+		avutil.SpaceFCC, avutil.SpaceSMPTE240M, avutil.SpaceBT2020NCL:
+		return true
+	}
+	return false
+}
+
+// SupportsPrimaries tells if the scaler can use color primaries.
+//
+// Parameters:
+//   - p: the primaries.
+func SupportsPrimaries(p avutil.ColorPrimaries) bool {
+	_, ok := p.Gamut()
+	return ok || p == avutil.PrimariesUnspecified
+}
+
+// SupportsTransfer tells if the scaler can use a transfer function.
+//
+// Parameters:
+//   - t: the transfer function.
+func SupportsTransfer(t avutil.ColorTransfer) bool {
+	_, ok := t.Display(1, 0)
+	return ok || t == avutil.TransferUnspecified
+}

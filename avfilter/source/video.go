@@ -98,6 +98,8 @@ func init() {
 		drawable, false, func(o *avutil.Options) painter { return &motion{alpha: uint8(o.Int("alpha", 255, 0, 255))} })
 	register("rgbtestsrc", "Generate RGB test pattern.", nil, []string{"complement"}, map[string]string{"co": "complement"},
 		rampFormats, true, func(o *avutil.Options) painter { return &ramp{complement: o.Bool("complement", false)} })
+	register("yuvtestsrc", "Generate YUV test pattern.", nil, nil, nil,
+		yuvRampFormats, true, func(*avutil.Options) painter { return yuvRamp{} })
 }
 
 // Negotiate implements [avfilter.Negotiator].
@@ -136,6 +138,9 @@ func (g *generator) Activate() error {
 			return err
 		}
 		frame.Duration = 1
+		for _, plane := range frame.Data {
+			clear(plane) // Some painters do not write the unused bits.
+		}
 		g.painter.paint(g, frame)
 	}
 	if g.still {
@@ -275,6 +280,42 @@ func put(frame *avutil.Frame, c avutil.PixelComponent, x, y, v int) {
 	v <<= c.Shift
 	for i := 0; mask>>(8*i) != 0; i++ {
 		bytes[i] = bytes[i]&^uint8(mask>>(8*i)) | uint8(v>>(8*i))
+	}
+}
+
+// yuvRampFormats are the formats of yuvtestsrc.
+var yuvRampFormats = formatsByName("yuv444p yuvj444p yuv444p9 yuv444p10 yuv444p12 yuv444p14 yuv444p16 vyu444 yuva444p " +
+	"yuva444p9 yuva444p10 yuva444p12 yuva444p16 yuv444p10msb yuv444p12msb ayuv uyva ayuv64 vuya vuyx xv48 xv30le v30xle " +
+	"xv36 nv24 nv42 p410 p412 p416")
+
+// yuvRamp draws one bar for each of the components Y, U and V.
+type yuvRamp struct{}
+
+// configure implements [painter].
+func (yuvRamp) configure(*generator, *avfilter.Link) error { return nil }
+
+// paint implements [painter].
+func (yuvRamp) paint(g *generator, frame *avutil.Frame) {
+	d := frame.PixelFormat.Descriptor()
+	depth := d.Component[0].Depth
+	fourth := d.Component[3]
+	for y := range g.height {
+		bar := min((3*y)/g.height, 2)
+		for x := range g.width {
+			level := (x << depth) / g.width
+			for i, c := range d.Component[:3] {
+				if i == bar {
+					put(frame, c, x, y, level)
+				} else {
+					put(frame, c, x, y, 1<<(depth-1))
+				}
+			}
+			if d.Components == 4 {
+				put(frame, fourth, x, y, level)
+			} else if fourth.Depth > 0 {
+				put(frame, fourth, x, y, 1<<fourth.Depth-1) // The unused bits are 1.
+			}
+		}
 	}
 }
 

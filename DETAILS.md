@@ -23,7 +23,7 @@ Obey these rules:
 
 ## Build and test
 
-Install the Go version that `go.work` gives. Then use these commands:
+The library supports only 64-bit processors. Install the Go version that `go.work` gives. Then use these commands:
 
 | Command | Function |
 | --- | --- |
@@ -47,7 +47,7 @@ Install the Go version that `go.work` gives. Then use these commands:
 | `avformat/riff` | The parts that WAV will have in common with AVI and other formats |
 | `avformat/file` | The protocols `file`, `pipe` and `fd` |
 | `swresample` | Conversion of the sample format, the sample rate and the channels, with dither. The command does not use the conversion of the rate and the channels yet |
-| `swscale` | Conversion of the size, the pixel format and the color matrix of pictures. The command does not use it yet |
+| `swscale` | Conversion of the size, the pixel format and the colors of pictures. The command does not use it yet |
 | `avfilter` | The filter graph: its description, the selection of formats, and the links between the filters. The command does not use it yet |
 | `avfilter/flow`, `avfilter/picture`, `avfilter/sound`, `avfilter/source` | The filters for times and formats, for pictures and for audio, and the sources |
 | `avfilter/draw` | Rectangles, masks and text in all pixel formats |
@@ -75,6 +75,8 @@ A component registers itself in an `init` function. A program gets the component
 
 A filter that needs its own queue has the method `Activate`. The graph calls it when a frame, a request or the end of a stream comes. `Context.Step` has the usual steps for a filter with one input and one output.
 
+A filter with more than one input embeds `avfilter.Synchronizer`. It collects the frames with the same time from all inputs, and it repeats a frame when an input has a lower frame rate. The filter `scale` is an example.
+
 ### The picture scaler
 
 A `swscale.Context` converts one frame at a time. It keeps its filters and tables while the properties of the frames stay the same. There are two methods:
@@ -83,6 +85,15 @@ A `swscale.Context` converts one frame at a time. It keeps its filters and table
 - **The scaler** changes the size, and it does all conversions that have no direct method. A reader changes a row of the source to luma, chroma and alpha. The horizontal filter changes the width. A writer then mixes the rows with the vertical filter and writes the output format.
 
 The scaler divides the output into slices and uses one goroutine for each slice. The number of goroutines does not change the output.
+
+If the color primaries or the transfer function change, `color_map.go` makes one more step. An example is HDR to SDR. The step calculates a table with the output color for 65 values of each of red, green and blue. For all other colors, it uses the four nearest entries. The table depends on the option `intent`:
+
+| `intent` | Colors that the output cannot show |
+| --- | --- |
+| `perceptual` | Reduce the contrast and the saturation of the full picture |
+| `relative_colorimetric` (default) | Move only these colors into the range of the output |
+| `saturation` | Change the full range of the source to the full range of the output |
+| `absolute_colorimetric` | The same as `relative_colorimetric`, but keep the white of the source |
 
 To add a pixel format, add its properties to the table in `avutil`. The readers and writers use these properties, so most formats need no new code. Then add the format to the lists in `format.go`.
 
@@ -190,6 +201,17 @@ These are the approximate times to convert one frame on one core. The source is 
 | `rgb24` to `bgra`, same size | 9 | 7 |
 | `yuv420p` to `nv12`, same size | 1 | 1 |
 
+These are the times for the table that changes HDR video (`bt2020`, `smpte2084`) to `bt709`. The calculation uses 4 cores, and occurs one time for each stream.
+
+| Method | Time (ms) |
+| --- | ---: |
+| `perceptual` | 1370 |
+| `relative_colorimetric` | 810 |
+| `saturation` | 82 |
+| `absolute_colorimetric` | 890 |
+
+The table then converts one 1920x1080 frame in 22 ms on one core.
+
 A vector shift by a variable number of bits is very slow in Go 1.27, because it mixes SSE and AVX instructions. Use `ShiftRight` with a vector of shifts. This change made the scaler 3 to 7 times faster.
 
 ## Differences from FFmpeg
@@ -214,7 +236,8 @@ These parts have a different behaviour:
 
 These parts of the picture scaler have a different behaviour:
 
-- The scaler does not convert color primaries and transfer functions yet. It gives an error if they change.
+- When color primaries or transfer functions change, a few values are different by 1 in 65535 for 16-bit formats. Near black, the difference can be larger, but it is not visible. The C library and the Go library do not round the power function in the same way.
+- The scaler does not use the brightness data of a frame for the conversion of HDR video yet.
 - The output agrees with the C code of FFmpeg (`-cpuflags 0`). The assembly code of FFmpeg gives different values unless you use the flags `accurate_rnd` and `bitexact`.
 - FFmpeg writes incorrect pixels at the end of a row in some conversions. This occurs when the width is not a multiple of 8 and the source has its values in the high bits, such as `p010le`. It also occurs for `monob` with an odd width. The port writes the correct pixels.
 - If the width or the height is odd, FFmpeg does not write the last chroma samples in some conversions, such as `nv24` to `yuv420p`. The port writes them.
@@ -226,7 +249,7 @@ These parts of the picture scaler have a different behaviour:
 
 A test calls `reftest.FFmpeg` to run the C program and get its output. The variable `FFMPEG_REFERENCE` gives the path of the program. If the variable is not set, the test is skipped. CI always sets it for these tests.
 
-The tests in `cmd/ffmpeg` run the port and the C program with the same arguments and compare all output bytes. The tests also contain MD5 values from FATE, so a test without the C program is still useful.
+The tests in `cmd/ffmpeg` run the port and the C program with the same arguments and compare all output bytes. The tests also contain checksums from FATE, so a test without the C program is still useful. For example, `avfilter/testdata/pixfmt.txt` has all 1132 checksums of the FATE group `pixfmt`.
 
 To look for bad input that causes a failure, run a fuzz test. For example: `go test ./avformat/wav -fuzz FuzzDemuxer -fuzztime 1m`.
 

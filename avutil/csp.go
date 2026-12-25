@@ -60,3 +60,66 @@ func (v ColorSpace) FromRGB() (matrix [3][3]float64, ok bool) {
 	blue, red := 0.5/(b-1), 0.5/(r-1)
 	return [3][3]float64{{r, g, b}, {blue * r, blue * g, 0.5}, {0.5, red * g, red * b}}, true
 }
+
+// Chromaticity is a color without its brightness, as the coordinates x and y of the CIE 1931 color space.
+type Chromaticity struct{ X, Y Rational }
+
+// XZ returns the parts X and Z of the color in the CIE XYZ color space, with a brightness Y of 1.
+func (c Chromaticity) XZ() (x, z float64) {
+	unit := float64(c.X.Den) * float64(c.Y.Num)
+	x = float64(c.X.Num) * float64(c.Y.Den) / unit
+	z = (float64(c.X.Den)*float64(c.Y.Den) - float64(c.X.Num)*float64(c.Y.Den) - float64(c.Y.Num)*float64(c.X.Den)) / unit
+	return x, z
+}
+
+// Gamut contains the colors of red, green, blue and white.
+type Gamut struct{ Red, Green, Blue, White Chromaticity }
+
+// These are the white points of the color primaries.
+var (
+	whiteD65 = chromaticity(3127, 3290)
+	whiteC   = chromaticity(3100, 3160)
+	whiteDCI = chromaticity(3140, 3510)
+	whiteE   = Chromaticity{Rational{1, 3}, Rational{1, 3}}
+)
+
+// chromaticity makes a color.
+//
+// Parameters:
+//   - x, y: the coordinates, multiplied by 10000.
+func chromaticity(x, y int) Chromaticity {
+	return Chromaticity{Rational{x, 10000}, Rational{y, 10000}}
+}
+
+// gamut makes a gamut.
+//
+// Parameters:
+//   - white: the white point.
+//   - v: the coordinates x and y of red, green and blue, multiplied by 10000.
+func gamut(white Chromaticity, v ...int) Gamut {
+	return Gamut{chromaticity(v[0], v[1]), chromaticity(v[2], v[3]), chromaticity(v[4], v[5]), white}
+}
+
+// gamuts gives the colors of each value of [ColorPrimaries].
+var gamuts = map[ColorPrimaries]Gamut{
+	PrimariesBT709:     gamut(whiteD65, 6400, 3300, 3000, 6000, 1500, 600),
+	PrimariesBT470M:    gamut(whiteC, 6700, 3300, 2100, 7100, 1400, 800),
+	PrimariesBT470BG:   gamut(whiteD65, 6400, 3300, 2900, 6000, 1500, 600),
+	PrimariesSMPTE170M: gamut(whiteD65, 6300, 3400, 3100, 5950, 1550, 700),
+	PrimariesSMPTE240M: gamut(whiteD65, 6300, 3400, 3100, 5950, 1550, 700),
+	PrimariesSMPTE428:  gamut(whiteE, 7350, 2650, 2740, 7180, 1670, 90),
+	PrimariesSMPTE431:  gamut(whiteDCI, 6800, 3200, 2650, 6900, 1500, 600),
+	PrimariesSMPTE432:  gamut(whiteD65, 6800, 3200, 2650, 6900, 1500, 600),
+	PrimariesFilm:      gamut(whiteC, 6810, 3190, 2430, 6920, 1450, 490),
+	PrimariesBT2020:    gamut(whiteD65, 7080, 2920, 1700, 7970, 1310, 460),
+	PrimariesEBU3213:   gamut(whiteD65, 6300, 3400, 2950, 6050, 1550, 770),
+	PrimariesVGamut:    gamut(whiteD65, 7300, 2800, 1650, 8400, 1000, -300),
+}
+
+// Gamut returns the colors of the primaries.
+//
+// The result ok is false if the primaries are not known.
+func (v ColorPrimaries) Gamut() (g Gamut, ok bool) {
+	g, ok = gamuts[v]
+	return g, ok
+}

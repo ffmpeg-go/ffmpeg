@@ -75,6 +75,40 @@ func (c *Context) Scale(dst, src *avutil.Frame) error {
 	return nil
 }
 
+// Same tells if two frames have the same format, size and color properties. Then a conversion has no effect.
+//
+// Parameters:
+//   - dst: the output. Only its properties are necessary.
+//   - src: the source.
+func Same(dst, src *avutil.Frame) bool {
+	fields := 1
+	if dst.Interlaced {
+		fields = 2
+	}
+	for i := range fields {
+		from, to := newDescription(src, i), newDescription(dst, i)
+		inferLocation(&from, &to)
+		inferLocation(&to, &from)
+		if from != to {
+			return false
+		}
+	}
+	return true
+}
+
+// SetPalette writes the colors that the values of a format with few colors have. The format is RGB8, BGR8, RGB4BYTE or
+// BGR4BYTE.
+//
+// Parameters:
+//   - palette: the second plane of a PAL8 picture.
+//   - f: the format.
+func SetPalette(palette []byte, f avutil.PixelFormat) {
+	for i := range 256 {
+		r, g, b, a := paletteEntry(f, nil, i)
+		copy(palette[4*i:], []byte{b, g, r, a})
+	}
+}
+
 // description has the properties of a frame that change the conversion.
 type description struct {
 	pixels        avutil.PixelFormat
@@ -82,6 +116,7 @@ type description struct {
 	color         avutil.Color
 	interlaced    bool
 	bottom        bool
+	chroma        avutil.PixelFormat // The format that gives the chroma position.
 }
 
 // newDescription gets the properties of a frame, without the properties that have no meaning for its format.
@@ -90,7 +125,7 @@ type description struct {
 //   - f: the frame.
 //   - field: 1 for the bottom field.
 func newDescription(f *avutil.Frame, field int) description {
-	d := description{f.PixelFormat, f.Width, f.Height, f.Color, f.Interlaced, field == 1}
+	d := description{f.PixelFormat, f.Width, f.Height, f.Color, f.Interlaced, field == 1, f.PixelFormat}
 	if d.interlaced {
 		d.height = (f.Height + 1 - field) / 2
 	}
@@ -127,7 +162,7 @@ func (d *description) fits(height int) bool {
 
 // chromaPosition returns the chroma position in units of 1/256 of the distance between two luma samples.
 func (d *description) chromaPosition() ChromaPosition {
-	f := describe(d.pixels)
+	f := describe(d.chroma)
 	position := ChromaPosition{AutoChromaPosition, AutoChromaPosition}
 	x, y := chromaCenter, chromaCenter
 	if at, ok := chromaLocations[d.color.Location]; ok {
@@ -192,17 +227,22 @@ func newPipeline(from, to description, options Options) (*pipeline, error) {
 	}
 	inferLocation(&from, &to)
 	inferLocation(&to, &from)
-	if err := inferColors(&from, &to); err != nil {
-		return nil, err
-	}
+	inferColors(&from, &to)
 	if from == to {
 		p.stages = []stage{{copyStep(describe(from.pixels)), to.pixels, to.width, to.height}}
 		return p, nil
 	}
 	b := &builder{workers: p.workers}
-	j := job{from.side(options.InputChroma), to.side(options.OutputChroma), noAdjustment, options}
-	if err := b.build(j); err != nil {
-		return nil, err
+	if !sameColors(from.color, to.color) {
+		if err := b.convertColors(&from, to, options); err != nil {
+			return nil, err
+		}
+	}
+	if from != to {
+		j := job{from.side(options.InputChroma), to.side(options.OutputChroma), noAdjustment, options}
+		if err := b.build(j); err != nil {
+			return nil, err
+		}
 	}
 	p.stages = b.stages
 	for _, s := range p.stages[:len(p.stages)-1] {
@@ -231,7 +271,7 @@ func inferLocation(d, other *description) {
 //
 // Parameters:
 //   - from, to: the descriptions.
-func inferColors(from, to *description) error {
+func inferColors(from, to *description) {
 	if describe(to.pixels).isGray() {
 		to.color.Primaries, to.color.Transfer = from.color.Primaries, from.color.Transfer
 	} else if describe(from.pixels).isGray() {
@@ -241,10 +281,40 @@ func inferColors(from, to *description) error {
 		inferPrimaries(pair[0], pair[1])
 		inferTransfer(pair[0], pair[1])
 	}
-	if from.color.Primaries != to.color.Primaries || from.color.Transfer != to.color.Transfer {
-		return fmt.Errorf("%w: from %v and %v to %v and %v", ErrUnsupported,
-			from.color.Primaries, from.color.Transfer, to.color.Primaries, to.color.Transfer)
+}
+
+// sameColors tells if two sets of properties have the same primaries and the same transfer function.
+//
+// Parameters:
+//   - a, b: the properties.
+func sameColors(a, b avutil.Color) bool {
+	return a.Primaries == b.Primaries && a.Transfer == b.Transfer
+}
+
+// convertColors adds the steps that give the source the primaries and the transfer function of the output.
+//
+// Parameters:
+//   - from: the properties of the source. The function changes them to the properties of the last step.
+//   - to: the properties of the output.
+//   - options: the options.
+func (b *builder) convertColors(from *description, to description, options Options) error {
+	for _, c := range []avutil.Color{from.color, to.color} {
+		if !SupportsPrimaries(c.Primaries) || !SupportsTransfer(c.Transfer) {
+			return fmt.Errorf("%w: the primaries %v and the transfer function %v", ErrUnsupported, c.Primaries, c.Transfer)
+		}
 	}
+	if from.pixels != avutil.PixelFormatRGBA64LE {
+		middle := *from // The chroma position does not change, although RGB has none. FFmpeg does the same.
+		middle.pixels = avutil.PixelFormatRGBA64LE
+		j := job{from.side(options.InputChroma), middle.side(options.OutputChroma), noAdjustment, options}
+		if err := b.build(j); err != nil {
+			return err
+		}
+		*from = middle
+	}
+	cube := cubeFor(from.color, to.color, options.Intent, b.workers)
+	b.add(cubeStep(cube), from.pixels, from.width, from.height)
+	from.color.Primaries, from.color.Transfer = to.color.Primaries, to.color.Transfer
 	return nil
 }
 
