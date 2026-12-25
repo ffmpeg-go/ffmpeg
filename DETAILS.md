@@ -46,7 +46,8 @@ Install the Go version that `go.work` gives. Then use these commands:
 | `avformat/wav`, `avformat/pcm`, `avformat/rawvideo` | The file formats |
 | `avformat/riff` | The parts that WAV will have in common with AVI and other formats |
 | `avformat/file` | The protocols `file`, `pipe` and `fd` |
-| `swresample` | Conversion of the sample format. Conversion of the rate and the channels will come later |
+| `swresample` | Conversion of the sample format, the sample rate and the channels, with dither. The command does not use the conversion of the rate and the channels yet |
+| `internal/libm` | Sine, cosine, exponential and Bessel functions that give the same result on all processors |
 | `cmd/ffmpeg` | The command. `components.go` imports all components |
 | `internal/testmedia` | Sounds and files for tests |
 
@@ -94,6 +95,16 @@ Assembly and cgo will be opt-in build tags. No component uses them now.
 | AVX2 dot products from `simd/archsimd` | 9.8 |
 | Portable vectors (the vector version) | 19.1 |
 
+### Floating-point results
+
+The order of the additions changes the last bits of a floating-point result. The assembly code of FFmpeg uses a different order from its C code, so the two do not agree with each other.
+
+- The plain Go functions agree with the C code of FFmpeg (`-cpuflags 0`).
+- The vector functions of the resampler agree with the FMA3 assembly code, which FFmpeg uses on most computers.
+- All other vector functions give the same result as the plain Go functions.
+
+For tables, use `internal/libm` and not `math`. The functions of `math` are different from the C library for up to 25% of the values. The functions of `internal/libm` are different for 0.2%.
+
 ## Speed
 
 This table compares the full command with the C version. Each test converts 20 minutes of 48 kHz stereo audio (230 MB) or 100 frames of 1920x1080 video (311 MB) and writes to `/dev/null`. The values are the median time of 9 runs, in milliseconds, on 4 cores of a 2.1 GHz Intel Xeon with AVX-512. The files were in the memory cache.
@@ -119,6 +130,16 @@ These are the speeds of the conversion functions for 2,048 samples on one core:
 | 32-bit integer to 24-bit little-endian packet | 1500 to 3300 | 710 |
 | 24-bit little-endian packet to 32-bit integer | 1250 to 1550 | 680 |
 
+These are the times to convert one second of audio on one core. They include the time to calculate the filter.
+
+| Conversion | Plain Go (ms) | Vector (ms) |
+| --- | ---: | ---: |
+| 44.1 kHz to 48 kHz, 16-bit stereo, 32-bit float calculation | 2.1 | 1.3 |
+| The same, 16-bit calculation | 2.5 | 1.4 |
+| The same, 32-bit integer calculation | 3.3 | 2.9 |
+| The same, 64-bit float calculation | 2.2 | 1.7 |
+| 5.1 to stereo, 48 kHz, 32-bit float | 1.3 | 0.9 |
+
 ## Differences from FFmpeg
 
 The command accepts one input file and one output file. It has no filters and no `-map` option. These parts give an error:
@@ -132,6 +153,7 @@ These parts have a different behaviour:
 - The command does not ask before it replaces a file. It stops, unless you use `-y`.
 - The messages on the terminal are shorter.
 - The command does not show the chapters and the ID3 tags of a WAV file.
+- The resampler corrects two defects of FFmpeg. FFmpeg gives incorrect sound when it mixes three channels or more with 32-bit integers, and when it uses noise shaping for 32-bit output.
 - A float sample that is much too large becomes the largest integer, as in the C code of FFmpeg. The assembly code of FFmpeg gives the lowest integer.
 - A float sample that is exactly between two 16-bit integers becomes the even integer, as in the C code and the x86 assembly code of FFmpeg. The ARM assembly code of FFmpeg rounds it up. Thus the comparison tests on ARM disable that code with `-cpuflags 0`.
 

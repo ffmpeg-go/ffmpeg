@@ -1,0 +1,87 @@
+// This file is part of ffmpeg-go.
+//
+// ffmpeg-go is free software; you can redistribute it and/or
+// modify it under the terms of the GNU Lesser General Public
+// License as published by the Free Software Foundation; either
+// version 2.1 of the License, or (at your option) any later version.
+//
+// ffmpeg-go is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+// Lesser General Public License for more details.
+
+package libm
+
+import (
+	"math"
+	"math/big"
+	"testing"
+)
+
+// nearest returns the double-precision number that is nearest to the sum of a Taylor series.
+//
+// Parameters:
+//   - x: the variable.
+//   - first: the exponent of the first term.
+//   - step: the difference between the exponents of two terms. The sign changes if the step is 2.
+func nearest(x float64, first, step int) float64 {
+	const precision = 2000
+	number := func(v float64) *big.Float { return new(big.Float).SetPrec(precision).SetFloat64(v) }
+	term, sum, variable := number(1), number(0), number(x)
+	for n := 0; n < 400; n++ {
+		if n > 0 {
+			term.Mul(term, variable)
+			term.Quo(term, number(float64(n)))
+		}
+		if n%step == first {
+			if step == 2 && n/2%2 == 1 {
+				sum.Sub(sum, term)
+			} else {
+				sum.Add(sum, term)
+			}
+		}
+	}
+	result, _ := sum.Float64()
+	return result
+}
+
+// TestNearest compares the functions with numbers that have 2000 bits.
+func TestNearest(t *testing.T) {
+	for i := range 1500 {
+		x := float64(i-750) * 0.0567891234
+		if got, want := Sin(x), nearest(x, 1, 2); got != want {
+			t.Errorf("Sin(%v) = %x, want %x", x, got, want)
+		}
+		if got, want := Cos(x), nearest(x, 0, 2); got != want {
+			t.Errorf("Cos(%v) = %x, want %x", x, got, want)
+		}
+		if got, want := Exp(x), nearest(x, 0, 1); got != want {
+			t.Errorf("Exp(%v) = %x, want %x", x, got, want)
+		}
+	}
+}
+
+// TestSpecial checks numbers that are not usual.
+func TestSpecial(t *testing.T) {
+	if v := Sin(math.Copysign(0, -1)); v != 0 || !math.Signbit(v) {
+		t.Errorf("Sin(-0) = %v", v)
+	}
+	for _, x := range []float64{math.NaN(), math.Inf(1), math.Inf(-1)} {
+		if v := Sin(x); !math.IsNaN(v) {
+			t.Errorf("Sin(%v) = %v", x, v)
+		}
+	}
+	if v := Exp(math.Inf(-1)); v != 0 {
+		t.Errorf("Exp(-Inf) = %v", v)
+	}
+	if v := BesselI0(9); math.Abs(v/1093.5883545113747-1) > 1e-14 {
+		t.Errorf("BesselI0(9) = %v", v)
+	}
+}
+
+// BenchmarkSin measures one call.
+func BenchmarkSin(b *testing.B) {
+	for i := range b.N {
+		Sin(float64(i&1023) * 0.1)
+	}
+}

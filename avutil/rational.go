@@ -155,6 +155,43 @@ func nearest(v float64, limit float64) Rational {
 	return Rational{int(n1), int(d1)}
 }
 
+// Reduce returns the fraction num/den with small numbers.
+//
+// Parameters:
+//   - num, den: the fraction. Both must not be negative.
+//   - limit: the largest value for the numerator and the denominator.
+//
+// The result is exact if possible. If not, the result is the nearest fraction, and exact is false.
+func Reduce(num, den, limit int64) (r Rational, exact bool) {
+	if divisor := gcd(num, den); divisor != 0 {
+		num, den = num/divisor, den/divisor
+	}
+	if num <= limit && den <= limit {
+		return Rational{int(num), int(den)}, true
+	}
+	// Find the terms of the continued fraction until the numbers are too large.
+	n0, d0, n1, d1 := int64(0), int64(1), int64(1), int64(0)
+	for den != 0 {
+		x := num / den
+		n, d := x*n1+n0, x*d1+d0
+		if n > limit || d > limit {
+			if n1 != 0 {
+				x = (limit - n0) / n1
+			}
+			if d1 != 0 {
+				x = min(x, (limit-d0)/d1)
+			}
+			if den*(2*x*d1+d0) > num*d1 {
+				n1, d1 = x*n1+n0, x*d1+d0
+			}
+			break
+		}
+		n0, d0, n1, d1 = n1, d1, n, d
+		num, den = den, num-den*x
+	}
+	return Rational{int(n1), int(d1)}, den == 0
+}
+
 // gcd returns the greatest common divisor of two positive integers.
 func gcd(a, b int64) int64 {
 	for b != 0 {
