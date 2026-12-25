@@ -145,7 +145,7 @@ func (s *encodedStream) graphOptions(input *inputStream) (outputOptions, error) 
 func (s *encodedStream) audioOptions(g *outputOptions) error {
 	o := s.options
 	g.sampleRate = int(o.integer("ar", 0))
-	g.sampleFormats = s.descriptor.SampleFormats
+	g.sampleFormats, g.sampleRates, g.layouts = s.descriptor.SampleFormats, s.descriptor.SampleRates, s.descriptor.Layouts
 	if channels := int(o.integer("ac", 0)); channels > 0 {
 		g.layout = avutil.DefaultLayout(channels)
 	}
@@ -246,13 +246,21 @@ func (s *encodedStream) advance() error {
 	return nil
 }
 
-// initialize implements [graphReceiver]. It starts the encoder.
-func (s *encodedStream) initialize(p avfilter.Properties) error {
+// initialize implements [graphReceiver].
+func (s *encodedStream) initialize(p avfilter.Properties) error { return s.open(p, 0) }
+
+// open starts the encoder.
+//
+// Parameters:
+//   - p: the properties of the frames.
+//   - rawBits: the number of bits with information in each sample, or zero if it is not known.
+func (s *encodedStream) open(p avfilter.Properties, rawBits int) error {
 	s.frameBase = p.TimeBase
+	rawBits = int(s.options.number("bits_per_raw_sample", float64(rawBits)))
 	frames := avcodec.Parameters{
 		Type: p.Type, SampleFormat: p.SampleFormat, SampleRate: p.SampleRate, Layout: p.Layout,
 		PixelFormat: p.PixelFormat, Width: p.Width, Height: p.Height, SampleAspect: p.SampleAspect,
-		FrameRate: p.FrameRate, Color: p.Color,
+		FrameRate: p.FrameRate, Color: p.Color, BitsPerRawSample: rawBits,
 	}
 	if p.Pool != nil && p.Pool.Format == p.PixelFormat {
 		frames.Pool, frames.Device = p.Pool, p.Pool.Device
@@ -260,7 +268,7 @@ func (s *encodedStream) initialize(p avfilter.Properties) error {
 		frames.Device = s.file.conversion.devices.forCodec(&s.descriptor.Descriptor)
 	}
 	var err error
-	if s.encoder, err = s.descriptor.New(&frames, avutil.NewOptions(nil)); err != nil {
+	if s.encoder, err = avcodec.OpenEncoder(s.descriptor, &frames, p.TimeBase, s.options.forCodec(&s.descriptor.Descriptor, s.file.options)); err != nil {
 		if frames.Pool != nil && len(s.descriptor.Devices) == 0 {
 			err = fmt.Errorf("%w; the frames are in a device of type %s, and the filter hwdownload can copy them to the program",
 				err, frames.Device.Type.Name)
@@ -269,18 +277,21 @@ func (s *encodedStream) initialize(p avfilter.Properties) error {
 	}
 	s.parameters = *s.encoder.Parameters()
 	s.parameters.Pool, s.parameters.Device = nil, nil
+	if size := s.parameters.FrameSize; size > 0 && s.file.frames != nil {
+		s.file.frames.streams[s.frameQueue].store = &sampleStore{size: size}
+	}
 	return s.setReady(p.TimeBase)
 }
 
 // receive implements [frameReceiver].
 func (s *encodedStream) receive(frame *avutil.Frame, base avutil.Rational) error {
 	if s.encoder == nil {
-		err := s.initialize(avfilter.Properties{
+		err := s.open(avfilter.Properties{
 			Type: s.parameters.Type, TimeBase: base, FrameRate: s.source.frameTiming.rate,
 			SampleFormat: frame.SampleFormat, SampleRate: frame.SampleRate, Layout: frame.Layout,
 			PixelFormat: frame.PixelFormat, Width: frame.Width, Height: frame.Height, SampleAspect: frame.SampleAspect, Color: frame.Color,
 			Pool: frame.Pool(),
-		})
+		}, min(frame.RawBits, frame.SampleFormat.Size()*8))
 		if err != nil {
 			frame.Release()
 			return err

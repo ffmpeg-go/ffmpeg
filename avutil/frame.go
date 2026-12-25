@@ -42,6 +42,11 @@ type Frame struct {
 	SampleRate   int
 	Layout       ChannelLayout
 	Samples      int // The number of samples in each channel.
+	// RawBits is the number of bits with information in each sample, or zero if all bits can have it. A filter that
+	// changes the samples must not copy it.
+	RawBits int
+	// Padding is the number of samples at the end that are only there to fill the last frame of an encoder.
+	Padding int
 
 	buffer  *Buffer
 	surface *Surface // It is nil if the frame is not in the memory of a device. Then Data is empty.

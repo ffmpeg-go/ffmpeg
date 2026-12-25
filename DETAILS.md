@@ -56,6 +56,7 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avfilter/draw` | Rectangles, masks and text in all pixel formats |
 | `avutil/hash` | The hash functions, by their FFmpeg names |
 | `avutil/eval` | The expressions in the options of the filters |
+| `internal/bitio` | Readers and writers for single bits, and tables for variable-length codes |
 | `internal/libm` | Sine, cosine, exponential and Bessel functions that give the same result on all processors |
 | `internal/textformat` | The output formats of `ffprobe`: default, compact, CSV, flat, INI, JSON and XML |
 | `internal/cmdutil` | The parts that the commands have in common, such as stream specifiers and messages |
@@ -73,6 +74,14 @@ A component registers itself in an `init` function. A program gets the component
 3. Import the package in `internal/components/components.go`.
 4. Add comparisons to `cmd/ffmpeg/reference_test.go`, and a fuzz test for each demuxer and decoder.
 5. Change the row in the parity ledger.
+
+### Add an audio codec
+
+1. List the options in the field `Options` of the descriptor. The command gives a codec only these options. The option `-q` has the name `q`, and `-b` has the name `b`.
+2. If an encoder needs a constant number of samples in each frame, set `FrameSize` in its parameters. `avcodec.OpenEncoder` then divides and joins the frames, and the times of the frames are numbers of samples. It also fills the last frame with silence, unless `SmallLastFrame` is true.
+3. If an encoder has a delay, set `InitialPadding` and use `avcodec.FrameTimes` for the times of the packets.
+4. A decoder does not remove samples. `avcodec.OpenDecoder` does this, from the fields `SkipStart` and `SkipEnd` of the packets.
+5. If a decoder writes samples with fewer bits than their format, set `BitsPerRawSample` and `Frame.RawBits`.
 
 ### Add a filter
 

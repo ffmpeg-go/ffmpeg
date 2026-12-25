@@ -1,0 +1,193 @@
+// This file is part of ffmpeg-go.
+//
+// ffmpeg-go is free software; you can redistribute it and/or
+// modify it under the terms of the GNU Lesser General Public
+// License as published by the Free Software Foundation; either
+// version 2.1 of the License, or (at your option) any later version.
+//
+// ffmpeg-go is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+// Lesser General Public License for more details.
+
+package bitio
+
+import (
+	"math/rand/v2"
+	"testing"
+)
+
+// field is a number in the test data.
+type field struct {
+	n int
+	v uint64
+}
+
+// randomFields makes numbers of all sizes.
+func randomFields() []field {
+	random := rand.New(rand.NewPCG(1, 2))
+	fields := make([]field, 5000)
+	for i := range fields {
+		n := random.IntN(65)
+		v := random.Uint64()
+		if n < 64 {
+			v &= 1<<n - 1
+		}
+		fields[i] = field{n, v}
+	}
+	return fields
+}
+
+// TestRoundTrip writes numbers and reads them again.
+func TestRoundTrip(t *testing.T) {
+	fields := randomFields()
+	var w Writer
+	var lw LittleWriter
+	size := 0
+	for _, f := range fields {
+		w.Bits64(f.n, f.v)
+		lw.Bits(min(f.n, 32), uint32(f.v))
+		if f.n > 32 {
+			lw.Bits(f.n-32, uint32(f.v>>32))
+		}
+		size += f.n
+		if w.Len() != size || lw.Len() != size {
+			t.Fatalf("Len() = %d and %d, want %d", w.Len(), lw.Len(), size)
+		}
+	}
+	r, lr := NewReader(w.Bytes()), NewLittleReader(lw.Bytes())
+	for i, f := range fields {
+		if got := r.Bits64(f.n); got != f.v {
+			t.Fatalf("number %d: got %x, want %x", i, got, f.v)
+		}
+		if got := lr.Bits64(f.n); got != f.v {
+			t.Fatalf("little-endian number %d: got %x, want %x", i, got, f.v)
+		}
+	}
+	if r.Position() != size || r.Left() != -size&7 {
+		t.Errorf("Position() = %d, Left() = %d", r.Position(), r.Left())
+	}
+	r.Skip(50)
+	if r.Bits(32) != 0 || r.Bit() != 0 || r.Left() >= 0 {
+		t.Error("the bits after the end are not zero")
+	}
+}
+
+// TestSpecialNumbers reads signed numbers and runs of zeros.
+func TestSpecialNumbers(t *testing.T) {
+	var w Writer
+	for _, v := range []int32{-1, 0, 5, -8, 7} {
+		w.Bits(4, uint32(v))
+	}
+	zeros := []int{0, 1, 56, 57, 58, 200, 3}
+	for _, n := range zeros {
+		for range n {
+			w.Bits(1, 0)
+		}
+		w.Flag(true)
+	}
+	w.Append([]byte{0xAB, 0xCD})
+	r := NewReader(w.Bytes())
+	for _, want := range []int32{-1, 0, 5, -8, 7} {
+		if got := r.Signed(4); got != want {
+			t.Errorf("Signed: got %d, want %d", got, want)
+		}
+	}
+	for _, want := range zeros {
+		if got := r.Zeros(200); got != want {
+			t.Errorf("Zeros: got %d, want %d", got, want)
+		}
+	}
+	if got := r.Bits(16); got != 0xABCD {
+		t.Errorf("Append: got %x", got)
+	}
+	if r = NewReader(make([]byte, 100)); r.Zeros(1<<30) <= 1<<30 {
+		t.Error("Zeros found a one in empty data")
+	}
+	if r = NewReader(nil); r.Signed(0) != 0 {
+		t.Error("a number without bits is not zero")
+	}
+}
+
+// TestVLC writes random symbols and reads them with tables of different sizes.
+func TestVLC(t *testing.T) {
+	// The codes have lengths from 1 to 20, and there is no code for the last pattern.
+	lengths := make([]int8, 20)
+	for i := range lengths {
+		lengths[i] = int8(i + 1)
+	}
+	random := rand.New(rand.NewPCG(3, 4))
+	symbols := make([]int, 3000)
+	var w Writer
+	var lw LittleWriter
+	list := CodesFromLengths[uint8](lengths, nil)
+	for i := range symbols {
+		s := random.IntN(len(list))
+		symbols[i] = s
+		w.Bits(list[s].Length, list[s].Bits)
+		for b := list[s].Length - 1; b >= 0; b-- {
+			lw.Bits(1, list[s].Bits>>b)
+		}
+	}
+	data, little := w.Bytes(), lw.Bytes()
+	for _, size := range []int{1, 3, 5, 9, 20, 22} {
+		v, err := NewVLC(size, CodesFromLengths[uint8](lengths, nil))
+		if err != nil {
+			t.Fatal(err)
+		}
+		reversed := CodesFromLengths[uint8](lengths, nil)
+		for i, c := range reversed {
+			reversed[i].Bits = 0
+			for b := range c.Length {
+				reversed[i].Bits |= c.Bits >> b & 1 << (c.Length - 1 - b)
+			}
+		}
+		lv, err := NewLittleVLC(size, reversed)
+		if err != nil {
+			t.Fatal(err)
+		}
+		r, lr := NewReader(data), NewLittleReader(little)
+		for i, want := range symbols {
+			if got := r.VLC(v); got != int32(want) {
+				t.Fatalf("size %d, symbol %d: got %d, want %d", size, i, got, want)
+			}
+			if got := lr.VLC(lv); got != int32(want) {
+				t.Fatalf("size %d, little-endian symbol %d: got %d, want %d", size, i, got, want)
+			}
+		}
+		if r = NewReader([]byte{0xFF, 0xFF, 0xFF, 0xFF}); r.VLC(v) != -1 {
+			t.Errorf("size %d: found a code that does not exist", size)
+		}
+	}
+	for _, bad := range [][]Code{{{0, 1, 0}, {1, 2, 1}}, {{0, 3, 0}, {0, 12, 1}}, {{4, 2, 0}}} {
+		if _, err := NewVLC(5, bad); err == nil {
+			t.Errorf("the codes %v give no error", bad)
+		}
+	}
+}
+
+// BenchmarkReader measures the time for one number.
+func BenchmarkReader(b *testing.B) {
+	r := NewReader(make([]byte, 4096))
+	for range b.N {
+		if r.Bits(7); r.Left() < 7 {
+			r.SetPosition(0)
+		}
+	}
+}
+
+// BenchmarkVLC measures the time for one code.
+func BenchmarkVLC(b *testing.B) {
+	v := MustVLC(9, CodesFromLengths[uint8]([]int8{1, 2, 3, 4, 5, 6, 7, 8, 9, 10}, nil))
+	random := rand.New(rand.NewPCG(3, 4))
+	data := make([]byte, 4096)
+	for i := range data {
+		data[i] = byte(random.Uint32())
+	}
+	r := NewReader(data)
+	for range b.N {
+		if r.VLC(v); r.Left() < 16 {
+			r.SetPosition(0)
+		}
+	}
+}

@@ -33,7 +33,7 @@ func init() {
 	avfilter.Register(&avfilter.Descriptor{
 		Name: "fps", Description: "Force constant framerate.",
 		Options: []string{"fps", "start_time", "round", "eof_action"},
-		Inputs:  avfilter.VideoPads, Outputs: avfilter.VideoPads, New: newFPS,
+		Inputs:  avfilter.VideoPads, Outputs: avfilter.VideoPads, KeepsSamples: true, New: newFPS,
 	})
 }
 

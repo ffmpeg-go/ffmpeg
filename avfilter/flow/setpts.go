@@ -39,7 +39,8 @@ func init() {
 			options = append(options, "strip_fps")
 		}
 		avfilter.Register(&avfilter.Descriptor{
-			Name: v.name, Description: v.description, Options: options, Inputs: v.pads, Outputs: v.pads, New: newSetPTS,
+			Name: v.name, Description: v.description, Options: options, Inputs: v.pads, Outputs: v.pads,
+			KeepsSamples: true, New: newSetPTS,
 		})
 	}
 	for _, v := range []variant{
@@ -48,7 +49,7 @@ func init() {
 	} {
 		avfilter.Register(&avfilter.Descriptor{
 			Name: v.name, Description: v.description, Options: []string{"expr"}, Aliases: map[string]string{"tb": "expr"},
-			Inputs: v.pads, Outputs: v.pads,
+			Inputs: v.pads, Outputs: v.pads, KeepsSamples: true,
 			New: func(c *avfilter.Context, o *avutil.Options) (avfilter.Filter, error) {
 				return &setTimeBase{c, o.String("expr", "intb")}, nil
 			},

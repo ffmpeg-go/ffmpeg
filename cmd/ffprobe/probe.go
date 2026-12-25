@@ -56,7 +56,7 @@ func (s *stream) openDecoder() (err error) {
 	if s.descriptor.ID != s.ID {
 		return fmt.Errorf("the decoder %s cannot decode %s", s.descriptor.Name, s.ID)
 	}
-	s.decoder, err = s.descriptor.New(&s.Parameters, avutil.NewOptions(nil))
+	s.decoder, err = avcodec.OpenDecoder(s.descriptor, &s.Parameters, s.TimeBase, avutil.NewOptions(nil))
 	return err
 }
 

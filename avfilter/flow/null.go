@@ -35,7 +35,7 @@ func init() {
 		{"anull", "Pass the source unchanged to the output.", avfilter.AudioPads},
 	} {
 		avfilter.Register(&avfilter.Descriptor{
-			Name: v.name, Description: v.description, Inputs: v.pads, Outputs: v.pads,
+			Name: v.name, Description: v.description, Inputs: v.pads, Outputs: v.pads, KeepsSamples: true,
 			New: func(*avfilter.Context, *avutil.Options) (avfilter.Filter, error) { return pass{}, nil },
 		})
 	}
@@ -44,7 +44,7 @@ func init() {
 		{"acopy", "Copy the input audio unchanged to the output.", avfilter.AudioPads},
 	} {
 		avfilter.Register(&avfilter.Descriptor{
-			Name: v.name, Description: v.description, Inputs: v.pads, Outputs: v.pads,
+			Name: v.name, Description: v.description, Inputs: v.pads, Outputs: v.pads, KeepsSamples: true,
 			New: func(*avfilter.Context, *avutil.Options) (avfilter.Filter, error) { return duplicate{}, nil },
 		})
 	}
@@ -62,7 +62,7 @@ func init() {
 		{"asplit", "Pass on the audio input to N audio outputs.", avfilter.AudioPads},
 	} {
 		avfilter.Register(&avfilter.Descriptor{
-			Name: v.name, Description: v.description, Options: []string{"outputs"}, Inputs: v.pads,
+			Name: v.name, Description: v.description, Options: []string{"outputs"}, Inputs: v.pads, KeepsSamples: true,
 			New: func(c *avfilter.Context, o *avutil.Options) (avfilter.Filter, error) {
 				c.SetOutputs(avfilter.NumberedPads("output", v.pads[0].Type, o.Int("outputs", 2, 1, 1<<15)))
 				return &split{c}, nil

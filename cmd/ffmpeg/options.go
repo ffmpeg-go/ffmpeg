@@ -73,6 +73,7 @@ var options = map[string]*option{}
 
 // aliases gives the full form of the options that are a short form of a different option.
 var aliases = map[string]string{
+	"ab": "b:a", "aq": "q:a", "qscale": "q",
 	"codec": "c", "acodec": "c:a", "vcodec": "c:v", "scodec": "c:s", "dcodec": "c:d",
 	"af": "filter:a", "vf": "filter:v", "aframes": "frames:a", "vframes": "frames:v", "dframes": "frames:d",
 	"channel_layout": "ch_layout", "lavfi": "filter_complex", "loglevel": "v", "help": "h",
@@ -98,6 +99,43 @@ func define(scope optionScope, value optionValue, names string) {
 	for name := range strings.FieldsSeq(names) {
 		options[name] = &option{scope: scope, value: value}
 	}
+}
+
+// commonCodecOptions contains the options that all codecs accept. Many codecs ignore them.
+const commonCodecOptions = "b q global_quality compression_level cutoff minrate maxrate bufsize bt profile level strict " +
+	"frame_size trellis"
+
+// defineForCodec adds the options of a codec.
+//
+// Parameters:
+//   - scope: the type of the file.
+//   - d: the codec.
+func defineForCodec(scope optionScope, d *avcodec.Descriptor) {
+	for _, name := range d.Options {
+		if o := options[name]; o != nil {
+			o.scope |= scope
+		} else {
+			define(scope|forStream, valueText, name)
+		}
+	}
+}
+
+// forCodec selects the options that a codec reads.
+//
+// Parameters:
+//   - d: the codec.
+//   - file: the options of the file.
+func (s optionSet) forCodec(d *avcodec.Descriptor, file *fileOptions) *avutil.Options {
+	values := map[string]string{}
+	for _, name := range d.Options {
+		if value, given := s.text(name); given {
+			values[name] = value
+		}
+	}
+	if _, given := s.text("flags"); (given || file.flag("bitexact", false)) && slices.Contains(d.Options, "bitexact") {
+		values["bitexact"] = "1" // The output must not depend on the version of the program.
+	}
+	return avutil.NewOptions(values)
 }
 
 func init() {
@@ -127,7 +165,16 @@ func init() {
 	define(forOutput, valueInteger, "fs map_chapters")
 	define(forOutput|forStream, valueText, "filter fps_mode fpsmax time_base enc_time_base aspect apad")
 	define(forOutput|forStream, valueNone, "autoscale copyinkf")
-	define(forOutput|forStream, valueInteger, "frames copypriorss")
+	define(forOutput|forStream, valueInteger, "frames copypriorss bits_per_raw_sample")
+
+	// The options of the codecs. Each codec uses only some of them.
+	define(forFiles|forStream, valueText, commonCodecOptions)
+	for d := range avcodec.Decoders() {
+		defineForCodec(forInput, &d.Descriptor)
+	}
+	for e := range avcodec.Encoders() {
+		defineForCodec(forOutput, &e.Descriptor)
+	}
 
 	options["v"].check = func(value string) error {
 		_, err := cmdutil.ParseLogLevel(value)
