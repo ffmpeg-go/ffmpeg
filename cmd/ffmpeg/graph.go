@@ -625,9 +625,21 @@ func (in *graphInput) changed(frame *avutil.Frame) bool {
 	case !in.known:
 		return true
 	case in.kind == avcodec.Audio:
-		return p.SampleFormat != frame.SampleFormat || p.SampleRate != frame.SampleRate || p.Layout != frame.Layout
+		return p.SampleFormat != frame.SampleFormat || p.SampleRate != frame.SampleRate || p.Layout != frame.Layout ||
+			!slices.Equal(p.SideData, graphData(frame))
 	}
 	return p.PixelFormat != frame.PixelFormat || p.Pool != frame.Pool() || p.Width != frame.Width || p.Height != frame.Height || p.Color != graphColor(frame.Color)
+}
+
+// graphData returns the information of a frame that the filters use for their configuration.
+//
+// Parameters:
+//   - frame: the frame.
+func graphData(frame *avutil.Frame) avutil.FrameDataList {
+	if info, found := avutil.FindFrameData[avutil.DownmixInfo](frame.SideData); found {
+		return avutil.FrameDataList{info}
+	}
+	return nil
 }
 
 // graphColor returns the part of the color properties that a filter graph uses.
@@ -662,6 +674,7 @@ func (in *graphInput) setProperties(frame *avutil.Frame, base avutil.Rational) {
 		PixelFormat: frame.PixelFormat, Width: frame.Width, Height: frame.Height, SampleAspect: frame.SampleAspect,
 		FrameRate: in.rate, Color: graphColor(frame.Color),
 		SampleFormat: frame.SampleFormat, SampleRate: frame.SampleRate, Layout: frame.Layout,
+		SideData: graphData(frame),
 	}
 }
 

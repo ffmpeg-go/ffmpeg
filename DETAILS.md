@@ -43,12 +43,13 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avcodec` | The interfaces for decoders, encoders, parsers and bitstream filters, and their registries |
 | `avcodec/bsf` | The bitstream filters that operate on all codecs, and the filters for subtitles |
 | `avcodec/pcm`, `avcodec/flac`, `avcodec/mpegaudio`, `avcodec/rawvideo` | The codecs. `mpegaudio` has the decoders for MP1, MP2 and MP3, and the MP2 encoders |
+| `avcodec/ac3` | The decoders for AC-3 and E-AC-3, with floating-point and fixed-point numbers, the parser, and the bitstream filter `eac3_core` |
 | `avcodec/vorbis`, `avcodec/vp3`, `avcodec/vpx`, `avcodec/dirac` | The parsers and the headers of these codecs, which the containers need |
 | `avcodec/nal`, `avcodec/av1`, `avcodec/mpeg4audio`, `avcodec/opus` | The parts of these streams that the containers need: units with start codes (H.264, HEVC, VVC), the units and the sequence header of AV1, the configuration of AAC, and the durations of Opus packets |
 | `avcodec/xiph` | The three headers of Vorbis and Theora in the global header of a stream |
 | `avcodec/wrapped` | A codec that sends a frame through the packet functions without a copy |
 | `avformat` | The interfaces for demuxers, muxers and protocols, the work that all formats have in common, and buffered input and output |
-| `avformat/wav`, `avformat/flac`, `avformat/mp3`, `avformat/pcm`, `avformat/rawvideo` | The file formats |
+| `avformat/wav`, `avformat/flac`, `avformat/mp3`, `avformat/ac3`, `avformat/pcm`, `avformat/rawvideo` | The file formats |
 | `avformat/ogg` | Ogg files with Vorbis, Opus, FLAC, Speex, Theora, VP8, Dirac and OGM streams |
 | `avformat/matroska` | Matroska and WebM files, WebM files in chunks, and the manifests of WebM DASH |
 | `avformat/isom` | The parts that MP4 and Matroska have in common: the codes of the codecs, the configuration records of H.264, HEVC, VVC, AV1 and Dolby Vision, and the palettes of QuickTime |
@@ -70,6 +71,8 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avutil/eval` | The expressions in the options of the filters |
 | `avutil/crc` | The cyclic redundancy checks |
 | `internal/bitio` | Readers and writers for single bits, tables for variable-length codes, and Golomb codes |
+| `internal/audiodsp` | The windows and the functions for groups of samples that several audio codecs use |
+| `internal/lfg` | The random numbers of FFmpeg, which the decoders use as noise |
 | `internal/lpc` | Linear prediction: the search for the coefficients that predict the next sample |
 | `internal/avsort` | The sort function of FFmpeg, for lists where the order of equal elements has an effect on the output |
 | `internal/libm` | Sine, cosine, exponential and Bessel functions that give the same result on all processors |
@@ -149,6 +152,8 @@ To add a bitstream filter:
 3. If the filter keeps data from earlier packets, add the method `Flush`.
 
 Information that is not in the data of a packet, such as a new color palette, is in `Packet.SideData`. Information for the full stream is in `Parameters.SideData`. The bytes are the same as in FFmpeg on a little-endian computer.
+
+Information about a decoded frame, such as the levels to mix 5.1 channels to stereo, is in `Frame.SideData`. Each type of information is a Go type that implements `avutil.FrameData`. A value does not change after it is on a frame, thus frames can share it. The `ffmpeg` command gives the levels to the filter graph, and the filter `aresample` uses them. If the levels change in a stream, the command configures the graph again.
 
 ### Add a filter
 
@@ -308,6 +313,14 @@ This table compares the decoders for an MP3 file of 10.7 minutes and an MP2 file
 | `mp2float` | 329 | 363 | 474 |
 | `mp2` (the default for MP2) | 439 | 370 | 470 |
 
+This table compares the decoders for an AC-3 file of 9.4 minutes and an E-AC-3 file of 8 minutes, with 5.1 channels.
+
+| Decoder | C version | Port, vector code | Port, plain Go |
+| --- | ---: | ---: | ---: |
+| `ac3` | 1086 | 1604 | 2204 |
+| `ac3_fixed` | 1682 | 1859 | 2341 |
+| `eac3` | 893 | 1372 | 1731 |
+
 This table compares the MP2 encoders for 4.5 minutes of audio at 48 kHz.
 
 | Encoder | C version | Port, vector code | Port, plain Go |
@@ -411,7 +424,7 @@ These parts have a different behaviour:
 - The messages on the terminal are shorter.
 - The command does not show the chapters and the ID3 tags of a WAV file.
 - The command does not find the size of a JPEG or PNG picture in an audio file, because the decoders for these formats are not in the port yet. FLAC files contain the size. For MP3 files, copy only the audio (`-map 0:a`).
-- If a frame of MPEG audio is too short for its contents, the decoder reads zeros. FFmpeg reads the bytes that are in the memory after the frame.
+- If a frame of MPEG audio or AC-3 is too short for its contents, the decoder reads zeros. FFmpeg reads the bytes that are in the memory after the frame.
 - In an expression, a minus sign before `while`, `taylor` or `root` changes the sign of the result. FFmpeg ignores it.
 - The functions of an expression use the package `math`. Thus the last bits of a sine can be different.
 - The filter `volume` does not use the replay gain of a file. Filters do not accept commands while they operate.

@@ -15,6 +15,7 @@
 package components
 
 import (
+	_ "github.com/ffmpeg-go/ffmpeg/avcodec/ac3"
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/bsf"
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/flac"
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/mpegaudio"
@@ -29,6 +30,7 @@ import (
 	_ "github.com/ffmpeg-go/ffmpeg/avfilter/picture"
 	_ "github.com/ffmpeg-go/ffmpeg/avfilter/sound"
 	_ "github.com/ffmpeg-go/ffmpeg/avfilter/source"
+	_ "github.com/ffmpeg-go/ffmpeg/avformat/ac3"
 	_ "github.com/ffmpeg-go/ffmpeg/avformat/checksum"
 	_ "github.com/ffmpeg-go/ffmpeg/avformat/file"
 	_ "github.com/ffmpeg-go/ffmpeg/avformat/flac"

@@ -145,8 +145,17 @@ func DefaultLayout(channels int) ChannelLayout {
 //
 // Parameters:
 //   - s: a name such as "5.1", a list such as "FL+FR", a mask such as "0x3", a default layout such as "2c",
-//     or a number of channels such as "2C" or "2 channels".
+//     a number of channels such as "2C" or "2 channels", or a text from [ChannelLayout.String].
 func ParseLayout(s string) (ChannelLayout, error) {
+	if count, list, hasList := strings.Cut(s, " channels ("); hasList {
+		list, isComplete := strings.CutSuffix(list, ")")
+		n, err := strconv.Atoi(count)
+		mask, listErr := parseChannels(list)
+		if l := LayoutFromMask(mask); isComplete && err == nil && listErr == nil && l.Channels == n {
+			return l, nil
+		}
+		return ChannelLayout{}, fmt.Errorf("channel layout %q: the text is not valid", s)
+	}
 	list := s
 	for _, l := range layoutNames {
 		if l.name == s {

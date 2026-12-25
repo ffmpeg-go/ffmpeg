@@ -76,11 +76,42 @@ func (r *resample) Negotiate() error {
 // ConfigureOutput implements [avfilter.OutputConfigurer].
 func (r *resample) ConfigureOutput(out *avfilter.Link) (err error) {
 	in := r.context.Inputs[0]
+	options := r.mixOptions(in, out)
 	r.converter, err = swresample.New(
 		swresample.Format{Sample: out.SampleFormat, Rate: out.SampleRate, Layout: out.Layout},
-		swresample.Format{Sample: in.SampleFormat, Rate: in.SampleRate, Layout: in.Layout}, in.TimeBase, r.options)
+		swresample.Format{Sample: in.SampleFormat, Rate: in.SampleRate, Layout: in.Layout}, in.TimeBase, options)
 	out.TimeBase = avutil.Rational{Num: 1, Den: out.SampleRate}
 	return err
+}
+
+// mixOptions returns the options of the converter with the levels that the maker of the stream wants. It also changes the
+// information about the output to agree with the new channels.
+//
+// Parameters:
+//   - in: the input.
+//   - out: the output.
+func (r *resample) mixOptions(in, out *avfilter.Link) swresample.Options {
+	options := r.options
+	encoding := avutil.MatrixEncodingNone
+	if info, found := avutil.FindFrameData[avutil.DownmixInfo](in.SideData); found {
+		center, surround := info.Center, info.Surround
+		// The levels and the method for a surround decoder are only for a stereo output.
+		if info.Preferred >= avutil.DownmixLtRt && out.Layout == avutil.Stereo {
+			center, surround = info.CenterLtRt, info.SurroundLtRt
+			if encoding = avutil.MatrixEncodingDolby; info.Preferred == avutil.DownmixDPLII {
+				encoding = avutil.MatrixEncodingDPLII
+			}
+		}
+		options.CenterMixLevel, options.SurroundMixLevel = float32(center), float32(surround)
+		options.LFEMixLevel, options.MatrixEncoding = float32(info.LowFrequency), encoding
+	}
+	if in.Layout != out.Layout {
+		out.SideData = out.SideData.WithoutChannels()
+		if encoding != avutil.MatrixEncodingNone {
+			out.SideData = avutil.SetFrameData(out.SideData, encoding)
+		}
+	}
+	return options
 }
 
 // Activate implements [avfilter.Activator].
@@ -97,6 +128,10 @@ func (r *resample) Activate() error {
 	}
 	for frame := in.Next(); frame != nil; frame = in.Next() {
 		result := &avutil.Frame{}
+		result.CopyProperties(frame)
+		if in.Layout != out.Layout {
+			result.SideData = result.SideData.WithoutChannels()
+		}
 		err := r.converter.Convert(result, frame)
 		frame.Release()
 		if err != nil {

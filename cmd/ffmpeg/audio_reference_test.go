@@ -114,3 +114,31 @@ func TestMP2EncoderAgainstFFmpeg(t *testing.T) {
 	}
 	compareAll(t, input, all)
 }
+
+// TestAC3AgainstFFmpeg compares the decoders for AC-3 and E-AC-3, and the files with this audio.
+func TestAC3AgainstFFmpeg(t *testing.T) {
+	input := t.TempDir()
+	writeAudio(t, input)
+	var all []comparison
+	for _, format := range []string{"ac3", "eac3"} {
+		for _, options := range []string{
+			"-i sound.wav", "-i many.wav", "-i sound.wav -ac 1", "-i many.wav -ar 32000 -af pan=5.0|c0=c0|c1=c1|c2=c2|c3=c4|c4=c5",
+			"-i many.wav -center_mixlev 0.5 -surround_mixlev 0.5 -dsurex_mode on -dmix_mode ltrt -ltrt_cmixlev 1.0",
+		} {
+			name := fmt.Sprintf("%d.%s", len(all), format)
+			encode := reftest.Command(t, append(strings.Fields(options), name)...)
+			encode.Dir = input
+			if message, err := encode.CombinedOutput(); err != nil {
+				t.Fatalf("%s: %v: %s", options, err, message)
+			}
+			all = append(all, decodeAll(name, format)...)
+			for _, decode := range []string{
+				"-c:a %s -downmix stereo -drc_scale 0.5 -i %s", "-c:a %s -target_level -20 -heavy_compr 1 -i %s", "-c:a ac3_fixed -i %[2]s",
+				"-c:a %s -i %s -ac 2",
+			} {
+				all = append(all, comparison{args: fmt.Sprintf(decode, format, name) + " -bitexact -f framecrc -", plain: true})
+			}
+		}
+	}
+	compareAll(t, input, all)
+}

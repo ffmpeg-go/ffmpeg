@@ -55,6 +55,32 @@ func (p *probe) showSideData(w *textformat.Writer, prefix string, stream *avcode
 	}
 }
 
+// showFrameData writes the additional information about a frame. It writes nothing if there is none.
+//
+// Parameters:
+//   - w: the output.
+//   - list: the information.
+func (p *probe) showFrameData(w *textformat.Writer, list avutil.FrameDataList) {
+	if len(list) == 0 || !p.selection.section("frame_side_data_list") {
+		return
+	}
+	w.Begin("frame_side_data_list")
+	defer w.End()
+	for _, data := range list {
+		w.BeginType("frame_side_data", data.FrameDataName())
+		w.String("side_data_type", data.FrameDataName())
+		if info, found := data.(avutil.DownmixInfo); found {
+			w.String("preferred_downmix_type", info.Preferred.String())
+			w.Decibel("center_mix_level_db", info.Center)
+			w.Decibel("center_mix_level_ltrt_db", info.CenterLtRt)
+			w.Decibel("surround_mix_level_db", info.Surround)
+			w.Decibel("surround_mix_level_ltrt_db", info.SurroundLtRt)
+			w.Decibel("lfe_mix_level_db", info.LowFrequency)
+		}
+		w.End()
+	}
+}
+
 // show writes the fields for one type of side data. It writes nothing for the types that FFmpeg does not show.
 //
 // Parameters:

@@ -43,7 +43,7 @@ type commandLine struct {
 	text         textformat.Options
 	selection    selection
 	bitExact     bool
-	private      bool // This has no effect, because no component has private information for the output yet.
+	private      bool // Show the values that the decoders have for the user.
 	showData     bool
 	countFrames  bool
 	countPackets bool

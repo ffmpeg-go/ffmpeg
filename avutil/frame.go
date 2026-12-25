@@ -26,7 +26,8 @@ type Frame struct {
 
 	Key bool // True if a decoder can start with this frame.
 
-	Metadata Dict // For example, the new title of a radio program.
+	Metadata Dict          // For example, the new title of a radio program.
+	SideData FrameDataList // More information from the decoder.
 
 	// These fields are for video.
 	PixelFormat   PixelFormat
@@ -145,6 +146,7 @@ func (f *Frame) CopyProperties(src *Frame) {
 	f.Key, f.Picture, f.Crop = src.Key, src.Picture, src.Crop
 	f.Metadata = Dict{}
 	f.Metadata.Merge(&src.Metadata)
+	f.SideData = src.SideData
 }
 
 // Trim keeps a part of an audio frame and changes the times to agree. It does not copy samples.

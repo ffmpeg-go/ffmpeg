@@ -656,6 +656,8 @@ func (in *Input) findStreamInfo() {
 				s.SampleFormat = s.read.codec.SampleFormat
 			}
 			s.read.codec = s.Parameters
+		} else {
+			in.InfoErr = nil // One packet of a stream is sufficient, although a property is missing.
 		}
 		if missing := missingProperty(s); missing != "" {
 			in.Warn(fmt.Sprintf("Could not find codec parameters for stream %d (%s %s): %s\n"+

@@ -258,6 +258,15 @@ type Combiner struct {
 	returnedCopy bool
 }
 
+// Buffered returns the number of bytes that the combiner has for the present frame. The start of a frame that an earlier
+// call already got is not part of it.
+func (c *Combiner) Buffered() int {
+	if c.returnedCopy {
+		return 0
+	}
+	return len(c.buffer)
+}
+
 // NotFound is the value of the parameter next of [Combiner.Combine] if data does not contain the end of the frame.
 const NotFound = math.MinInt32
 

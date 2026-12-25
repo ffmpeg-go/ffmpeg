@@ -55,15 +55,6 @@ const (
 	DitherHighShibata
 )
 
-// MatrixEncoding selects a method that puts surround channels in a stereo signal.
-type MatrixEncoding int
-
-const (
-	MatrixEncodingNone MatrixEncoding = iota
-	MatrixEncodingDolby
-	MatrixEncodingDPLII
-)
-
 // Options controls a [Context]. [DefaultOptions] gives the usual values.
 type Options struct {
 	// InternalFormat is the format for the calculations. If it is SampleNone, the input and output formats
@@ -77,7 +68,7 @@ type Options struct {
 	LFEMixLevel      float32
 	Volume           float32 // The gain. The negative of a gain also stops the usual protection from clipping.
 	MaxValue         float32 // The largest permitted sum of the gains for one channel, or zero.
-	MatrixEncoding   MatrixEncoding
+	MatrixEncoding   avutil.MatrixEncoding
 	Matrix           [][]float64 // The gain for each output and input channel. If nil, the layouts give it.
 
 	// These options are for the resampling filter.
@@ -139,8 +130,8 @@ func ParseOptions(o *avutil.Options) Options {
 		LFEMixLevel:      float32(o.Float("lfe_mix_level", 0, -32, 32)),
 		Volume:           number("rmvol", "rematrix_volume", 1, -1000, 1000),
 		MaxValue:         float32(o.Float("rematrix_maxval", 0, 0, 1000)),
-		MatrixEncoding: avutil.Choice(o, "matrix_encoding", MatrixEncodingNone, map[string]MatrixEncoding{
-			"none": MatrixEncodingNone, "dolby": MatrixEncodingDolby, "dplii": MatrixEncodingDPLII,
+		MatrixEncoding: avutil.Choice(o, "matrix_encoding", avutil.MatrixEncodingNone, map[string]avutil.MatrixEncoding{
+			"none": avutil.MatrixEncodingNone, "dolby": avutil.MatrixEncodingDolby, "dplii": avutil.MatrixEncodingDPLII,
 		}),
 
 		FilterSize:    o.Int("filter_size", 32, 0, math.MaxInt32),
