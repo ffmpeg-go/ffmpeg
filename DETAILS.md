@@ -40,7 +40,8 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | Package | Contents |
 | --- | --- |
 | `avutil` | Buffers, frames, sample formats, pixel formats, channel layouts, times and metadata |
-| `avcodec` | The interfaces for decoders and encoders, and their registry |
+| `avcodec` | The interfaces for decoders, encoders, parsers and bitstream filters, and their registries |
+| `avcodec/bsf` | The bitstream filters that operate on all codecs |
 | `avcodec/pcm`, `avcodec/rawvideo` | The codecs |
 | `avcodec/wrapped` | A codec that sends a frame through the packet functions without a copy |
 | `avformat` | The interfaces for demuxers, muxers and protocols, and buffered input and output |
@@ -73,6 +74,26 @@ A component registers itself in an `init` function. A program gets the component
 3. Import the package in `internal/components/components.go`.
 4. Add comparisons to `cmd/ffmpeg/reference_test.go`, and a fuzz test for each demuxer and decoder.
 5. Change the row in the parity ledger.
+
+### Add a parser or a bitstream filter
+
+A parser finds the frames in a stream and reads their headers. It does not decode them. A bitstream filter changes packets without a decoder.
+
+To add a parser:
+
+1. Write a type with the method `Parse`, and register it with `avcodec.RegisterParser`.
+2. Embed `avcodec.Combiner` if a frame can be in more than one packet. Its method `Combine` collects the bytes. Give it the position of the end of the frame, which can be negative if the end was in the packet before this one.
+3. If the field `Complete` is true, the data is one full frame. Read only its header, and correct the parameters of the stream.
+
+`avcodec.Parser` calculates the times of the frames. Parsers for a codec do not have this code.
+
+To add a bitstream filter:
+
+1. Register a `BitstreamFilterDescriptor` with the codecs that the filter supports. Its `New` function changes the format of the input to the format of the output.
+2. If the filter makes a maximum of one packet from each packet, use the type `avcodec.PacketFilter`. If not, write a type with the method `Filter`.
+3. If the filter keeps data from earlier packets, add the method `Flush`.
+
+Information that is not in the data of a packet, such as a new color palette, is in `Packet.SideData`. Information for the full stream is in `Parameters.SideData`. The bytes are the same as in FFmpeg on a little-endian computer.
 
 ### Add a filter
 
