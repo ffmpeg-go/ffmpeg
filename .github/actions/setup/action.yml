@@ -17,9 +17,10 @@ runs:
         path: |
           ~/.cache/go-build
           ~/go/pkg/mod
-        key: go-${{ runner.os }}-${{ runner.arch }}-${{ inputs.level }}-${{ hashFiles('go.work', '**/go.sum') }}-${{ github.sha }}
+        # Each job has its own key. If not, the first job to finish stops the others from saving their packages.
+        key: go-${{ github.job }}-${{ runner.os }}-${{ runner.arch }}-${{ inputs.level }}-${{ hashFiles('go.work', '**/go.sum') }}-${{ github.sha }}
         restore-keys: |
-          go-${{ runner.os }}-${{ runner.arch }}-${{ inputs.level }}-${{ hashFiles('go.work', '**/go.sum') }}-
+          go-${{ github.job }}-${{ runner.os }}-${{ runner.arch }}-${{ inputs.level }}-${{ hashFiles('go.work', '**/go.sum') }}-
     - shell: bash
       run: |
         echo "GOEXPERIMENT=${{ inputs.level }}" >> "$GITHUB_ENV"
