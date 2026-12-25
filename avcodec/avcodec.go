@@ -341,6 +341,10 @@ type EncoderDescriptor struct {
 	SampleRates []int
 	Layouts     []avutil.ChannelLayout
 
+	// AnyFrameSize is true if the encoder accepts all numbers of samples in a frame. If it is false, the field FrameSize of
+	// the frames has the size of the first frame, and the encoder must set FrameSize in its parameters.
+	AnyFrameSize bool
+
 	// SmallLastFrame is true if the last audio frame can have fewer samples than FrameSize. If it is false, [OpenEncoder]
 	// fills the last frame with silence.
 	SmallLastFrame bool

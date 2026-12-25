@@ -248,20 +248,24 @@ func (s *encodedStream) advance() error {
 }
 
 // initialize implements [graphReceiver].
-func (s *encodedStream) initialize(p avfilter.Properties) error { return s.open(p, 0) }
+func (s *encodedStream) initialize(p avfilter.Properties) error { return s.open(p, 0, 0) }
 
 // open starts the encoder.
 //
 // Parameters:
 //   - p: the properties of the frames.
 //   - rawBits: the number of bits with information in each sample, or zero if it is not known.
-func (s *encodedStream) open(p avfilter.Properties, rawBits int) error {
+//   - samples: the number of samples in the first frame, or zero if it is not known.
+func (s *encodedStream) open(p avfilter.Properties, rawBits, samples int) error {
 	s.frameBase = p.TimeBase
 	rawBits = int(s.options.number("bits_per_raw_sample", float64(rawBits)))
 	frames := avcodec.Parameters{
 		Type: p.Type, SampleFormat: p.SampleFormat, SampleRate: p.SampleRate, Layout: p.Layout,
 		PixelFormat: p.PixelFormat, Width: p.Width, Height: p.Height, SampleAspect: p.SampleAspect,
 		FrameRate: p.FrameRate, Color: p.Color, BitsPerRawSample: rawBits,
+	}
+	if !s.descriptor.AnyFrameSize {
+		frames.FrameSize = samples
 	}
 	if p.Pool != nil && p.Pool.Format == p.PixelFormat {
 		frames.Pool, frames.Device = p.Pool, p.Pool.Device
@@ -293,7 +297,7 @@ func (s *encodedStream) receive(frame *avutil.Frame, base avutil.Rational) error
 			SampleFormat: frame.SampleFormat, SampleRate: frame.SampleRate, Layout: frame.Layout,
 			PixelFormat: frame.PixelFormat, Width: frame.Width, Height: frame.Height, SampleAspect: frame.SampleAspect, Color: frame.Color,
 			Pool: frame.Pool(),
-		}, min(frame.RawBits, frame.SampleFormat.Size()*8))
+		}, min(frame.RawBits, frame.SampleFormat.Size()*8), frame.Samples)
 		if err != nil {
 			frame.Release()
 			return err

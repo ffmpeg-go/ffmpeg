@@ -1,0 +1,63 @@
+// RAW demuxers
+// Copyright (c) 2001 Fabrice Bellard
+// Copyright (c) 2005 Alex Beregszaszi
+//
+// This file is part of ffmpeg-go.
+//
+// ffmpeg-go is free software; you can redistribute it and/or
+// modify it under the terms of the GNU Lesser General Public
+// License as published by the Free Software Foundation; either
+// version 2.1 of the License, or (at your option) any later version.
+//
+// ffmpeg-go is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+// Lesser General Public License for more details.
+
+// Ported to Go from libavformat/rawdec.c in FFmpeg 9.1.
+
+// Package raw contains the common part of the demuxers for files that contain only the packets of one codec.
+package raw
+
+import (
+	"io"
+	"math"
+
+	"github.com/ffmpeg-go/ffmpeg/avcodec"
+	"github.com/ffmpeg-go/ffmpeg/avformat"
+	"github.com/ffmpeg-go/ffmpeg/avutil"
+)
+
+// Options lists the options that [New] reads.
+var Options = []string{"raw_packet_size"}
+
+// Demuxer reads a file in blocks. The parser of the codec finds the packets in these blocks.
+type Demuxer struct {
+	in        *avformat.Input
+	blockSize int
+}
+
+// New makes a demuxer. The reader of the input must be at the first packet.
+//
+// Parameters:
+//   - in: the input.
+//   - stream: the stream. The function selects the parser for it.
+//   - options: the private options.
+func New(in *avformat.Input, stream *avformat.Stream, options *avutil.Options) *Demuxer {
+	stream.Parsing = avformat.ParseRaw
+	return &Demuxer{in: in, blockSize: options.Int("raw_packet_size", 1024, 1, math.MaxInt32)}
+}
+
+// ReadPacket implements [avformat.Demuxer].
+func (d *Demuxer) ReadPacket(p *avcodec.Packet) error {
+	r := d.in.Reader
+	p.Position = r.Tell()
+	block := r.Peek(d.blockSize)
+	if len(block) == 0 {
+		if err := r.Err(); err != nil {
+			return err
+		}
+		return io.EOF
+	}
+	return r.ReadPacket(p, len(block))
+}

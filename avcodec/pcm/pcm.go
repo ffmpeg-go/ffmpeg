@@ -88,7 +88,7 @@ func init() {
 		avcodec.RegisterDecoder(&avcodec.DecoderDescriptor{Descriptor: d, New: f.newDecoder})
 		if f.encode != nil {
 			avcodec.RegisterEncoder(&avcodec.EncoderDescriptor{
-				Descriptor: d, SampleFormats: []avutil.SampleFormat{f.sample}, New: f.newEncoder,
+				Descriptor: d, SampleFormats: []avutil.SampleFormat{f.sample}, AnyFrameSize: true, New: f.newEncoder,
 			})
 		}
 	}

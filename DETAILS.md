@@ -42,10 +42,12 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avutil` | Buffers, frames, sample formats, pixel formats, channel layouts, times and metadata |
 | `avcodec` | The interfaces for decoders, encoders, parsers and bitstream filters, and their registries |
 | `avcodec/bsf` | The bitstream filters that operate on all codecs |
-| `avcodec/pcm`, `avcodec/rawvideo` | The codecs |
+| `avcodec/pcm`, `avcodec/flac`, `avcodec/rawvideo` | The codecs |
 | `avcodec/wrapped` | A codec that sends a frame through the packet functions without a copy |
 | `avformat` | The interfaces for demuxers, muxers and protocols, the work that all formats have in common, and buffered input and output |
-| `avformat/wav`, `avformat/pcm`, `avformat/rawvideo` | The file formats |
+| `avformat/wav`, `avformat/flac`, `avformat/pcm`, `avformat/rawvideo` | The file formats |
+| `avformat/raw` | A demuxer for files that contain only the packets of one codec. The parser of the codec finds the packets |
+| `avformat/vorbiscomment` | The metadata of FLAC and Ogg files |
 | `avformat/checksum`, `avformat/null` | Muxers for tests: they write checksums, or discard the packets |
 | `avdevice/lavfi` | An input that gets its streams from a filter graph |
 | `avformat/riff` | The parts that WAV will have in common with AVI and other formats |
@@ -57,12 +59,15 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avfilter/draw` | Rectangles, masks and text in all pixel formats |
 | `avutil/hash` | The hash functions, by their FFmpeg names |
 | `avutil/eval` | The expressions in the options of the filters |
-| `internal/bitio` | Readers and writers for single bits, and tables for variable-length codes |
+| `avutil/crc` | The cyclic redundancy checks |
+| `internal/bitio` | Readers and writers for single bits, tables for variable-length codes, and Golomb codes |
+| `internal/lpc` | Linear prediction: the search for the coefficients that predict the next sample |
 | `internal/libm` | Sine, cosine, exponential and Bessel functions that give the same result on all processors |
 | `internal/textformat` | The output formats of `ffprobe`: default, compact, CSV, flat, INI, JSON and XML |
 | `internal/cmdutil` | The parts that the commands have in common, such as stream specifiers and messages |
 | `internal/components` | Imports all components, so that a command has them |
 | `cmd/ffmpeg`, `cmd/ffprobe` | The commands |
+| `internal/codectest` | Functions that encode and decode in the tests of the audio codecs |
 | `internal/testmedia` | Sounds and files for tests |
 | `internal/hardwaretest` | A device in the memory of the program, for the tests of frames in a device |
 
@@ -104,7 +109,7 @@ The type `avformat.Output` has the work that all muxers have in common. It puts 
 ### Add an audio codec
 
 1. List the options in the field `Options` of the descriptor. The command gives a codec only these options. The option `-q` has the name `q`, and `-b` has the name `b`.
-2. If an encoder needs a constant number of samples in each frame, set `FrameSize` in its parameters. `avcodec.OpenEncoder` then divides and joins the frames, and the times of the frames are numbers of samples. It also fills the last frame with silence, unless `SmallLastFrame` is true.
+2. If an encoder accepts all numbers of samples in a frame, set `AnyFrameSize`. If not, set `FrameSize` in its parameters. `avcodec.OpenEncoder` then divides and joins the frames, and the times of the frames are numbers of samples. It also fills the last frame with silence, unless `SmallLastFrame` is true.
 3. If an encoder has a delay, set `InitialPadding` and use `avcodec.FrameTimes` for the times of the packets.
 4. A decoder does not remove samples. `avcodec.OpenDecoder` does this, from the fields `SkipStart` and `SkipEnd` of the packets.
 5. If a decoder writes samples with fewer bits than their format, set `BitsPerRawSample` and `Frame.RawBits`.
@@ -253,6 +258,8 @@ The order of the additions changes the last bits of a floating-point result. The
 - The vector functions of the resampler agree with the FMA3 assembly code, which FFmpeg uses on most computers.
 - All other vector functions give the same result as the plain Go functions.
 
+The option `-cpuflags` has no effect, because the versions of a function give the same results.
+
 For tables, use `internal/libm` and not `math`. The functions of `math` are different from the C library for up to 25% of the values. The functions of `internal/libm` are different for 0.2%.
 
 ## Speed
@@ -352,6 +359,7 @@ These parts have a different behaviour:
 - The messages on the terminal are shorter.
 - The command ignores metadata for one stream (`-metadata:s`) and gives a warning, because WAV files and raw files cannot store it.
 - The command does not show the chapters and the ID3 tags of a WAV file.
+- The command does not read or write the pictures, the cue sheet and the seek table of a FLAC file. A seek in a FLAC file reads the packets from the start.
 - In an expression, a minus sign before `while`, `taylor` or `root` changes the sign of the result. FFmpeg ignores it.
 - The functions of an expression use the package `math`. Thus the last bits of a sine can be different.
 - The filter `volume` does not use the replay gain of a file. Filters do not accept commands while they operate.

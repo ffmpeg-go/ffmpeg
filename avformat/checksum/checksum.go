@@ -102,6 +102,18 @@ func writeStreams(out *avformat.Output) {
 	}
 }
 
+// portable returns the side data for a checksum. The result is empty if the bytes in FFmpeg depend on the machine.
+//
+// Parameters:
+//   - s: the side data.
+func portable(s avcodec.SideData) []byte {
+	switch s.Type {
+	case avcodec.SideIAMFMixGain, avcodec.SideIAMFDemixing, avcodec.SideIAMFReconGain:
+		return nil
+	}
+	return s.Data
+}
+
 // frameCRC writes one line with an Adler-32 checksum for each packet.
 type frameCRC struct{ avformat.RawMuxer }
 
@@ -128,7 +140,7 @@ func (m *frameCRC) WriteHeader() error {
 func (m *frameCRC) WritePacket(p *avcodec.Packet) error {
 	w := m.Out.Writer
 	w.Printf("%d, %10d, %10d, %8d, %8d, 0x%08x", p.Stream, p.DTS, p.PTS, p.Duration, len(p.Data), avadler32.Update(0, p.Data))
-	const key, corrupt = 1, 2 // The flags have the same values as in FFmpeg.
+	const key, corrupt, discard = 1, 2, 4 // The flags have the same values as in FFmpeg.
 	flags := 0
 	if p.Key {
 		flags |= key
@@ -136,8 +148,17 @@ func (m *frameCRC) WritePacket(p *avcodec.Packet) error {
 	if p.Corrupt {
 		flags |= corrupt
 	}
+	if p.Discard {
+		flags |= discard
+	}
 	if flags != key {
 		w.Printf(", F=0x%0X", flags)
+	}
+	if list := p.AllSideData(); len(list) > 0 {
+		w.Printf(", S=%d", len(list))
+		for _, s := range list {
+			w.Printf(", %s, %8d, 0x%08x", s.Type, len(s.Data), avadler32.Update(0, portable(s)))
+		}
 	}
 	w.Printf("\n")
 	return nil
@@ -217,6 +238,21 @@ func (m *described) writeHeader(contents, columns string, h *hash.Hash) {
 	w.Printf("%s\n", columns)
 }
 
+// writeSideData writes the number of the entries, and the size and the hash value of each entry.
+//
+// Parameters:
+//   - list: the entries. If there are none, the function writes nothing.
+//   - h: the hash function.
+func (m *described) writeSideData(list avcodec.SideDataList, h *hash.Hash) {
+	if len(list) == 0 {
+		return
+	}
+	m.Out.Writer.Printf(", S=%d", len(list))
+	for _, s := range list {
+		m.Out.Writer.Printf(", %8d, %s", len(s.Data), h.Of(portable(s)))
+	}
+}
+
 // streamHash writes one hash value for each stream.
 type streamHash struct {
 	described
@@ -257,7 +293,9 @@ func (m *streamHash) WritePacket(p *avcodec.Packet) error {
 func (m *streamHash) WriteTrailer() error {
 	for i, c := range m.hashes {
 		if m.version > 1 {
-			m.Out.Writer.Printf("%d, %11d, %x\n", i, m.sizes[i], c.Sum(nil))
+			m.Out.Writer.Printf("%d, %11d, %x", i, m.sizes[i], c.Sum(nil))
+			m.writeSideData(m.Out.Streams[i].SideData, m.hashes[0])
+			m.Out.Writer.Printf("\n")
 		} else {
 			m.Out.Writer.Printf("%d,%c,%s=%x\n", i, m.Out.Streams[i].Type.String()[0], c.Name, c.Sum(nil))
 		}
@@ -289,6 +327,10 @@ func (m *frameHash) WriteHeader() error {
 
 // WritePacket writes the line for a packet.
 func (m *frameHash) WritePacket(p *avcodec.Packet) error {
-	m.Out.Writer.Printf("%d, %10d, %10d, %8d, %8d, %s\n", p.Stream, p.DTS, p.PTS, p.Duration, len(p.Data), m.Of(p.Data))
+	m.Out.Writer.Printf("%d, %10d, %10d, %8d, %8d, %s", p.Stream, p.DTS, p.PTS, p.Duration, len(p.Data), m.Of(p.Data))
+	if m.version > 1 {
+		m.writeSideData(p.AllSideData(), m.Hash)
+	}
+	m.Out.Writer.Printf("\n")
 	return nil
 }

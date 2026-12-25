@@ -119,6 +119,13 @@ type framer struct {
 //   - base: the time base of the frames and the packets.
 //   - options: the options of the encoder.
 func OpenEncoder(d *EncoderDescriptor, frames *Parameters, base avutil.Rational, options *avutil.Options) (Encoder, error) {
+	if d.Type == Audio && frames.BitsPerRawSample == 0 {
+		complete := *frames
+		if complete.BitsPerRawSample = d.ID.BitsPerSample(); complete.BitsPerRawSample == 0 {
+			complete.BitsPerRawSample = frames.SampleFormat.Size() * 8
+		}
+		frames = &complete
+	}
 	e, err := d.New(frames, options)
 	// A bad option is frequently the cause of the other error. Thus report it first.
 	if optionErr := options.Err(); optionErr != nil {
