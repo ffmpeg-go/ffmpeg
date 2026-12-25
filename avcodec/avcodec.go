@@ -57,12 +57,75 @@ type Parameters struct {
 	SampleAspect  avutil.Rational // The width of a pixel divided by its height. Zero if it is not known.
 	FrameRate     avutil.Rational // Zero if it is not known.
 	Color         avutil.Color
+	FieldOrder    FieldOrder
+	VideoDelay    int // The number of frames that a decoder must keep to put the frames in the correct order.
+
+	Profile, Level Grade
+
+	// SideData applies to the full stream.
+	SideData SideDataList
 
 	// Device is the device that a decoder or an encoder must use, or nil. Pool is the origin of the frames for an
 	// encoder, if the frames are in a device. A codec that uses them after New must retain them.
 	Device *avutil.Device
 	Pool   *avutil.SurfacePool
 }
+
+// Grade is a profile or a level of a codec. The zero value is a grade that is not known.
+type Grade struct {
+	number int
+	known  bool
+}
+
+// KnownGrade returns a grade with a number.
+//
+// Parameters:
+//   - number: the number in the standard of the codec.
+func KnownGrade(number int) Grade { return Grade{number, true} }
+
+// Known tells if the grade is known.
+func (g Grade) Known() bool { return g.known }
+
+// Or returns the number.
+//
+// Parameters:
+//   - other: the result if the grade is not known.
+func (g Grade) Or(other int) int {
+	if g.known {
+		return g.number
+	}
+	return other
+}
+
+// FieldOrder is the order of the two fields of an interlaced picture.
+type FieldOrder int
+
+// These are the values of [FieldOrder]. The first word is the field that is first in the stream, and the second word is
+// the field that is first on the display.
+const (
+	FieldUnknown FieldOrder = iota
+	FieldProgressive
+	FieldTopTop
+	FieldBottomBottom
+	FieldTopBottom
+	FieldBottomTop
+)
+
+// String returns the name that FFmpeg shows.
+func (o FieldOrder) String() string {
+	return [...]string{"unknown", "progressive", "tt", "bb", "tb", "bt"}[o]
+}
+
+// PictureStructure tells which part of a picture a packet contains.
+type PictureStructure int
+
+// These are the values of [PictureStructure].
+const (
+	StructureUnknown PictureStructure = iota
+	StructureTopField
+	StructureBottomField
+	StructureFrame
+)
 
 // Packet holds encoded data.
 type Packet struct {
@@ -83,6 +146,10 @@ type Packet struct {
 	// SkipStart and SkipEnd are the numbers of samples to remove from the start and the end of the decoded audio. The start
 	// can continue in the next packets.
 	SkipStart, SkipEnd int
+
+	Discard bool // True if a decoder needs the packet, but its frames must not be shown.
+
+	SideData SideDataList
 
 	// Frame is the contents of a packet of the codec [WrappedFrame], which has no data. It is nil for other codecs.
 	Frame *avutil.Frame

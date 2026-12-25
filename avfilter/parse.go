@@ -177,40 +177,11 @@ func parseOptions(d *Descriptor, text string) (map[string]string, error) {
 			unnamed = unnamed[:d.Unnamed]
 		}
 	}
-	options := map[string]string{}
-	for text != "" {
-		name, rest, named := cutOptionName(text)
-		switch {
-		case named:
-			unnamed = nil // After this option, all options need a name.
-			if d != nil {
-				name = d.fullName(name)
-			}
-		case len(unnamed) > 0:
-			name, rest = unnamed[0], text
-			unnamed = unnamed[1:]
-		default:
-			return nil, fmt.Errorf("there is no option name near %q", text)
-		}
-		options[name], text = avutil.NextToken(rest, ":")
-		text = strings.TrimPrefix(text, ":")
+	rename := func(name string) string { return name }
+	if d != nil {
+		rename = d.fullName
 	}
-	return options, nil
-}
-
-// cutOptionName separates the name of an option from the rest of the text.
-//
-// Parameters:
-//   - text: the text.
-//
-// The result found is false if the text does not start with a name and an equals sign.
-func cutOptionName(text string) (name, rest string, found bool) {
-	name, rest, found = strings.Cut(text, "=")
-	name = strings.Trim(name, " \n\t\r")
-	bad := strings.ContainsFunc(name, func(r rune) bool {
-		return (r|32 < 'a' || r|32 > 'z') && (r < '0' || r > '9') && !strings.ContainsRune("-_/.", r)
-	})
-	return name, rest, found && !bad
+	return avutil.ParseOptionList(text, unnamed, rename)
 }
 
 // connectChains connects the filters of a description.
