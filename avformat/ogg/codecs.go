@@ -79,7 +79,7 @@ var codecs = []*codec{
 	{magic: "\x01vorbis", headers: 3, new: func(o *logical) mapping { return &vorbisMapping{base: base{o}, firstPage: -1} }},
 	{magic: "\x80theora", headers: 3, new: func(o *logical) mapping { return &theora{base: base{o}} }},
 	{magic: "\x7FFLAC", headers: 2, new: func(o *logical) mapping { return &flacMapping{base{o}} }},
-	{magic: "OpusHead", headers: 1, new: func(o *logical) mapping { return &opus{base: base{o}} }},
+	{magic: "OpusHead", headers: 1, new: func(o *logical) mapping { return &opusStream{base: base{o}} }},
 	{magic: "OVP80", headers: 1, new: func(o *logical) mapping { return &vp8{base{o}} }},
 	{magic: "KW-DIRAC", headers: 1, timeAtStart: true, new: func(o *logical) mapping { return &oldDirac{base{o}} }},
 	{magic: "fLaC", new: func(o *logical) mapping { return &oldFLAC{base{o}} }},
@@ -119,7 +119,7 @@ func (b base) times(granule uint64) (uint64, int64) { return granule, int64(gran
 // Parameters:
 //   - data: the comments.
 func (b base) readComments(data []byte) error {
-	added, err := vorbiscomment.Read(&b.o.Metadata, data, vorbiscomment.Chapters(b.o.d.in))
+	added, err := vorbiscomment.Read(&b.o.Metadata, data, vorbiscomment.Pictures(b.o.d.in))
 	if added > 0 {
 		b.o.MetadataUpdated = true
 	}

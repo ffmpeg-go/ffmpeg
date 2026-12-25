@@ -14,7 +14,7 @@
 
 // Ported to Go from libavcodec/bsf/null.c in FFmpeg 9.1.
 
-// Package bsf contains the bitstream filters that operate on all codecs.
+// Package bsf contains the general bitstream filters and the filters for subtitles.
 package bsf
 
 import (

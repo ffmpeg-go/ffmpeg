@@ -230,6 +230,9 @@ func (in *Input) findFormat(name string) (*DemuxerDescriptor, int) {
 	}
 }
 
+// StreamLimit returns the largest permitted number of streams.
+func (in *Input) StreamLimit() int { return in.options.maxStreams }
+
 // AddStream adds a stream to the input. Demuxers use it. The program stops with an error if there are too many streams.
 //
 // Parameters:

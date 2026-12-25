@@ -72,6 +72,8 @@ func (v sideDataView) show(s avcodec.SideData) {
 		showStructure(data, v.showMastering)
 	case avcodec.SideDolbyVision:
 		showStructure(data, v.showDolbyVision)
+	case avcodec.SideHDR10Plus:
+		showStructure(data, v.showHDR10Plus)
 	case avcodec.SideContentLightLevel:
 		showStructure(data, func(c avcodec.ContentLight) {
 			w.Integer("max_content", int64(c.Max))

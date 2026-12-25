@@ -13,6 +13,7 @@
 package bitio
 
 import (
+	"math"
 	"math/rand/v2"
 	"slices"
 	"testing"
@@ -234,5 +235,31 @@ func BenchmarkSignedGolombs(b *testing.B) {
 	for b.Loop() {
 		reader := NewReader(data)
 		reader.SignedGolombs(values, 9, 1<<20, 0)
+	}
+}
+
+// TestExpGolomb reads the codes from the tables in the H.264 standard and from the LEB128 examples.
+func TestExpGolomb(t *testing.T) {
+	// The codes are 1, 010, 011, 00100, 00101 and a code with 31 zeros.
+	w := NewWriter(nil)
+	for _, code := range []struct{ size, value int }{{1, 1}, {3, 2}, {3, 3}, {5, 4}, {5, 5}, {31, 0}, {32, 1 << 31}} {
+		w.Bits(code.size, uint32(code.value))
+	}
+	r, signed := NewReader(w.Bytes()), NewReader(w.Bytes())
+	for i, want := range []uint32{0, 1, 2, 3, 4, 1<<31 - 1} {
+		if got := r.UE(); got != want {
+			t.Errorf("unsigned code %d: got %d, want %d", i, got, want)
+		}
+	}
+	for i, want := range []int32{0, 1, -1, 2, -2} {
+		if got := signed.SE(); got != want {
+			t.Errorf("signed code %d: got %d, want %d", i, got, want)
+		}
+	}
+	if r = NewReader(nil); r.UE() != math.MaxUint32 {
+		t.Error("a code after the end does not give the largest number")
+	}
+	if r = NewReader([]byte{0xE5, 0x8E, 0x26}); r.LEB128() != 624485 || r.Left() != 0 {
+		t.Error("the LEB128 number is not correct")
 	}
 }

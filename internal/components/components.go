@@ -32,6 +32,7 @@ import (
 	_ "github.com/ffmpeg-go/ffmpeg/avformat/checksum"
 	_ "github.com/ffmpeg-go/ffmpeg/avformat/file"
 	_ "github.com/ffmpeg-go/ffmpeg/avformat/flac"
+	_ "github.com/ffmpeg-go/ffmpeg/avformat/matroska"
 	_ "github.com/ffmpeg-go/ffmpeg/avformat/mp3"
 	_ "github.com/ffmpeg-go/ffmpeg/avformat/null"
 	_ "github.com/ffmpeg-go/ffmpeg/avformat/ogg"

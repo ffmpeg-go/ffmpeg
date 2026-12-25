@@ -177,6 +177,9 @@ func (s *Stream) FirstTime() int64 { return s.read.first }
 //   - drop: true to discard the packets.
 func (s *Stream) DropToKey(drop bool) { s.read.skipToKey = drop }
 
+// DropsToKey tells if the program discards the packets of the stream until the next key frame.
+func (s *Stream) DropsToKey() bool { return s.read.skipToKey }
+
 // unwrap corrects a time that started at zero again.
 //
 // Parameters:

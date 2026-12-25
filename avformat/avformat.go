@@ -240,6 +240,9 @@ type DemuxerDescriptor struct {
 type MuxerDescriptor struct {
 	Descriptor
 
+	// Variant is different for each muxer with the same name. It is empty for the muxer that [MuxerByName] returns.
+	Variant string
+
 	// These are the usual codecs of the format, or empty if the format cannot have such a stream.
 	AudioCodec, VideoCodec, SubtitleCodec avcodec.ID
 
@@ -289,7 +292,13 @@ var (
 func RegisterDemuxer(d *DemuxerDescriptor) { demuxers.Add(d.Name, d) }
 
 // RegisterMuxer adds a muxer. Call it only from an init function.
-func RegisterMuxer(m *MuxerDescriptor) { muxers.Add(m.Name, m) }
+func RegisterMuxer(m *MuxerDescriptor) {
+	name := m.Name
+	if m.Variant != "" {
+		name += " " + m.Variant // The name of a format never has a space.
+	}
+	muxers.Add(name, m)
+}
 
 // Demuxers returns all demuxers in the order of their names.
 func Demuxers() iter.Seq[*DemuxerDescriptor] { return demuxers.All() }

@@ -138,7 +138,7 @@ func (s *encodedStream) graphOptions(input *inputStream) (outputOptions, error) 
 	case "filter":
 		g.encoderBase = baseFilter
 	default:
-		base, err := parseRatio(text)
+		base, err := avutil.ParseRational(text)
 		if err != nil {
 			return g, fmt.Errorf("Invalid time base: %s", text)
 		}
@@ -466,6 +466,17 @@ func newCopiedStream(base streamBase, input *inputStream) (*copiedStream, error)
 		if _, known := tables.Tag(input.ID); known {
 			s.target.Tag = 0
 		}
+	}
+	given := map[string]string{}
+	for _, name := range avcodec.StreamOptions {
+		if value, found := base.options.text(name); found {
+			given[name] = value
+		}
+	}
+	corrections := avutil.NewOptions(given)
+	s.target.Apply(corrections)
+	if err := corrections.Err(); err != nil {
+		return nil, err
 	}
 	rate, _, err := base.rates()
 	if err != nil {

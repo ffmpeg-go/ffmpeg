@@ -78,6 +78,9 @@ func (w *Writer) Size() int64 {
 // Err returns the first error.
 func (w *Writer) Err() error { return w.err }
 
+// Close writes the remaining data and closes the resource.
+func (w *Writer) Close() error { return errors.Join(w.Flush(), w.resource.Close()) }
+
 // Flush sends all bytes to the resource and returns the first error.
 func (w *Writer) Flush() error {
 	if w.resource == nil {
@@ -154,6 +157,40 @@ func (w *Writer) Write(p []byte) {
 //   - values: the values.
 func (w *Writer) Printf(format string, values ...any) {
 	w.Write(fmt.Appendf(nil, format, values...))
+}
+
+// CanSeekTo tells if [Writer.SeekTo] can go to a position.
+//
+// Parameters:
+//   - position: the number of bytes from the start of the output.
+func (w *Writer) CanSeekTo(position int64) bool {
+	return w.Seekable() || position >= w.start && position <= w.start+int64(len(w.buffer))
+}
+
+// MakeSpace moves the end of the output to a later position. The writer must be at the end, and it stays there. The bytes
+// in the space are not important.
+//
+// Parameters:
+//   - start: the position of the first byte to move.
+//   - size: the number of bytes to add before this byte.
+func (w *Writer) MakeSpace(start, size int64) error {
+	end := w.Tell()
+	if err := w.Flush(); err != nil {
+		return err
+	}
+	// The last part moves first, because the new position of a part is the old position of a later part.
+	part := make([]byte, 1<<20)
+	for left := end - start; left > 0; {
+		n := min(left, int64(len(part)))
+		left -= n
+		if w.seekResource(start + left); w.err == nil {
+			_, w.err = io.ReadFull(w.resource, part[:n])
+		}
+		w.seekResource(start + left + size)
+		w.send(part[:n])
+	}
+	w.seekResource(end + size)
+	return w.err
 }
 
 // SeekTo goes to a position in the output. If the output is not seekable, only the positions in the buffer are

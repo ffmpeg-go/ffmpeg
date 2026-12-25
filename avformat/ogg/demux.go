@@ -86,7 +86,8 @@ func probe(start []byte) int {
 // logical is one stream of the file.
 type logical struct {
 	*avformat.Stream
-	d *demuxer
+	d    *demuxer
+	slot int // The position in the list of the demuxer. Pictures are streams of the input, but not of the demuxer.
 	state
 }
 
@@ -264,10 +265,10 @@ func (d *demuxer) addStream(serial uint32) (int, error) {
 		return noStream, errors.New("a new stream starts after the headers")
 	}
 	o := &logical{Stream: d.in.AddStream(avcodec.Parameters{}, avutil.Microseconds), d: d}
-	o.Code = o.Index
+	o.Code, o.slot = o.Index, len(d.streams)
 	o.serial, o.startGranule = serial, noGranule
 	d.streams = append(d.streams, o)
-	return o.Index, nil
+	return o.slot, nil
 }
 
 // replaceStream starts a new stream at the end of the only stream. Radio stations frequently do this for each new
@@ -467,7 +468,7 @@ func (d *demuxer) nextPacket() (p packet, err error) {
 	if o.granule == noGranule {
 		d.in.Warn("a page does not have a time")
 	}
-	d.current = o.Index
+	d.current = o.slot
 	o.incomplete = false
 	o.startsPage = first == 0
 	if o.header == headersDone {
@@ -781,7 +782,11 @@ func (d *demuxer) ReadTime(s *avformat.Stream, position, limit int64) (at, time 
 
 // Seek implements [avformat.Seeker].
 func (d *demuxer) Seek(s *avformat.Stream, time int64, flags avformat.SeekFlags) error {
-	o := d.streams[s.Index]
+	at := slices.IndexFunc(d.streams, func(o *logical) bool { return o.Stream == s })
+	if at < 0 {
+		return avutil.ErrUnsupported // The stream is a picture.
+	}
+	o := d.streams[at]
 	d.Repositioned()
 	// First try to find a key frame. If this is not possible, the program permits all frames.
 	if s.Type == avcodec.Video && flags&avformat.SeekAny == 0 {
