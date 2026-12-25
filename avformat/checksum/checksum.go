@@ -39,7 +39,8 @@ func init() {
 		avformat.RegisterMuxer(&avformat.MuxerDescriptor{
 			Descriptor: avformat.Descriptor{Name: name, LongName: longName, Options: options},
 			AudioCodec: avcodec.PCMS16LE, VideoCodec: avcodec.RawVideo,
-			VariableRate: true, EqualTimes: true, NoTimestamps: name == "crc", New: newMuxer,
+			VariableRate: true, EqualTimes: true, NoTimestamps: name == "crc", NegativeTimes: name != "crc",
+			NoDimensions: name == "framecrc", New: newMuxer,
 		})
 	}
 	register("crc", "CRC testing", newCRC)
@@ -92,7 +93,7 @@ func writeStreams(out *avformat.Output) {
 		case avcodec.Audio:
 			w.Printf("#sample_rate %d: %d\n#channel_layout_name %d: %s\n", i, s.SampleRate, i, s.Layout)
 		case avcodec.Video:
-			aspect := s.SampleAspect
+			aspect := s.Aspect
 			if aspect.Num == 0 {
 				aspect.Den = 1
 			}

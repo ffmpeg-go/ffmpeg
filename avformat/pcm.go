@@ -78,9 +78,9 @@ func (d *PCMDemuxer) ReadPacket(p *avcodec.Packet) error {
 	return err
 }
 
-// SeekTo goes to the block that contains a time.
-func (d *PCMDemuxer) SeekTo(timestamp int64) (int64, error) {
-	s := d.Stream
+// Seek implements [Seeker].
+func (d *PCMDemuxer) Seek(_ *Stream, time int64, flags SeekFlags) error {
+	s := d.In.Streams[0]
 	block := int64(s.BlockAlign)
 	if block == 0 {
 		block = int64(s.ID.BitsPerSample() * s.Layout.Channels / 8)
@@ -89,15 +89,18 @@ func (d *PCMDemuxer) SeekTo(timestamp int64) (int64, error) {
 	if byteRate == 0 {
 		byteRate = block * int64(s.SampleRate)
 	}
-	timestamp = max(timestamp, 0)
-	if block <= 0 || byteRate <= 0 || timestamp > math.MaxInt64/byteRate {
-		return 0, errors.New("cannot calculate the position for the time")
+	if block <= 0 || byteRate <= 0 || time > math.MaxInt64/byteRate {
+		return errors.New("cannot calculate the position for the time")
 	}
-	timeBase := s.TimeBase
-	blocks := avutil.Rescale(timestamp*byteRate, int64(timeBase.Num), int64(timeBase.Den)*block, avutil.RoundDown)
+	rounding := avutil.RoundUp
+	if flags&SeekBackward != 0 {
+		rounding = avutil.RoundDown
+	}
+	num, den := int64(s.TimeBase.Num), int64(s.TimeBase.Den)
+	blocks := avutil.Rescale(max(time, 0)*byteRate, num, den*block, rounding)
 	if blocks > (math.MaxInt64-d.DataStart)/block {
-		return 0, errors.New("the time is too large")
+		return errors.New("the time is too large")
 	}
-	next := avutil.Rescale(blocks*block, int64(timeBase.Den), byteRate*int64(timeBase.Num), avutil.RoundNearest)
-	return next, d.In.Reader.SeekTo(d.DataStart + blocks*block)
+	d.In.SetNextTimes(s, avutil.Rescale(blocks*block, den, byteRate*num, avutil.RoundNearest))
+	return d.In.Reader.SeekTo(d.DataStart + blocks*block)
 }

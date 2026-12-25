@@ -35,7 +35,7 @@ func init() {
 	avformat.RegisterMuxer(&avformat.MuxerDescriptor{Descriptor: d, VideoCodec: avcodec.RawVideo, NoTimestamps: true, New: avformat.NewRawMuxer})
 	d.Extensions = []string{"yuv", "cif", "qcif", "rgb"}
 	d.Options = []string{"stride", "pixel_format", "video_size", "framerate"}
-	avformat.RegisterDemuxer(&avformat.DemuxerDescriptor{Descriptor: d, Open: open})
+	avformat.RegisterDemuxer(&avformat.DemuxerDescriptor{Descriptor: d, GenericIndex: true, Open: open})
 }
 
 // demuxer reads one frame in each packet.
@@ -81,12 +81,11 @@ func open(in *avformat.Input, options *avutil.Options) (avformat.Demuxer, error)
 			return nil, err
 		}
 	}
-	stream := in.AddStream(avcodec.Parameters{
+	in.AddStream(avcodec.Parameters{
 		Type: avcodec.Video, ID: avcodec.RawVideo, Tag: rawvideo.Tag(format),
-		PixelFormat: format, Width: image.width, Height: image.height, FrameRate: rate,
+		PixelFormat: format, Width: image.width, Height: image.height,
 		BitRate: avutil.Rescale(int64(packetSize)*8, int64(rate.Num), int64(rate.Den), avutil.RoundNearest),
 	}, rate.Inverse())
-	stream.Start = 0
 	return d, nil
 }
 
@@ -174,11 +173,11 @@ func (d *demuxer) ReadPacket(p *avcodec.Packet) error {
 	return nil
 }
 
-// SeekTo goes to a frame.
-func (d *demuxer) SeekTo(timestamp int64) (int64, error) {
-	timestamp = max(timestamp, 0)
-	if timestamp > (1<<62)/int64(d.frameSize) {
-		return 0, fmt.Errorf("frame %d is too far", timestamp)
+// Seek implements [avformat.Seeker].
+func (d *demuxer) Seek(s *avformat.Stream, time int64, _ avformat.SeekFlags) error {
+	if time < 0 || time > (1<<62)/int64(d.frameSize) {
+		return fmt.Errorf("frame %d is not in the file", time)
 	}
-	return timestamp, d.in.Reader.SeekTo(timestamp * int64(d.frameSize))
+	d.in.SetNextTimes(s, time)
+	return d.in.Reader.SeekTo(time * int64(d.frameSize))
 }

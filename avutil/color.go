@@ -34,6 +34,28 @@ type Color struct {
 	Alpha     AlphaMode
 }
 
+// Override replaces the properties that are known in a different set. It does not replace the alpha mode.
+//
+// Parameters:
+//   - other: the set that has priority.
+func (c *Color) Override(other Color) {
+	if other.Space != SpaceUnspecified {
+		c.Space = other.Space
+	}
+	if other.Range != 0 {
+		c.Range = other.Range
+	}
+	if other.Primaries != PrimariesUnspecified {
+		c.Primaries = other.Primaries
+	}
+	if other.Transfer != TransferUnspecified {
+		c.Transfer = other.Transfer
+	}
+	if other.Location != ChromaUnspecified {
+		c.Location = other.Location
+	}
+}
+
 // colorNames connects the values of a color property with their FFmpeg names.
 type colorNames map[int]string
 

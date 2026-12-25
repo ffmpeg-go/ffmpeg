@@ -217,6 +217,9 @@ func List[T any](o *Options, name, separator string, parse func(string) (T, erro
 	})
 }
 
+// Names returns the names of the options that a component read, in alphabetical order.
+func (o *Options) Names() []string { return slices.Sorted(maps.Keys(o.used)) }
+
 // Err returns an error for each bad value and for each option that no component read.
 func (o *Options) Err() error {
 	errs := slices.Clone(o.errs)

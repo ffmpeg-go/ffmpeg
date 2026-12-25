@@ -108,6 +108,59 @@ func RescaleTime(a int64, from, to Rational) int64 {
 	return Rescale(a, int64(from.Num)*int64(to.Den), int64(from.Den)*int64(to.Num), RoundNearest)
 }
 
+// RescaleTimeRounded is [RescaleTime] with a different method for a result that is not an integer.
+//
+// Parameters:
+//   - a: the timestamp. The function does not change [NoTimestamp] and the largest integer.
+//   - from: the time base of a.
+//   - to: the time base of the result.
+//   - rounding: the method.
+func RescaleTimeRounded(a int64, from, to Rational, rounding Rounding) int64 {
+	if a == NoTimestamp || a == math.MaxInt64 {
+		return a
+	}
+	return Rescale(a, int64(from.Num)*int64(to.Den), int64(from.Den)*int64(to.Num), rounding)
+}
+
+// AddTime adds a duration to a timestamp. Repeated additions do not collect the errors from the time base.
+//
+// Parameters:
+//   - ts, base: the timestamp and its time base.
+//   - duration: the duration in seconds. It must not be negative.
+func AddTime(ts int64, base Rational, duration Rational) int64 {
+	m, d := int64(duration.Num)*int64(base.Den), int64(duration.Den)*int64(base.Num)
+	if d == 0 {
+		return ts
+	}
+	if m%d == 0 && ts <= math.MaxInt64-m/d {
+		return ts + m/d
+	}
+	if m < d {
+		return ts
+	}
+	count := RescaleTime(ts, base, duration)
+	start := RescaleTime(count, duration, base)
+	if count == math.MaxInt64 || count == NoTimestamp || start == NoTimestamp {
+		return ts
+	}
+	return AddSaturated(RescaleTime(count+1, duration, base), ts-start)
+}
+
+// AddSaturated returns a+b. If the sum does not fit in 64 bits, the result is the nearest limit.
+//
+// Parameters:
+//   - a, b: the numbers.
+func AddSaturated(a, b int64) int64 {
+	sum := a + b
+	if (a < 0) == (b < 0) && (sum < 0) != (a < 0) {
+		if a < 0 {
+			return math.MinInt64
+		}
+		return math.MaxInt64
+	}
+	return sum
+}
+
 // CompareTimes compares two timestamps that can have different time bases.
 //
 // Parameters:
@@ -155,7 +208,7 @@ func ParseRational(s string) (Rational, error) {
 		if errNum != nil || errDen != nil || n <= 0 || d <= 0 {
 			return Rational{}, bad
 		}
-		divisor := gcd(n, d)
+		divisor := GCD(n, d)
 		return Rational{int(n / divisor), int(d / divisor)}, nil
 	}
 	v, err := strconv.ParseFloat(s, 64)
@@ -201,7 +254,7 @@ func nearest(v float64, limit float64) Rational {
 //
 // The result is exact if possible. If not, the result is the nearest fraction, and exact is false.
 func Reduce(num, den, limit int64) (r Rational, exact bool) {
-	if divisor := gcd(num, den); divisor != 0 {
+	if divisor := GCD(num, den); divisor != 0 {
 		num, den = num/divisor, den/divisor
 	}
 	if num <= limit && den <= limit {
@@ -273,8 +326,11 @@ func (r Rational) Mul(b Rational) Rational {
 	return product
 }
 
-// gcd returns the greatest common divisor of two positive integers.
-func gcd(a, b int64) int64 {
+// GCD returns the greatest common divisor of two integers that are not negative.
+//
+// Parameters:
+//   - a, b: the numbers.
+func GCD(a, b int64) int64 {
 	for b != 0 {
 		a, b = b, a%b
 	}

@@ -19,6 +19,7 @@
 package avformat
 
 import (
+	"encoding/binary"
 	"fmt"
 	"iter"
 	"path/filepath"
@@ -30,57 +31,17 @@ import (
 	"github.com/ffmpeg-go/ffmpeg/internal/registry"
 )
 
-// Stream is one audio or video stream in a file.
-type Stream struct {
-	avcodec.Parameters
-
-	TimeBase avutil.Rational // The unit of the times in the packets.
-	Start    int64           // The time of the first packet, or avutil.NoTimestamp if it is not known.
-	Duration int64           // In the time base. Zero if it is not known.
-
-	// AverageRate is the mean frame rate that the file gives. Zero if it is not known.
-	AverageRate avutil.Rational
-
-	next int64 // The time of the next packet, for formats without timestamps.
-
-	// These fields are for output.
-	last   int64 // The time of the last packet, or avutil.NoTimestamp.
-	queued int   // The number of packets that wait for other streams.
-}
-
-// usualDuration returns the duration of a packet that has no duration. The result is zero if it is not known.
-//
-// Parameters:
-//   - size: the number of bytes in the packet.
-//   - rounding: the method for the duration of a video frame.
-func (s *Stream) usualDuration(size int, rounding avutil.Rounding) int64 {
-	switch {
-	case s.Type == avcodec.Audio && s.SampleRate > 0:
-		return avutil.RescaleTime(s.SamplesIn(size), avutil.Rational{Num: 1, Den: s.SampleRate}, s.TimeBase)
-	case s.Type == avcodec.Video && s.FrameRate.Num > 0 && s.FrameRate.Den > 0:
-		return avutil.Rescale(1, int64(s.FrameRate.Den)*int64(s.TimeBase.Den), int64(s.FrameRate.Num)*int64(s.TimeBase.Num), rounding)
-	case s.Type == avcodec.Video && int64(s.TimeBase.Num)*1000 > int64(s.TimeBase.Den):
-		return 1
-	}
-	return 0
-}
-
 // Demuxer reads one file format.
 type Demuxer interface {
-	// ReadPacket reads the next packet. The error is io.EOF at the end of the file.
+	// ReadPacket reads the next packet. The fields that the demuxer does not know keep their values: the times are
+	// avutil.NoTimestamp, the position is -1, and the other fields are zero. The error is io.EOF at the end of the file, and
+	// [ErrAgain] if there is no packet yet.
 	ReadPacket(p *avcodec.Packet) error
-}
-
-// Seeker is a demuxer that can go to a different time.
-type Seeker interface {
-	// SeekTo goes to a time in the first stream, or to the nearest possible time before it. The result is the
-	// time of the next packet.
-	SeekTo(timestamp int64) (int64, error)
 }
 
 // Muxer writes one file format.
 type Muxer interface {
-	// WriteHeader writes the start of the file. It can change the time bases of the streams.
+	// WriteHeader writes the start of the file. It can change the time bases of the streams, but only if New did not do this.
 	WriteHeader() error
 
 	// WritePacket writes one packet.
@@ -113,11 +74,111 @@ func (d *Descriptor) hasExtension(name string) bool {
 //   - name: the name of the option.
 func (d *Descriptor) HasOption(name string) bool { return slices.Contains(d.Options, name) }
 
+// CodecTag connects a codec with its code in a file.
+type CodecTag struct {
+	ID  avcodec.ID
+	Tag uint32
+}
+
+// MakeTag returns a code from its four letters.
+//
+// Parameters:
+//   - letters: the letters. A shorter text has zeros at the end.
+func MakeTag(letters string) uint32 {
+	var bytes [4]byte
+	copy(bytes[:], letters)
+	return binary.LittleEndian.Uint32(bytes[:])
+}
+
+// upperTag changes the small letters in a code to capital letters.
+//
+// Parameters:
+//   - tag: the code.
+func upperTag(tag uint32) uint32 {
+	bytes := binary.LittleEndian.AppendUint32(nil, tag)
+	for i, b := range bytes {
+		if b >= 'a' && b <= 'z' {
+			bytes[i] = b - 'a' + 'A'
+		}
+	}
+	return binary.LittleEndian.Uint32(bytes)
+}
+
+// TagTables is a list of tables with codes. The tables that are first have priority.
+type TagTables [][]CodecTag
+
+// Tag returns the first code of a codec. The second result is false if there is no code.
+//
+// Parameters:
+//   - id: the codec.
+func (t TagTables) Tag(id avcodec.ID) (uint32, bool) {
+	for _, table := range t {
+		for _, entry := range table {
+			if entry.ID == id {
+				return entry.Tag, true
+			}
+		}
+	}
+	return 0, false
+}
+
+// Codec returns the codec for a code, or avcodec.None. A code with the same letters but a different case is sufficient if
+// there is no equal code.
+//
+// Parameters:
+//   - tag: the code.
+func (t TagTables) Codec(tag uint32) avcodec.ID {
+	for _, table := range t {
+		if id := CodecFor(table, tag); id != avcodec.None {
+			return id
+		}
+	}
+	return avcodec.None
+}
+
+// CodecFor returns the codec for a code in one table, or avcodec.None. Refer to [TagTables.Codec].
+//
+// Parameters:
+//   - table: the table.
+//   - tag: the code.
+func CodecFor(table []CodecTag, tag uint32) avcodec.ID {
+	for _, change := range []func(uint32) uint32{func(tag uint32) uint32 { return tag }, upperTag} {
+		for _, entry := range table {
+			if change(entry.Tag) == change(tag) {
+				return entry.ID
+			}
+		}
+	}
+	return avcodec.None
+}
+
+// accepts tells if a stream can have its code.
+//
+// Parameters:
+//   - p: the format of the stream.
+//   - strict: how strictly to follow the standards.
+func (t TagTables) accepts(p *avcodec.Parameters, strict Compliance) bool {
+	other, hasTag := false, false
+	for _, table := range t {
+		for _, entry := range table {
+			if upperTag(entry.Tag) == upperTag(p.Tag) {
+				if other = true; entry.ID == p.ID {
+					return true
+				}
+			}
+			hasTag = hasTag || entry.ID == p.ID
+		}
+	}
+	return !other && (!hasTag || strict < ComplianceNormal)
+}
+
 // The probe scores show how sure a demuxer is that it can read a file.
 const (
 	ProbeScoreMax       = 100
 	ProbeScoreExtension = 50 // Only the file name agrees.
-	probeScoreRetry     = 25 // Try again with more data if the score is not larger. Also the score without a file.
+	ProbeScoreRetry     = 25 // Try again with more data if the score is not larger. Also the score without a file.
+
+	probeScoreStreamRetry = ProbeScoreRetry - 1 // The same for the data of one stream.
 )
 
 // DemuxerDescriptor describes a demuxer.
@@ -127,8 +188,23 @@ type DemuxerDescriptor struct {
 	// Probe examines the start of a file and returns a score. It is nil if the format has no header.
 	Probe func(start []byte) int
 
-	NoFile    bool // The demuxer does not read a file. The address has a different meaning.
-	FindStart bool // The time of the first packets can be different from zero.
+	NoFile bool // The demuxer does not read a file. The address has a different meaning.
+
+	// These fields tell how the format stores times.
+	NoTimestamps    bool  // The format has no times.
+	TrustTimes      bool  // The difference between the two times of a packet is always correct.
+	TimesAtEnd      bool  // The program must read the end of the file to find its duration.
+	PreferCodecRate bool  // The frame rate of the codec is frequently better than the mean rate of the packets.
+	AnalyzeLonger   int64 // The duration to read for the stream information, in microseconds, or zero for the usual duration.
+	Discontinuous   bool  // The times can suddenly change.
+	SeekToPTS       bool  // The times for a seek are presentation times.
+	ShowCodes       bool  // The numbers of the streams in the file are useful for the user.
+
+	// These fields tell how to find a time in the file.
+	GenericIndex   bool // Add each key frame to the index while the program reads the file.
+	NoByteSeek     bool
+	NoBinarySearch bool
+	NoGenericSeek  bool
 
 	// Open reads the header and adds the streams to the input.
 	Open func(in *Input, options *avutil.Options) (Demuxer, error)
@@ -139,18 +215,25 @@ type MuxerDescriptor struct {
 	Descriptor
 
 	// These are the usual codecs of the format, or empty if the format cannot have such a stream.
-	AudioCodec, VideoCodec avcodec.ID
+	AudioCodec, VideoCodec, SubtitleCodec avcodec.ID
+
+	// Tags lists the codes of the codecs in the file. It is empty if the format does not use codes.
+	Tags TagTables
 
 	OnlyUsualCodecs  bool // The usual codecs are the only permitted codecs.
-	OneStreamPerType bool // The file can have only one audio stream and one video stream.
+	OneStreamPerType bool // The file can have only one stream of each type.
 	NoFile           bool // The muxer does not write a file.
+	NoStreams        bool // The file can have no streams.
+	NoDimensions     bool // The size of the video is not necessary.
+	GlobalHeader     bool // The extradata must be in the header of the file, not in the packets.
 
 	// These fields tell how the format stores times.
-	NoTimestamps bool // The format has no times.
-	VariableRate bool // The time between two video frames can change.
-	EqualTimes   bool // Two packets of a stream can have the same time.
+	NoTimestamps  bool // The format has no times.
+	VariableRate  bool // The time between two video frames can change.
+	EqualTimes    bool // Two packets of a stream can have the same time.
+	NegativeTimes bool // The times can be negative.
 
-	// New makes a muxer for an output that has all its streams.
+	// New makes a muxer for an output that has all its streams. It can change the time bases of the streams.
 	New func(out *Output, options *avutil.Options) (Muxer, error)
 }
 
@@ -164,6 +247,8 @@ func (d *MuxerDescriptor) UsualCodec(t avcodec.MediaType) avcodec.ID {
 		return d.AudioCodec
 	case avcodec.Video:
 		return d.VideoCodec
+	case avcodec.Subtitle:
+		return d.SubtitleCodec
 	}
 	return ""
 }
@@ -214,18 +299,53 @@ func GuessMuxer(name string) (*MuxerDescriptor, error) {
 	return nil, fmt.Errorf("unable to choose an output format for %q; use a standard extension for the filename or specify the format manually", name)
 }
 
+// id3Size returns the number of bytes of an ID3v2 tag at the start of a file, or zero if there is no tag.
+//
+// Parameters:
+//   - start: the first bytes of the file.
+func id3Size(start []byte) int {
+	if len(start) < 10 || string(start[:3]) != "ID3" || start[3] == 0xFF || start[4] == 0xFF ||
+		(start[6]|start[7]|start[8]|start[9])&0x80 != 0 {
+		return 0
+	}
+	size := int(start[6])<<21 | int(start[7])<<14 | int(start[8])<<7 | int(start[9])
+	if start[5]&0x10 != 0 {
+		size += 10 // The tag has a footer.
+	}
+	return size + 10
+}
+
 // probe returns the demuxer with the best score. The result is nil if no demuxer or several demuxers have it.
 //
 // Parameters:
 //   - name: the name of the file.
 //   - start: the first bytes of the file.
 func probe(name string, start []byte) (best *DemuxerDescriptor, bestScore int) {
+	// The score for an extension that agrees is larger if a tag hides the start of the format.
+	extensionScore, most := 1, ProbeScoreMax
+	for {
+		size := id3Size(start)
+		if size == 0 {
+			break
+		}
+		if len(start) <= size+16 {
+			if extensionScore = ProbeScoreExtension; size < 1<<20 {
+				extensionScore = ProbeScoreExtension/2 - 1
+				most = extensionScore
+			}
+			break
+		}
+		if len(start) < 2*size+16 {
+			extensionScore = ProbeScoreExtension/2 - 1
+		}
+		start = start[size:]
+	}
 	for d := range demuxers.All() {
 		score := 0
 		if d.Probe != nil {
 			score = d.Probe(start)
 			if d.hasExtension(name) {
-				score = max(score, 1)
+				score = max(score, extensionScore)
 			}
 		} else if d.hasExtension(name) {
 			score = ProbeScoreExtension
@@ -236,5 +356,5 @@ func probe(name string, start []byte) (best *DemuxerDescriptor, bestScore int) {
 			best = nil
 		}
 	}
-	return best, bestScore
+	return best, min(bestScore, most)
 }

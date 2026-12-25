@@ -197,7 +197,7 @@ func (p *probe) showFrame(w *textformat.Writer, frame *avutil.Frame, packet *avc
 		w.Integer("crop_"+side, 0) // The decoders of the port remove these parts.
 	}
 	p.showPixelFormat(w, frame.PixelFormat)
-	aspect := s.SampleAspect
+	aspect := s.Aspect
 	if aspect.Num == 0 {
 		aspect = frame.SampleAspect
 	}
@@ -266,7 +266,7 @@ func (p *probe) showStream(w *textformat.Writer, index int) {
 		w.Integer("seek_preroll", 0)
 	}
 	w.Missing("id", "N/A")
-	rate, average := s.FrameRate, s.AverageRate
+	rate, average := s.BaseRate, s.AverageRate
 	rate.Den, average.Den = max(rate.Den, 0), max(average.Den, 0)
 	w.Rational("r_frame_rate", rate, "/")
 	w.Rational("avg_frame_rate", average, "/")
@@ -314,10 +314,11 @@ func (p *probe) showVideo(w *textformat.Writer, s *stream) {
 		}
 	}
 	w.Integer("has_b_frames", 0)
-	showAspect(w, "sample_aspect_ratio", s.SampleAspect)
+	aspect := s.GuessAspect()
+	showAspect(w, "sample_aspect_ratio", aspect)
 	display := avutil.Rational{}
-	if s.SampleAspect.Num > 0 && s.SampleAspect.Den > 0 {
-		display, _ = avutil.Reduce(width*int64(s.SampleAspect.Num), height*int64(s.SampleAspect.Den), 1<<20)
+	if aspect.Num > 0 {
+		display, _ = avutil.Reduce(width*int64(aspect.Num), height*int64(aspect.Den), 1<<20)
 	}
 	showAspect(w, "display_aspect_ratio", display)
 	p.showPixelFormat(w, s.PixelFormat)
@@ -373,7 +374,7 @@ func (p *probe) showFormat(w *textformat.Writer) error {
 	if !p.bitExact {
 		w.StringOr("format_long_name", in.Format.LongName, in.Format.LongName != "", "unknown")
 	}
-	w.Time("start_time", p.start(), avutil.Microseconds)
+	w.Time("start_time", in.Start, avutil.Microseconds)
 	duration := in.Duration()
 	if duration == 0 {
 		duration = avutil.NoTimestamp

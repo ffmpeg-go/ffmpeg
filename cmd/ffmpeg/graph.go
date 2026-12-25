@@ -195,7 +195,7 @@ func (in *graphInput) bindStream(s *inputStream) error {
 	if in.kind != s.Type {
 		return fmt.Errorf("tried to connect %s stream to %s filter graph input", s.Type, in.kind)
 	}
-	in.stream, in.rate, in.constantRate = s, s.FrameRate, false
+	in.stream, in.rate, in.constantRate = s, s.GuessFrameRate(), false
 	if s.rate.Num > 0 {
 		in.rate, in.constantRate = s.rate, true
 	}
@@ -208,7 +208,7 @@ func (in *graphInput) bindStream(s *inputStream) error {
 		if c := f.conversion.command; c.flag("copyts", false) {
 			in.start = f.start
 			if !c.flag("start_at_zero", false) {
-				in.start += f.in.Start
+				in.start += orZero(f.in.Start)
 			}
 		}
 	}

@@ -37,7 +37,7 @@ func init() {
 		Descriptor: avformat.Descriptor{
 			Name: "lavfi", LongName: "Libavfilter virtual input device", Options: []string{"graph", "graph_file"},
 		},
-		NoFile: true, FindStart: true, Open: open,
+		NoFile: true, Open: open,
 	})
 }
 
@@ -171,7 +171,7 @@ func streamIndex(label string, count int) (int, error) {
 func (d *demuxer) addStream(in *avformat.Input, p avfilter.Properties) error {
 	stream := avcodec.Parameters{
 		Type: p.Type, ID: avcodec.WrappedFrame,
-		PixelFormat: p.PixelFormat, Width: p.Width, Height: p.Height, SampleAspect: p.SampleAspect, FrameRate: p.FrameRate,
+		PixelFormat: p.PixelFormat, Width: p.Width, Height: p.Height, SampleAspect: p.SampleAspect,
 		SampleFormat: p.SampleFormat, SampleRate: p.SampleRate, Layout: p.Layout,
 	}
 	if p.Type == avutil.MediaAudio {
@@ -186,7 +186,8 @@ func (d *demuxer) addStream(in *avformat.Input, p avfilter.Properties) error {
 		return err
 	}
 	d.encoders = append(d.encoders, encoder)
-	in.AddStream(*encoder.Parameters(), p.TimeBase).AverageRate = p.FrameRate
+	added := in.AddStream(*encoder.Parameters(), p.TimeBase)
+	added.AverageRate, added.BaseRate, added.Aspect = p.FrameRate, p.FrameRate, p.SampleAspect
 	return nil
 }
 

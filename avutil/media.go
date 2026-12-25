@@ -25,7 +25,12 @@ const (
 	MediaUnknown MediaType = iota
 	MediaAudio
 	MediaVideo
+	MediaSubtitle
+	MediaData
+	MediaAttachment // The stream has no packets. Its contents are in the extradata.
 )
 
 // String returns the FFmpeg name of the type.
-func (t MediaType) String() string { return [...]string{"unknown", "audio", "video"}[t] }
+func (t MediaType) String() string {
+	return [...]string{"unknown", "audio", "video", "subtitle", "data", "attachment"}[t]
+}

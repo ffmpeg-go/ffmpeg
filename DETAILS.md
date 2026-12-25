@@ -44,7 +44,7 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avcodec/bsf` | The bitstream filters that operate on all codecs |
 | `avcodec/pcm`, `avcodec/rawvideo` | The codecs |
 | `avcodec/wrapped` | A codec that sends a frame through the packet functions without a copy |
-| `avformat` | The interfaces for demuxers, muxers and protocols, and buffered input and output |
+| `avformat` | The interfaces for demuxers, muxers and protocols, the work that all formats have in common, and buffered input and output |
 | `avformat/wav`, `avformat/pcm`, `avformat/rawvideo` | The file formats |
 | `avformat/checksum`, `avformat/null` | Muxers for tests: they write checksums, or discard the packets |
 | `avdevice/lavfi` | An input that gets its streams from a filter graph |
@@ -75,6 +75,31 @@ A component registers itself in an `init` function. A program gets the component
 3. Import the package in `internal/components/components.go`.
 4. Add comparisons to `cmd/ffmpeg/reference_test.go`, and a fuzz test for each demuxer and decoder.
 5. Change the row in the parity ledger.
+
+### Add a file format
+
+A demuxer gives the packets as they are in the file. The type `avformat.Input` then does the work that all formats have in common, as in FFmpeg:
+
+| File | Function |
+| --- | --- |
+| `streaminfo.go` | Reads packets until the properties of all streams are known, and calculates the frame rates |
+| `demux.go` | Finds unknown codecs, divides the packets into frames, and calculates missing times |
+| `timing.go` | Finds the start and the duration of the file |
+| `index.go`, `seek.go` | Go to a time, with an index or with a binary search |
+
+To add a demuxer:
+
+1. Write a type with the method `ReadPacket`. It returns `ErrAgain` if it read data but found no packet.
+2. In the function `Open`, call `Input.AddStream` for each stream. If streams can start later, set `Input.NoHeader`.
+3. Set `Stream.Parsing` if a packet can contain a part of a frame, or if the file does not have all times. The program then uses the parser of the codec.
+4. Add the method `Seek` if the format has its own index. For a binary search, add the method `ReadTime`. If neither method is possible, set `GenericIndex`, and the program makes an index while it reads.
+5. Set the other fields of the `DemuxerDescriptor` to the same values as the flags of the C version. These fields control the times.
+
+The type `avformat.Output` has the work that all muxers have in common. It puts the packets of the streams in the order of their times. It also adds a value to the times if the format cannot have negative times. To add a muxer:
+
+1. Put the codes of the codecs in the field `Tags`.
+2. Select the time bases of the streams in the function `New`. The program then converts the times.
+3. Add the method `CheckStream` if the format needs a bitstream filter for some streams, and call `Output.AddFilter` in it.
 
 ### Add an audio codec
 

@@ -26,9 +26,12 @@ type MediaType = avutil.MediaType
 
 // These are the values of [MediaType].
 const (
-	Unknown = avutil.MediaUnknown
-	Audio   = avutil.MediaAudio
-	Video   = avutil.MediaVideo
+	Unknown    = avutil.MediaUnknown
+	Audio      = avutil.MediaAudio
+	Video      = avutil.MediaVideo
+	Subtitle   = avutil.MediaSubtitle
+	Data       = avutil.MediaData
+	Attachment = avutil.MediaAttachment
 )
 
 // Parameters describes an encoded stream. It is AVCodecParameters in FFmpeg.
@@ -50,6 +53,7 @@ type Parameters struct {
 	InitialPadding     int // The number of samples that the encoder added at the start.
 	TrailingPadding    int // The number of samples that the encoder added at the end.
 	SeekPreroll        int // The number of samples to decode before a new position gives correct samples.
+	Service            AudioService
 
 	// These fields are for video.
 	PixelFormat   avutil.PixelFormat
@@ -61,6 +65,7 @@ type Parameters struct {
 	VideoDelay    int // The number of frames that a decoder must keep to put the frames in the correct order.
 
 	Profile, Level Grade
+	RateLimits     RateLimits
 
 	// SideData applies to the full stream.
 	SideData SideDataList
@@ -70,6 +75,28 @@ type Parameters struct {
 	Device *avutil.Device
 	Pool   *avutil.SurfacePool
 }
+
+// RateLimits contains the limits of the bit rate that a decoder can expect. The values are zero if they are not known.
+type RateLimits struct {
+	Min, Max int64 // In bits for each second.
+	Buffer   int64 // The size of the buffer of the decoder in bits.
+}
+
+// AudioService is the purpose of an audio stream.
+type AudioService int
+
+// These are the values of [AudioService]. The numbers are the same as in FFmpeg.
+const (
+	ServiceMain AudioService = iota
+	ServiceEffects
+	ServiceVisuallyImpaired
+	ServiceHearingImpaired
+	ServiceDialogue
+	ServiceCommentary
+	ServiceEmergency
+	ServiceVoiceOver
+	ServiceKaraoke
+)
 
 // Grade is a profile or a level of a codec. The zero value is a grade that is not known.
 type Grade struct {
@@ -189,6 +216,30 @@ func (p *Packet) SetTimes(f *avutil.Frame) {
 	p.PTS, p.DTS, p.Duration, p.Key = f.PTS, f.PTS, f.Duration, true
 }
 
+// Rescale converts the times and the duration to a different time base.
+//
+// Parameters:
+//   - from, to: the time bases.
+func (p *Packet) Rescale(from, to avutil.Rational) {
+	p.PTS, p.DTS = avutil.RescaleTime(p.PTS, from, to), avutil.RescaleTime(p.DTS, from, to)
+	if p.Duration > 0 {
+		p.Duration = avutil.RescaleTime(p.Duration, from, to)
+	}
+}
+
+// Shift adds a value to the times that are known.
+//
+// Parameters:
+//   - offset: the value.
+func (p *Packet) Shift(offset int64) {
+	if p.PTS != avutil.NoTimestamp {
+		p.PTS += offset
+	}
+	if p.DTS != avutil.NoTimestamp {
+		p.DTS += offset
+	}
+}
+
 // Share returns a new packet that uses the same memory. Both packets must be released.
 func (p *Packet) Share() *Packet {
 	shared := *p
@@ -271,6 +322,9 @@ type Descriptor struct {
 // DecoderDescriptor describes a decoder.
 type DecoderDescriptor struct {
 	Descriptor
+
+	// ChannelsFromData is true if the decoder must decode one packet to find the correct format of the audio.
+	ChannelsFromData bool
 
 	// New makes a decoder for a stream.
 	New func(stream *Parameters, options *avutil.Options) (Decoder, error)

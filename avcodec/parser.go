@@ -44,6 +44,18 @@ type FrameParser interface {
 	Parse(p *Parser, stream *Parameters, data []byte) (frame []byte, used int)
 }
 
+// Describer is a FrameParser that can find properties of the stream that are usually the result of the decoder. The program
+// uses it for a codec without a decoder.
+type Describer interface {
+	// Describe sets the properties from the headers that the parser found.
+	//
+	// Parameters:
+	//   - stream: the format of the stream.
+	//
+	// The result tells if VideoDelay is correct. If it is false, the program must examine more frames.
+	Describe(stream *Parameters) bool
+}
+
 // ParserDescriptor describes a parser.
 type ParserDescriptor struct {
 	Name   string // The name in FFmpeg, such as "aac".
@@ -139,6 +151,15 @@ func NewParser(id ID) *Parser {
 		}
 	}
 	return nil
+}
+
+// Describe gives the stream the properties that a decoder usually finds. Refer to [Describer].
+//
+// Parameters:
+//   - stream: the format of the stream.
+func (p *Parser) Describe(stream *Parameters) bool {
+	d, ok := p.parser.(Describer)
+	return ok && d.Describe(stream)
 }
 
 // FetchTimes finds the times of the packet that contains a position. A FrameParser calls it when a frame does not start

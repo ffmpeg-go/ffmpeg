@@ -41,7 +41,7 @@ var description = avformat.Descriptor{Name: "wav", LongName: "WAV / WAVE (Wavefo
 func init() {
 	d := description
 	d.Options = []string{"ignore_length", "max_size"}
-	avformat.RegisterDemuxer(&avformat.DemuxerDescriptor{Descriptor: d, Probe: probe, Open: open})
+	avformat.RegisterDemuxer(&avformat.DemuxerDescriptor{Descriptor: d, GenericIndex: true, Probe: probe, Open: open})
 }
 
 // unknownSize is the size of a chunk when the program that made the file could not go back to write it.
@@ -275,7 +275,9 @@ func (d *demuxer) finishStream(fileSize int64) {
 	if sampleBits := channels * int64(p.ID.BitsPerSample()); sampleBits > 0 && d.dataSize > 0 && d.dataEnd <= fileSize {
 		d.sampleCount = d.dataSize * 8 / sampleBits
 	}
-	d.stream.Duration = d.sampleCount
+	if d.sampleCount > 0 {
+		d.stream.Duration = d.sampleCount
+	}
 
 	if int64(p.BlockAlign) == channels*4 {
 		switch {

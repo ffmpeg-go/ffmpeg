@@ -49,7 +49,7 @@ type commandLine struct {
 	countPackets bool
 	analyze      bool
 	banner       bool // This has no effect. The port shows no banner.
-	streamInfo   bool // This has no effect. The port always reads the streams that it must read.
+	streamInfo   bool // Read packets to find the properties of the streams that are not in the header.
 
 	demuxer  *avformat.DemuxerDescriptor
 	hints    map[string]string // The private options of the demuxers.
@@ -268,11 +268,14 @@ func (c *commandLine) setIntervals(text string) error {
 	return nil
 }
 
-// isPrivate tells if a demuxer has a private option.
+// isInputOption tells if an option is a general option of the demuxers or a private option of one of them.
 //
 // Parameters:
 //   - name: the name of the option.
-func isPrivate(name string) bool {
+func isInputOption(name string) bool {
+	if slices.Contains(avformat.InputOptionNames, name) {
+		return true
+	}
 	for d := range avformat.Demuxers() {
 		if d.HasOption(name) {
 			return true
@@ -288,7 +291,7 @@ func isPrivate(name string) bool {
 func parseArguments(arguments []string) (*commandLine, error) {
 	c := &commandLine{
 		level: cmdutil.LogInfo, format: "default", selection: selection{}, hints: map[string]string{},
-		decoders: map[avcodec.MediaType]*avcodec.DecoderDescriptor{}, private: true,
+		decoders: map[avcodec.MediaType]*avcodec.DecoderDescriptor{}, private: true, streamInfo: true,
 	}
 	c.text.Selected = c.selection.field
 	onlyNames := false // The argument "--" occurred.
@@ -355,7 +358,7 @@ func (c *commandLine) parseOption(text string, following []string) ([]string, er
 	case set != nil:
 	case name == "c":
 		set = func(c *commandLine, value string) error { return c.setDecoder(specifier, value) }
-	case isPrivate(name):
+	case isInputOption(name):
 		set = func(c *commandLine, value string) error { c.hints[name] = value; return nil }
 	default:
 		return nil, errors.New("unrecognized option. This version has only some of the FFmpeg options; -h shows them")
