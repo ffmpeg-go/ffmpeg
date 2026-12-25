@@ -42,7 +42,9 @@ const (
 type ipt struct{ i, p, t float32 }
 
 // saturation returns the distance from gray.
-func (v ipt) saturation() float32 { return float32(math.Sqrt(float64(float32(v.p*v.p) + float32(v.t*v.t)))) }
+func (v ipt) saturation() float32 {
+	return float32(math.Sqrt(float64(float32(v.p*v.p) + float32(v.t*v.t))))
+}
 
 // hue returns the hue as an angle.
 func (v ipt) hue() float32 { return float32(math.Atan2(float64(v.t), float64(v.p))) }
