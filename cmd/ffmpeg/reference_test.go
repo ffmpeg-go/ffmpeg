@@ -35,6 +35,7 @@ type comparison struct {
 	out     string // The name of the output file, or empty to compare the standard output.
 	stdin   string // The name of the input file for the standard input, or empty.
 	failure bool   // True if the C version must fail.
+	plain   bool   // True to use only the C code of the C version, because its vector code gives different results.
 }
 
 // compare does a conversion with the two programs and compares the results.
@@ -72,7 +73,12 @@ func compare(t *testing.T, input string, c comparison) {
 		}
 		return data, failed, stderr.String()
 	}
-	want, wantFailed, wantMessage := convert(reftest.Command)
+	want, wantFailed, wantMessage := convert(func(tb testing.TB, args ...string) *exec.Cmd {
+		if c.plain {
+			args = append([]string{"-cpuflags", "0"}, args...)
+		}
+		return reftest.Command(tb, args...)
+	})
 	if wantFailed != c.failure {
 		t.Fatalf("the C version of FFmpeg: failure is %v, want %v\n%s", wantFailed, c.failure, wantMessage)
 	}

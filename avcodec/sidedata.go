@@ -18,6 +18,7 @@
 package avcodec
 
 import (
+	"encoding/binary"
 	"slices"
 )
 
@@ -184,4 +185,16 @@ func (l *SideDataList) Delete(t SideDataType) {
 	last := len(list) - 1
 	list[i] = list[last]
 	*l = list[:last]
+}
+
+// AllSideData returns the side data of a packet and an entry for the samples to skip, if there are any. It is for formats
+// that show or store the side data as it is in FFmpeg.
+func (p *Packet) AllSideData() SideDataList {
+	list := p.SideData
+	if p.SkipStart > 0 || p.SkipEnd > 0 {
+		data := binary.LittleEndian.AppendUint32(nil, uint32(p.SkipStart))
+		data = binary.LittleEndian.AppendUint32(data, uint32(p.SkipEnd))
+		list.Set(SideSkipSamples, append(data, 0, 0)) // The last bytes are the reasons, which are always zero here.
+	}
+	return list
 }

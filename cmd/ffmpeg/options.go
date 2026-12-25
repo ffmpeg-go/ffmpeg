@@ -103,7 +103,7 @@ func define(scope optionScope, value optionValue, names string) {
 
 // commonCodecOptions contains the options that all codecs accept. Many codecs ignore them.
 const commonCodecOptions = "b q global_quality compression_level cutoff minrate maxrate bufsize bt profile level strict " +
-	"frame_size trellis"
+	"frame_size trellis idct dct"
 
 // defineForCodec adds the options of a codec.
 //
@@ -142,13 +142,15 @@ func init() {
 	define(forCommand, valueNone, strings.Join(shown, " "))
 	define(forCommand, valueNone, "y n hide_banner stdin stats copyts start_at_zero auto_conversion_filters xerror")
 	define(forCommand, valueText, "v filter_complex filter_threads stats_period init_hw_device filter_hw_device vaapi_device qsv_device")
+	// All versions of a hot function give the same results, thus these flags have no effect.
+	define(forCommand, valueText, "cpuflags")
 	define(forCommand, valueInteger, "filter_complex_threads")
 	define(forCommand, valueNumber, "max_error_rate dts_error_threshold frame_drop_threshold")
 
 	define(forFiles, valueText, "f")
 	define(forFiles, valueTime, "ss t to")
 	define(forFiles, valueNone, "an vn sn dn bitexact")
-	define(forFiles|forStream, valueText, "c r s pix_fmt sample_fmt ch_layout flags fflags threads")
+	define(forFiles|forStream, valueText, "c r s pix_fmt sample_fmt ch_layout flags fflags threads thread_type")
 	define(forFiles|forStream, valueInteger, "ar ac")
 
 	define(forInput, valueTime, "sseof itsoffset")
