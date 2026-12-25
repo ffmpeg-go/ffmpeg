@@ -761,8 +761,8 @@ encoder,mjpeg_qsv,gpu,no,todo,,libavcodec/qsvenc_jpeg.c,libmfx qsvenc
 encoder,mjpeg_vaapi,gpu,no,todo,,libavcodec/vaapi_encode_mjpeg.c,VAEncPictureParameterBufferJPEG cbs_jpeg jpegtables vaapi_encode
 encoder,mlp,core,yes,todo,,libavcodec/mlpenc.c libavcodec/mlp.c,lpc audio_frame_queue
 encoder,movtext,core,yes,todo,,libavcodec/movtextenc.c libavcodec/ass_split.c,
-encoder,mp2,core,yes,todo,,libavcodec/mpegaudioenc.c libavcodec/mpegaudio.c libavcodec/mpegaudiodata.c libavcodec/mpegaudiodsp_data.c libavcodec/mpegaudiotabs.c,
-encoder,mp2fixed,core,yes,todo,,libavcodec/mpegaudioenc.c libavcodec/mpegaudio.c libavcodec/mpegaudiodata.c libavcodec/mpegaudiodsp_data.c libavcodec/mpegaudiotabs.c,
+encoder,mp2,core,yes,done,avcodec/mpegaudio,libavcodec/mpegaudioenc.c libavcodec/mpegaudio.c libavcodec/mpegaudiodata.c libavcodec/mpegaudiodsp_data.c libavcodec/mpegaudiotabs.c,
+encoder,mp2fixed,core,yes,done,avcodec/mpegaudio,libavcodec/mpegaudioenc.c libavcodec/mpegaudio.c libavcodec/mpegaudiodata.c libavcodec/mpegaudiodsp_data.c libavcodec/mpegaudiotabs.c,
 encoder,mp3_mf,gpu,no,todo,,libavcodec/mfenc.c libavcodec/mf_utils.c,mediafoundation
 encoder,mpeg1video,core,yes,todo,,libavcodec/mpeg12enc.c,mpegvideoenc
 encoder,mpeg2_qsv,gpu,no,todo,,libavcodec/qsvenc_mpeg2.c,qsvenc

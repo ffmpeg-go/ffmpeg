@@ -20,6 +20,7 @@ func init() {
 	supported := archsimd.X86.AVX2()
 	floatWindow.Add("avx2", floatWindowAVX2, supported)
 	fixedSums.Add("avx2", fixedSumsAVX2, supported)
+	analysisSums.Add("avx2", analysisSumsAVX2, supported)
 }
 
 // windowParts contains the numbers of a window in the order of the vector functions. The first index is the number of the
@@ -100,6 +101,21 @@ func fixedSumsAVX2(first, second *[16]int64, buffer *[bands + 512]int32) {
 		}
 		a.Store(first[j:])
 		b.Store(second[j:])
+	}
+	archsimd.ClearAVXUpperBits()
+}
+
+// analysisSumsAVX2 is the AVX2 version of [analysisSums].
+//
+// Parameters: refer to analysisSums.
+func analysisSumsAVX2(sums *[64]int32, block *[512]int16) {
+	for i := 0; i < 64; i += 8 {
+		var sum archsimd.Int32x8
+		for j := i; j < 512; j += 64 {
+			v, w := archsimd.LoadInt16x8(block[j:]), archsimd.LoadInt16x8(analysisWindow[j:])
+			sum = sum.Add(v.ExtendToInt32().Mul(w.ExtendToInt32()))
+		}
+		sum.Store(sums[i:])
 	}
 	archsimd.ClearAVXUpperBits()
 }

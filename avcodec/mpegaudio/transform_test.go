@@ -52,7 +52,24 @@ func TestWindow(t *testing.T) {
 	}
 }
 
-// BenchmarkWindow measures all versions of the windows of the synthesis filter.
+// TestAnalysisSums compares all versions of the window of the encoder. The samples include the limits of the numbers.
+func TestAnalysisSums(t *testing.T) {
+	r := rand.New(rand.NewPCG(3, 4))
+	var block [512]int16
+	for i := range block {
+		block[i] = []int16{-32768, 32767, int16(r.Uint32())}[r.IntN(3)]
+	}
+	var want [64]int32
+	analysisSumsPlain(&want, &block)
+	for name, f := range analysisSums.All() {
+		var got [64]int32
+		if f(&got, &block); got != want {
+			t.Errorf("%s: %v, not %v", name, got, want)
+		}
+	}
+}
+
+// BenchmarkWindow measures all versions of the windows of the filters.
 func BenchmarkWindow(b *testing.B) {
 	for name, f := range floatWindow.All() {
 		b.Run("float/"+name, func(b *testing.B) {
@@ -69,6 +86,15 @@ func BenchmarkWindow(b *testing.B) {
 			buffer := new([bands + 512]int32)
 			for b.Loop() {
 				f(&first, &second, buffer)
+			}
+		})
+	}
+	for name, f := range analysisSums.All() {
+		b.Run("analysis/"+name, func(b *testing.B) {
+			var sums [64]int32
+			block := new([512]int16)
+			for b.Loop() {
+				f(&sums, block)
 			}
 		})
 	}
