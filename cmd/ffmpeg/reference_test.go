@@ -21,7 +21,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 
@@ -36,22 +35,6 @@ type comparison struct {
 	out     string // The name of the output file, or empty to compare the standard output.
 	stdin   string // The name of the input file for the standard input, or empty.
 	failure bool   // True if the C version must fail.
-}
-
-// reference prepares the C program for a comparison.
-//
-// The ARM assembly code of FFmpeg rounds a float sample that is exactly between two integers up. Its C code and
-// its x86 assembly code select the even integer, and the port does that on all machines. Thus the tests on ARM
-// use only the C code. The tests without vector code also use only the C code, because the resampler then adds the
-// samples in a different order.
-//
-// Parameters: refer to [reftest.Command].
-func reference(tb testing.TB, args ...string) *exec.Cmd {
-	vectors := strings.Contains(runtime.Version(), "simd") // The version contains the experiments of the build.
-	if runtime.GOARCH == "arm64" || !vectors {
-		args = append([]string{"-cpuflags", "0"}, args...)
-	}
-	return reftest.Command(tb, args...)
 }
 
 // compare does a conversion with the two programs and compares the results.
@@ -89,7 +72,7 @@ func compare(t *testing.T, input string, c comparison) {
 		}
 		return data, failed, stderr.String()
 	}
-	want, wantFailed, wantMessage := convert(reference)
+	want, wantFailed, wantMessage := convert(reftest.Command)
 	if wantFailed != c.failure {
 		t.Fatalf("the C version of FFmpeg: failure is %v, want %v\n%s", wantFailed, c.failure, wantMessage)
 	}
