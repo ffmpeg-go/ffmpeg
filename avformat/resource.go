@@ -18,6 +18,7 @@
 package avformat
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"io"
@@ -60,6 +61,24 @@ func (nowhere) Seekable() bool { return false }
 
 // Size implements [Resource].
 func (nowhere) Size() int64 { return 0 }
+
+// memory is an input that is in memory.
+type memory struct {
+	*bytes.Reader
+	nowhere
+}
+
+// Read implements [Resource].
+func (m memory) Read(p []byte) (int, error) { return m.Reader.Read(p) }
+
+// Seek implements [Resource].
+func (m memory) Seek(offset int64, whence int) (int64, error) { return m.Reader.Seek(offset, whence) }
+
+// Seekable implements [Resource].
+func (memory) Seekable() bool { return true }
+
+// Size implements [Resource].
+func (m memory) Size() int64 { return m.Reader.Size() }
 
 // Protocol opens the addresses that start with its name and a colon.
 type Protocol struct {

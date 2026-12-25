@@ -24,6 +24,7 @@ import (
 	"iter"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/ffmpeg-go/ffmpeg/avcodec"
@@ -102,6 +103,31 @@ func upperTag(tag uint32) uint32 {
 		}
 	}
 	return binary.LittleEndian.Uint32(bytes)
+}
+
+// ParseTags reads a table of codes. Each line has a codec, a colon and its codes. A code is 4 letters, or a hexadecimal
+// number with the prefix 0x.
+//
+// Parameters:
+//   - table: the text. The function panics if the text is not correct, because only the port contains such tables.
+func ParseTags(table string) (tags []CodecTag) {
+	for line := range strings.Lines(table) {
+		codec, codes, _ := strings.Cut(line, ":")
+		for code := range strings.FieldsSeq(codes) {
+			tag := MakeTag(code)
+			if digits, isNumber := strings.CutPrefix(code, "0x"); isNumber {
+				number, err := strconv.ParseUint(digits, 16, 32)
+				if err != nil {
+					panic(err)
+				}
+				tag = uint32(number)
+			} else if len(code) != 4 {
+				panic("the code " + code + " does not have 4 letters")
+			}
+			tags = append(tags, CodecTag{avcodec.ID(codec), tag})
+		}
+	}
+	return tags
 }
 
 // TagTables is a list of tables with codes. The tables that are first have priority.
@@ -225,6 +251,7 @@ type MuxerDescriptor struct {
 	NoFile           bool // The muxer does not write a file.
 	NoStreams        bool // The file can have no streams.
 	NoDimensions     bool // The size of the video is not necessary.
+	OnlyPictures     bool // Each video stream must have [DispositionAttachedPicture].
 	GlobalHeader     bool // The extradata must be in the header of the file, not in the packets.
 
 	// These fields tell how the format stores times.

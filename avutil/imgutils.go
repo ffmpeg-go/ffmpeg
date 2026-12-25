@@ -51,6 +51,27 @@ func CheckImageSize(width, height int) error {
 	return fmt.Errorf("picture size %dx%d is invalid", width, height)
 }
 
+// CheckAspect makes sure that the shape of a pixel is possible for an image.
+//
+// Parameters:
+//   - width, height: the size in pixels.
+//   - aspect: the width of a pixel divided by its height. Zero means that it is not known.
+func CheckAspect(width, height int, aspect Rational) error {
+	if aspect.Den > 0 && aspect.Num >= 0 {
+		num, den, size := int64(aspect.Num), int64(aspect.Den), int64(width)
+		if num == 0 || num == den {
+			return nil
+		}
+		if num > den {
+			num, den, size = den, num, int64(height)
+		}
+		if size*num/den > 0 {
+			return nil
+		}
+	}
+	return fmt.Errorf("the aspect ratio %v is not possible for a picture of %dx%d", aspect, width, height)
+}
+
 // PixelSteps returns the largest number of bytes from one value of a component to its next value, for each plane.
 // For a bitstream format, the results are numbers of bits.
 func (d *PixelDescriptor) PixelSteps() [4]int {

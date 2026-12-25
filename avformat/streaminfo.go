@@ -17,7 +17,6 @@
 package avformat
 
 import (
-	"encoding/binary"
 	"fmt"
 	"math"
 
@@ -737,10 +736,8 @@ func (s *Stream) takeParameters() {
 		s.Layout = header.Layout
 	}
 	if limits := s.RateLimits; limits != (avcodec.RateLimits{}) {
-		data := binary.LittleEndian.AppendUint64(nil, uint64(limits.Max))
-		data = binary.LittleEndian.AppendUint64(data, uint64(limits.Min))
-		data = binary.LittleEndian.AppendUint64(data, 0)
-		data = binary.LittleEndian.AppendUint64(data, uint64(limits.Buffer))
-		s.SideData.Set(avcodec.SideCPBProperties, binary.LittleEndian.AppendUint64(data, math.MaxUint64))
+		s.SideData.Set(avcodec.SideCPBProperties, avcodec.PackSideData(avcodec.CodedPicture{
+			MaxRate: int64(limits.Max), MinRate: int64(limits.Min), BufferSize: int64(limits.Buffer), Delay: math.MaxUint64,
+		}))
 	}
 }

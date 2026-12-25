@@ -22,6 +22,7 @@ import (
 	"fmt"
 	"os"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/ffmpeg-go/ffmpeg/avcodec"
@@ -48,6 +49,7 @@ type outputFile struct {
 	frames  *syncQueue[*avutil.Frame]
 	packets *syncQueue[*avcodec.Packet]
 
+	opened   bool // The program made the file, and all streams have their metadata.
 	started  bool // The file has its header.
 	finished bool // The file needs no more packets.
 }
@@ -64,17 +66,19 @@ type outputStream interface {
 
 // streamBase is the part that all output streams have in common. It sends packets to the file.
 type streamBase struct {
-	file        *outputFile
-	index       int
-	options     optionSet
-	copied      bool               // The packets come from an input file.
-	parameters  avcodec.Parameters // The format of the packets. It is complete if ready is true.
-	base        avutil.Rational    // The time base for the muxer, or zero to use the time base of the packets.
-	averageRate avutil.Rational    // The mean frame rate, or zero.
-	aspect      avutil.Rational    // The width of the image divided by its height, or zero.
-	most        int64              // The largest number of frames.
+	file    *outputFile
+	index   int
+	options optionSet
+	source  *avformat.Stream // The stream of the input file, or nil.
+	copied  bool             // The packets come from an input file.
+	aspect  avutil.Rational  // The width of the image divided by its height, or zero.
+	most    int64            // The largest number of frames.
 
+	// target is the stream of the muxer. Its format is complete if ready is true. Its time base is zero if the user did not
+	// give one, and then the muxer gets the time base of the packets.
 	target   *avformat.Stream
+	filter   avcodec.BitstreamFilter // The filter from the option -bsf, or nil.
+	from, to avutil.Rational         // The time bases of the packets at the input and the output of the filter.
 	ready    bool
 	waiting  []*avcodec.Packet // The packets that wait for the header. A nil packet is the end of the stream.
 	bytes    int               // The size of the packets that wait.
@@ -118,7 +122,13 @@ func (c *conversion) openOutput(o *fileOptions) error {
 	if err != nil {
 		return err
 	}
+	f.out = avformat.NewOutput(nil, f.format)
+	f.out.BitExact = o.bitExact()
+	f.out.Warn = c.warner(o)
 	if err := f.selectStreams(); err != nil {
+		return err
+	}
+	if err := f.attachFiles(); err != nil {
 		return err
 	}
 	if len(f.streams) == 0 {
@@ -130,22 +140,24 @@ func (c *conversion) openOutput(o *fileOptions) error {
 		return err
 	}
 
-	var resource avformat.Resource
 	if !f.format.NoFile {
 		if err := c.checkOverwrite(path); err != nil {
 			return err
 		}
-		if resource, err = avformat.OpenResource(path, true); err != nil {
+		resource, err := avformat.OpenResource(path, true)
+		if err != nil {
 			return err
 		}
+		f.out.Writer = avformat.NewWriter(resource)
 	}
-	f.out = avformat.NewOutput(resource, f.format)
-	f.out.BitExact = o.bitExact()
-	f.out.Warn = c.warner(o)
 	c.outputs = append(c.outputs, f)
 	if err := f.setMetadata(); err != nil {
 		return err
 	}
+	if err := f.setDispositions(); err != nil {
+		return err
+	}
+	f.opened = true
 	f.makeQueues()
 	return nil
 }
@@ -173,8 +185,9 @@ func (c *conversion) checkOverwrite(path string) error {
 // makeQueues makes the queues for the options -shortest and -frames.
 func (f *outputFile) makeQueues() {
 	shortest := f.options.flag("shortest", false)
+	streams := slices.DeleteFunc(slices.Clone(f.streams), func(s outputStream) bool { return s.common().target.Type == avcodec.Attachment })
 	encoded, limited, limitedEncoder := 0, false, false
-	for _, stream := range f.streams {
+	for _, stream := range streams {
 		s := stream.common()
 		limited = limited || s.most != unlimited
 		if !s.copied {
@@ -182,17 +195,17 @@ func (f *outputFile) makeQueues() {
 			limitedEncoder = limitedEncoder || s.most != unlimited
 		}
 	}
-	if !limited && !(shortest && len(f.streams) > 1) {
+	if !limited && !(shortest && len(streams) > 1) {
 		return
 	}
 	longest := int64(f.options.number("shortest_buf_duration", 10) * 1e6)
 	if shortest && encoded > 1 || limitedEncoder {
 		f.frames = newSyncQueue[*avutil.Frame](longest)
 	}
-	if len(f.streams) > encoded {
+	if len(streams) > encoded {
 		f.packets = newSyncQueue[*avcodec.Packet](longest)
 	}
-	for _, stream := range f.streams {
+	for _, stream := range streams {
 		s := stream.common()
 		limiting := shortest || s.most != unlimited
 		if e, ok := stream.(*encodedStream); ok && f.frames != nil {
@@ -216,11 +229,22 @@ func (f *outputFile) makeQueues() {
 // Parameters:
 //   - base: the time base of the packets.
 func (s *streamBase) setReady(base avutil.Rational) error {
-	if s.ready = true; s.base.Num == 0 {
-		s.base = base
+	t := s.target
+	if s.ready = true; t.TimeBase.Num == 0 {
+		t.TimeBase = base
 	}
 	if s.aspect.Num != 0 {
-		s.parameters.SampleAspect = s.aspect.Mul(avutil.Rational{Num: s.parameters.Height, Den: s.parameters.Width})
+		t.SampleAspect = s.aspect.Mul(avutil.Rational{Num: t.Height, Den: t.Width})
+	}
+	t.Aspect = t.SampleAspect
+	if err := s.openFilter(); err != nil {
+		return err
+	}
+	if err := s.setStereo(); err != nil {
+		return err
+	}
+	if s.source != nil && s.source.Duration > 0 {
+		t.Duration = avutil.RescaleTime(s.source.Duration, s.source.TimeBase, t.TimeBase)
 	}
 	return s.file.startIfReady()
 }
@@ -228,15 +252,10 @@ func (s *streamBase) setReady(base avutil.Rational) error {
 // startIfReady writes the header if all streams are ready, and then the packets that wait.
 func (f *outputFile) startIfReady() error {
 	// The streams that copy packets are ready before the file opens.
-	if f.started || f.out == nil || slices.ContainsFunc(f.streams, func(s outputStream) bool { return !s.common().ready }) {
+	if f.started || !f.opened || slices.ContainsFunc(f.streams, func(s outputStream) bool { return !s.common().ready }) {
 		return nil
 	}
-	for _, stream := range f.streams {
-		s := stream.common()
-		s.target = f.out.AddStream(s.parameters, s.base)
-		s.target.Aspect, s.target.AverageRate = s.parameters.SampleAspect, s.averageRate
-	}
-	if err := f.out.WriteHeader(f.options.privateFor(&f.format.Descriptor, avformat.OutputOptionNames)); err != nil {
+	if err := f.out.WriteHeader(f.muxerOptions()); err != nil {
 		return fmt.Errorf("could not write header: %w", err)
 	}
 	f.started = true
@@ -247,6 +266,47 @@ func (f *outputFile) startIfReady() error {
 		c.log.Print(cmdutil.LogInfo, "  Stream %s: %s", s.name(), cmdutil.Describe(&s.target.Parameters))
 	}
 	return f.writeWaiting()
+}
+
+// muxerOptions returns the options for the file format.
+func (f *outputFile) muxerOptions() map[string]string {
+	selected := f.options.privateFor(&f.format.Descriptor, avformat.OutputOptionNames)
+	// microseconds sets an option from an option of this command that has its value in seconds.
+	microseconds := func(name, option string, standard float64) {
+		if _, given := selected[name]; !given {
+			selected[name] = strconv.FormatInt(int64(f.options.number(option, standard)*1e6), 10)
+		}
+	}
+	microseconds("max_delay", "muxdelay", 0.7)
+	if _, given := f.options.text("muxpreload"); given && f.format.HasOption("preload") {
+		microseconds("preload", "muxpreload", 0)
+	}
+	return selected
+}
+
+// openFilter makes the filters from the option -bsf.
+func (s *streamBase) openFilter() error {
+	description, _ := s.options.text("bsf")
+	if description == "" {
+		return nil
+	}
+	format := avcodec.BitstreamFormat{Parameters: s.target.Parameters, TimeBase: s.target.TimeBase}
+	filter, err := avcodec.ParseBitstreamFilters(description, &format)
+	if err != nil {
+		return fmt.Errorf("stream %s: %w", s.name(), err)
+	}
+	s.filter, s.from, s.to = filter, s.target.TimeBase, format.TimeBase
+	s.target.Parameters, s.target.TimeBase = format.Parameters, format.TimeBase
+	return nil
+}
+
+// setStereo applies the option -stereo3d to the format of the stream.
+func (s *streamBase) setStereo() error {
+	text, given := s.options.text("stereo3d")
+	if !given {
+		return nil
+	}
+	return fmt.Errorf("the option -stereo3d %s: %w", text, avutil.ErrUnsupported)
 }
 
 // writeWaiting writes the packets that came before the header, in the order of time.
@@ -298,13 +358,50 @@ func (s *streamBase) write(p *avcodec.Packet) error {
 	return nil
 }
 
-// send gives a packet to the queue of the file, and writes the packets that are ready.
+// send gives a packet to the bitstream filter, and then to the queue of the file.
 //
 // Parameters:
 //   - p: the packet, or nil at the end of the stream. It belongs to the function.
 //
 // The error is errFinished if the stream needs no more packets.
 func (s *streamBase) send(p *avcodec.Packet) error {
+	if s.filter == nil {
+		return s.submit(p)
+	}
+	if p != nil {
+		defer p.Release()
+		p.Rescale(p.TimeBase, s.from)
+	}
+	var writeErr error
+	err := s.filter.Filter(p, func(p *avcodec.Packet) error {
+		own := p.Take()
+		own.TimeBase = s.to
+		writeErr = s.submit(own)
+		return writeErr
+	})
+	if writeErr != nil {
+		return writeErr
+	}
+	if err != nil {
+		// The packet is probably damaged. The other packets can be good.
+		s.file.out.Warn(fmt.Sprintf("stream %s: Error applying bitstream filters to a packet: %v", s.name(), err))
+		if s.file.conversion.command.flag("xerror", false) {
+			return err
+		}
+	}
+	if p == nil {
+		return s.submit(nil)
+	}
+	return nil
+}
+
+// submit gives a packet to the queue of the file, and writes the packets that are ready.
+//
+// Parameters:
+//   - p: the packet, or nil at the end of the stream. It belongs to the function.
+//
+// The error is errFinished if the stream needs no more packets.
+func (s *streamBase) submit(p *avcodec.Packet) error {
 	f := s.file
 	if f.finished || s.ended {
 		if p != nil {
@@ -377,9 +474,9 @@ func (s *streamBase) mux(p *avcodec.Packet) error {
 //   - p: the packet.
 func (s *streamBase) convertTimes(p *avcodec.Packet) {
 	from, to := p.TimeBase, s.target.TimeBase
-	if s.copied && s.parameters.Type == avcodec.Audio {
-		unit := avutil.Rational{Num: 1, Den: s.parameters.SampleRate}
-		p.DTS = s.rescaler.Rescale(p.DTS, from, s.parameters.SamplesIn(len(p.Data)), unit, to)
+	if s.copied && s.target.Type == avcodec.Audio {
+		unit := avutil.Rational{Num: 1, Den: s.target.SampleRate}
+		p.DTS = s.rescaler.Rescale(p.DTS, from, s.target.SamplesIn(len(p.Data)), unit, to)
 		p.PTS = p.DTS
 	} else {
 		p.PTS, p.DTS = avutil.RescaleTime(p.PTS, from, to), avutil.RescaleTime(p.DTS, from, to)
@@ -400,7 +497,7 @@ func (s *streamBase) fixTimes(p *avcodec.Packet) {
 		p.PTS = min(max(s.last, low), high) + 1
 		p.DTS = p.PTS
 	}
-	if p.DTS == avutil.NoTimestamp || s.last == avutil.NoTimestamp {
+	if s.target.Type == avcodec.Data || p.DTS == avutil.NoTimestamp || s.last == avutil.NoTimestamp {
 		return
 	}
 	next := s.last
@@ -408,7 +505,7 @@ func (s *streamBase) fixTimes(p *avcodec.Packet) {
 		next++
 	}
 	if p.DTS < next {
-		if next-p.DTS > 2 || s.parameters.Type == avcodec.Video {
+		if next-p.DTS > 2 || s.target.Type == avcodec.Video {
 			warn(fmt.Sprintf("Non-monotonic DTS; previous: %d, current: %d; changing to %d. "+
 				"This may result in incorrect timestamps in the output file.", s.last, p.DTS, next))
 		}

@@ -21,6 +21,10 @@ import (
 	"github.com/ffmpeg-go/ffmpeg/internal/registry"
 )
 
+// Version is the name of this package in the files that it makes. It has the same contents as in FFmpeg, because the port must
+// make the same files.
+const Version = "Lavc63.24.100"
+
 // MediaType is the type of a stream.
 type MediaType = avutil.MediaType
 
@@ -180,6 +184,9 @@ type Packet struct {
 
 	// Frame is the contents of a packet of the codec [WrappedFrame], which has no data. It is nil for other codecs.
 	Frame *avutil.Frame
+
+	// Opaque is a value for the program. Bitstream filters keep it.
+	Opaque any
 
 	buffer *avutil.Buffer
 }

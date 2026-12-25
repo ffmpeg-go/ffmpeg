@@ -19,11 +19,13 @@
 package riff
 
 import (
+	"bytes"
 	"encoding/binary"
 	"fmt"
 	"math"
 	"math/bits"
 	"slices"
+	"strings"
 
 	"github.com/ffmpeg-go/ffmpeg/avcodec"
 	"github.com/ffmpeg-go/ffmpeg/avformat"
@@ -34,41 +36,11 @@ import (
 const (
 	TagPCM        = 0x0001
 	tagFloat      = 0x0003
+	tagAAC        = 0x00FF
+	tagXMA        = 0x0165
+	tagHEAAC      = 0x1610
 	tagExtensible = 0xFFFE // The code is in a longer header.
 )
-
-// waveTag connects a code in a WAVE header with a codec.
-type waveTag struct {
-	id  avcodec.ID
-	tag uint32
-}
-
-// waveTags lists the codes for the codecs that the port has. The first codec with a code gives the default.
-var waveTags = []waveTag{
-	{avcodec.PCMS16LE, TagPCM},
-	{avcodec.PCMU8, TagPCM},
-	{avcodec.PCMS24LE, TagPCM},
-	{avcodec.PCMS32LE, TagPCM},
-	{avcodec.PCMS64LE, TagPCM},
-	{avcodec.PCMF32LE, tagFloat},
-	{avcodec.PCMF64LE, tagFloat},
-	{avcodec.PCMAlaw, 0x0006},
-	{avcodec.PCMMulaw, 0x0007},
-	{avcodec.PCMMulaw, 0x6C75},
-}
-
-// WaveTag returns the code for a codec, or zero if a WAVE file cannot contain it.
-//
-// Parameters:
-//   - id: the codec.
-func WaveTag(id avcodec.ID) uint32 {
-	for _, t := range waveTags {
-		if t.id == id {
-			return t.tag
-		}
-	}
-	return 0
-}
 
 // waveCodec returns the codec for a code.
 //
@@ -77,21 +49,19 @@ func WaveTag(id avcodec.ID) uint32 {
 //   - bitsPerSample: the size of a sample from the header.
 func waveCodec(tag uint32, bitsPerSample int) avcodec.ID {
 	byBytes := map[int]avcodec.ID{}
-	switch tag {
-	case TagPCM:
+	switch id := avformat.CodecFor(AudioTags, tag); {
+	case id == avcodec.PCMS16LE:
 		byBytes = map[int]avcodec.ID{
 			1: avcodec.PCMU8, 2: avcodec.PCMS16LE, 3: avcodec.PCMS24LE, 4: avcodec.PCMS32LE, 8: avcodec.PCMS64LE,
 		}
-	case tagFloat:
+	case id == avcodec.PCMF32LE:
 		if bitsPerSample == 32 || bitsPerSample == 64 {
 			byBytes = map[int]avcodec.ID{4: avcodec.PCMF32LE, 8: avcodec.PCMF64LE}
 		}
+	case id == "adpcm_ima_wav" && bitsPerSample == 8:
+		return "adpcm_zork"
 	default:
-		for _, t := range waveTags {
-			if t.tag == tag {
-				return t.id
-			}
-		}
+		return id
 	}
 	if id, ok := byBytes[(bitsPerSample+7)/8]; ok {
 		return id
@@ -99,30 +69,48 @@ func waveCodec(tag uint32, bitsPerSample int) avcodec.ID {
 	return avcodec.None
 }
 
-// These are the last 12 bytes of the identifiers that contain a code in their first 4 bytes.
+// extensibleBases lists the last 12 bytes of the identifiers that contain a code in their first 4 bytes.
 var extensibleBases = []string{
 	"\x00\x00\x10\x00\x80\x00\x00\xAA\x00\x38\x9B\x71",
 	"\x21\x07\xD3\x11\x86\x44\xC8\xC1\xCA\x00\x00\x00", // Ambisonics.
 	"\x00\x00\x00\x00\x00\x00\x10\x00\x80\x00\x00\xAA", // A usual error in files.
 }
 
-// ReadWaveHeader reads the contents of a "fmt " chunk.
+// identifiers lists the codecs that do not use a code.
+var identifiers = []struct {
+	codec      avcodec.ID
+	identifier string
+}{
+	{"ac3", "\x2C\x80\x6D\xE0\x46\xDB\xCF\x11\xB4\xD1\x00\x80\x5F\x6C\xBB\xEA"},
+	{"atrac3p", "\xBF\xAA\x23\xE9\x58\xCB\x71\x44\xA1\x19\xFF\xFA\x01\xE4\xCE\x62"},
+	{"atrac9", "\xD2\x42\xE1\x47\xBA\x36\x8D\x4D\x88\xFC\x61\x65\x4F\x8C\x83\x6C"},
+	{"eac3", "\xAF\x87\xFB\xA7\x02\x2D\xFB\x42\xA4\xD4\x05\xCD\x93\x84\x3B\xDD"},
+	{"mp2", "\x2B\x80\x6D\xE0\x46\xDB\xCF\x11\xB4\xD1\x00\x80\x5F\x6C\xBB\xEA"},
+	{"adpcm_agm", "\x82\xEC\x1F\x6A\xCA\xDB\x19\x45\xBD\xE7\x56\xD3\xB3\xEF\x98\x1D"},
+	{"dfpwm", "\x3A\xC1\xFA\x38\x81\x1D\x43\x61\xA4\x0D\xCE\x53\xCA\x60\x7C\xD1"},
+}
+
+// ReadWaveHeader reads a WAVEFORMAT structure, which is the contents of a "fmt " chunk.
 //
 // Parameters:
-//   - in: the input. Its reader is at the start of the contents.
-//   - size: the number of bytes in the chunk.
+//   - r: the reader, at the start of the structure.
+//   - size: the number of bytes in the structure.
 //   - order: the byte order of the numbers.
-func ReadWaveHeader(in *avformat.Input, size int64, order binary.ByteOrder) (avcodec.Parameters, error) {
+//   - warn: a function that gets messages about problems.
+func ReadWaveHeader(r *avformat.Reader, size int64, order binary.ByteOrder, warn func(string)) (avcodec.Parameters, error) {
 	p := avcodec.Parameters{Type: avcodec.Audio, ID: avcodec.None}
-	r := in.Reader
 	if size < 14 {
 		return p, fmt.Errorf("WAVE header with less than 14 bytes: %w", avutil.ErrInvalidData)
 	}
+	channels, big := 0, order == binary.ByteOrder(binary.BigEndian)
 	tag := uint32(r.Uint16(order))
-	channels := int(r.Uint16(order))
-	p.SampleRate = int(int32(r.Uint32(order)))
-	p.BitRate = int64(r.Uint32(order)) * 8
-	p.BlockAlign = int(r.Uint16(order))
+	isXMA := tag == tagXMA && !big
+	if !isXMA {
+		channels = int(r.Uint16(order))
+		p.SampleRate = int(int32(r.Uint32(order)))
+		p.BitRate = int64(r.Uint32(order)) * 8
+		p.BlockAlign = int(r.Uint16(order))
+	}
 	p.BitsPerCodedSample = 8
 	if size > 14 {
 		p.BitsPerCodedSample = int(r.Uint16(order))
@@ -131,99 +119,200 @@ func ReadWaveHeader(in *avformat.Input, size int64, order binary.ByteOrder) (avc
 		p.Tag = tag
 		p.ID = waveCodec(tag, p.BitsPerCodedSample)
 	}
-	if size >= 18 {
-		if order == binary.ByteOrder(binary.BigEndian) {
+	var err error
+	switch {
+	case isXMA && size >= 32:
+		channels, err = readXMA(r, int(size-4), &p)
+	case !isXMA && size >= 18:
+		if big {
 			return p, fmt.Errorf("extended WAVE header with big-endian numbers: %w", avutil.ErrUnsupported)
 		}
-		extra := int64(r.Uint16(order))
-		size -= 18
-		extra = min(size, extra)
-		if extra >= 22 && tag == tagExtensible {
-			readExtensible(in, &p)
-			extra -= 22
-			size -= 22
-		}
-		if extra > 0 {
-			p.Extradata = make([]byte, extra)
-			if r.Read(p.Extradata) < len(p.Extradata) {
-				return p, avutil.ErrInvalidData
-			}
-			size -= extra
-		}
-		// The chunk can have unknown data at the end.
-		r.Skip(size)
+		err = readExtension(r, size-18, tag, &p, warn)
+	}
+	if err != nil {
+		return p, err
 	}
 	if p.SampleRate <= 0 {
 		return p, fmt.Errorf("invalid sample rate %d: %w", p.SampleRate, avutil.ErrInvalidData)
 	}
+	switch {
+	case p.ID == "aac_latm":
+		channels, p.SampleRate = 0, 0 // The header has the values before the spectral band replication.
+	case p.ID == "adpcm_g726":
+		p.BitsPerCodedSample = int(p.BitRate / int64(p.SampleRate))
+	case p.ID == "adpcm_rhetorex" && p.BitsPerCodedSample == 3:
+		p.SampleRate = p.SampleRate * 3 / 4
+	}
 	if p.Layout.Channels != channels {
 		p.Layout = avutil.ChannelLayout{Channels: channels}
 	}
-	if want := constantBitRate(&p); want != 0 && p.BitRate != want {
-		in.Warn(fmt.Sprintf("the header gives %d bytes per second, but the other fields give %d; using the second value", p.BitRate/8, want/8))
+	if want := constantBitRate(&p); want != 0 && p.BitRate/8 != want/8 {
+		warn(fmt.Sprintf("the header gives %d bytes per second, but the other fields give %d; using the second value", p.BitRate/8, want/8))
 		p.BitRate = want
 	}
 	return p, nil
 }
 
-// readExtensible reads the additional fields of a WAVEFORMATEXTENSIBLE header.
+// readXMA reads the header of the codec XMA.
 //
 // Parameters:
-//   - in: the input.
+//   - r: the reader.
+//   - size: the number of bytes.
 //   - p: the format that the function completes.
-func readExtensible(in *avformat.Input, p *avcodec.Parameters) {
-	r := in.Reader
+//
+// The result is the number of channels.
+func readXMA(r *avformat.Reader, size int, p *avcodec.Parameters) (channels int, err error) {
+	p.Extradata = make([]byte, size)
+	if r.Read(p.Extradata) < size {
+		return 0, avutil.ErrInvalidData
+	}
+	streams := int(binary.LittleEndian.Uint16(p.Extradata[4:]))
+	p.SampleRate = int(int32(binary.LittleEndian.Uint32(p.Extradata[12:])))
+	if size < 8+streams*20 {
+		return 0, avutil.ErrInvalidData
+	}
+	for i := range streams {
+		channels += int(p.Extradata[8+i*20+17])
+	}
+	return channels, nil
+}
+
+// readExtension reads the fields after the first 16 bytes of a WAVEFORMATEX structure.
+//
+// Parameters:
+//   - r: the reader.
+//   - size: the number of bytes after the field with the size of the extension.
+//   - tag: the code of the codec.
+//   - p: the format that the function completes.
+//   - warn: a function that gets messages about problems.
+func readExtension(r *avformat.Reader, size int64, tag uint32, p *avcodec.Parameters, warn func(string)) error {
+	extra := min(size, int64(r.Uint16(binary.LittleEndian)))
+	switch {
+	case extra >= 22 && tag == tagExtensible:
+		readExtensible(r, p, warn)
+		extra -= 22
+		size -= 22
+	case extra >= 12 && tag == tagHEAAC:
+		if r.Uint16(binary.LittleEndian) == 3 {
+			p.ID = "aac_latm"
+		}
+		r.Skip(2)
+		if kind := r.Uint16(binary.LittleEndian); kind != 0 {
+			return fmt.Errorf("AAC header of type %d: %w", kind, avutil.ErrUnsupported)
+		}
+		r.Skip(6)
+		extra -= 12
+		size -= 12
+	}
+	if extra > 0 {
+		p.Extradata = make([]byte, extra)
+		if r.Read(p.Extradata) < len(p.Extradata) {
+			return avutil.ErrInvalidData
+		}
+		size -= extra
+	}
+	// The structure can have unknown data at the end.
+	r.Skip(size)
+	return nil
+}
+
+// readExtensible reads the additional fields of a WAVEFORMATEXTENSIBLE structure.
+//
+// Parameters:
+//   - r: the reader.
+//   - p: the format that the function completes.
+//   - warn: a function that gets messages about problems.
+func readExtensible(r *avformat.Reader, p *avcodec.Parameters, warn func(string)) {
 	if valid := int(r.Uint16(binary.LittleEndian)); valid != 0 {
 		p.BitsPerCodedSample = valid
 	}
 	p.Layout = avutil.LayoutFromMask(uint64(r.Uint32(binary.LittleEndian)))
-	var subformat [16]byte
-	r.Read(subformat[:])
-	if slices.Contains(extensibleBases, string(subformat[4:])) {
-		p.Tag = binary.LittleEndian.Uint32(subformat[:])
+	var identifier [16]byte
+	r.Read(identifier[:])
+	if slices.Contains(extensibleBases, string(identifier[4:])) {
+		p.Tag = binary.LittleEndian.Uint32(identifier[:])
 		p.ID = waveCodec(p.Tag, p.BitsPerCodedSample)
-	} else {
-		in.Warn(fmt.Sprintf("unknown WAVE subformat %x", subformat))
+		return
 	}
+	for _, row := range identifiers {
+		if row.identifier == string(identifier[:]) {
+			p.ID = row.codec
+			return
+		}
+	}
+	warn(fmt.Sprintf("unknown WAVE subformat %x", identifier))
 }
 
-// constantBitRate returns the correct bit rate, or zero if the header does not agree with a PCM codec.
+// constantBitRate returns the correct bit rate, or zero if the codec does not have blocks of a constant size.
 //
 // Parameters:
 //   - p: the format from the header.
 func constantBitRate(p *avcodec.Parameters) int64 {
-	if p.ID.BitsPerSample() == 0 || p.Layout.Channels <= 0 || p.BlockAlign != (p.BitsPerCodedSample+7)/8*p.Layout.Channels {
+	if p.Layout.Channels <= 0 || p.BlockAlign <= 0 {
+		return 0
+	}
+	if p.ID == "adpcm_ms" || p.ID == "adpcm_ima_wav" {
+		if samples := p.SamplesIn(p.BlockAlign); samples > 0 {
+			return 8 * int64(p.SampleRate) * int64(p.BlockAlign) / samples
+		}
+		return 0
+	}
+	if !strings.HasPrefix(string(p.ID), "pcm_") || p.ID.BitsPerSample() == 0 || p.BlockAlign != (p.BitsPerCodedSample+7)/8*p.Layout.Channels {
 		return 0
 	}
 	return int64(p.SampleRate) * int64(p.BlockAlign) * 8
 }
 
-// WriteWaveHeader writes the contents of a "fmt " chunk.
+// WaveOptions changes the result of [WriteWaveHeader].
+type WaveOptions struct {
+	NoChannelMask bool // Do not write the layout of the channels.
+	Extended      bool // Write the size of the extension also if there is no extension.
+	Unofficial    bool // Write a layout with channels that the standard does not have.
+	Warn          func(message string)
+}
+
+// noSampleSize lists the codecs that have the value zero as the number of bits for each sample.
+var noSampleSize = []avcodec.ID{"atrac3", "g723_1", "g728", "mp2", "mp3", "gsm_ms"}
+
+// WriteWaveHeader writes a WAVEFORMAT structure, which is the contents of a "fmt " chunk.
 //
 // Parameters:
-//   - out: the output.
+//   - w: the writer.
 //   - p: the format of the stream. Its field Tag must contain the code of the codec.
-func WriteWaveHeader(out *avformat.Output, p *avcodec.Parameters) error {
-	if p.Tag == 0 || p.Tag > 0xFFFF {
+//   - options: the options.
+func WriteWaveHeader(w *avformat.Writer, p *avcodec.Parameters, options WaveOptions) error {
+	if p.Tag == 0 || p.Tag > 0xFFFF || p.ID == "adpcm_swf" && p.BlockAlign == 0 {
 		return fmt.Errorf("codec %s not supported in WAVE format", p.ID)
 	}
-	w := out.Writer
+	samples := p.SamplesIn(p.BlockAlign)
 	sampleBits := p.ID.BitsPerSample()
+	if slices.Contains(noSampleSize, p.ID) {
+		sampleBits = 0
+	} else if sampleBits == 0 {
+		if sampleBits = p.BitsPerCodedSample; sampleBits == 0 {
+			sampleBits = 16
+		}
+	}
 	if p.BitsPerCodedSample != 0 && p.BitsPerCodedSample != sampleBits {
-		out.Warn(fmt.Sprintf("the stream has %d bits for each sample, but the header gives %d", p.BitsPerCodedSample, sampleBits))
+		options.Warn(fmt.Sprintf("the stream has %d bits for each sample, but the header gives %d", p.BitsPerCodedSample, sampleBits))
 	}
-	blockAlign := p.BlockAlign
-	if blockAlign == 0 {
-		blockAlign = sampleBits * p.Layout.Channels / 8
-	}
+	blockAlign := waveBlockAlign(p, sampleBits)
 	byteRate := p.BitRate / 8
 	switch p.ID {
 	case avcodec.PCMU8, avcodec.PCMS16LE, avcodec.PCMS24LE, avcodec.PCMS32LE, avcodec.PCMF32LE, avcodec.PCMF64LE:
 		byteRate = int64(p.SampleRate) * int64(blockAlign)
+	case "g723_1":
+		byteRate = 800
+	case "adpcm_ms", "adpcm_ima_wav":
+		if samples <= 0 {
+			return fmt.Errorf("invalid block size for %s", p.ID)
+		}
+		byteRate = int64(p.SampleRate) * int64(blockAlign) / samples
 	}
 	// A short header is sufficient for the usual mono and stereo formats.
 	usualLayout := p.Layout.Mask == 0 || p.Layout == avutil.Mono || p.Layout == avutil.Stereo
-	extensible := !usualLayout || p.SampleRate > 48000 || sampleBits > 16 && p.Tag != tagFloat
+	hasIdentifier := p.ID == "eac3" || p.ID == "dfpwm"
+	extensible := !usualLayout || p.SampleRate > 48000 || hasIdentifier || p.ID.BitsPerSample() > 16 && p.Tag != tagFloat
 
 	tag := uint16(p.Tag)
 	if extensible {
@@ -235,24 +324,209 @@ func WriteWaveHeader(out *avformat.Output, p *avcodec.Parameters) error {
 	w.Uint32(uint32(byteRate))
 	w.Uint16(uint16(blockAlign))
 	w.Uint16(uint16(sampleBits))
-	if extensible {
-		w.Uint16(uint16(len(p.Extradata) + 22))
+
+	extension := waveExtension(p, samples)
+	switch {
+	case extensible:
+		w.Uint16(uint16(len(extension) + 22))
 		w.Uint16(uint16(sampleBits))
 		mask := uint32(0)
-		if bits.Len64(p.Layout.Mask) <= 18 { // The standard has 18 loudspeakers.
+		if !options.NoChannelMask && (options.Unofficial || bits.Len64(p.Layout.Mask) <= 18) { // The standard has 18 loudspeakers.
 			mask = uint32(p.Layout.Mask)
 		}
 		w.Uint32(mask)
-		w.Uint32(p.Tag)
-		w.WriteString(extensibleBases[0])
-	} else if p.Tag != TagPCM || len(p.Extradata) > 0 {
-		w.Uint16(uint16(len(p.Extradata)))
+		if hasIdentifier {
+			i := slices.IndexFunc(identifiers, func(row struct {
+				codec      avcodec.ID
+				identifier string
+			}) bool {
+				return row.codec == p.ID
+			})
+			w.WriteString(identifiers[i].identifier)
+		} else {
+			w.Uint32(p.Tag)
+			w.WriteString(extensibleBases[0])
+		}
+	case p.Tag == tagHEAAC:
+		w.Uint16(uint16(len(p.Extradata) + 12))
+		payload := uint16(0)
+		if len(p.Extradata) == 0 {
+			payload = 1 // The packets have ADTS headers.
+		}
+		w.Uint16(payload)
+		w.Uint16(0xFE) // The profile is not known.
+		w.Zeros(8)
+	case p.Tag == tagAAC && len(p.Extradata) == 0:
+		return fmt.Errorf("AAC with ADTS headers needs the tag %#x", tagHEAAC)
+	case options.Extended || p.Tag != TagPCM || len(extension) > 0:
+		w.Uint16(uint16(len(extension)))
 	}
-	w.Write(p.Extradata)
-	if len(p.Extradata)%2 != 0 {
+	w.Write(extension)
+	if len(extension)%2 != 0 {
 		w.Zeros(1)
 	}
 	return nil
+}
+
+// waveBlockAlign returns the number of bytes that belong together.
+//
+// Parameters:
+//   - p: the format of the stream.
+//   - sampleBits: the number of bits for each sample in the header.
+func waveBlockAlign(p *avcodec.Parameters, sampleBits int) int {
+	switch p.ID {
+	case "mp2":
+		return int((144*p.BitRate-1)/int64(p.SampleRate)) + 1
+	case "mp3":
+		if p.SampleRate <= (24000+32000)/2 {
+			return 576
+		}
+		return 2 * 576
+	case "ac3":
+		return 3840 // The largest size of a frame.
+	case "aac":
+		return 768 * p.Layout.Channels // The largest size of a frame.
+	case "g723_1":
+		return 24
+	}
+	if p.BlockAlign != 0 {
+		return p.BlockAlign
+	}
+	return sampleBits * p.Layout.Channels / int(avutil.GCD(8, int64(sampleBits)))
+}
+
+// waveExtension returns the data that belongs to the codec.
+//
+// Parameters:
+//   - p: the format of the stream.
+//   - samples: the number of samples in a block, or zero.
+func waveExtension(p *avcodec.Parameters, samples int64) []byte {
+	numbers := avformat.NewMemoryWriter()
+	switch p.ID {
+	case "mp3":
+		numbers.Uint16(1)    // The identifier.
+		numbers.Uint32(2)    // The flags.
+		numbers.Uint16(1152) // The size of a block.
+		numbers.Uint16(1)    // The number of frames in a block.
+		numbers.Uint16(1393) // The delay of the codec.
+	case "mp2":
+		numbers.Uint16(2) // The layer.
+		numbers.Uint32(uint32(p.BitRate))
+		mode := uint16(8)
+		if p.Layout.Channels == 2 {
+			mode = 1
+		}
+		numbers.Uint16(mode)
+		numbers.Uint16(0)  // The extension of the mode.
+		numbers.Uint16(1)  // The emphasis.
+		numbers.Uint16(16) // The flags.
+		numbers.Uint64(0)  // The time.
+	case "g723_1":
+		// The usual codec on Windows needs these values.
+		numbers.Uint32(0x9ACE0002)
+		numbers.Uint32(0xAEA2F732)
+		numbers.Uint16(0xACDE)
+	case "gsm_ms", "adpcm_ima_wav":
+		numbers.Uint16(uint16(samples))
+	default:
+		return p.Extradata
+	}
+	return numbers.Contents()
+}
+
+// bitmapHeaderSize is the number of bytes of a BITMAPINFOHEADER structure.
+const bitmapHeaderSize = 40
+
+// BitmapHeader is the information in a BITMAPINFOHEADER structure.
+type BitmapHeader struct {
+	Size          uint32
+	Width, Height int
+	BitsPerPixel  int
+	Tag           uint32
+}
+
+// ReadBitmapHeader reads a BITMAPINFOHEADER structure.
+//
+// Parameters:
+//   - r: the reader.
+func ReadBitmapHeader(r *avformat.Reader) (h BitmapHeader) {
+	h.Size = r.Uint32(binary.LittleEndian)
+	h.Width = int(int32(r.Uint32(binary.LittleEndian)))
+	h.Height = int(int32(r.Uint32(binary.LittleEndian)))
+	r.Uint16(binary.LittleEndian)
+	h.BitsPerPixel = int(r.Uint16(binary.LittleEndian))
+	h.Tag = r.Uint32(binary.LittleEndian)
+	for range 5 { // The size of the image, the resolution, and the numbers of colors.
+		r.Uint32(binary.LittleEndian)
+	}
+	return h
+}
+
+// BitmapOptions changes the result of [WriteBitmapHeader].
+type BitmapOptions struct {
+	NoPalette   bool // The format is not AVI, thus the header has no color table and no padding.
+	NoExtradata bool
+	Flipped     bool // The first row of an RGB picture is the bottom row.
+}
+
+// WriteBitmapHeader writes a BITMAPINFOHEADER structure and the extradata.
+//
+// Parameters:
+//   - w: the writer.
+//   - p: the format of the stream.
+//   - options: the options.
+func WriteBitmapHeader(w *avformat.Writer, p *avcodec.Parameters, options BitmapOptions) {
+	extradata, bottomUp := bytes.CutSuffix(p.Extradata, []byte("BottomUp\x00"))
+	format := p.PixelFormat
+	if format == avutil.PixelNone && p.BitsPerCodedSample == 1 {
+		format = avutil.PixelFormatMONOWHITE
+	}
+	palette := !options.NoPalette &&
+		(format == avutil.PixelFormatPAL8 || format == avutil.PixelFormatMONOWHITE || format == avutil.PixelFormatMONOBLACK)
+	size := bitmapHeaderSize
+	if !options.NoExtradata && !palette {
+		size += len(extradata)
+	}
+	w.Uint32(uint32(size))
+	w.Uint32(uint32(p.Width))
+	height := p.Height
+	if p.Tag == 0 && !bottomUp && !options.Flipped {
+		height = -height // The first row is the top row.
+	}
+	w.Uint32(uint32(height))
+	w.Uint16(1) // The number of planes.
+	depth := p.BitsPerCodedSample
+	if depth == 0 {
+		depth = 24
+	}
+	w.Uint16(uint16(depth))
+	tag, colors := p.Tag, 0
+	if p.ID == "msrle" {
+		tag = 1 // Windows 95 needs this code and no number of colors.
+	} else if palette {
+		colors = 1 << p.BitsPerCodedSample
+	}
+	w.Uint32(tag)
+	w.Uint32(uint32((p.Width*p.Height*depth + 7) / 8))
+	w.Uint64(0) // The resolution.
+	w.Uint32(uint32(colors))
+	w.Uint32(0)
+	switch {
+	case options.NoExtradata:
+	case len(p.Extradata) > 0:
+		w.Write(extradata)
+		if !options.NoPalette && len(extradata)%2 != 0 {
+			w.Zeros(1)
+		}
+	case palette:
+		for i := range 1 << p.BitsPerCodedSample {
+			color := uint32(0)
+			if i == 0 && format == avutil.PixelFormatMONOWHITE || i == 1 && format == avutil.PixelFormatMONOBLACK {
+				color = 0xFFFFFF
+			}
+			w.Uint32(color)
+		}
+	}
 }
 
 // StartChunk writes the header of a chunk. The result is the position of the contents.

@@ -38,6 +38,12 @@ type Seeker interface {
 	Seek(s *Stream, time int64, flags SeekFlags) error
 }
 
+// Repositioner is a demuxer with data that belongs to its position in the file.
+type Repositioner interface {
+	// Repositioned tells the demuxer that the program changed the position of the reader.
+	Repositioned()
+}
+
 // TimeReader is a demuxer that can find the time of the first frame after a position. The program uses it for a binary
 // search in the file.
 type TimeReader interface {
@@ -186,7 +192,7 @@ func (in *Input) seek(s *Stream, time int64, flags SeekFlags) error {
 			return avutil.ErrUnsupported
 		}
 		in.Flush()
-		return in.Reader.SeekTo(max(min(time, in.Size()-1), in.dataStart))
+		return in.reposition(max(min(time, in.Size()-1), in.dataStart))
 	}
 	if s == nil {
 		i := in.defaultStream()
@@ -202,7 +208,7 @@ func (in *Input) seek(s *Stream, time int64, flags SeekFlags) error {
 	}
 	in.Flush()
 	if d, ok := in.demuxer.(TimeReader); ok && !in.Format.NoBinarySearch {
-		return in.seekBinary(d, s, time, flags)
+		return in.SeekBinary(d, s, time, flags)
 	}
 	if in.Format.NoGenericSeek || in.Format.NoFile {
 		return errNoPosition
@@ -221,12 +227,12 @@ func timeAt(d TimeReader, s *Stream, position, limit int64) (at, time int64) {
 // place is a position in the file and its time.
 type place struct{ position, time int64 }
 
-// seekBinary finds a time with a binary search.
+// SeekBinary finds a time with a binary search.
 //
 // Parameters:
 //   - d: the demuxer.
 //   - s, time, flags: refer to Seek.
-func (in *Input) seekBinary(d TimeReader, s *Stream, time int64, flags SeekFlags) error {
+func (in *Input) SeekBinary(d TimeReader, s *Stream, time int64, flags SeekFlags) error {
 	low, high, limit := place{0, avutil.NoTimestamp}, place{0, avutil.NoTimestamp}, int64(-1)
 	if x := s.Entries; len(x) > 0 {
 		if e := x[max(x.Search(time, flags|SeekBackward), 0)]; e.Time <= time || e.Position == int64(e.Distance) {
@@ -283,7 +289,7 @@ func (in *Input) FindLastTime(d TimeReader, s *Stream) (position, time int64) {
 // search finds a time between two places.
 //
 // Parameters:
-//   - d, s, time, flags: refer to seekBinary.
+//   - d, s, time, flags: refer to SeekBinary.
 //   - low, high: the places. Their times can be avutil.NoTimestamp.
 //   - limit: the last position at which a search can find the place high.
 func (in *Input) search(d TimeReader, s *Stream, time int64, low, high place, limit int64, flags SeekFlags) (place, error) {
@@ -338,6 +344,20 @@ func (in *Input) search(d TimeReader, s *Stream, time int64, low, high place, li
 	return high, nil
 }
 
+// reposition goes to a position in the file and tells the demuxer about it.
+//
+// Parameters:
+//   - position: the position.
+func (in *Input) reposition(position int64) error {
+	if err := in.Reader.SeekTo(position); err != nil {
+		return err
+	}
+	if d, ok := in.demuxer.(Repositioner); ok {
+		d.Repositioned()
+	}
+	return nil
+}
+
 // seekGeneric uses the index. If the index does not have the time, the function reads packets until it finds the time.
 //
 // Parameters: refer to Seek.
@@ -352,7 +372,7 @@ func (in *Input) seekGeneric(s *Stream, time int64, flags SeekFlags) error {
 			start = s.Entries[n-1].Position
 			in.SetNextTimes(s, s.Entries[n-1].Time)
 		}
-		if err := in.Reader.SeekTo(start); err != nil {
+		if err := in.reposition(start); err != nil {
 			return err
 		}
 		for others := 0; ; {
@@ -381,7 +401,7 @@ func (in *Input) seekGeneric(s *Stream, time int64, flags SeekFlags) error {
 		return nil
 	}
 	e := s.Entries[i]
-	if err := in.Reader.SeekTo(e.Position); err != nil {
+	if err := in.reposition(e.Position); err != nil {
 		return err
 	}
 	in.SetNextTimes(s, e.Time)
