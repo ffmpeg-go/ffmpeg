@@ -16,8 +16,6 @@
 // Ported to Go from libavcodec/rawdec.c and libavcodec/rawenc.c in FFmpeg 9.1.
 
 // Package rawvideo contains the decoder and the encoder for video without compression.
-//
-// The code for the tags of the AVI, MOV and NUT formats will come with those formats.
 package rawvideo
 
 import (
@@ -100,6 +98,7 @@ func (d *decoder) Decode(packet *avcodec.Packet, emit func(*avutil.Frame) error)
 	defer f.Release()
 	f.PixelFormat, f.Width, f.Height = p.PixelFormat, p.Width, p.Height
 	f.PTS, f.Duration = packet.PTS, packet.Duration
+	f.Key, f.Picture = true, avutil.PictureI
 	if err := f.SetImage(data); err != nil {
 		return err
 	}

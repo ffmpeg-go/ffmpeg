@@ -171,7 +171,7 @@ func streamIndex(label string, count int) (int, error) {
 func (d *demuxer) addStream(in *avformat.Input, p avfilter.Properties) error {
 	stream := avcodec.Parameters{
 		Type: p.Type, ID: avcodec.WrappedFrame,
-		PixelFormat: p.PixelFormat, Width: p.Width, Height: p.Height, SampleAspect: p.SampleAspect, FrameRate: p.FrameRate, Color: p.Color,
+		PixelFormat: p.PixelFormat, Width: p.Width, Height: p.Height, SampleAspect: p.SampleAspect, FrameRate: p.FrameRate,
 		SampleFormat: p.SampleFormat, SampleRate: p.SampleRate, Layout: p.Layout,
 	}
 	if p.Type == avutil.MediaAudio {
@@ -186,7 +186,7 @@ func (d *demuxer) addStream(in *avformat.Input, p avfilter.Properties) error {
 		return err
 	}
 	d.encoders = append(d.encoders, encoder)
-	in.AddStream(*encoder.Parameters(), p.TimeBase)
+	in.AddStream(*encoder.Parameters(), p.TimeBase).AverageRate = p.FrameRate
 	return nil
 }
 
@@ -221,7 +221,7 @@ func (d *demuxer) ReadPacket(p *avcodec.Packet) error {
 	frame.Duration = 0 // As in FFmpeg, the frame rate of the stream gives the duration.
 	return d.encoders[first].Encode(frame, func(encoded *avcodec.Packet) error {
 		*p = *encoded.Take()
-		p.Stream = first
+		p.Stream, p.Position = first, -1
 		if d.streams[first].sink.Properties().Type == avutil.MediaVideo {
 			p.Key = false // FFmpeg does not mark these packets. A copy of the stream thus has no packets.
 		}

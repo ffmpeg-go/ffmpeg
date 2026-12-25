@@ -27,6 +27,7 @@ import (
 	"github.com/ffmpeg-go/ffmpeg/avcodec"
 	"github.com/ffmpeg-go/ffmpeg/avformat"
 	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/ffmpeg-go/ffmpeg/internal/cmdutil"
 )
 
 // errFinished shows that the receiver of the data needs no more of it.
@@ -172,10 +173,7 @@ func (c *conversion) openInput(o *fileOptions) error {
 func (f *inputFile) goToStart() error {
 	o, in, warn := f.options, f.in, f.conversion.warner(f.options)
 	if fromEnd := o.time("sseof", avutil.NoTimestamp); fromEnd != avutil.NoTimestamp {
-		length := int64(0)
-		for _, s := range in.Streams {
-			length = max(length, avutil.RescaleTime(s.Duration, s.TimeBase, avutil.Microseconds))
-		}
+		length := in.Duration()
 		switch {
 		case f.start != avutil.NoTimestamp:
 			warn("cannot use -ss and -sseof both, using -ss")
@@ -286,7 +284,7 @@ func (c *conversion) synchronize() error {
 		}
 		r := c.inputs[reference]
 		if other := int(r.options.integer("isync", -1)); other != -1 && other != reference {
-			c.log.print(logError, "-isync for input %d references a resynced input %d. Sync not set.", f.index, reference)
+			c.log.Print(cmdutil.LogError, "-isync for input %d references a resynced input %d. Sync not set.", f.index, reference)
 			continue
 		}
 		change := f.in.Start - r.in.Start + r.options.time("itsoffset", 0)
@@ -294,7 +292,7 @@ func (c *conversion) synchronize() error {
 			change += orZero(f.start) - orZero(r.start)
 		}
 		f.offset += change
-		c.log.print(logInfo, "Adjusted ts offset for Input #%d by %d us to sync with Input #%d.", f.index, change, reference)
+		c.log.Print(cmdutil.LogInfo, "Adjusted ts offset for Input #%d by %d us to sync with Input #%d.", f.index, change, reference)
 	}
 	return nil
 }
@@ -357,7 +355,7 @@ func (f *inputFile) step() error {
 	if err := f.in.ReadPacket(&p); err != nil {
 		if err != io.EOF {
 			// FFmpeg also keeps the part of the file that it could read.
-			c.log.print(logError, "%s: %v", f.options.path, err)
+			c.log.Print(cmdutil.LogError, "%s: %v", f.options.path, err)
 			if c.command.flag("xerror", false) {
 				return err
 			}
@@ -372,7 +370,7 @@ func (f *inputFile) step() error {
 		return nil
 	}
 	if p.Corrupt {
-		c.log.print(logWarning, "%s: corrupt input packet in stream %d", f.options.path, p.Stream)
+		c.log.Print(cmdutil.LogWarning, "%s: corrupt input packet in stream %d", f.options.path, p.Stream)
 		if c.command.flag("xerror", false) {
 			return errors.New("the packet is corrupt")
 		}
@@ -521,7 +519,7 @@ func (s *inputStream) dropBadTimes(p *avcodec.Packet) {
 		}
 		difference := avutil.RescaleTime(*t, s.TimeBase, avutil.Microseconds) - s.nextDTS
 		if difference > limit || difference < -limit {
-			c.log.print(logWarning, "time %d, next:%d st:%d invalid dropping", *t, s.nextDTS, p.Stream)
+			c.log.Print(cmdutil.LogWarning, "time %d, next:%d st:%d invalid dropping", *t, s.nextDTS, p.Stream)
 			*t = avutil.NoTimestamp
 		}
 	}

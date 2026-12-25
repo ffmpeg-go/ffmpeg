@@ -44,6 +44,7 @@ type Parameters struct {
 	SampleRate         int
 	Layout             avutil.ChannelLayout
 	BitsPerCodedSample int
+	BitsPerRawSample   int // The number of bits with information in each decoded sample. Zero if it is not known.
 	BlockAlign         int // The number of bytes that belong together, or zero.
 
 	// These fields are for video.
@@ -60,7 +61,7 @@ type Packet struct {
 	PTS      int64 // The presentation time in the time base of the stream, or avutil.NoTimestamp.
 	DTS      int64 // The time to decode the packet, in the same time base, or avutil.NoTimestamp.
 	Duration int64 // In the same time base.
-	Position int64 // The position in the input file.
+	Position int64 // The position in the input file. It is negative if the packet does not come from a file.
 	Stream   int   // The index of the stream in the file.
 
 	// TimeBase is the unit of the times. Demuxers and codecs do not set it, because a stream has one time base. It is

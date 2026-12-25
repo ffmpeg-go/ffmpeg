@@ -34,6 +34,9 @@ func (d *Dict) index(key string) int {
 	return slices.IndexFunc(d.entries, func(t tag) bool { return strings.EqualFold(t.key, key) })
 }
 
+// Len returns the number of entries.
+func (d *Dict) Len() int { return len(d.entries) }
+
 // Get returns the first value of a key. The second result is false if the key is not there.
 func (d *Dict) Get(key string) (string, bool) {
 	if i := d.index(key); i >= 0 {

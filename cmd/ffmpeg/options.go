@@ -29,6 +29,7 @@ import (
 	"github.com/ffmpeg-go/ffmpeg/avcodec"
 	"github.com/ffmpeg-go/ffmpeg/avformat"
 	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/ffmpeg-go/ffmpeg/internal/cmdutil"
 	"github.com/ffmpeg-go/ffmpeg/swresample"
 	"github.com/ffmpeg-go/ffmpeg/swscale"
 )
@@ -78,7 +79,7 @@ var aliases = map[string]string{
 }
 
 // shown lists the options that show a list and stop the program.
-var shown = strings.Fields("h version formats muxers demuxers encoders decoders protocols filters pix_fmts sample_fmts")
+var shown = append([]string{"h"}, cmdutil.Lists...)
 
 // define adds options.
 //
@@ -120,7 +121,7 @@ func init() {
 	define(forOutput|forStream, valueInteger, "frames copypriorss")
 
 	options["v"].check = func(value string) error {
-		_, err := parseLogLevel(value)
+		_, err := cmdutil.ParseLogLevel(value)
 		return err
 	}
 	bitExact := func(value string) error {
@@ -172,7 +173,7 @@ func (o *option) parse(value string) (err error) {
 
 // givenOption is an option that the user gave.
 type givenOption struct {
-	specifier streamSpecifier
+	specifier cmdutil.StreamSpecifier
 	text      string // Its form is correct for the option.
 }
 
@@ -251,7 +252,7 @@ func (s optionSet) forStream(streams []*avcodec.Parameters, index int) optionSet
 			continue
 		}
 		for _, value := range slices.Backward(values) {
-			if value.specifier.matches(streams, index) {
+			if value.specifier.Matches(streams, index) {
 				selected[name] = []givenOption{value}
 				break
 			}
@@ -384,12 +385,12 @@ type commandLine struct {
 }
 
 // level returns the level of the messages to show.
-func (c *commandLine) level() logLevel {
+func (c *commandLine) level() cmdutil.LogLevel {
 	if value, given := c.text("v"); given {
-		level, _ := parseLogLevel(value)
+		level, _ := cmdutil.ParseLogLevel(value)
 		return level
 	}
-	return logInfo
+	return cmdutil.LogInfo
 }
 
 // addFile completes the options of a file.
@@ -511,7 +512,7 @@ func parseArguments(arguments []string) (*commandLine, error) {
 		err := o.parse(value)
 		if err == nil && o.scope&forStream != 0 {
 			var rest string
-			if given.specifier, rest, err = parseSpecifier(specifier); err == nil && rest != "" {
+			if given.specifier, rest, err = cmdutil.ParseSpecifier(specifier); err == nil && rest != "" {
 				err = fmt.Errorf("trailing garbage at the end of a stream specifier: %s", rest)
 			}
 		} else if err == nil && specifier != "" && !(o.scope&forMetadata != 0 && specifier == "g") {

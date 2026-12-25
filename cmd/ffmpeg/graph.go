@@ -29,6 +29,7 @@ import (
 	"github.com/ffmpeg-go/ffmpeg/avcodec"
 	"github.com/ffmpeg-go/ffmpeg/avfilter"
 	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/ffmpeg-go/ffmpeg/internal/cmdutil"
 )
 
 // filterGraph is a filter graph of the command. It configures itself when the formats of all inputs are known, and again
@@ -315,17 +316,17 @@ func (c *conversion) findStream(in *graphInput) (*inputStream, error) {
 		}
 		return nil, fmt.Errorf("Cannot find an unused %s input stream to feed the unlabeled input pad %s", in.kind, in.name)
 	}
-	index, rest, err := leadingNumber(in.label)
+	index, rest, err := cmdutil.LeadingNumber(in.label)
 	if err != nil || index < 0 || index >= int64(len(c.inputs)) {
 		return nil, fmt.Errorf("Invalid file index %d in filtergraph description %s", index, in.graph.text)
 	}
 	f := c.inputs[index]
-	specifier, _, err := parseSpecifier(strings.TrimPrefix(rest, ":"))
+	specifier, _, err := cmdutil.ParseSpecifier(strings.TrimPrefix(rest, ":"))
 	if err != nil {
 		return nil, fmt.Errorf("invalid stream specifier: %s: %w", rest, err)
 	}
 	for i, s := range f.streams {
-		if s.Type == in.kind && specifier.matches(f.parameters, i) {
+		if s.Type == in.kind && specifier.Matches(f.parameters, i) {
 			return s, nil
 		}
 	}
@@ -685,7 +686,7 @@ func (in *graphInput) send(frame *avutil.Frame, base avutil.Rational) error {
 				frame.Release()
 				return err
 			}
-			g.conversion.log.print(logInfo, "Reconfiguring filter graph because %s parameters changed", in.kind)
+			g.conversion.log.Print(cmdutil.LogInfo, "Reconfiguring filter graph because %s parameters changed", in.kind)
 		}
 		if err := g.configure(); err != nil {
 			frame.Release()
@@ -929,7 +930,7 @@ func (out *graphOutput) end() error {
 	}
 	out.finished = true
 	if !out.graph.gotFrame {
-		out.graph.conversion.log.print(logWarning, "No filtered frames for output stream %s, trying to initialize anyway.", out.options.name)
+		out.graph.conversion.log.Print(cmdutil.LogWarning, "No filtered frames for output stream %s, trying to initialize anyway.", out.options.name)
 		p := out.properties
 		p.TimeBase, p.FrameRate = out.base, out.frameTiming.rate
 		if err := out.receiver.initialize(p); err != nil && err != errFinished {

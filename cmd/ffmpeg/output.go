@@ -27,6 +27,7 @@ import (
 	"github.com/ffmpeg-go/ffmpeg/avcodec"
 	"github.com/ffmpeg-go/ffmpeg/avformat"
 	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/ffmpeg-go/ffmpeg/internal/cmdutil"
 )
 
 // outputFile is an output file and its streams.
@@ -241,10 +242,10 @@ func (f *outputFile) startIfReady() error {
 	}
 	f.started = true
 	c := f.conversion
-	c.log.print(logInfo, "Output #%d: %s, %s", f.index, f.format.Name, f.options.path)
+	c.log.Print(cmdutil.LogInfo, "Output #%d: %s, %s", f.index, f.format.Name, f.options.path)
 	for _, stream := range f.streams {
 		s := stream.common()
-		c.log.print(logInfo, "  Stream %s: %s", s.name(), describe(&s.target.Parameters))
+		c.log.Print(cmdutil.LogInfo, "  Stream %s: %s", s.name(), cmdutil.Describe(&s.target.Parameters))
 	}
 	return f.writeWaiting()
 }
@@ -456,15 +457,4 @@ func (f *outputFile) close(failed bool) error {
 		f.out.Warn("Output file is empty, nothing was encoded (check -ss / -t / -frames parameters if used)")
 	}
 	return closeErr
-}
-
-// describe returns a short text about the format of a stream.
-//
-// Parameters:
-//   - p: the format.
-func describe(p *avcodec.Parameters) string {
-	if p.Type == avcodec.Video {
-		return fmt.Sprintf("%s, %s, %dx%d", p.ID, p.PixelFormat, p.Width, p.Height)
-	}
-	return fmt.Sprintf("%s, %d Hz, %s", p.ID, p.SampleRate, p.Layout)
 }

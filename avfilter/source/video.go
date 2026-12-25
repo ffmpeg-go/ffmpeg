@@ -137,7 +137,7 @@ func (g *generator) Activate() error {
 		if frame, err = out.NewVideoFrame(); err != nil {
 			return err
 		}
-		frame.Duration = 1
+		frame.Duration, frame.Key, frame.Picture = 1, true, avutil.PictureI
 		for _, plane := range frame.Data {
 			clear(plane) // Some painters do not write the unused bits.
 		}

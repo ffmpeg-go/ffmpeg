@@ -22,6 +22,7 @@ import (
 	"fmt"
 	"io"
 	"maps"
+	"math"
 
 	"github.com/ffmpeg-go/ffmpeg/avcodec"
 	"github.com/ffmpeg-go/ffmpeg/avutil"
@@ -34,13 +35,15 @@ type Input struct {
 	Reader   *Reader // It is at the end of an empty file if the format does not use a file.
 	Streams  []*Stream
 	Metadata avutil.Dict
-	Start    int64 // The time of the first packet in microseconds.
+	Start    int64 // The time of the first packet in microseconds. Zero if it is not known.
+	Score    int   // The probe score of the format. Zero if the user selected the format.
 
 	// Warn gets messages about problems that do not stop the operation. It is never nil.
 	Warn func(message string)
 
-	demuxer Demuxer
-	ahead   []*avcodec.Packet // The packets that the search for the start time read.
+	demuxer   Demuxer
+	dataStart int64             // The size of the header.
+	ahead     []*avcodec.Packet // The packets that the search for the start time read.
 }
 
 // InputOptions controls [OpenInput]. The zero value selects the format from the contents of the file.
@@ -83,12 +86,14 @@ func NewInput(resource Resource, name string, options InputOptions) (*Input, err
 		in.Warn = func(string) {}
 	}
 	if in.Format == nil {
-		if in.Format = in.findFormat(name); in.Format == nil {
+		if in.Format, in.Score = in.findFormat(name); in.Format == nil {
 			if err := in.Reader.Err(); err != nil {
 				return nil, err
 			}
 			return nil, avutil.ErrInvalidData
 		}
+	} else if in.Format.NoFile {
+		in.Score = probeScoreRetry
 	}
 	values := maps.Clone(options.Private)
 	for name, value := range options.Hints {
@@ -108,11 +113,66 @@ func NewInput(resource Resource, name string, options InputOptions) (*Input, err
 	if err != nil {
 		return nil, err
 	}
-	in.demuxer = demuxer
+	in.demuxer, in.dataStart = demuxer, in.Reader.Tell()
 	if in.Format.FindStart {
 		in.findStart()
 	}
+	in.estimateDurations()
 	return in, nil
+}
+
+// Size returns the number of bytes in the file. It is zero if the size is not known.
+func (in *Input) Size() int64 { return max(in.Reader.Size(), 0) }
+
+// Duration returns the time from the start of the first stream to the end of the last one, in microseconds. It is
+// zero if it is not known.
+func (in *Input) Duration() int64 {
+	first, last, longest := int64(math.MaxInt64), int64(math.MinInt64), int64(0)
+	for _, s := range in.Streams {
+		if s.Duration == 0 {
+			continue
+		}
+		duration := avutil.RescaleTime(s.Duration, s.TimeBase, avutil.Microseconds)
+		longest = max(longest, duration)
+		if s.Start != avutil.NoTimestamp {
+			start := avutil.RescaleTime(s.Start, s.TimeBase, avutil.Microseconds)
+			first, last = min(first, start), max(last, start+duration)
+		}
+	}
+	if last > first {
+		return max(longest, last-first)
+	}
+	return longest
+}
+
+// BitRate returns the mean number of bits in one second. It is zero if it is not known.
+func (in *Input) BitRate() int64 {
+	if size, duration := in.Size(), in.Duration(); size > 0 && duration > 0 {
+		return int64(float64(size) * 8 * 1e6 / float64(duration))
+	}
+	sum := int64(0)
+	for _, s := range in.Streams {
+		sum += s.BitRate
+	}
+	return sum
+}
+
+// estimateDurations calculates the durations from the size of the file, if the file does not contain a duration.
+func (in *Input) estimateDurations() {
+	bitRate := int64(0)
+	for _, s := range in.Streams {
+		if s.Duration != 0 {
+			return
+		}
+		bitRate += s.BitRate
+	}
+	size := in.Size() - in.dataStart
+	if bitRate == 0 || size <= 0 {
+		return
+	}
+	for _, s := range in.Streams {
+		s.Duration = avutil.Rescale(size, 8*int64(s.TimeBase.Den), bitRate*int64(s.TimeBase.Num), avutil.RoundNearest)
+	}
 }
 
 // findStart reads packets until the time of the first packet in each stream is known.
@@ -130,6 +190,9 @@ func (in *Input) findStart() {
 		if first == avutil.NoTimestamp || time < first {
 			first = time
 		}
+		if !found[p.Stream] {
+			in.Streams[p.Stream].Start = p.PTS
+		}
 		if found[p.Stream] = true; time > first+limit {
 			break
 		}
@@ -143,14 +206,16 @@ func (in *Input) findStart() {
 //
 // Parameters:
 //   - name: the name of the file.
-func (in *Input) findFormat(name string) *DemuxerDescriptor {
+//
+// The result is the format and its score.
+func (in *Input) findFormat(name string) (*DemuxerDescriptor, int) {
 	const most = 1 << 20
 	for size := 2048; ; size *= 2 {
 		start := in.Reader.Peek(size)
 		d, score := probe(name, start)
 		last := size >= most || len(start) < size
 		if d != nil && (score > probeScoreRetry || last) || last {
-			return d
+			return d, score
 		}
 	}
 }
@@ -161,7 +226,7 @@ func (in *Input) findFormat(name string) *DemuxerDescriptor {
 //   - parameters: the format of the stream.
 //   - timeBase: the unit of its times.
 func (in *Input) AddStream(parameters avcodec.Parameters, timeBase avutil.Rational) *Stream {
-	s := &Stream{Parameters: parameters, TimeBase: timeBase}
+	s := &Stream{Parameters: parameters, TimeBase: timeBase, Start: avutil.NoTimestamp}
 	in.Streams = append(in.Streams, s)
 	return s
 }
@@ -185,7 +250,7 @@ func (in *Input) ReadPacket(p *avcodec.Packet) error {
 // Parameters:
 //   - p: the packet.
 func (in *Input) read(p *avcodec.Packet) error {
-	p.PTS, p.DTS, p.Duration, p.Stream, p.Key = avutil.NoTimestamp, avutil.NoTimestamp, 0, 0, true
+	p.PTS, p.DTS, p.Duration, p.Stream, p.Key, p.Position = avutil.NoTimestamp, avutil.NoTimestamp, 0, 0, true, -1
 	if err := in.demuxer.ReadPacket(p); err != nil {
 		return err
 	}
