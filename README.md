@@ -6,7 +6,7 @@ ffmpeg-go is a port of [FFmpeg](https://ffmpeg.org) to the Go language. Its goal
 
 ## Status
 
-The project is at an early stage. The `ffmpeg` command converts WAV and FLAC files, raw PCM audio and raw video. It reads MP3 and MP2 files, with their tags and cover pictures. It also reads and writes Ogg files, and copy their streams without a change. It can change the sample rate, the channels, the picture size and the colors, and it can apply filters. The `ffprobe` command shows information about these files. Formats such as MP4 and H.264 come later. The output is the same as from FFmpeg. The [parity report](parity/README.md) shows which parts of FFmpeg are complete.
+The project is at an early stage. The `ffmpeg` command converts WAV, FLAC and MP2 files, raw PCM audio and raw video. It also reads MP3 files, with their tags and cover pictures. It reads and writes Ogg files, and copies their streams without a change. It can change the sample rate, the channels, the picture size and the colors, and it can apply filters. The `ffprobe` command shows information about these files. Formats such as MP4 and H.264 come later. The output is the same as from FFmpeg. The [parity report](parity/README.md) shows which parts of FFmpeg are complete.
 
 ## Try it
 

@@ -96,3 +96,21 @@ func TestMPEGAudioAgainstFFmpeg(t *testing.T) {
 	all = append(all, decodeAll("sound.mp2", "mp2")...)
 	compareAll(t, input, all)
 }
+
+// TestMP2EncoderAgainstFFmpeg compares the two MP2 encoders.
+func TestMP2EncoderAgainstFFmpeg(t *testing.T) {
+	input := t.TempDir()
+	writeAudio(t, input)
+	var all []comparison
+	for _, encoder := range []string{"mp2", "mp2fixed"} {
+		for _, options := range []string{
+			"", "-b:a 128k", "-ac 1 -b:a 48k", "-ar 22050 -ac 1 -b:a 64k", "-ar 32000 -b:a 96k", "-ar 16000 -b:a 160k",
+		} {
+			// The resampler of FFmpeg gives other samples without its vector code.
+			c := comparison{args: "-i sound.wav -c:a " + encoder + " " + options + " OUT/a.mp2", out: "a.mp2", plain: !strings.Contains(options, "-a")}
+			all = append(all, c)
+		}
+		all = append(all, comparison{args: "-i sound.wav -c:a " + encoder + " -bitexact -f framecrc -", plain: true})
+	}
+	compareAll(t, input, all)
+}

@@ -201,6 +201,21 @@ func (e *framer) Close() {
 	Close(e.Encoder)
 }
 
+// SetAudioTimes sets the times of a packet for an audio encoder that makes one packet from each frame, but whose decoder has
+// a delay. If the frame contains padding, the packet tells the decoder to remove it.
+//
+// Parameters:
+//   - f: the frame.
+//   - delay: the field InitialPadding of the parameters of the encoder.
+func (p *Packet) SetAudioTimes(f *avutil.Frame, delay int) {
+	p.SetTimes(f)
+	p.Shift(-int64(delay))
+	if f.Padding > 0 {
+		p.Duration = int64(min(f.Samples-f.Padding+delay, f.Samples))
+		p.SkipEnd = f.Samples - int(p.Duration)
+	}
+}
+
 // FrameTimes calculates the times of the packets for an audio encoder that has a delay. It is AudioFrameQueue in FFmpeg.
 // All times are numbers of samples.
 type FrameTimes struct {

@@ -42,7 +42,7 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avutil` | Buffers, frames, sample formats, pixel formats, channel layouts, times and metadata |
 | `avcodec` | The interfaces for decoders, encoders, parsers and bitstream filters, and their registries |
 | `avcodec/bsf` | The bitstream filters that operate on all codecs |
-| `avcodec/pcm`, `avcodec/flac`, `avcodec/mpegaudio`, `avcodec/rawvideo` | The codecs. `mpegaudio` has the decoders for MP1, MP2 and MP3 |
+| `avcodec/pcm`, `avcodec/flac`, `avcodec/mpegaudio`, `avcodec/rawvideo` | The codecs. `mpegaudio` has the decoders for MP1, MP2 and MP3, and the MP2 encoders |
 | `avcodec/vorbis`, `avcodec/vp3`, `avcodec/vpx`, `avcodec/dirac` | The parsers and the headers of these codecs, which the containers need |
 | `avcodec/xiph` | The three headers of Vorbis and Theora in the global header of a stream |
 | `avcodec/wrapped` | A codec that sends a frame through the packet functions without a copy |
@@ -302,6 +302,13 @@ This table compares the decoders for an MP3 file of 10.7 minutes and an MP2 file
 | `mp3` | 744 | 394 | 506 |
 | `mp2float` | 329 | 363 | 474 |
 | `mp2` (the default for MP2) | 439 | 370 | 470 |
+
+This table compares the MP2 encoders for 4.5 minutes of audio at 48 kHz.
+
+| Encoder | C version | Port, vector code | Port, plain Go |
+| --- | ---: | ---: | ---: |
+| `mp2` | 620 | 441 | 701 |
+| `mp2fixed` | 599 | 419 | 677 |
 
 The C version starts several threads and sends each packet through them. The audio packets are small, so this has a large effect. Do not expect the same difference for complex codecs. The C version is faster when the resampler or the scaler does most of the work, because its assembly code is faster than the vector code of the port.
 

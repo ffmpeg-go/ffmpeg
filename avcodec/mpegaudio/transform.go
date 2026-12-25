@@ -38,12 +38,13 @@ const transformScale = 1.759
 //   - convert: a function that changes the type of a value.
 func fullWindow[T number](convert func(int32) T) (w [512]T) {
 	for i, v := range synthesisWindow {
-		w[i] = convert(v)
+		x := convert(v)
+		w[i] = x
 		if i&63 != 0 {
-			v = -v
+			x = -x
 		}
 		if i != 0 {
-			w[512-i] = convert(v)
+			w[512-i] = x
 		}
 	}
 	return w

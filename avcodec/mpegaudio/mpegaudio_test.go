@@ -22,7 +22,9 @@ import (
 	"github.com/ffmpeg-go/ffmpeg/avcodec"
 	"github.com/ffmpeg-go/ffmpeg/avcodec/mpegaudio"
 	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/ffmpeg-go/ffmpeg/internal/codectest"
 	"github.com/ffmpeg-go/ffmpeg/internal/mpegtest"
+	"github.com/ffmpeg-go/ffmpeg/internal/testmedia"
 )
 
 // checksums has the checksum of the samples of 20 frames for each stream and decoder. FFmpeg 9.1 gives the same samples.
@@ -213,5 +215,91 @@ func BenchmarkDecode(b *testing.B) {
 				}
 			})
 		}
+	}
+}
+
+// encodeTests are the settings for the tests of the encoders. Each has the checksum of the packets for "mp2" and "mp2fixed".
+// FFmpeg 9.1 gives the same packets.
+var encodeTests = []struct {
+	rate, channels int
+	bitRate        string
+	sums           [2]uint32
+}{
+	{44100, 2, "", [2]uint32{0x4f3e036c, 0xa41d2a40}},
+	{48000, 2, "128k", [2]uint32{0x6b1cd7dc, 0xc072f0f1}},
+	{32000, 1, "96k", [2]uint32{0x71865041, 0x93025100}},
+	{22050, 1, "64k", [2]uint32{0x52c14e18, 0x1b9551ea}},
+	{16000, 2, "160k", [2]uint32{0x981785c3, 0x89a48a90}},
+}
+
+// encodeFormat returns the format of the samples for an encoder.
+//
+// Parameters:
+//   - rate: the sample rate.
+//   - channels: the number of channels, 1 or 2.
+func encodeFormat(rate, channels int) *avcodec.Parameters {
+	layout := avutil.Stereo
+	if channels == 1 {
+		layout = avutil.Mono
+	}
+	return &avcodec.Parameters{Type: avcodec.Audio, SampleFormat: avutil.SampleS16, SampleRate: rate, Layout: layout}
+}
+
+// TestEncode compares the packets of the encoders with those of FFmpeg, and decodes them.
+func TestEncode(t *testing.T) {
+	for _, test := range encodeTests {
+		samples := testmedia.Audio(test.rate, test.channels)
+		var options map[string]string
+		if test.bitRate != "" {
+			options = map[string]string{"b": test.bitRate}
+		}
+		for i, name := range []string{"mp2", "mp2fixed"} {
+			format := encodeFormat(test.rate, test.channels)
+			packets := codectest.Encode(t, name, format, options, samples)
+			sum := crc32.NewIEEE()
+			for _, p := range packets {
+				sum.Write(p.Data)
+			}
+			if got := sum.Sum32(); got != test.sums[i] {
+				t.Errorf("%s, %d Hz, %d channels: checksum %#x, not %#x", name, test.rate, test.channels, got, test.sums[i])
+			}
+			// The filter of the encoder adds 481 samples at the start. The encoder does not make one more frame for them.
+			count := len(samples) / 2 / test.channels
+			want := min(count+481, (count+1151)/1152*1152)
+			if got := len(codectest.Decode(t, format, packets)[0]) / 2; got != want {
+				t.Errorf("%s, %d Hz: %d samples from the decoder, not %d", name, test.rate, got, want)
+			}
+		}
+	}
+}
+
+// TestEncodeErrors gives settings to the encoder that the format does not permit.
+func TestEncodeErrors(t *testing.T) {
+	for _, test := range []struct {
+		rate, channels int
+		bitRate        string
+	}{{44100, 2, "129k"}, {11025, 1, "64k"}, {22050, 1, "384k"}} {
+		d, err := avcodec.EncoderByName("mp2")
+		if err != nil {
+			t.Fatal(err)
+		}
+		options := avutil.NewOptions(map[string]string{"b": test.bitRate})
+		format := encodeFormat(test.rate, test.channels)
+		if _, err := avcodec.OpenEncoder(d, format, avutil.Rational{Num: 1, Den: test.rate}, options); err == nil {
+			t.Errorf("no error for %d Hz and %s", test.rate, test.bitRate)
+		}
+	}
+}
+
+// BenchmarkEncode measures the encoders. The speed is for the samples of 16 bits.
+func BenchmarkEncode(b *testing.B) {
+	samples := testmedia.Audio(48000, 2)
+	for _, name := range []string{"mp2", "mp2fixed"} {
+		b.Run(name, func(b *testing.B) {
+			b.SetBytes(int64(len(samples)))
+			for b.Loop() {
+				codectest.Encode(b, name, encodeFormat(48000, 2), nil, samples)
+			}
+		})
 	}
 }
