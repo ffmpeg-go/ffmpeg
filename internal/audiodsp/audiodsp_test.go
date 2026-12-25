@@ -45,6 +45,15 @@ func TestKernels(t *testing.T) {
 				t.Errorf("%s: the overlap of %d samples is different", name, n)
 			}
 		}
+		half := window[:n]
+		applyWindow(want, last, next, half)
+		for name, f := range Window.All() {
+			got := make([]float32, 2*n)
+			f(got, last, next, half)
+			if !slices.Equal(got, want) {
+				t.Errorf("%s: the window of %d samples is different", name, n)
+			}
+		}
 		scale(want, window, 0.3)
 		for name, f := range Scale.All() {
 			got := make([]float32, 2*n)

@@ -19,6 +19,7 @@ import "simd/archsimd"
 func init() {
 	supported := archsimd.X86.AVX2()
 	Overlap.Add("avx2", overlapAVX2, supported)
+	Window.Add("avx2", applyWindowAVX2, supported)
 	Scale.Add("avx2", scaleAVX2, supported)
 	MulAdd.Add("avx2", mulAddAVX2, supported)
 }
@@ -42,6 +43,22 @@ func overlapAVX2(dst, last, next, window []float32) {
 	}
 	archsimd.ClearAVXUpperBits()
 	overlapFrom(i, dst, last, next, window)
+}
+
+// applyWindowAVX2 is the AVX2 version of [Window].
+//
+// Parameters: refer to Window.
+func applyWindowAVX2(dst, first, second, window []float32) {
+	n := len(window)
+	reverse := archsimd.LoadUint32x8Array(&reversed)
+	i := 0
+	for ; i+8 <= n; i += 8 {
+		archsimd.LoadFloat32x8(first[i:]).Mul(archsimd.LoadFloat32x8(window[i:])).Store(dst[i:])
+		falling := archsimd.LoadFloat32x8(window[n-8-i:]).Permute(reverse)
+		archsimd.LoadFloat32x8(second[i:]).Mul(falling).Store(dst[n+i:])
+	}
+	archsimd.ClearAVXUpperBits()
+	applyWindowFrom(i, dst, first, second, window)
 }
 
 // scaleAVX2 is the AVX2 version of [Scale].
