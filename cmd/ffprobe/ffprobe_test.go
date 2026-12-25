@@ -51,6 +51,14 @@ func writeInputs(t *testing.T) {
 	t.Chdir(dir)
 }
 
+// writeChapters writes the file chapters.ogg, which has two streams with metadata and two chapters.
+func writeChapters(t *testing.T) {
+	t.Helper()
+	reftest.FFmpeg(t, "-i", "tags.wav", "-map", "0", "-map", "0", "-c", "flac", "-bitexact", "-metadata:s", "language=ger",
+		"-metadata:s:0", "CHAPTER001=00:00:00.000", "-metadata:s:0", "CHAPTER001NAME=One", "-metadata:s:0", "CHAPTER002=00:00:00.700",
+		"-disposition:1", "default", "-serial_offset", "1", "chapters.ogg")
+}
+
 // TestAgainstFFprobe compares the output and the exit code with the C version. The first word in a line can be "FAIL",
 // which shows that the C version must fail.
 func TestAgainstFFprobe(t *testing.T) {
@@ -123,12 +131,19 @@ FAIL -show_format tags.wav three.wav
 FAIL -show_format
 FAIL -nosuchoption 1 tags.wav
 -show_format -noprivate -- tags.wav
+-show_format -show_streams -show_chapters -show_packets chapters.ogg
+-show_entries stream=index:stream_tags:stream_disposition chapters.ogg -of json
+-show_entries packet=pos,flags -select_streams m:language:ger chapters.ogg
+FAIL -show_entries stream=index -select_streams disp:default chapters.ogg
+-show_frames -select_streams i:1 -threads 1 chapters.ogg
+-show_packets -read_intervals 0.5%+0.3 chapters.ogg
 -sections`), "\n")
 	for _, format := range []string{"default", "compact", "csv", "flat", "ini", "json", "xml"} {
 		tests = append(tests, "-show_format -show_streams -show_packets -show_frames tags.wav -of "+format,
 			"-show_format -show_streams -show_packets -show_frames -of "+format+video)
 	}
 	writeInputs(t)
+	writeChapters(t)
 	for _, test := range tests {
 		arguments, failure := strings.CutPrefix(test, "FAIL ")
 		t.Run(strings.ReplaceAll(arguments, "/", "_"), func(t *testing.T) {

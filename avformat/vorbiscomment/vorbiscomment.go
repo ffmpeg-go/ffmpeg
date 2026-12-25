@@ -25,6 +25,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/ffmpeg-go/ffmpeg/avformat"
 	"github.com/ffmpeg-go/ffmpeg/avutil"
 )
 
@@ -99,19 +100,43 @@ func cString(s []byte) string {
 	return text
 }
 
+// maxChapters is the largest number of chapters in a block.
+const maxChapters = 1000
+
 // Append writes the metadata at the end of a buffer.
 //
 // Parameters:
 //   - dst: the buffer.
 //   - tags: the metadata. The names of its tags change to the names in the file.
 //   - vendor: the name of the program.
-func Append(dst []byte, tags *avutil.Dict, vendor string) []byte {
+//   - chapters: the chapters. The function does not write them if there is no metadata, as FFmpeg does.
+func Append(dst []byte, tags *avutil.Dict, vendor string, chapters ...*avformat.Chapter) []byte {
 	tags.ToNative(Names)
 	dst = appendText(dst, vendor)
-	dst = binary.LittleEndian.AppendUint32(dst, uint32(tags.Len()))
-	for key, value := range tags.All() {
+	position, count := len(dst), 0
+	dst = binary.LittleEndian.AppendUint32(dst, 0)
+	add := func(key, value string) {
 		dst = appendText(dst, key+"="+value)
+		count++
 	}
+	for key, value := range tags.All() {
+		add(key, value)
+	}
+	if count > 0 {
+		for i, chapter := range chapters[:min(len(chapters), maxChapters)] {
+			name := fmt.Sprintf("CHAPTER%03d", i)
+			start := avutil.RescaleTime(chapter.Start, chapter.TimeBase, avutil.Rational{Num: 1, Den: 1000})
+			seconds := avutil.Rescale(chapter.Start, int64(chapter.TimeBase.Num), int64(chapter.TimeBase.Den), avutil.RoundNearest)
+			add(name, fmt.Sprintf("%02d:%02d:%02d.%03d", seconds/3600, seconds/60%60, seconds%60, start%1000))
+			for key, value := range chapter.Metadata.All() {
+				if key == "title" {
+					key = "NAME"
+				}
+				add(name+key, value)
+			}
+		}
+	}
+	binary.LittleEndian.PutUint32(dst[position:], uint32(count))
 	return dst
 }
 
@@ -122,4 +147,38 @@ func Append(dst []byte, tags *avutil.Dict, vendor string) []byte {
 //   - s: the text.
 func appendText(dst []byte, s string) []byte {
 	return append(binary.LittleEndian.AppendUint32(dst, uint32(len(s))), s...)
+}
+
+// Chapters returns a function for the parameter special of [Read]. It adds the chapters in the comments to a file.
+//
+// Parameters:
+//   - in: the file.
+func Chapters(in *avformat.Input) func(key, value string) bool {
+	return func(key, value string) bool {
+		key = strings.ToUpper(key)
+		number, found := strings.CutPrefix(key, "CHAPTER")
+		var code int64
+		if _, err := fmt.Sscanf(number, "%3d", &code); !found || len(number) < 2 || err != nil {
+			return false
+		}
+		if len(number) <= 3 {
+			var hours, minutes, seconds, milliseconds int64
+			if _, err := fmt.Sscanf(value, "%2d:%2d:%2d.%3d", &hours, &minutes, &seconds, &milliseconds); err != nil {
+				return false
+			}
+			start := milliseconds + 1000*(seconds+60*(minutes+60*hours))
+			in.AddChapter(code, avutil.Rational{Num: 1, Den: 1000}, start, avutil.NoTimestamp, "")
+			return true
+		}
+		if !strings.HasSuffix(key, "NAME") {
+			return false
+		}
+		for _, chapter := range in.Chapters {
+			if chapter.Code == code {
+				chapter.Metadata.Set("title", value)
+				return true
+			}
+		}
+		return false
+	}
 }

@@ -114,7 +114,7 @@ func newMuxer(out *avformat.Output, options *avutil.Options) (avformat.Muxer, er
 		}
 		m.peak = writer
 	}
-	m.stream.Tag = riff.WaveTag(m.stream.ID)
+	m.stream.Tag, _ = avformat.TagTables{riff.AudioTags}.Tag(m.stream.ID)
 	return m, nil
 }
 
@@ -176,7 +176,9 @@ func (m *muxer) reserve(tag string) int64 {
 func (m *muxer) writeFormat() (int64, error) {
 	w := m.Out.Writer
 	start := riff.StartChunk(w, "fmt ")
-	if err := riff.WriteWaveHeader(m.Out, &m.stream.Parameters); err != nil {
+	if err := riff.WriteWaveHeader(m.Out.Writer, &m.stream.Parameters, riff.WaveOptions{
+		Unofficial: m.Out.Strict < avformat.ComplianceNormal, Warn: m.Out.Warn,
+	}); err != nil {
 		return 0, err
 	}
 	riff.EndChunk(w, start)

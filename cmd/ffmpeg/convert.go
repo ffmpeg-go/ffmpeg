@@ -127,6 +127,9 @@ func (c *conversion) open() error {
 	if err := c.synchronize(); err != nil {
 		return err
 	}
+	for _, f := range c.inputs {
+		f.discardUnused()
+	}
 	for _, f := range c.outputs {
 		if err := f.startIfReady(); err != nil {
 			return fmt.Errorf("output file %s: %w", f.options.path, err)

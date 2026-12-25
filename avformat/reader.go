@@ -18,6 +18,7 @@
 package avformat
 
 import (
+	"bytes"
 	"encoding/binary"
 	"errors"
 	"io"
@@ -49,6 +50,16 @@ type Reader struct {
 //   - resource: the resource, at its start.
 func NewReader(resource Resource) *Reader {
 	return &Reader{resource: resource, buffer: make([]byte, bufferSize), size: resource.Size()}
+}
+
+// NewMemoryReader makes a reader for bytes in memory. Its input is seekable.
+//
+// Parameters:
+//   - data: the bytes. They must not change while the reader uses them.
+func NewMemoryReader(data []byte) *Reader {
+	return &Reader{
+		resource: memory{Reader: bytes.NewReader(data)}, buffer: make([]byte, min(len(data)+1, bufferSize)), size: int64(len(data)),
+	}
 }
 
 // Seekable tells if the reader can go to each position in the input.
@@ -209,6 +220,24 @@ func (r *Reader) Uint32(order binary.ByteOrder) uint32 { return order.Uint32(r.f
 
 // Uint64 reads a number of 8 bytes.
 func (r *Reader) Uint64(order binary.ByteOrder) uint64 { return order.Uint64(r.field(8)) }
+
+// Byte reads one byte.
+func (r *Reader) Byte() byte { return r.field(1)[0] }
+
+// Big16 reads a big-endian number of 2 bytes.
+func (r *Reader) Big16() uint16 { return binary.BigEndian.Uint16(r.field(2)) }
+
+// Big24 reads a big-endian number of 3 bytes.
+func (r *Reader) Big24() uint32 {
+	b := r.field(3)
+	return uint32(b[0])<<16 | uint32(b[1])<<8 | uint32(b[2])
+}
+
+// Big32 reads a big-endian number of 4 bytes.
+func (r *Reader) Big32() uint32 { return binary.BigEndian.Uint32(r.field(4)) }
+
+// Big64 reads a big-endian number of 8 bytes.
+func (r *Reader) Big64() uint64 { return binary.BigEndian.Uint64(r.field(8)) }
 
 // Tag reads a chunk identifier of 4 characters.
 func (r *Reader) Tag() string { return string(r.field(4)) }

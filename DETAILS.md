@@ -43,16 +43,19 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avcodec` | The interfaces for decoders, encoders, parsers and bitstream filters, and their registries |
 | `avcodec/bsf` | The bitstream filters that operate on all codecs |
 | `avcodec/pcm`, `avcodec/flac`, `avcodec/mpegaudio`, `avcodec/rawvideo` | The codecs. `mpegaudio` has the decoders for MP1, MP2 and MP3 |
+| `avcodec/vorbis`, `avcodec/vp3`, `avcodec/vpx`, `avcodec/dirac` | The parsers and the headers of these codecs, which the containers need |
+| `avcodec/xiph` | The three headers of Vorbis and Theora in the global header of a stream |
 | `avcodec/wrapped` | A codec that sends a frame through the packet functions without a copy |
 | `avformat` | The interfaces for demuxers, muxers and protocols, the work that all formats have in common, and buffered input and output |
 | `avformat/wav`, `avformat/flac`, `avformat/mp3`, `avformat/pcm`, `avformat/rawvideo` | The file formats |
+| `avformat/ogg` | Ogg files with Vorbis, Opus, FLAC, Speex, Theora, VP8, Dirac and OGM streams |
 | `avformat/raw` | A demuxer for files that contain only the packets of one codec. The parser of the codec finds the packets |
 | `avformat/vorbiscomment` | The metadata of FLAC and Ogg files |
 | `avformat/id3`, `avformat/flacpicture`, `avformat/replaygain`, `avformat/language` | ID3 tags, the pictures of FLAC and Ogg files, the replay gain, and the codes of languages |
 | `avformat/cover` | The part that muxers for audio files with pictures have in common |
 | `avformat/checksum`, `avformat/null` | Muxers for tests: they write checksums, or discard the packets |
 | `avdevice/lavfi` | An input that gets its streams from a filter graph |
-| `avformat/riff` | The parts that WAV will have in common with AVI and other formats |
+| `avformat/riff` | The codec numbers and the headers that WAV, Matroska, AVI and other formats have in common |
 | `avformat/file` | The protocols `file`, `pipe`, `fd` and `md5` |
 | `swresample` | Conversion of the sample format, the sample rate and the channels, with dither |
 | `swscale` | Conversion of the size, the pixel format and the colors of pictures |
@@ -71,6 +74,8 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `cmd/ffmpeg`, `cmd/ffprobe` | The commands |
 | `internal/codectest` | Functions that encode and decode in the tests of the audio codecs |
 | `internal/testmedia` | Sounds and files for tests |
+| `internal/formattest` | Tests that all containers have in common: write and read again, damaged files, random files and benchmarks |
+| `internal/fate` | The programs that FFmpeg's test suite runs in addition to the commands |
 | `internal/mpegtest` | MPEG audio for tests |
 | `internal/hardwaretest` | A device in the memory of the program, for the tests of frames in a device |
 
@@ -300,6 +305,8 @@ This table compares the decoders for an MP3 file of 10.7 minutes and an MP2 file
 
 The C version starts several threads and sends each packet through them. The audio packets are small, so this has a large effect. Do not expect the same difference for complex codecs. The C version is faster when the resampler or the scaler does most of the work, because its assembly code is faster than the vector code of the port.
 
+The Ogg demuxer reads 600 MB/s and the muxer writes 400 MB/s on one core, with packets of 1,000 bytes in the memory.
+
 These are the speeds of the conversion functions for 2,048 samples on one core:
 
 | Function | Plain Go (ns) | Vector (ns) |
@@ -366,13 +373,15 @@ These parts give an error:
 - The types of devices, because their modules are not in the port yet. The options and the filters for devices are ready.
 - The hash functions MurmurHash3 and RIPEMD in the checksum muxers.
 - WAV files with codecs other than PCM.
+- The options `-stereo3d`, `-dump_attachment` and `-stream_group` of `ffmpeg`.
 - Channel layouts with a custom order.
 
 These parts have a different behaviour:
 
 - The command does not ask before it replaces a file. It stops, unless you use `-y`.
 - The messages on the terminal are shorter.
-- The command ignores metadata for one stream (`-metadata:s`) and gives a warning, because WAV files and raw files cannot store it.
+- The command does not show the chapters and the ID3 tags of a WAV file.
+- The command does not read the pictures and the replay gain of an Ogg file.
 - The command does not find the size of a JPEG or PNG picture in an audio file, because the decoders for these formats are not in the port yet. FLAC files contain the size. For MP3 files, copy only the audio (`-map 0:a`).
 - If a frame of MPEG audio is too short for its contents, the decoder reads zeros. FFmpeg reads the bytes that are in the memory after the frame.
 - In an expression, a minus sign before `while`, `taylor` or `root` changes the sign of the result. FFmpeg ignores it.
@@ -392,7 +401,7 @@ These parts of `ffprobe` have a different behaviour:
 
 - FFmpeg shows 424 bytes as the size of a packet that contains a picture of a filter graph. This is the size of a structure in its memory. The port shows 0, because the packet has no data.
 - The port does not have `-show_log` yet. The hash functions `murmur3` and `RIPEMD` are also not available yet.
-- The sections for programs, stream groups and chapters are empty, because the present file formats do not have them.
+- The section for stream groups is empty, because the present file formats do not have them.
 - `-show_program_version` shows the version of the port and of the Go compiler.
 
 These parts of the picture scaler have a different behaviour:
@@ -412,7 +421,9 @@ A test calls `reftest.FFmpeg` to run the C program and get its output. `reftest.
 
 The tests in `cmd/ffmpeg` and `cmd/ffprobe` run the port and the C program with the same arguments and compare all output bytes. The tests also contain checksums from FATE, so a test without the C program is still useful. For example, `avfilter/testdata/pixfmt.txt` has all 1132 checksums of the FATE group `pixfmt`.
 
-`scripts/fate.sh` runs the tests of FATE with the commands of the port. For example: `scripts/fate.sh ffmpeg-9.1 fate-suite work fate-mp3`. Some of these tests start small C programs, and `tools/cmd/fatetest` replaces these programs. Not all tests are possible now, because many of them use formats and options that are not in the port yet.
+`scripts/fate.sh` runs the tests of FATE with the commands of the port. For example: `scripts/fate.sh ffmpeg-9.1 fate-suite work fate-mp3`. Some of these tests start small C programs. The packages in `internal/fate` and the program `tools/cmd/fatetest` do the same work with the port. `internal/fate/seek` tests the seeks of a demuxer, and `internal/fate/streammeta` shows the metadata of each packet and frame. Not all tests are possible now, because many of them use formats and options that are not in the port yet.
+
+Each container has the tests from `internal/formattest`: it writes a file and reads it again, reads damaged files, and measures the speed.
 
 To look for bad input that causes a failure, run a fuzz test. For example: `go test ./avformat/wav -fuzz FuzzDemuxer -fuzztime 1m`.
 

@@ -21,17 +21,15 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"strconv"
 	"strings"
 	"syscall"
 
 	"github.com/ffmpeg-go/ffmpeg/avcodec"
+	"github.com/ffmpeg-go/ffmpeg/avformat"
 	"github.com/ffmpeg-go/ffmpeg/avutil"
 	"github.com/ffmpeg-go/ffmpeg/internal/textformat"
 )
-
-// dispositions contains the names of the properties that a stream can have. The demuxers of the port do not set them yet.
-var dispositions = strings.Fields("default dub original comment lyrics karaoke forced hearing_impaired visual_impaired " +
-	"clean_effects attached_pic timed_thumbnails non_diegetic captions descriptions metadata dependent still_image multilayer")
 
 // integerOrMissing writes a number, or "N/A" if it is zero.
 //
@@ -142,6 +140,9 @@ func (p *probe) showPacket(w *textformat.Writer, packet *avcodec.Packet) {
 	if packet.Key {
 		flags[0] = 'K'
 	}
+	if packet.Discard {
+		flags[1] = 'D'
+	}
 	if packet.Corrupt {
 		flags[2] = 'C'
 	}
@@ -150,6 +151,9 @@ func (p *probe) showPacket(w *textformat.Writer, packet *avcodec.Packet) {
 		w.Data("data", packet.Data)
 	}
 	w.DataHash("data_hash", packet.Data)
+	list := packet.AllSideData()
+	p.showPacketTags(w, list)
+	p.showSideData(w, "packet", &s.Parameters, list)
 }
 
 // showFrame writes the section for a frame.
@@ -167,6 +171,11 @@ func (p *probe) showFrame(w *textformat.Writer, frame *avutil.Frame, packet *avc
 	}
 	w.Begin("frame")
 	defer w.End()
+	defer func() {
+		if p.selection.section("frame_tags") {
+			_ = showTags(w, "frame_tags", &frame.Metadata) // As in FFmpeg, an incorrect text does not stop the program.
+		}
+	}()
 	w.StringOr("media_type", s.Type.String(), s.Type != avcodec.Unknown, "unknown")
 	w.Integer("stream_index", int64(index))
 	w.Bool("key_frame", frame.Key)
@@ -235,24 +244,33 @@ func showAspect(w *textformat.Writer, key string, aspect avutil.Rational) {
 // Parameters:
 //   - w: the output.
 //   - index: the number of the stream.
-func (p *probe) showStream(w *textformat.Writer, index int) {
+//   - section: the name of the section, which depends on the place of the stream in the output.
+func (p *probe) showStream(w *textformat.Writer, index int, section string) error {
 	s := p.streams[index]
-	w.Begin("stream")
+	w.Begin(section)
 	defer w.End()
 	w.Integer("index", int64(index))
 	w.StringOr("codec_name", string(s.ID), s.ID != avcodec.None, "unknown")
 	if !p.bitExact {
-		longName := ""
-		if d, err := avcodec.FindDecoder(s.ID); err == nil {
-			longName = d.LongName
-		}
+		longName := s.ID.Info().LongName
 		w.StringOr("codec_long_name", longName, longName != "", "unknown")
 	}
-	w.Missing("profile", "unknown")
-	w.OptionalInteger("level", -99)
+	if name := s.ID.ProfileName(s.Profile); name != "" && !p.bitExact {
+		w.String("profile", name)
+	} else {
+		w.StringOr("profile", strconv.Itoa(s.Profile.Or(0)), s.Profile.Known(), "unknown")
+	}
+	if s.Level.Known() {
+		w.Integer("level", int64(s.Level.Or(0)))
+	} else {
+		w.OptionalInteger("level", -99)
+	}
 	w.StringOr("codec_type", s.Type.String(), s.Type != avcodec.Unknown, "unknown")
 	w.String("codec_tag_string", tagText(s.Tag))
 	w.String("codec_tag", fmt.Sprintf("0x%04x", s.Tag))
+	if name := avformat.CodecString(&s.Parameters); name != "" {
+		w.String("mime_codec_string", name)
+	}
 	switch s.Type {
 	case avcodec.Video:
 		p.showVideo(w, s)
@@ -262,10 +280,13 @@ func (p *probe) showStream(w *textformat.Writer, index int) {
 		w.Integer("channels", int64(s.Layout.Channels))
 		showLayout(w, s.Layout)
 		w.Integer("bits_per_sample", int64(s.ID.BitsPerSample()))
-		w.Integer("initial_padding", 0)
-		w.Integer("seek_preroll", 0)
+		w.Integer("initial_padding", int64(s.InitialPadding))
+		w.Integer("seek_preroll", int64(s.SeekPreroll))
+	case avcodec.Subtitle:
+		integerOrMissing(w, "width", int64(s.Width))
+		integerOrMissing(w, "height", int64(s.Height))
 	}
-	w.Missing("id", "N/A")
+	w.StringOr("id", fmt.Sprintf("0x%x", s.Code), p.in.Format.ShowCodes, "N/A")
 	rate, average := s.BaseRate, s.AverageRate
 	rate.Den, average.Den = max(rate.Den, 0), max(average.Den, 0)
 	w.Rational("r_frame_rate", rate, "/")
@@ -277,7 +298,7 @@ func (p *probe) showStream(w *textformat.Writer, index int) {
 	bitRate(w, "bit_rate", s.BitRate)
 	w.Missing("max_bit_rate", "N/A")
 	integerOrMissing(w, "bits_per_raw_sample", int64(s.rawBits()))
-	w.Missing("nb_frames", "N/A")
+	integerOrMissing(w, "nb_frames", s.Frames)
 	integerOrMissing(w, "nb_read_frames", s.frames)
 	integerOrMissing(w, "nb_read_packets", s.packets)
 	if p.showData {
@@ -287,13 +308,20 @@ func (p *probe) showStream(w *textformat.Writer, index int) {
 		w.Integer("extradata_size", int64(len(s.Extradata)))
 		w.DataHash("extradata_hash", s.Extradata)
 	}
-	if p.selection.section("stream_disposition") {
-		w.Begin("stream_disposition")
-		for _, name := range dispositions {
-			w.Integer(name, 0)
+	if p.selection.section("stream_disposition") || p.selection.section("program_stream_disposition") {
+		w.Begin(section + "_disposition")
+		for _, d := range avformat.DispositionNames {
+			w.Bool(d.Name, s.Disposition&d.Value != 0)
 		}
 		w.End()
 	}
+	if p.selection.section("stream_tags") || p.selection.section("program_stream_tags") {
+		if err := showTags(w, section+"_tags", &s.Metadata); err != nil {
+			return err
+		}
+	}
+	p.showSideData(w, section, &s.Parameters, s.SideData)
+	return nil
 }
 
 // showVideo writes the fields that only video streams have.
@@ -305,7 +333,7 @@ func (p *probe) showVideo(w *textformat.Writer, s *stream) {
 	width, height := int64(s.Width), int64(s.Height)
 	w.Integer("width", width)
 	w.Integer("height", height)
-	if s.decoder != nil {
+	if s.hasDecoder() {
 		w.Integer("coded_width", width)
 		w.Integer("coded_height", height)
 		if p.analyze {
@@ -313,7 +341,7 @@ func (p *probe) showVideo(w *textformat.Writer, s *stream) {
 			w.Integer("film_grain", 0)
 		}
 	}
-	w.Integer("has_b_frames", 0)
+	w.Integer("has_b_frames", int64(s.VideoDelay))
 	aspect := s.GuessAspect()
 	showAspect(w, "sample_aspect_ratio", aspect)
 	display := avutil.Rational{}
@@ -327,8 +355,8 @@ func (p *probe) showVideo(w *textformat.Writer, s *stream) {
 	property(w, "color_transfer", s.Color.Transfer, "unknown")
 	property(w, "color_primaries", s.Color.Primaries, "unknown")
 	property(w, "chroma_location", s.Color.Location, "unspecified")
-	w.Missing("field_order", "unknown")
-	if s.decoder != nil && p.readFrames {
+	w.StringOr("field_order", s.FieldOrder.String(), s.FieldOrder != avcodec.FieldUnknown, "unknown")
+	if s.hasDecoder() && p.readFrames {
 		w.Integer("refs", 1)
 	}
 }
@@ -360,15 +388,15 @@ func (p *probe) showFormat(w *textformat.Writer) error {
 	in := p.in
 	w.Begin("format")
 	defer w.End()
-	name := p.shownInput
-	if name == "" {
-		name = in.Address
+	name := in.Address
+	if p.shownInput != nil {
+		name = *p.shownInput
 	}
 	if err := w.Text("filename", name); err != nil {
 		return err
 	}
 	w.Integer("nb_streams", int64(len(in.Streams)))
-	w.Integer("nb_programs", 0)
+	w.Integer("nb_programs", int64(len(in.Programs)))
 	w.Integer("nb_stream_groups", 0)
 	w.String("format_name", in.Format.Name)
 	if !p.bitExact {

@@ -22,6 +22,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 )
 
 // fileBufferSize is the size of the buffer for output to a file. Large blocks are faster on network drives.
@@ -50,8 +51,17 @@ func NewWriter(resource Resource) *Writer {
 	return &Writer{resource: resource, buffer: make([]byte, 0, size)}
 }
 
+// NewMemoryWriter makes a writer that keeps all bytes in memory. Contents returns them.
+func NewMemoryWriter() *Writer { return &Writer{} }
+
+// Contents returns the bytes of a writer from [NewMemoryWriter]. They are valid until the next operation of the writer.
+func (w *Writer) Contents() []byte { return w.buffer }
+
+// Reset removes all bytes from a writer of [NewMemoryWriter].
+func (w *Writer) Reset() { w.buffer, w.next = w.buffer[:0], 0 }
+
 // Seekable tells if the writer can go to each position in the output.
-func (w *Writer) Seekable() bool { return w.resource.Seekable() }
+func (w *Writer) Seekable() bool { return w.resource != nil && w.resource.Seekable() }
 
 // Tell returns the position of the next byte.
 func (w *Writer) Tell() int64 { return w.start + int64(w.next) }
@@ -70,6 +80,9 @@ func (w *Writer) Err() error { return w.err }
 
 // Flush sends all bytes to the resource and returns the first error.
 func (w *Writer) Flush() error {
+	if w.resource == nil {
+		return w.err
+	}
 	position := w.Tell()
 	w.send(w.buffer)
 	w.buffer, w.next = w.buffer[:0], 0
@@ -102,17 +115,29 @@ func (w *Writer) seekResource(position int64) {
 	w.start = position
 }
 
+// reserve makes space in the buffer.
+//
+// Parameters:
+//   - n: the number of bytes. If the buffer of a resource is smaller, the function only makes the buffer empty.
+func (w *Writer) reserve(n int) {
+	if w.next+n <= cap(w.buffer) {
+		return
+	}
+	if w.resource == nil {
+		w.buffer = slices.Grow(w.buffer, w.next+n-len(w.buffer))
+		return
+	}
+	w.Flush()
+}
+
 // Write writes bytes.
 //
 // Parameters:
 //   - p: the bytes.
 func (w *Writer) Write(p []byte) {
-	if w.next+len(p) > cap(w.buffer) {
-		w.Flush()
-		if len(p) >= cap(w.buffer) {
-			w.send(p)
-			return
-		}
+	if w.reserve(len(p)); w.next+len(p) > cap(w.buffer) {
+		w.send(p) // The buffer is empty.
+		return
 	}
 	end := w.next + len(p)
 	if end > len(w.buffer) {
@@ -163,11 +188,41 @@ func (w *Writer) WriteString(s string) { w.Write([]byte(s)) }
 //   - n: the number of bytes.
 func (w *Writer) Zeros(n int) { w.Write(make([]byte, max(n, 0))) }
 
+// field reserves the memory for a number.
+//
+// Parameters:
+//   - n: the number of bytes, which is a maximum of 8.
+func (w *Writer) field(n int) []byte {
+	w.reserve(n)
+	start := w.next
+	w.next += n
+	w.buffer = w.buffer[:max(len(w.buffer), w.next)]
+	return w.buffer[start:w.next]
+}
+
+// Byte writes one byte.
+func (w *Writer) Byte(v byte) { w.field(1)[0] = v }
+
 // Uint16 writes a number as 2 little-endian bytes.
-func (w *Writer) Uint16(v uint16) { w.Write(binary.LittleEndian.AppendUint16(nil, v)) }
+func (w *Writer) Uint16(v uint16) { binary.LittleEndian.PutUint16(w.field(2), v) }
 
 // Uint32 writes a number as 4 little-endian bytes.
-func (w *Writer) Uint32(v uint32) { w.Write(binary.LittleEndian.AppendUint32(nil, v)) }
+func (w *Writer) Uint32(v uint32) { binary.LittleEndian.PutUint32(w.field(4), v) }
 
 // Uint64 writes a number as 8 little-endian bytes.
-func (w *Writer) Uint64(v uint64) { w.Write(binary.LittleEndian.AppendUint64(nil, v)) }
+func (w *Writer) Uint64(v uint64) { binary.LittleEndian.PutUint64(w.field(8), v) }
+
+// Big16 writes a number as 2 big-endian bytes.
+func (w *Writer) Big16(v uint16) { binary.BigEndian.PutUint16(w.field(2), v) }
+
+// Big24 writes the last 24 bits of a number as 3 big-endian bytes.
+func (w *Writer) Big24(v uint32) {
+	b := w.field(3)
+	b[0], b[1], b[2] = byte(v>>16), byte(v>>8), byte(v)
+}
+
+// Big32 writes a number as 4 big-endian bytes.
+func (w *Writer) Big32(v uint32) { binary.BigEndian.PutUint32(w.field(4), v) }
+
+// Big64 writes a number as 8 big-endian bytes.
+func (w *Writer) Big64(v uint64) { binary.BigEndian.PutUint64(w.field(8), v) }

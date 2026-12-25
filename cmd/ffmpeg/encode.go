@@ -33,7 +33,7 @@ import (
 // [graphReceiver].
 type encodedStream struct {
 	streamBase
-	source     *graphOutput
+	output     *graphOutput
 	descriptor *avcodec.EncoderDescriptor
 	encoder    avcodec.Encoder // It is nil before the first frame.
 	frameBase  avutil.Rational // The time base of the frames and of the packets from the encoder.
@@ -49,12 +49,13 @@ type encodedStream struct {
 //   - input: the input stream, or nil if graph is not nil.
 //   - graph: the output of a complex filter graph, or nil.
 func newEncodedStream(base streamBase, codec string, input *inputStream, graph *graphOutput) (*encodedStream, error) {
-	kind := base.parameters.Type
+	kind := base.target.Type
 	descriptor, err := findEncoder(codec, base.file.format, kind)
 	if err != nil {
 		return nil, err
 	}
-	s := &encodedStream{streamBase: base, source: graph, descriptor: descriptor}
+	s := &encodedStream{streamBase: base, output: graph, descriptor: descriptor}
+	s.setEncoderTag()
 	options, err := s.graphOptions(input)
 	if err != nil {
 		return nil, err
@@ -69,6 +70,7 @@ func newEncodedStream(base streamBase, codec string, input *inputStream, graph *
 		if err := input.use("encode"); err != nil {
 			return nil, err
 		}
+		s.source = input.Stream
 		if !hasFilters {
 			filters = map[avcodec.MediaType]string{avcodec.Audio: "anull", avcodec.Video: "null"}[kind]
 		}
@@ -76,10 +78,19 @@ func newEncodedStream(base streamBase, codec string, input *inputStream, graph *
 		if err != nil {
 			return nil, err
 		}
-		s.source = g.outputs[0]
+		s.output = g.outputs[0]
 	}
-	s.source.bind(s, options)
+	s.output.bind(s, options)
 	return s, nil
+}
+
+// setEncoderTag adds the metadata that shows which encoder made the stream.
+func (s *encodedStream) setEncoderTag() {
+	program := avcodec.Version
+	if _, given := s.options.text("flags"); given || s.file.options.flag("bitexact", false) {
+		program = "Lavc"
+	}
+	s.target.Metadata.Set("encoder", program+" "+s.descriptor.Name)
 }
 
 // findEncoder selects an encoder.
@@ -133,7 +144,7 @@ func (s *encodedStream) graphOptions(input *inputStream) (outputOptions, error) 
 		}
 		g.encoderBase, g.fixedBase = baseFixed, base
 	}
-	if s.parameters.Type == avcodec.Audio {
+	if s.target.Type == avcodec.Audio {
 		return g, s.audioOptions(&g)
 	}
 	return g, s.videoOptions(&g, input)
@@ -236,7 +247,7 @@ func (s *encodedStream) usualSync(hasRate bool, input *inputStream) syncMethod {
 
 // advance implements [outputStream].
 func (s *encodedStream) advance() error {
-	g := s.source.graph
+	g := s.output.graph
 	if err := g.advance(); err != nil {
 		return err
 	}
@@ -280,10 +291,13 @@ func (s *encodedStream) open(p avfilter.Properties, rawBits, samples int) error 
 		}
 		return fmt.Errorf("encoder %s: %w", s.descriptor.Name, err)
 	}
-	s.parameters = *s.encoder.Parameters()
-	s.parameters.Pool, s.parameters.Device = nil, nil
-	s.averageRate = s.parameters.FrameRate
-	if size := s.parameters.FrameSize; size > 0 && s.file.frames != nil {
+	tag := s.target.Tag
+	s.target.Parameters = *s.encoder.Parameters()
+	s.target.Pool, s.target.Device = nil, nil
+	if s.target.AverageRate = s.target.FrameRate; tag != 0 {
+		s.target.Tag = tag
+	}
+	if size := s.target.FrameSize; size > 0 && s.file.frames != nil {
 		s.file.frames.streams[s.frameQueue].store = &sampleStore{size: size}
 	}
 	return s.setReady(p.TimeBase)
@@ -293,7 +307,7 @@ func (s *encodedStream) open(p avfilter.Properties, rawBits, samples int) error 
 func (s *encodedStream) receive(frame *avutil.Frame, base avutil.Rational) error {
 	if s.encoder == nil {
 		err := s.open(avfilter.Properties{
-			Type: s.parameters.Type, TimeBase: base, FrameRate: s.source.frameTiming.rate,
+			Type: s.target.Type, TimeBase: base, FrameRate: s.output.frameTiming.rate,
 			SampleFormat: frame.SampleFormat, SampleRate: frame.SampleRate, Layout: frame.Layout,
 			PixelFormat: frame.PixelFormat, Width: frame.Width, Height: frame.Height, SampleAspect: frame.SampleAspect, Color: frame.Color,
 			Pool: frame.Pool(),
@@ -443,8 +457,16 @@ func newCopiedStream(base streamBase, input *inputStream) (*copiedStream, error)
 		return nil, err
 	}
 	s := &copiedStream{streamBase: base, input: input, first: avutil.NoTimestamp}
-	s.copied, s.ready = true, true
-	s.parameters = input.Parameters
+	s.copied, s.ready, s.source = true, true, input.Stream
+	tag := s.target.Tag
+	if s.target.Parameters = input.Parameters; tag != 0 {
+		s.target.Tag = tag
+	} else if tables := base.file.format.Tags; len(tables) > 0 && tables.Codec(input.Tag) != input.ID {
+		// The code can have a different meaning in this file. Keep it only if the muxer cannot select a better one.
+		if _, known := tables.Tag(input.ID); known {
+			s.target.Tag = 0
+		}
+	}
 	rate, _, err := base.rates()
 	if err != nil {
 		return nil, err
@@ -453,17 +475,20 @@ func newCopiedStream(base streamBase, input *inputStream) (*copiedStream, error)
 		rate = input.rate
 	}
 	timeBase := input.TimeBase
-	if s.averageRate = input.AverageRate; rate.Num != 0 {
-		s.averageRate = rate
-		if s.parameters.Type == avcodec.Video {
+	if s.target.AverageRate = input.AverageRate; rate.Num != 0 {
+		s.target.AverageRate = rate
+		if s.target.Type == avcodec.Video {
 			timeBase = rate.Inverse()
 		}
 	}
 	if input.Aspect.Num != 0 {
-		s.parameters.SampleAspect = input.Aspect
+		s.target.SampleAspect = input.Aspect
 	}
-	if s.parameters.ID == avcodec.AC3 || s.parameters.ID == avcodec.MP3 && slices.Contains([]int{1, 576, 1152}, s.parameters.BlockAlign) {
-		s.parameters.BlockAlign = 0
+	if s.target.ID == avcodec.AC3 || s.target.ID == avcodec.MP3 && slices.Contains([]int{1, 576, 1152}, s.target.BlockAlign) {
+		s.target.BlockAlign = 0
+	}
+	if s.target.Type == avcodec.Video {
+		s.target.BaseRate = input.BaseRate
 	}
 	f := base.file
 	if s.options.number("copypriorss", -1) == 0 {
@@ -472,7 +497,9 @@ func newCopiedStream(base streamBase, input *inputStream) (*copiedStream, error)
 			s.first = max(s.first, orZero(input.file.in.Start)+input.file.offset)
 		}
 	}
-	input.copies = append(input.copies, s)
+	if s.done = input.Type == avcodec.Attachment; !s.done {
+		input.copies = append(input.copies, s)
+	}
 	return s, s.setReady(timeBase)
 }
 
@@ -500,7 +527,7 @@ func (s *copiedStream) receive(p *avcodec.Packet, base avutil.Rational, dts int6
 	offset := avutil.RescaleTime(start, avutil.Microseconds, base)
 	if own.DTS == avutil.NoTimestamp {
 		own.DTS = avutil.RescaleTime(dts, avutil.Microseconds, base)
-	} else if s.parameters.Type == avcodec.Audio {
+	} else if s.target.Type == avcodec.Audio {
 		own.PTS = own.DTS
 	}
 	own.DTS -= offset

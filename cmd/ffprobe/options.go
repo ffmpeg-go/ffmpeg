@@ -34,9 +34,9 @@ import (
 
 // commandLine is the result of [parseArguments].
 type commandLine struct {
-	input, output string // Empty if the user did not give the file.
-	shownInput    string // The name of the input to show, or empty for its real name.
-	list          string // The name of a list to show, or empty.
+	input, output string  // Empty if the user did not give the file.
+	shownInput    *string // The name of the input to show, or nil for its real name.
+	list          string  // The name of a list to show, or empty.
 	level         cmdutil.LogLevel
 
 	format       string // The output format with its options.
@@ -53,6 +53,7 @@ type commandLine struct {
 
 	demuxer  *avformat.DemuxerDescriptor
 	hints    map[string]string // The private options of the demuxers.
+	codec    map[string]string // The options of the decoders.
 	decoders map[avcodec.MediaType]*avcodec.DecoderDescriptor
 	streams  *cmdutil.StreamSpecifier // It is nil for all streams.
 	reads    []interval
@@ -97,13 +98,16 @@ var values = map[string]func(c *commandLine, value string) error{
 		c.output = address(value)
 		return nil
 	},
-	"print_filename": func(c *commandLine, value string) error { c.shownInput = value; return nil },
+	"print_filename": func(c *commandLine, value string) error { c.shownInput = &value; return nil },
 	"output_format":  func(c *commandLine, value string) error { c.format = value; return nil },
 	"v": func(c *commandLine, value string) (err error) {
 		c.level, err = cmdutil.ParseLogLevel(value)
 		return err
 	},
 	"select_streams": func(c *commandLine, value string) error {
+		if strings.Contains(":"+value, ":disp:") {
+			return errors.New("ffprobe cannot select streams by their disposition")
+		}
 		specifier, rest, err := cmdutil.ParseSpecifier(value)
 		if err == nil && rest != "" {
 			err = fmt.Errorf("trailing garbage at the end of a stream specifier: %s", rest)
@@ -208,7 +212,7 @@ func (c *commandLine) setDecoder(kind, name string) error {
 	if kind == "" {
 		return errors.New("no media specifier was specified. Use -c:a, -c:v, -c:s or -c:d")
 	}
-	types := map[byte]avcodec.MediaType{'a': avcodec.Audio, 'v': avcodec.Video, 's': avcodec.Unknown, 'd': avcodec.Unknown}
+	types := map[byte]avcodec.MediaType{'a': avcodec.Audio, 'v': avcodec.Video, 's': avcodec.Subtitle, 'd': avcodec.Data}
 	media, found := types[kind[0]]
 	if !found {
 		return fmt.Errorf("invalid media specifier '%s'. The specifiers are a, v, s and d", kind)
@@ -284,13 +288,29 @@ func isInputOption(name string) bool {
 	return false
 }
 
+// isCodecOption tells if an option is a general option of the codecs or a private option of a decoder.
+//
+// Parameters:
+//   - name: the name of the option.
+func isCodecOption(name string) bool {
+	if slices.Contains(cmdutil.CommonCodecOptions, name) {
+		return true
+	}
+	for d := range avcodec.Decoders() {
+		if slices.Contains(d.Options, name) {
+			return true
+		}
+	}
+	return false
+}
+
 // parseArguments reads the arguments of the command.
 //
 // Parameters:
 //   - arguments: the arguments without the name of the program.
 func parseArguments(arguments []string) (*commandLine, error) {
 	c := &commandLine{
-		level: cmdutil.LogInfo, format: "default", selection: selection{}, hints: map[string]string{},
+		level: cmdutil.LogInfo, format: "default", selection: selection{}, hints: map[string]string{}, codec: map[string]string{},
 		decoders: map[avcodec.MediaType]*avcodec.DecoderDescriptor{}, private: true, streamInfo: true,
 	}
 	c.text.Selected = c.selection.field
@@ -358,8 +378,16 @@ func (c *commandLine) parseOption(text string, following []string) ([]string, er
 	case set != nil:
 	case name == "c":
 		set = func(c *commandLine, value string) error { return c.setDecoder(specifier, value) }
-	case isInputOption(name):
-		set = func(c *commandLine, value string) error { c.hints[name] = value; return nil }
+	case isInputOption(name) || isCodecOption(name):
+		set = func(c *commandLine, value string) error {
+			if isInputOption(name) {
+				c.hints[name] = value
+			}
+			if isCodecOption(name) {
+				c.codec[name] = value
+			}
+			return nil
+		}
 	default:
 		return nil, errors.New("unrecognized option. This version has only some of the FFmpeg options; -h shows them")
 	}

@@ -76,6 +76,7 @@ var aliases = map[string]string{
 	"ab": "b:a", "aq": "q:a", "qscale": "q",
 	"codec": "c", "acodec": "c:a", "vcodec": "c:v", "scodec": "c:s", "dcodec": "c:d",
 	"af": "filter:a", "vf": "filter:v", "aframes": "frames:a", "vframes": "frames:v", "dframes": "frames:d",
+	"atag": "tag:a", "vtag": "tag:v", "stag": "tag:s",
 	"channel_layout": "ch_layout", "lavfi": "filter_complex", "loglevel": "v", "help": "h",
 }
 
@@ -100,10 +101,6 @@ func define(scope optionScope, value optionValue, names string) {
 		options[name] = &option{scope: scope, value: value}
 	}
 }
-
-// commonCodecOptions contains the options that all codecs accept. Many codecs ignore them.
-const commonCodecOptions = "err_detect b q global_quality compression_level cutoff minrate maxrate bufsize bt profile level strict " +
-	"frame_size trellis idct dct"
 
 // defineForCodec adds the options of a codec.
 //
@@ -140,7 +137,7 @@ func (s optionSet) forCodec(d *avcodec.Descriptor, file *fileOptions) *avutil.Op
 
 func init() {
 	define(forCommand, valueNone, strings.Join(shown, " "))
-	define(forCommand, valueNone, "y n hide_banner stdin stats copyts start_at_zero auto_conversion_filters xerror")
+	define(forCommand, valueNone, "y n hide_banner stdin stats copyts start_at_zero auto_conversion_filters xerror copy_unknown ignore_unknown")
 	define(forCommand, valueText, "v filter_complex filter_threads stats_period init_hw_device filter_hw_device vaapi_device qsv_device")
 	// All versions of a hot function give the same results, thus these flags have no effect.
 	define(forCommand, valueText, "cpuflags")
@@ -150,7 +147,7 @@ func init() {
 	define(forFiles, valueText, "f")
 	define(forFiles, valueTime, "ss t to")
 	define(forFiles, valueNone, "an vn sn dn bitexact")
-	define(forFiles|forStream, valueText, "c r s pix_fmt sample_fmt ch_layout flags fflags threads thread_type")
+	define(forFiles|forStream, valueText, "c bsf tag r s pix_fmt sample_fmt ch_layout fflags")
 	define(forFiles|forStream, valueInteger, "ar ac")
 
 	define(forInput, valueTime, "sseof itsoffset")
@@ -158,19 +155,19 @@ func init() {
 	define(forInput, valueNone, "accurate_seek find_stream_info")
 	define(forInput|forStream, valueInteger, "reinit_filter drop_changed guess_layout_max")
 	define(forInput|forStream, valueNumber, "itsscale")
-	define(forInput|forStream, valueText, "hwaccel hwaccel_device hwaccel_output_format")
+	define(forInput|forStream, valueText, "hwaccel hwaccel_device hwaccel_output_format discard")
 
-	define(forOutput, valueText, "map")
+	define(forOutput, valueText, "map attach program streamid")
 	define(forOutput|forMetadata, valueText, "metadata map_metadata keep_metadata")
 	define(forOutput, valueNone, "shortest")
-	define(forOutput, valueNumber, "shortest_buf_duration")
+	define(forOutput, valueNumber, "shortest_buf_duration muxdelay muxpreload")
 	define(forOutput, valueInteger, "fs map_chapters")
-	define(forOutput|forStream, valueText, "filter fps_mode fpsmax time_base enc_time_base aspect apad")
+	define(forOutput|forStream, valueText, "filter disposition stereo3d fps_mode fpsmax time_base enc_time_base aspect apad")
 	define(forOutput|forStream, valueNone, "autoscale copyinkf")
 	define(forOutput|forStream, valueInteger, "frames copypriorss bits_per_raw_sample")
 
 	// The options of the codecs. Each codec uses only some of them.
-	define(forFiles|forStream, valueText, commonCodecOptions)
+	define(forFiles|forStream, valueText, strings.Join(cmdutil.CommonCodecOptions, " "))
 	for d := range avcodec.Decoders() {
 		defineForCodec(forInput, &d.Descriptor)
 	}
@@ -190,12 +187,33 @@ func init() {
 		return nil
 	}
 	options["flags"].check = bitExact
+	options["streamid"].check = func(value string) error {
+		_, _, err := parseStreamCode(value)
+		return err
+	}
 	options["metadata"].check = func(value string) error {
 		if key, _, found := strings.Cut(value, "="); !found || key == "" {
 			return fmt.Errorf("%q does not have the form key=value", value)
 		}
 		return nil
 	}
+}
+
+// parseStreamCode reads the value of the option -streamid.
+//
+// Parameters:
+//   - text: the position of the stream and its number in the file, such as "0:33".
+func parseStreamCode(text string) (stream, code int64, err error) {
+	stream, rest, err := cmdutil.LeadingNumber(text)
+	if err == nil && strings.HasPrefix(rest, ":") {
+		code, rest, err = cmdutil.LeadingNumber(rest[1:])
+	} else if err == nil {
+		err = fmt.Errorf("%q does not have the form index:value", text)
+	}
+	if err == nil && rest != "" {
+		err = fmt.Errorf("invalid stream id: %s", text)
+	}
+	return stream, code, err
 }
 
 // parseNumber reads a number, such as "44100" or "44.1k".
@@ -232,7 +250,8 @@ func (o *option) parse(value string) (err error) {
 // givenOption is an option that the user gave.
 type givenOption struct {
 	specifier cmdutil.StreamSpecifier
-	text      string // Its form is correct for the option.
+	target    metadataTarget // For the options for metadata.
+	text      string         // Its form is correct for the option.
 }
 
 // optionSet contains the options of a file or of the full command. The names have their full form.
@@ -301,16 +320,16 @@ func (s optionSet) integer(name string, standard int64) int64 {
 // forStream selects the options for one stream. In the result, each option has a maximum of one value.
 //
 // Parameters:
-//   - streams: the streams of the file.
+//   - file: the contents of the file.
 //   - index: the number of the stream.
-func (s optionSet) forStream(streams []*avcodec.Parameters, index int) optionSet {
+func (s optionSet) forStream(file *avformat.Contents, index int) optionSet {
 	selected := optionSet{}
 	for name, values := range s {
 		if options[name].scope&forStream == 0 {
 			continue
 		}
 		for _, value := range slices.Backward(values) {
-			if value.specifier.Matches(streams, index) {
+			if value.specifier.Matches(file, index) {
 				selected[name] = []givenOption{value}
 				break
 			}
@@ -364,7 +383,8 @@ func (f *fileOptions) length(warn func(string)) (int64, error) {
 // Parameters:
 //   - t: the type.
 func (f *fileOptions) disabled(t avcodec.MediaType) bool {
-	return f.flag(map[avcodec.MediaType]string{avcodec.Audio: "an", avcodec.Video: "vn"}[t], false)
+	names := map[avcodec.MediaType]string{avcodec.Audio: "an", avcodec.Video: "vn", avcodec.Subtitle: "sn", avcodec.Data: "dn"}
+	return f.flag(names[t], false)
 }
 
 // bitExact tells if the file must not contain the version of the program or the date.
@@ -592,14 +612,10 @@ func parseArguments(arguments []string) (*commandLine, error) {
 			if given.specifier, rest, err = cmdutil.ParseSpecifier(specifier); err == nil && rest != "" {
 				err = fmt.Errorf("trailing garbage at the end of a stream specifier: %s", rest)
 			}
-		} else if err == nil && specifier != "" && !(o.scope&forMetadata != 0 && specifier == "g") {
-			if o.scope&forMetadata == 0 || strings.IndexByte("scp", specifier[0]) < 0 {
-				err = fmt.Errorf("the option does not accept the specifier %q", specifier)
-			} else {
-				// The formats of this version store only the metadata of the file.
-				c.warnings = append(c.warnings, fmt.Sprintf("The option -%s has no effect: %v", argument, avutil.ErrUnsupported))
-				continue
-			}
+		} else if err == nil && o.scope&forMetadata != 0 {
+			given.target, err = parseMetadataTarget(specifier)
+		} else if err == nil && specifier != "" {
+			err = fmt.Errorf("the option does not accept the specifier %q", specifier)
 		}
 		if err != nil {
 			return nil, fmt.Errorf("option -%s: %w", argument, err)
