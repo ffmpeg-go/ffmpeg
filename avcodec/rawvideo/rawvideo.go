@@ -135,6 +135,6 @@ func (e *encoder) Encode(frame *avutil.Frame, emit func(*avcodec.Packet) error) 
 	if err := frame.CopyImage(packet.Data); err != nil {
 		return err
 	}
-	packet.PTS, packet.Duration = frame.PTS, frame.Duration
+	packet.SetTimes(frame)
 	return emit(&packet)
 }

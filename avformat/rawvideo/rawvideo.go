@@ -31,7 +31,7 @@ import (
 
 func init() {
 	d := avformat.Descriptor{Name: "rawvideo", LongName: "raw video", Extensions: []string{"yuv", "rgb"}}
-	avformat.RegisterMuxer(&avformat.MuxerDescriptor{Descriptor: d, VideoCodec: avcodec.RawVideo, New: avformat.NewRawMuxer})
+	avformat.RegisterMuxer(&avformat.MuxerDescriptor{Descriptor: d, VideoCodec: avcodec.RawVideo, NoTimestamps: true, New: avformat.NewRawMuxer})
 	d.Extensions = []string{"yuv", "cif", "qcif", "rgb"}
 	d.Options = []string{"stride", "pixel_format", "video_size", "framerate"}
 	avformat.RegisterDemuxer(&avformat.DemuxerDescriptor{Descriptor: d, Open: open})
@@ -82,7 +82,7 @@ func open(in *avformat.Input, options *avutil.Options) (avformat.Demuxer, error)
 	}
 	in.AddStream(avcodec.Parameters{
 		Type: avcodec.Video, ID: avcodec.RawVideo,
-		PixelFormat: format, Width: image.width, Height: image.height,
+		PixelFormat: format, Width: image.width, Height: image.height, FrameRate: rate,
 		BitRate: avutil.Rescale(int64(packetSize)*8, int64(rate.Num), int64(rate.Den), avutil.RoundNearest),
 	}, rate.Inverse())
 	return d, nil

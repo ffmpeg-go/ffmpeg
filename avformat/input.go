@@ -18,7 +18,9 @@
 package avformat
 
 import (
+	"errors"
 	"fmt"
+	"io"
 	"maps"
 
 	"github.com/ffmpeg-go/ffmpeg/avcodec"
@@ -28,14 +30,17 @@ import (
 // Input is an open media file.
 type Input struct {
 	Format   *DemuxerDescriptor
-	Reader   *Reader
+	Address  string
+	Reader   *Reader // It is at the end of an empty file if the format does not use a file.
 	Streams  []*Stream
 	Metadata avutil.Dict
+	Start    int64 // The time of the first packet in microseconds.
 
 	// Warn gets messages about problems that do not stop the operation. It is never nil.
 	Warn func(message string)
 
 	demuxer Demuxer
+	ahead   []*avcodec.Packet // The packets that the search for the start time read.
 }
 
 // InputOptions controls [OpenInput]. The zero value selects the format from the contents of the file.
@@ -52,9 +57,12 @@ type InputOptions struct {
 //   - address: the address of the file. Refer to [OpenResource].
 //   - options: the options.
 func OpenInput(address string, options InputOptions) (*Input, error) {
-	resource, err := OpenResource(address, false)
-	if err != nil {
-		return nil, err
+	var resource Resource = nowhere{}
+	if options.Format == nil || !options.Format.NoFile {
+		var err error
+		if resource, err = OpenResource(address, false); err != nil {
+			return nil, err
+		}
 	}
 	in, err := NewInput(resource, address, options)
 	if err != nil {
@@ -70,7 +78,7 @@ func OpenInput(address string, options InputOptions) (*Input, error) {
 //   - name: the name of the file. Its extension helps to find the format.
 //   - options: the options.
 func NewInput(resource Resource, name string, options InputOptions) (*Input, error) {
-	in := &Input{Format: options.Format, Reader: NewReader(resource), Warn: options.Warn}
+	in := &Input{Format: options.Format, Address: name, Reader: NewReader(resource), Warn: options.Warn}
 	if in.Warn == nil {
 		in.Warn = func(string) {}
 	}
@@ -101,7 +109,34 @@ func NewInput(resource Resource, name string, options InputOptions) (*Input, err
 		return nil, err
 	}
 	in.demuxer = demuxer
+	if in.Format.FindStart {
+		in.findStart()
+	}
 	return in, nil
+}
+
+// findStart reads packets until the time of the first packet in each stream is known.
+func (in *Input) findStart() {
+	const limit = 5_000_000 // The largest time to read, in microseconds.
+	first := int64(avutil.NoTimestamp)
+	found := map[int]bool{}
+	for len(found) < len(in.Streams) {
+		var p avcodec.Packet
+		if in.read(&p) != nil {
+			break
+		}
+		in.ahead = append(in.ahead, &p)
+		time := avutil.RescaleTime(p.PTS, in.Streams[p.Stream].TimeBase, avutil.Microseconds)
+		if first == avutil.NoTimestamp || time < first {
+			first = time
+		}
+		if found[p.Stream] = true; time > first+limit {
+			break
+		}
+	}
+	if first != avutil.NoTimestamp {
+		in.Start = first
+	}
 }
 
 // findFormat finds the format from the start of the file. It uses more and more data until it is sure.
@@ -138,20 +173,31 @@ func (in *Input) AddStream(parameters avcodec.Parameters, timeBase avutil.Ration
 //
 // The error is io.EOF at the end of the file.
 func (in *Input) ReadPacket(p *avcodec.Packet) error {
-	p.PTS, p.Duration = avutil.NoTimestamp, 0
+	if len(in.ahead) > 0 {
+		*p, in.ahead = *in.ahead[0], in.ahead[1:]
+		return nil
+	}
+	return in.read(p)
+}
+
+// read gets the next packet from the demuxer and adds the information that the demuxer does not have.
+//
+// Parameters:
+//   - p: the packet.
+func (in *Input) read(p *avcodec.Packet) error {
+	p.PTS, p.DTS, p.Duration, p.Stream, p.Key = avutil.NoTimestamp, avutil.NoTimestamp, 0, 0, true
 	if err := in.demuxer.ReadPacket(p); err != nil {
 		return err
 	}
-	s := in.Streams[0]
+	s := in.Streams[p.Stream]
 	if p.PTS == avutil.NoTimestamp {
 		p.PTS = s.next
 	}
+	if p.DTS == avutil.NoTimestamp {
+		p.DTS = p.PTS
+	}
 	if p.Duration == 0 {
-		if s.Type == avcodec.Audio && s.SampleRate > 0 {
-			p.Duration = avutil.RescaleTime(s.SamplesIn(len(p.Data)), avutil.Rational{Num: 1, Den: s.SampleRate}, s.TimeBase)
-		} else if s.Type == avcodec.Video {
-			p.Duration = 1
-		}
+		p.Duration = s.usualDuration(len(p.Data), avutil.RoundDown)
 	}
 	s.next = p.PTS + p.Duration
 	return nil
@@ -166,6 +212,10 @@ func (in *Input) SeekTo(microseconds int64) error {
 	if !ok {
 		return fmt.Errorf("seek in format %s: %w", in.Format.Name, avutil.ErrUnsupported)
 	}
+	for _, p := range in.ahead {
+		p.Release()
+	}
+	in.ahead = nil
 	s := in.Streams[0]
 	next, err := seeker.SeekTo(avutil.RescaleTime(microseconds, avutil.Microseconds, s.TimeBase))
 	if err == nil {
@@ -175,4 +225,13 @@ func (in *Input) SeekTo(microseconds int64) error {
 }
 
 // Close closes the file.
-func (in *Input) Close() error { return in.Reader.resource.Close() }
+func (in *Input) Close() error {
+	for _, p := range in.ahead {
+		p.Release()
+	}
+	in.ahead = nil
+	if c, ok := in.demuxer.(io.Closer); ok {
+		return errors.Join(c.Close(), in.Reader.resource.Close())
+	}
+	return in.Reader.resource.Close()
+}

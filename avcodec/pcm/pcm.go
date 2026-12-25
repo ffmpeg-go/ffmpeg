@@ -239,6 +239,6 @@ func (e *encoder) Encode(frame *avutil.Frame, emit func(*avcodec.Packet) error) 
 			e.format.encode(packet.Data[p*size:][:size], plane)
 		}
 	}
-	packet.PTS, packet.Duration = frame.PTS, frame.Duration
+	packet.SetTimes(frame)
 	return emit(&packet)
 }

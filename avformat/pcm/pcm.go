@@ -63,7 +63,8 @@ func init() {
 			d.Extensions = []string{f.extension}
 		}
 		avformat.RegisterMuxer(&avformat.MuxerDescriptor{
-			Descriptor: d, AudioCodec: codec, OnlyUsualCodecs: true, OneStreamPerType: true, New: avformat.NewRawMuxer,
+			Descriptor: d, AudioCodec: codec, OnlyUsualCodecs: true, OneStreamPerType: true,
+			NoTimestamps: true, New: avformat.NewRawMuxer,
 		})
 		d.Options = []string{"sample_rate", "ch_layout"}
 		avformat.RegisterDemuxer(&avformat.DemuxerDescriptor{

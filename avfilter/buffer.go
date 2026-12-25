@@ -223,8 +223,12 @@ func setIfZero[T comparable](dst *T, v T) {
 // Finish tells the graph that no more frames come.
 //
 // Parameters:
-//   - pts: the time of the end, in the time base of the source.
+//   - pts: the time of the end, in the time base of the source. If it is avutil.NoTimestamp, the end of the last frame
+//     is the end.
 func (s *Source) Finish(pts int64) {
+	if pts == avutil.NoTimestamp {
+		pts = s.lastPTS
+	}
 	s.closed = true
 	s.context.Outputs[0].Finish(io.EOF, pts)
 }

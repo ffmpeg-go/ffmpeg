@@ -42,13 +42,16 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avutil` | Buffers, frames, sample formats, pixel formats, channel layouts, times and metadata |
 | `avcodec` | The interfaces for decoders and encoders, and their registry |
 | `avcodec/pcm`, `avcodec/rawvideo` | The codecs |
+| `avcodec/wrapped` | A codec that sends a frame through the packet functions without a copy |
 | `avformat` | The interfaces for demuxers, muxers and protocols, and buffered input and output |
 | `avformat/wav`, `avformat/pcm`, `avformat/rawvideo` | The file formats |
+| `avformat/checksum`, `avformat/null` | Muxers for tests: they write checksums, or discard the packets |
+| `avdevice/lavfi` | An input that gets its streams from a filter graph |
 | `avformat/riff` | The parts that WAV will have in common with AVI and other formats |
 | `avformat/file` | The protocols `file`, `pipe` and `fd` |
-| `swresample` | Conversion of the sample format, the sample rate and the channels, with dither. The command does not use the conversion of the rate and the channels yet |
-| `swscale` | Conversion of the size, the pixel format and the colors of pictures. The command does not use it yet |
-| `avfilter` | The filter graph: its description, the selection of formats, and the links between the filters. The command does not use it yet |
+| `swresample` | Conversion of the sample format, the sample rate and the channels, with dither |
+| `swscale` | Conversion of the size, the pixel format and the colors of pictures |
+| `avfilter` | The filter graph: its description, the selection of formats, and the links between the filters |
 | `avfilter/flow`, `avfilter/picture`, `avfilter/sound`, `avfilter/source` | The filters for times and formats, for pictures and for audio, and the sources |
 | `avfilter/draw` | Rectangles, masks and text in all pixel formats |
 | `avutil/eval` | The expressions in the options of the filters |
@@ -76,6 +79,25 @@ A component registers itself in an `init` function. A program gets the component
 A filter that needs its own queue has the method `Activate`. The graph calls it when a frame, a request or the end of a stream comes. `Context.Step` has the usual steps for a filter with one input and one output.
 
 A filter with more than one input embeds `avfilter.Synchronizer`. It collects the frames with the same time from all inputs, and it repeats a frame when an input has a lower frame rate. The filter `scale` is an example.
+
+### The command
+
+The command sends all frames through a filter graph, also if the user gives no filter. The graph then changes the rate, the size and the format for the encoder. Only `-c copy` sends the packets directly to the output.
+
+| File | Function |
+| --- | --- |
+| `options.go`, `specifier.go` | Read the arguments, and find the options that belong to a stream |
+| `input.go`, `decode.go` | Read packets, correct their times and decode them |
+| `graph.go` | Connect decoders, filter graphs and encoders |
+| `videosync.go` | Repeat or drop frames for a constant frame rate |
+| `selection.go`, `encode.go` | Select the streams of each output, and encode or copy them |
+| `syncqueue.go` | Stop all streams at the end of the shortest one |
+| `output.go`, `metadata.go` | Write the packets in the order of their times, and set the metadata |
+| `convert.go` | Do the work, one step at a time |
+
+The C version uses one thread for each file, decoder, graph and encoder. The port does one step at a time in one goroutine: it finds the output with the earliest time and does the work that this output needs. Thus the output is always the same. With `-shortest`, the output of the C version can be different each time.
+
+Some functions use more goroutines for one step. An example is the picture scaler.
 
 ### The picture scaler
 
@@ -143,18 +165,26 @@ For tables, use `internal/libm` and not `math`. The functions of `math` are diff
 
 ## Speed
 
-This table compares the full command with the C version. Each test converts 20 minutes of 48 kHz stereo audio (230 MB) or 100 frames of 1920x1080 video (311 MB) and writes to `/dev/null`. The values are the median time of 9 runs, in milliseconds, on 4 cores of a 2.1 GHz Intel Xeon with AVX-512. The files were in the memory cache.
+This table compares the full command with the C version. Each test converts 20 minutes of 48 kHz stereo audio (230 MB) or 100 frames of 1920x1080 video (311 MB) and writes to `/dev/null`. The values are the median time of 5 runs, in milliseconds, on 4 cores of a 2.3 GHz Intel Xeon with AVX-512. The files were in the memory cache.
 
 | Conversion | C version | Port, vector code | Port, plain Go |
 | --- | ---: | ---: | ---: |
-| WAV, stream copy | 232 | 49 | 50 |
-| WAV to `pcm_s16le` | 350 | 52 | 54 |
-| WAV to `pcm_s24le` | 430 | 96 | 285 |
-| WAV to `pcm_f32le` | 400 | 67 | 154 |
-| WAV to `pcm_alaw` | 390 | 99 | 98 |
-| Raw video | 95 | 84 | 84 |
+| WAV, stream copy | 183 | 52 | 52 |
+| WAV to `pcm_s16le` | 339 | 71 | 63 |
+| WAV to `pcm_s24le` | 390 | 118 | 278 |
+| WAV to `pcm_f32le` | 358 | 100 | 193 |
+| WAV to `pcm_alaw` | 382 | 117 | 111 |
+| WAV, `-ac 1` | 331 | 253 | 253 |
+| WAV, `-af volume=0.5` | 368 | 152 | 353 |
+| WAV, `-ar 44100` | 801 | 1422 | 2007 |
+| Raw video | 61 | 69 | 66 |
+| Raw video, `-vf crop=1280:720` | 55 | 56 | 57 |
+| Raw video, `-vf vflip` | 55 | 88 | 88 |
+| Raw video, two pictures with `hstack` | 116 | 150 | 148 |
+| Raw video, `-s 1280x720` | 100 | 339 | 652 |
+| Raw video, `-pix_fmt rgb24` | 131 | 527 | 508 |
 
-The C version starts several threads and sends each packet through them. The packets of these formats are small, so this has a large effect. Do not expect the same difference for complex codecs.
+The C version starts several threads and sends each packet through them. The audio packets are small, so this has a large effect. Do not expect the same difference for complex codecs. The C version is faster when the resampler or the scaler does most of the work, because its assembly code is faster than the vector code of the port.
 
 These are the speeds of the conversion functions for 2,048 samples on one core:
 
@@ -216,9 +246,10 @@ A vector shift by a variable number of bits is very slow in Go 1.27, because it 
 
 ## Differences from FFmpeg
 
-The command accepts one input file and one output file. It has no filters and no `-map` option. These parts give an error:
+These parts give an error:
 
-- Changes of the sample rate, the number of channels, the image size or the pixel format.
+- Options for components that are not in the port yet, such as subtitles and hardware acceleration.
+- The hash functions MurmurHash3 and RIPEMD in the checksum muxers.
 - WAV files with codecs other than PCM.
 - Channel layouts with a custom order.
 
@@ -226,6 +257,7 @@ These parts have a different behaviour:
 
 - The command does not ask before it replaces a file. It stops, unless you use `-y`.
 - The messages on the terminal are shorter.
+- The command ignores metadata for one stream (`-metadata:s`) and gives a warning, because WAV files and raw files cannot store it.
 - The command does not show the chapters and the ID3 tags of a WAV file.
 - In an expression, a minus sign before `while`, `taylor` or `root` changes the sign of the result. FFmpeg ignores it.
 - The functions of an expression use the package `math`. Thus the last bits of a sine can be different.

@@ -1,0 +1,293 @@
+// Decoders of the command
+// Copyright (c) 2000-2003 Fabrice Bellard
+//
+// This file is part of ffmpeg-go.
+//
+// ffmpeg-go is free software; you can redistribute it and/or
+// modify it under the terms of the GNU Lesser General Public
+// License as published by the Free Software Foundation; either
+// version 2.1 of the License, or (at your option) any later version.
+//
+// ffmpeg-go is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+// Lesser General Public License for more details.
+
+// Ported to Go from fftools/ffmpeg_dec.c in FFmpeg 9.1.
+
+package main
+
+import (
+	"fmt"
+	"slices"
+
+	"github.com/ffmpeg-go/ffmpeg/avcodec"
+	"github.com/ffmpeg-go/ffmpeg/avutil"
+)
+
+// frameReceiver gets decoded frames.
+type frameReceiver interface {
+	// live tells if the receiver needs more frames.
+	live() bool
+	// receive gets a frame, which then belongs to the receiver. The error is errFinished if the receiver needs no
+	// more frames.
+	receive(frame *avutil.Frame, base avutil.Rational) error
+	// end shows that there are no more frames. The time is the end of the last frame.
+	end(t instant) error
+}
+
+// decoder converts the packets of an input stream to frames with correct times.
+type decoder struct {
+	stream    *inputStream
+	codec     avcodec.Decoder
+	receivers []frameReceiver
+
+	// These fields describe the last frame. The time base of audio can represent the times of all sample rates that
+	// occurred.
+	last       instant
+	length     int64
+	sampleRate int
+	rescaler   avutil.DeltaRescaler
+
+	frames, errors int
+}
+
+// newDecoder makes the decoder for a stream.
+//
+// Parameters:
+//   - s: the stream.
+func newDecoder(s *inputStream) (*decoder, error) {
+	d := &decoder{stream: s, last: noInstant, rescaler: avutil.DeltaRescaler{Next: avutil.NoTimestamp}}
+	return d, d.open()
+}
+
+// open makes a new decoder without data from earlier packets.
+func (d *decoder) open() error {
+	descriptor, err := avcodec.FindDecoder(d.stream.ID)
+	if err != nil {
+		return err
+	}
+	if name, given := d.stream.options.text("c"); given {
+		if descriptor, err = findDecoder(name); err != nil {
+			return err
+		}
+	}
+	if d.codec, err = descriptor.New(&d.stream.Parameters, avutil.NewOptions(nil)); err != nil {
+		return fmt.Errorf("decoder %s: %w", descriptor.Name, err)
+	}
+	return nil
+}
+
+// live tells if something needs the frames.
+func (d *decoder) live() bool { return slices.ContainsFunc(d.receivers, frameReceiver.live) }
+
+// nextTime returns the time of the end of the last frame.
+func (d *decoder) nextTime() instant {
+	if !d.last.known() {
+		return d.last
+	}
+	return instant{d.last.time + d.length, d.last.base}
+}
+
+// receiverError is an error from a receiver of the frames. It stops the conversion, but a damaged packet does not.
+type receiverError struct{ error }
+
+// decode sends the frames of a packet to the receivers.
+//
+// Parameters:
+//   - p: the packet, or nil to get the frames that the decoder still has.
+func (d *decoder) decode(p *avcodec.Packet) error {
+	if p != nil && p.Frame == nil && len(p.Data) == 0 {
+		return nil
+	}
+	err := d.codec.Decode(p, func(frame *avutil.Frame) error {
+		if err := d.emit(frame.Take()); err != nil {
+			return receiverError{err}
+		}
+		return nil
+	})
+	if output, ok := err.(receiverError); ok {
+		if output.error == errFinished {
+			return nil
+		}
+		return output.error
+	}
+	if err != nil {
+		d.errors++
+		c := d.stream.file.conversion
+		c.log.print(logError, "Error while decoding a packet: %v", err)
+		if c.command.flag("xerror", false) {
+			return err
+		}
+	}
+	return nil
+}
+
+// emit gives a frame to the receivers.
+//
+// Parameters:
+//   - frame: the frame. It belongs to the function.
+func (d *decoder) emit(frame *avutil.Frame) error {
+	var base avutil.Rational
+	if d.stream.Type == avcodec.Audio {
+		base = d.setAudioTime(frame)
+	} else {
+		base = d.setVideoTime(frame)
+	}
+	d.frames++
+	live := slices.DeleteFunc(slices.Clone(d.receivers), func(r frameReceiver) bool { return !r.live() })
+	if len(live) == 0 {
+		frame.Release()
+		return errFinished
+	}
+	for i, receiver := range live {
+		own := frame
+		if i < len(live)-1 {
+			own = frame.Share()
+		}
+		if err := receiver.receive(own, base); err != nil && err != errFinished {
+			return err
+		}
+	}
+	return nil
+}
+
+// setAudioTime sets the time and the duration of an audio frame.
+//
+// Parameters:
+//   - frame: the frame.
+//
+// The result is the time base, which is one sample.
+func (d *decoder) setAudioTime(frame *avutil.Frame) avutil.Rational {
+	from := d.stream.TimeBase
+	d.updateSampleRate(frame.SampleRate, from)
+	base := d.last.base
+	next := int64(0)
+	if d.last.known() {
+		next = d.last.time + d.length
+	}
+	if frame.PTS == avutil.NoTimestamp {
+		frame.PTS, from = next, base
+	} else if d.last.known() && frame.PTS > avutil.Rescale(next, int64(base.Num)*int64(from.Den), int64(base.Den)*int64(from.Num), avutil.RoundUp) {
+		// There is a gap, thus the calculation starts again.
+		d.rescaler.Next = avutil.NoTimestamp
+	}
+	unit := avutil.Rational{Num: 1, Den: frame.SampleRate}
+	d.last.time = d.rescaler.Rescale(frame.PTS, from, int64(frame.Samples), base, base)
+	d.length = avutil.RescaleTime(int64(frame.Samples), unit, base)
+	frame.PTS, frame.Duration = avutil.RescaleTime(d.last.time, base, unit), int64(frame.Samples)
+	return unit
+}
+
+// updateSampleRate selects a time base that can represent the times of all sample rates that occurred.
+//
+// Parameters:
+//   - rate: the sample rate of the next frame.
+//   - packets: the time base of the packets.
+func (d *decoder) updateSampleRate(rate int, packets avutil.Rational) {
+	if rate == d.sampleRate {
+		return
+	}
+	d.sampleRate = rate
+	old := d.last.base
+	common, exact := avutil.Reduce(int64(old.Den), int64(rate), 1<<31-1)
+	base := avutil.Rational{Num: 1, Den: 28224000} // This represents all usual sample rates.
+	if exact && int64(common.Num)*int64(rate) < 1<<31-1 {
+		base.Den = common.Num * rate
+	}
+	if packets.Num == 1 && packets.Den > base.Den && packets.Den%base.Den == 0 {
+		base = packets
+	}
+	d.length = avutil.RescaleTime(d.length, old, base)
+	d.last = instant{d.last.in(base), base}
+}
+
+// setVideoTime sets the time and the duration of an image.
+//
+// Parameters:
+//   - frame: the frame.
+//
+// The result is the time base.
+func (d *decoder) setVideoTime(frame *avutil.Frame) avutil.Rational {
+	s := d.stream
+	base := s.TimeBase
+	if s.rate.Num > 0 {
+		frame.PTS, frame.Duration, base = avutil.NoTimestamp, 1, s.rate.Inverse()
+	}
+	if frame.PTS == avutil.NoTimestamp {
+		frame.PTS = 0
+		if d.last.known() {
+			frame.PTS = d.last.time + d.length
+		}
+	}
+	d.length = d.estimateDuration(frame, base)
+	d.last = instant{frame.PTS, base}
+	if s.SampleAspect.Num != 0 {
+		frame.SampleAspect = s.SampleAspect
+	}
+	return base
+}
+
+// estimateDuration returns the best value for the duration of an image.
+//
+// Parameters:
+//   - frame: the frame with its time.
+//   - base: the time base of the frame.
+func (d *decoder) estimateDuration(frame *avutil.Frame, base avutil.Rational) int64 {
+	s := d.stream
+	difference := int64(-1)
+	if d.last.known() {
+		difference = frame.PTS - d.last.time
+	}
+	// A duration of one unit is usually not from the file, thus it is not correct if the frames are far apart.
+	doubtful := frame.Duration == 1 && difference > 2
+	if s.rate.Num > 0 || frame.Duration > 0 && !doubtful {
+		return frame.Duration
+	}
+	if difference > 0 {
+		return difference
+	}
+	if frame.Duration > 0 {
+		return frame.Duration
+	}
+	if s.FrameRate.Num > 0 {
+		if duration := avutil.RescaleTime(1, s.FrameRate.Inverse(), base); duration > 0 {
+			return duration
+		}
+	}
+	return max(d.length, 1)
+}
+
+// reset gets the last frames from the decoder and prepares it for a new start of the stream.
+func (d *decoder) reset() error {
+	if err := d.decode(nil); err != nil {
+		return err
+	}
+	return d.open()
+}
+
+// finish gets the last frames from the decoder and tells the receivers that there are no more frames.
+func (d *decoder) finish() error {
+	if !d.live() {
+		return nil
+	}
+	if err := d.decode(nil); err != nil {
+		return err
+	}
+	for _, receiver := range d.receivers {
+		if receiver.live() {
+			if err := receiver.end(d.nextTime()); err != nil && err != errFinished {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// errorRate returns the part of the packets that the decoder could not decode.
+func (d *decoder) errorRate() float64 {
+	if d.errors == 0 {
+		return 0
+	}
+	return float64(d.errors) / float64(d.errors+d.frames)
+}

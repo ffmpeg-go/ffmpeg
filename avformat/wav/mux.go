@@ -57,7 +57,7 @@ func init() {
 	d.Extensions = []string{"wav"}
 	d.Options = []string{"write_bext", "write_peak", "rf64", "peak_block_size", "peak_format", "peak_ppv"}
 	avformat.RegisterMuxer(&avformat.MuxerDescriptor{
-		Descriptor: d, AudioCodec: avcodec.PCMS16LE, OneStreamPerType: true, New: newMuxer,
+		Descriptor: d, AudioCodec: avcodec.PCMS16LE, OneStreamPerType: true, EqualTimes: true, New: newMuxer,
 	})
 }
 

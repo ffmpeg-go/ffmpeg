@@ -18,6 +18,7 @@
 package avformat
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"strings"
@@ -38,6 +39,27 @@ type Resource interface {
 	// Size returns the number of bytes, or -1 if it is not known.
 	Size() int64
 }
+
+// nowhere is the resource of a format that does not use a file. It has no contents, and it discards the output.
+type nowhere struct{}
+
+// Read implements [Resource].
+func (nowhere) Read([]byte) (int, error) { return 0, io.EOF }
+
+// Write implements [Resource].
+func (nowhere) Write(p []byte) (int, error) { return len(p), nil }
+
+// Seek implements [Resource].
+func (nowhere) Seek(int64, int) (int64, error) { return 0, errors.ErrUnsupported }
+
+// Close implements [Resource].
+func (nowhere) Close() error { return nil }
+
+// Seekable implements [Resource].
+func (nowhere) Seekable() bool { return false }
+
+// Size implements [Resource].
+func (nowhere) Size() int64 { return 0 }
 
 // Protocol opens the addresses that start with its name and a colon.
 type Protocol struct {
