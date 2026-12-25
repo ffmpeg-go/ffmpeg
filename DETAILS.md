@@ -35,6 +35,37 @@ Install the Go version that `go.work` gives. Then use these commands:
 
 `make test-reference` builds the C version on the first run. This took 4 minutes on 4 processor cores. It needs a C compiler, `nasm`, and the zlib and bzip2 development files.
 
+## Packages
+
+| Package | Contents |
+| --- | --- |
+| `avutil` | Buffers, frames, sample formats, pixel formats, channel layouts, times and metadata |
+| `avcodec` | The interfaces for decoders and encoders, and their registry |
+| `avcodec/pcm`, `avcodec/rawvideo` | The codecs |
+| `avformat` | The interfaces for demuxers, muxers and protocols, and buffered input and output |
+| `avformat/wav`, `avformat/pcm`, `avformat/rawvideo` | The file formats |
+| `avformat/riff` | The parts that WAV will have in common with AVI and other formats |
+| `avformat/file` | The protocols `file`, `pipe` and `fd` |
+| `swresample` | Conversion of the sample format. Conversion of the rate and the channels will come later |
+| `cmd/ffmpeg` | The command. `components.go` imports all components |
+| `internal/testmedia` | Sounds and files for tests |
+
+### Add a component
+
+A component registers itself in an `init` function. A program gets the component when it imports the package. To add a component:
+
+1. Make a package below `avcodec` or `avformat`, and write its `Descriptor`.
+2. Use the common types where possible. A raw audio format embeds `avformat.PCMDemuxer`. A format without a header embeds `avformat.RawMuxer`. A new PCM codec is one more row in the `formats` table.
+3. Import the package in `cmd/ffmpeg/components.go`.
+4. Add comparisons to `cmd/ffmpeg/reference_test.go`, and a fuzz test for each demuxer and decoder.
+5. Change the row in the parity ledger.
+
+### Memory
+
+Packets and frames use buffers from `avutil.NewBuffer`. A buffer counts its owners, and it goes back to a pool when the last owner calls `Release`. A decoder can give its caller the memory of the packet. Thus, do not change the data of a packet or a frame that a function gives you.
+
+A callback gets each frame or packet. It must copy the data, or call `Retain` on the buffer, if it needs the data after it returns.
+
 ## Acceleration levels
 
 | Level | How to select it |
@@ -63,9 +94,53 @@ Assembly and cgo will be opt-in build tags. No component uses them now.
 | AVX2 dot products from `simd/archsimd` | 9.8 |
 | Portable vectors (the vector version) | 19.1 |
 
+## Speed
+
+This table compares the full command with the C version. Each test converts 20 minutes of 48 kHz stereo audio (230 MB) or 100 frames of 1920x1080 video (311 MB) and writes to `/dev/null`. The values are the median time of 9 runs, in milliseconds, on 4 cores of a 2.1 GHz Intel Xeon with AVX-512. The files were in the memory cache.
+
+| Conversion | C version | Port, vector code | Port, plain Go |
+| --- | ---: | ---: | ---: |
+| WAV, stream copy | 232 | 49 | 50 |
+| WAV to `pcm_s16le` | 350 | 52 | 54 |
+| WAV to `pcm_s24le` | 430 | 96 | 285 |
+| WAV to `pcm_f32le` | 400 | 67 | 154 |
+| WAV to `pcm_alaw` | 390 | 99 | 98 |
+| Raw video | 95 | 84 | 84 |
+
+The C version starts several threads and sends each packet through them. The packets of these formats are small, so this has a large effect. Do not expect the same difference for complex codecs.
+
+These are the speeds of the conversion functions for 2,048 samples on one core:
+
+| Function | Plain Go (ns) | Vector (ns) |
+| --- | ---: | ---: |
+| 16-bit integer to 32-bit float | 1645 | 261 |
+| 32-bit float to 16-bit integer | 3682 | 423 |
+| 16-bit to 32-bit integer | 1962 | 257 |
+| 32-bit integer to 24-bit little-endian packet | 1500 to 3300 | 710 |
+| 24-bit little-endian packet to 32-bit integer | 1250 to 1550 | 680 |
+
+## Differences from FFmpeg
+
+The command accepts one input file and one output file. It has no filters and no `-map` option. These parts give an error:
+
+- Changes of the sample rate, the number of channels, the image size or the pixel format.
+- WAV files with codecs other than PCM.
+- Channel layouts with a custom order.
+
+These parts have a different behaviour:
+
+- The command does not ask before it replaces a file. It stops, unless you use `-y`.
+- The messages on the terminal are shorter.
+- The command does not show the chapters and the ID3 tags of a WAV file.
+- A float sample that is much too large becomes the largest integer, as in the C code of FFmpeg. The assembly code of FFmpeg gives the lowest integer.
+
 ## Comparison with the C version
 
 A test calls `reftest.FFmpeg` to run the C program and get its output. The variable `FFMPEG_REFERENCE` gives the path of the program. If the variable is not set, the test is skipped. CI always sets it for these tests.
+
+The tests in `cmd/ffmpeg` run the port and the C program with the same arguments and compare all output bytes. The tests also contain MD5 values from FATE, so a test without the C program is still useful.
+
+To look for bad input that causes a failure, run a fuzz test. For example: `go test ./avformat/wav -fuzz FuzzDemuxer -fuzztime 1m`.
 
 `scripts/build-reference.sh` downloads the FFmpeg source, checks its SHA-256 value and builds it. The build includes GPL parts. Use it only for tests, and do not distribute it.
 
@@ -87,7 +162,7 @@ A component is `done` when its output agrees with the C version for its FATE sam
 
 After a change to the ledger, run `make parity`. CI fails if the report does not agree with the ledger.
 
-To move to a new FFmpeg release, build that release and run `go run ./tools/cmd/parity import SOURCE CONFIG`. `CONFIG` is the `config_components.h` file from the build. The command keeps the recorded progress.
+To move to a new FFmpeg release, build that release and run `go run ./tools/cmd/parity import SOURCE CONFIG`. `CONFIG` is the `config_components.h` file from the build. The command keeps the recorded progress. Then run `go run ./tools/cmd/pixfmt SOURCE > avutil/pixdesc_table.go` to make the table of pixel formats again.
 
 ## Continuous integration
 
