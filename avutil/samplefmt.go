@@ -109,3 +109,27 @@ func (f *Frame) AllocateAudio() {
 		f.Data = append(f.Data, f.buffer.Data[p*stride:][:size:size])
 	}
 }
+
+// SampleFormats returns all sample formats in the order of FFmpeg. The order has an effect on the selection of a
+// format.
+func SampleFormats() []SampleFormat {
+	return []SampleFormat{
+		SampleU8, SampleS16, SampleS32, SampleFloat, SampleDouble,
+		SampleU8Planar, SampleS16Planar, SampleS32Planar, SampleFloatPlanar, SampleDoublePlanar,
+		SampleS64, SampleS64Planar,
+	}
+}
+
+// Silence fills memory with samples that have no sound.
+//
+// Parameters:
+//   - samples: the memory.
+func (f SampleFormat) Silence(samples []byte) {
+	if f.Packed() != SampleU8 {
+		clear(samples)
+		return
+	}
+	for i := range samples {
+		samples[i] = 0x80
+	}
+}

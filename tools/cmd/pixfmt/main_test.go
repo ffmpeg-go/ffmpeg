@@ -45,12 +45,14 @@ static const AVPixFmtDescriptor av_pix_fmt_descriptors[AV_PIX_FMT_NB] = {
     },
 };
 `
-	table, err := generate(strings.ReplaceAll(source, `\\`, `\`))
+	const header = "\n    AV_PIX_FMT_VDPAU, ///< text\n    AV_PIX_FMT_OTHER,\n    AV_PIX_FMT_ONE,\n    AV_PIX_FMT_BAYER_X,\n"
+	table, err := generate(strings.ReplaceAll(source, `\\`, `\`), header)
 	if err != nil {
 		t.Fatal(err)
 	}
 	text := strings.Join(strings.Fields(string(table)), " ")
 	for _, want := range []string{
+		"PixelFormatVDPAU // vdpau PixelFormatONE // one PixelFormatBAYERX // bayer_x",
 		`PixelFormatONE: {"one", "uno,1", 1, 0, 0, 0, [4]PixelComponent{{0, 1, 0, 0, 8}}}`,
 		`PixelFormatBAYERX: {"bayer_x", "", 1, 0, 0, PixelRGB | PixelBayer, [4]PixelComponent{{0, 1, 0, 0, 2}}}`,
 		`PixelFormatVDPAU: {"vdpau", "", 0, 0, 0, PixelHardware, [4]PixelComponent{}}`,
@@ -59,7 +61,7 @@ static const AVPixFmtDescriptor av_pix_fmt_descriptors[AV_PIX_FMT_NB] = {
 			t.Errorf("the table does not contain %s:\n%s", want, table)
 		}
 	}
-	if _, err := generate(strings.Replace(source, "FLAG_HWACCEL", "FLAG_NEW", 1)); err == nil {
+	if _, err := generate(strings.Replace(source, "FLAG_HWACCEL", "FLAG_NEW", 1), header); err == nil {
 		t.Error("an unknown flag gives no error")
 	}
 }

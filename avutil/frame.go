@@ -12,6 +12,8 @@
 
 package avutil
 
+import "slices"
+
 // Frame holds decoded audio or video.
 //
 // A video frame has a pixel format, and an audio frame has a sample format.
@@ -26,6 +28,10 @@ type Frame struct {
 	PixelFormat   PixelFormat
 	Width, Height int
 	Linesize      [4]int // The number of bytes from one row of a plane to the next.
+	SampleAspect  Rational
+	Color         Color
+	Interlaced    bool
+	TopFieldFirst bool // The top field is shown first. This is important only for an interlaced frame.
 
 	// These fields are for audio.
 	SampleFormat SampleFormat
@@ -57,6 +63,45 @@ func (f *Frame) Release() {
 	*f = Frame{Data: f.Data[:0]}
 }
 
+// Share returns a new frame that uses the same memory. Both frames must be released.
+func (f *Frame) Share() *Frame {
+	shared := *f
+	shared.Data = slices.Clone(f.Data)
+	shared.buffer.Retain()
+	return &shared
+}
+
+// Take moves the contents to a new frame. The old frame becomes empty.
+func (f *Frame) Take() *Frame {
+	moved := *f
+	*f = Frame{}
+	return &moved
+}
+
+// Writable tells if nothing else uses the memory of the frame.
+func (f *Frame) Writable() bool { return f.buffer != nil && f.buffer.references.Load() == 1 }
+
+// Type returns the type of the frame.
+func (f *Frame) Type() MediaType {
+	switch {
+	case f.SampleFormat != SampleNone:
+		return MediaAudio
+	case f.PixelFormat != PixelNone:
+		return MediaVideo
+	}
+	return MediaUnknown
+}
+
+// CopyProperties copies all information except the planes and the format of the audio or of the image.
+//
+// Parameters:
+//   - src: the frame with the information.
+func (f *Frame) CopyProperties(src *Frame) {
+	f.PTS, f.Duration = src.PTS, src.Duration
+	f.SampleAspect, f.Color = src.SampleAspect, src.Color
+	f.Interlaced, f.TopFieldFirst = src.Interlaced, src.TopFieldFirst
+}
+
 // Trim keeps a part of an audio frame and changes the times to agree. It does not copy samples.
 //
 // Parameters:
@@ -70,7 +115,9 @@ func (f *Frame) Trim(first, count int, timeBase Rational) {
 		f.Data[p] = f.Data[p][first*size : (first+count)*size]
 	}
 	sampleTime := Rational{1, f.SampleRate}
-	f.PTS += RescaleTime(int64(first), sampleTime, timeBase)
+	if f.PTS != NoTimestamp {
+		f.PTS += RescaleTime(int64(first), sampleTime, timeBase)
+	}
 	f.Duration = RescaleTime(int64(count), sampleTime, timeBase)
 	f.Samples = count
 }

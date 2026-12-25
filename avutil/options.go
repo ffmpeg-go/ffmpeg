@@ -16,8 +16,12 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"math"
 	"slices"
 	"strconv"
+	"strings"
+
+	"github.com/ffmpeg-go/ffmpeg/avutil/eval"
 )
 
 // Options holds the private options of a component as text. The component reads each option with its default
@@ -57,7 +61,16 @@ func Option[T any](o *Options, name string, value T, parse func(string) (T, erro
 	return parsed
 }
 
-// Int reads an integer option.
+// String reads an option that is a text.
+//
+// Parameters:
+//   - name: the name of the option.
+//   - value: the default value.
+func (o *Options) String(name, value string) string {
+	return Option(o, name, value, func(s string) (string, error) { return s, nil })
+}
+
+// Int reads an integer option. The text can be an expression.
 //
 // Parameters:
 //   - name: the name of the option.
@@ -65,15 +78,19 @@ func Option[T any](o *Options, name string, value T, parse func(string) (T, erro
 //   - low, high: the permitted range.
 func (o *Options) Int(name string, value, low, high int) int {
 	return Option(o, name, value, func(s string) (int, error) {
-		n, err := strconv.Atoi(s)
-		if err != nil || n < low || n > high {
+		if n, err := strconv.Atoi(s); err == nil && n >= low && n <= high {
+			return n, nil
+		}
+		v, err := eval.Calculate(s, nil, nil)
+		v = math.RoundToEven(v)
+		if err != nil || !(v >= float64(low) && v <= float64(high)) {
 			return 0, fmt.Errorf("%q is not an integer from %d to %d", s, low, high)
 		}
-		return n, nil
+		return int(min(v, math.MaxInt64-1023)), nil
 	})
 }
 
-// Float reads an option that is a number.
+// Float reads an option that is a number. The text can be an expression.
 //
 // Parameters:
 //   - name: the name of the option.
@@ -81,7 +98,7 @@ func (o *Options) Int(name string, value, low, high int) int {
 //   - low, high: the permitted range.
 func (o *Options) Float(name string, value, low, high float64) float64 {
 	return Option(o, name, value, func(s string) (float64, error) {
-		v, err := strconv.ParseFloat(s, 64)
+		v, err := eval.Calculate(s, nil, nil)
 		if err != nil || !(v >= low && v <= high) {
 			return 0, fmt.Errorf("%q is not a number from %g to %g", s, low, high)
 		}
@@ -126,6 +143,38 @@ func Choice[T ~int](o *Options, name string, value T, names map[string]T) T {
 			}
 		}
 		return 0, fmt.Errorf("%q is not one of %v", s, slices.Sorted(maps.Keys(names)))
+	})
+}
+
+// Duration reads an option that is a time. The result is in microseconds.
+//
+// Parameters:
+//   - name: the name of the option.
+//   - value: the default value.
+func (o *Options) Duration(name string, value int64) int64 {
+	return Option(o, name, value, ParseDuration)
+}
+
+// List reads an option that has several values.
+//
+// Parameters:
+//   - o: the set of options.
+//   - name: the name of the option.
+//   - separator: the text between two values.
+//   - parse: a function that converts one value.
+//
+// The result is nil if the option is not in the set.
+func List[T any](o *Options, name, separator string, parse func(string) (T, error)) []T {
+	return Option(o, name, nil, func(s string) ([]T, error) {
+		var values []T
+		for part := range strings.SplitSeq(s, separator) {
+			v, err := parse(part)
+			if err != nil {
+				return nil, err
+			}
+			values = append(values, v)
+		}
+		return values, nil
 	})
 }
 

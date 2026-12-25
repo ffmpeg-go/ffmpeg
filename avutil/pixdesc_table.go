@@ -23,20 +23,12 @@ const (
 	_                         PixelFormat = iota // The value of PixelNone.
 	PixelFormatYUV420P                           // yuv420p
 	PixelFormatYUYV422                           // yuyv422
-	PixelFormatYVYU422                           // yvyu422
-	PixelFormatY210LE                            // y210le
-	PixelFormatY210BE                            // y210be
 	PixelFormatRGB24                             // rgb24
 	PixelFormatBGR24                             // bgr24
-	PixelFormatX2RGB10LE                         // x2rgb10le
-	PixelFormatX2RGB10BE                         // x2rgb10be
-	PixelFormatX2BGR10LE                         // x2bgr10le
-	PixelFormatX2BGR10BE                         // x2bgr10be
 	PixelFormatYUV422P                           // yuv422p
 	PixelFormatYUV444P                           // yuv444p
 	PixelFormatYUV410P                           // yuv410p
 	PixelFormatYUV411P                           // yuv411p
-	PixelFormatYUVJ411P                          // yuvj411p
 	PixelFormatGRAY8                             // gray
 	PixelFormatMONOWHITE                         // monow
 	PixelFormatMONOBLACK                         // monob
@@ -58,29 +50,55 @@ const (
 	PixelFormatRGBA                              // rgba
 	PixelFormatABGR                              // abgr
 	PixelFormatBGRA                              // bgra
-	PixelFormat0RGB                              // 0rgb
-	PixelFormatRGB0                              // rgb0
-	PixelFormat0BGR                              // 0bgr
-	PixelFormatBGR0                              // bgr0
-	PixelFormatGRAY9BE                           // gray9be
-	PixelFormatGRAY9LE                           // gray9le
-	PixelFormatGRAY10BE                          // gray10be
-	PixelFormatGRAY10LE                          // gray10le
-	PixelFormatGRAY12BE                          // gray12be
-	PixelFormatGRAY12LE                          // gray12le
-	PixelFormatGRAY14BE                          // gray14be
-	PixelFormatGRAY14LE                          // gray14le
 	PixelFormatGRAY16BE                          // gray16be
 	PixelFormatGRAY16LE                          // gray16le
-	PixelFormatGRAY32BE                          // gray32be
-	PixelFormatGRAY32LE                          // gray32le
 	PixelFormatYUV440P                           // yuv440p
 	PixelFormatYUVJ440P                          // yuvj440p
-	PixelFormatYUV440P10LE                       // yuv440p10le
-	PixelFormatYUV440P10BE                       // yuv440p10be
-	PixelFormatYUV440P12LE                       // yuv440p12le
-	PixelFormatYUV440P12BE                       // yuv440p12be
 	PixelFormatYUVA420P                          // yuva420p
+	PixelFormatRGB48BE                           // rgb48be
+	PixelFormatRGB48LE                           // rgb48le
+	PixelFormatRGB565BE                          // rgb565be
+	PixelFormatRGB565LE                          // rgb565le
+	PixelFormatRGB555BE                          // rgb555be
+	PixelFormatRGB555LE                          // rgb555le
+	PixelFormatBGR565BE                          // bgr565be
+	PixelFormatBGR565LE                          // bgr565le
+	PixelFormatBGR555BE                          // bgr555be
+	PixelFormatBGR555LE                          // bgr555le
+	PixelFormatVAAPI                             // vaapi
+	PixelFormatYUV420P16LE                       // yuv420p16le
+	PixelFormatYUV420P16BE                       // yuv420p16be
+	PixelFormatYUV422P16LE                       // yuv422p16le
+	PixelFormatYUV422P16BE                       // yuv422p16be
+	PixelFormatYUV444P16LE                       // yuv444p16le
+	PixelFormatYUV444P16BE                       // yuv444p16be
+	PixelFormatDXVA2VLD                          // dxva2_vld
+	PixelFormatRGB444LE                          // rgb444le
+	PixelFormatRGB444BE                          // rgb444be
+	PixelFormatBGR444LE                          // bgr444le
+	PixelFormatBGR444BE                          // bgr444be
+	PixelFormatYA8                               // ya8
+	PixelFormatBGR48BE                           // bgr48be
+	PixelFormatBGR48LE                           // bgr48le
+	PixelFormatYUV420P9BE                        // yuv420p9be
+	PixelFormatYUV420P9LE                        // yuv420p9le
+	PixelFormatYUV420P10BE                       // yuv420p10be
+	PixelFormatYUV420P10LE                       // yuv420p10le
+	PixelFormatYUV422P10BE                       // yuv422p10be
+	PixelFormatYUV422P10LE                       // yuv422p10le
+	PixelFormatYUV444P9BE                        // yuv444p9be
+	PixelFormatYUV444P9LE                        // yuv444p9le
+	PixelFormatYUV444P10BE                       // yuv444p10be
+	PixelFormatYUV444P10LE                       // yuv444p10le
+	PixelFormatYUV422P9BE                        // yuv422p9be
+	PixelFormatYUV422P9LE                        // yuv422p9le
+	PixelFormatGBRP                              // gbrp
+	PixelFormatGBRP9BE                           // gbrp9be
+	PixelFormatGBRP9LE                           // gbrp9le
+	PixelFormatGBRP10BE                          // gbrp10be
+	PixelFormatGBRP10LE                          // gbrp10le
+	PixelFormatGBRP16BE                          // gbrp16be
+	PixelFormatGBRP16LE                          // gbrp16le
 	PixelFormatYUVA422P                          // yuva422p
 	PixelFormatYUVA444P                          // yuva444p
 	PixelFormatYUVA420P9BE                       // yuva420p9be
@@ -101,150 +119,92 @@ const (
 	PixelFormatYUVA422P16LE                      // yuva422p16le
 	PixelFormatYUVA444P16BE                      // yuva444p16be
 	PixelFormatYUVA444P16LE                      // yuva444p16le
-	PixelFormatRGB48BE                           // rgb48be
-	PixelFormatRGB48LE                           // rgb48le
-	PixelFormatRGBA64BE                          // rgba64be
-	PixelFormatRGBA64LE                          // rgba64le
-	PixelFormatRGB565BE                          // rgb565be
-	PixelFormatRGB565LE                          // rgb565le
-	PixelFormatRGB555BE                          // rgb555be
-	PixelFormatRGB555LE                          // rgb555le
-	PixelFormatRGB444BE                          // rgb444be
-	PixelFormatRGB444LE                          // rgb444le
-	PixelFormatBGR48BE                           // bgr48be
-	PixelFormatBGR48LE                           // bgr48le
-	PixelFormatBGRA64BE                          // bgra64be
-	PixelFormatBGRA64LE                          // bgra64le
-	PixelFormatBGR565BE                          // bgr565be
-	PixelFormatBGR565LE                          // bgr565le
-	PixelFormatBGR555BE                          // bgr555be
-	PixelFormatBGR555LE                          // bgr555le
-	PixelFormatBGR444BE                          // bgr444be
-	PixelFormatBGR444LE                          // bgr444le
-	PixelFormatVAAPI                             // vaapi
-	PixelFormatYUV420P9LE                        // yuv420p9le
-	PixelFormatYUV420P9BE                        // yuv420p9be
-	PixelFormatYUV420P10LE                       // yuv420p10le
-	PixelFormatYUV420P10BE                       // yuv420p10be
-	PixelFormatYUV420P12LE                       // yuv420p12le
-	PixelFormatYUV420P12BE                       // yuv420p12be
-	PixelFormatYUV420P14LE                       // yuv420p14le
-	PixelFormatYUV420P14BE                       // yuv420p14be
-	PixelFormatYUV420P16LE                       // yuv420p16le
-	PixelFormatYUV420P16BE                       // yuv420p16be
-	PixelFormatYUV422P9LE                        // yuv422p9le
-	PixelFormatYUV422P9BE                        // yuv422p9be
-	PixelFormatYUV422P10LE                       // yuv422p10le
-	PixelFormatYUV422P10BE                       // yuv422p10be
-	PixelFormatYUV422P12LE                       // yuv422p12le
-	PixelFormatYUV422P12BE                       // yuv422p12be
-	PixelFormatYUV422P14LE                       // yuv422p14le
-	PixelFormatYUV422P14BE                       // yuv422p14be
-	PixelFormatYUV422P16LE                       // yuv422p16le
-	PixelFormatYUV422P16BE                       // yuv422p16be
-	PixelFormatYUV444P16LE                       // yuv444p16le
-	PixelFormatYUV444P16BE                       // yuv444p16be
-	PixelFormatYUV444P10LE                       // yuv444p10le
-	PixelFormatYUV444P10BE                       // yuv444p10be
-	PixelFormatYUV444P10MSBLE                    // yuv444p10msble
-	PixelFormatYUV444P10MSBBE                    // yuv444p10msbbe
-	PixelFormatYUV444P9LE                        // yuv444p9le
-	PixelFormatYUV444P9BE                        // yuv444p9be
-	PixelFormatYUV444P12LE                       // yuv444p12le
-	PixelFormatYUV444P12BE                       // yuv444p12be
-	PixelFormatYUV444P12MSBLE                    // yuv444p12msble
-	PixelFormatYUV444P12MSBBE                    // yuv444p12msbbe
-	PixelFormatYUV444P14LE                       // yuv444p14le
-	PixelFormatYUV444P14BE                       // yuv444p14be
-	PixelFormatD3D11VAVLD                        // d3d11va_vld
-	PixelFormatDXVA2VLD                          // dxva2_vld
-	PixelFormatYA8                               // ya8
-	PixelFormatYA16LE                            // ya16le
-	PixelFormatYA16BE                            // ya16be
-	PixelFormatVIDEOTOOLBOX                      // videotoolbox_vld
-	PixelFormatGBRP                              // gbrp
-	PixelFormatGBRP9LE                           // gbrp9le
-	PixelFormatGBRP9BE                           // gbrp9be
-	PixelFormatGBRP10LE                          // gbrp10le
-	PixelFormatGBRP10BE                          // gbrp10be
-	PixelFormatGBRP10MSBLE                       // gbrp10msble
-	PixelFormatGBRP10MSBBE                       // gbrp10msbbe
-	PixelFormatGBRP12LE                          // gbrp12le
-	PixelFormatGBRP12BE                          // gbrp12be
-	PixelFormatGBRP12MSBLE                       // gbrp12msble
-	PixelFormatGBRP12MSBBE                       // gbrp12msbbe
-	PixelFormatGBRP14LE                          // gbrp14le
-	PixelFormatGBRP14BE                          // gbrp14be
-	PixelFormatGBRP16LE                          // gbrp16le
-	PixelFormatGBRP16BE                          // gbrp16be
-	PixelFormatGBRAP                             // gbrap
-	PixelFormatGBRAP16LE                         // gbrap16le
-	PixelFormatGBRAP16BE                         // gbrap16be
-	PixelFormatGBRAP32LE                         // gbrap32le
-	PixelFormatGBRAP32BE                         // gbrap32be
 	PixelFormatVDPAU                             // vdpau
 	PixelFormatXYZ12LE                           // xyz12le
 	PixelFormatXYZ12BE                           // xyz12be
-	PixelFormatXYZP12LE                          // xyzp12le
-	PixelFormatXYZP12BE                          // xyzp12be
-	PixelFormatBAYERBGGR8                        // bayer_bggr8
-	PixelFormatBAYERBGGR16LE                     // bayer_bggr16le
-	PixelFormatBAYERBGGR16BE                     // bayer_bggr16be
-	PixelFormatBAYERRGGB8                        // bayer_rggb8
-	PixelFormatBAYERRGGB16LE                     // bayer_rggb16le
-	PixelFormatBAYERRGGB16BE                     // bayer_rggb16be
-	PixelFormatBAYERGBRG8                        // bayer_gbrg8
-	PixelFormatBAYERGBRG16LE                     // bayer_gbrg16le
-	PixelFormatBAYERGBRG16BE                     // bayer_gbrg16be
-	PixelFormatBAYERGRBG8                        // bayer_grbg8
-	PixelFormatBAYERGRBG16LE                     // bayer_grbg16le
-	PixelFormatBAYERGRBG16BE                     // bayer_grbg16be
 	PixelFormatNV16                              // nv16
 	PixelFormatNV20LE                            // nv20le
 	PixelFormatNV20BE                            // nv20be
+	PixelFormatRGBA64BE                          // rgba64be
+	PixelFormatRGBA64LE                          // rgba64le
+	PixelFormatBGRA64BE                          // bgra64be
+	PixelFormatBGRA64LE                          // bgra64le
+	PixelFormatYVYU422                           // yvyu422
+	PixelFormatYA16BE                            // ya16be
+	PixelFormatYA16LE                            // ya16le
+	PixelFormatGBRAP                             // gbrap
+	PixelFormatGBRAP16BE                         // gbrap16be
+	PixelFormatGBRAP16LE                         // gbrap16le
 	PixelFormatQSV                               // qsv
-	PixelFormatMEDIACODEC                        // mediacodec
 	PixelFormatMMAL                              // mmal
+	PixelFormatD3D11VAVLD                        // d3d11va_vld
 	PixelFormatCUDA                              // cuda
-	PixelFormatCUARRAY                           // cuarray
-	PixelFormatAMFSURFACE                        // amf
-	PixelFormatVYU444                            // vyu444
-	PixelFormatUYVA                              // uyva
-	PixelFormatAYUV                              // ayuv
+	PixelFormat0RGB                              // 0rgb
+	PixelFormatRGB0                              // rgb0
+	PixelFormat0BGR                              // 0bgr
+	PixelFormatBGR0                              // bgr0
+	PixelFormatYUV420P12BE                       // yuv420p12be
+	PixelFormatYUV420P12LE                       // yuv420p12le
+	PixelFormatYUV420P14BE                       // yuv420p14be
+	PixelFormatYUV420P14LE                       // yuv420p14le
+	PixelFormatYUV422P12BE                       // yuv422p12be
+	PixelFormatYUV422P12LE                       // yuv422p12le
+	PixelFormatYUV422P14BE                       // yuv422p14be
+	PixelFormatYUV422P14LE                       // yuv422p14le
+	PixelFormatYUV444P12BE                       // yuv444p12be
+	PixelFormatYUV444P12LE                       // yuv444p12le
+	PixelFormatYUV444P14BE                       // yuv444p14be
+	PixelFormatYUV444P14LE                       // yuv444p14le
+	PixelFormatGBRP12BE                          // gbrp12be
+	PixelFormatGBRP12LE                          // gbrp12le
+	PixelFormatGBRP14BE                          // gbrp14be
+	PixelFormatGBRP14LE                          // gbrp14le
+	PixelFormatYUVJ411P                          // yuvj411p
+	PixelFormatBAYERBGGR8                        // bayer_bggr8
+	PixelFormatBAYERRGGB8                        // bayer_rggb8
+	PixelFormatBAYERGBRG8                        // bayer_gbrg8
+	PixelFormatBAYERGRBG8                        // bayer_grbg8
+	PixelFormatBAYERBGGR16LE                     // bayer_bggr16le
+	PixelFormatBAYERBGGR16BE                     // bayer_bggr16be
+	PixelFormatBAYERRGGB16LE                     // bayer_rggb16le
+	PixelFormatBAYERRGGB16BE                     // bayer_rggb16be
+	PixelFormatBAYERGBRG16LE                     // bayer_gbrg16le
+	PixelFormatBAYERGBRG16BE                     // bayer_gbrg16be
+	PixelFormatBAYERGRBG16LE                     // bayer_grbg16le
+	PixelFormatBAYERGRBG16BE                     // bayer_grbg16be
+	PixelFormatYUV440P10LE                       // yuv440p10le
+	PixelFormatYUV440P10BE                       // yuv440p10be
+	PixelFormatYUV440P12LE                       // yuv440p12le
+	PixelFormatYUV440P12BE                       // yuv440p12be
 	PixelFormatAYUV64LE                          // ayuv64le
 	PixelFormatAYUV64BE                          // ayuv64be
+	PixelFormatVIDEOTOOLBOX                      // videotoolbox_vld
 	PixelFormatP010LE                            // p010le
 	PixelFormatP010BE                            // p010be
-	PixelFormatP012LE                            // p012le
-	PixelFormatP012BE                            // p012be
+	PixelFormatGBRAP12BE                         // gbrap12be
+	PixelFormatGBRAP12LE                         // gbrap12le
+	PixelFormatGBRAP10BE                         // gbrap10be
+	PixelFormatGBRAP10LE                         // gbrap10le
+	PixelFormatMEDIACODEC                        // mediacodec
+	PixelFormatGRAY12BE                          // gray12be
+	PixelFormatGRAY12LE                          // gray12le
+	PixelFormatGRAY10BE                          // gray10be
+	PixelFormatGRAY10LE                          // gray10le
 	PixelFormatP016LE                            // p016le
 	PixelFormatP016BE                            // p016be
-	PixelFormatGBRAP14LE                         // gbrap14le
-	PixelFormatGBRAP14BE                         // gbrap14be
-	PixelFormatGBRAP12LE                         // gbrap12le
-	PixelFormatGBRAP12BE                         // gbrap12be
-	PixelFormatGBRAP10LE                         // gbrap10le
-	PixelFormatGBRAP10BE                         // gbrap10be
 	PixelFormatD3D11                             // d3d11
-	PixelFormatD3D12                             // d3d12
+	PixelFormatGRAY9BE                           // gray9be
+	PixelFormatGRAY9LE                           // gray9le
 	PixelFormatGBRPF32BE                         // gbrpf32be
 	PixelFormatGBRPF32LE                         // gbrpf32le
 	PixelFormatGBRAPF32BE                        // gbrapf32be
 	PixelFormatGBRAPF32LE                        // gbrapf32le
-	PixelFormatGBRPF16BE                         // gbrpf16be
-	PixelFormatGBRPF16LE                         // gbrpf16le
-	PixelFormatGBRAPF16BE                        // gbrapf16be
-	PixelFormatGBRAPF16LE                        // gbrapf16le
 	PixelFormatDRMPRIME                          // drm_prime
 	PixelFormatOPENCL                            // opencl
+	PixelFormatGRAY14BE                          // gray14be
+	PixelFormatGRAY14LE                          // gray14le
 	PixelFormatGRAYF32BE                         // grayf32be
 	PixelFormatGRAYF32LE                         // grayf32le
-	PixelFormatGRAYF16BE                         // grayf16be
-	PixelFormatGRAYF16LE                         // grayf16le
-	PixelFormatYAF32BE                           // yaf32be
-	PixelFormatYAF32LE                           // yaf32le
-	PixelFormatYAF16BE                           // yaf16be
-	PixelFormatYAF16LE                           // yaf16le
 	PixelFormatYUVA422P12BE                      // yuva422p12be
 	PixelFormatYUVA422P12LE                      // yuva422p12le
 	PixelFormatYUVA444P12BE                      // yuva444p12be
@@ -252,6 +212,12 @@ const (
 	PixelFormatNV24                              // nv24
 	PixelFormatNV42                              // nv42
 	PixelFormatVULKAN                            // vulkan
+	PixelFormatY210BE                            // y210be
+	PixelFormatY210LE                            // y210le
+	PixelFormatX2RGB10LE                         // x2rgb10le
+	PixelFormatX2RGB10BE                         // x2rgb10be
+	PixelFormatX2BGR10LE                         // x2bgr10le
+	PixelFormatX2BGR10BE                         // x2bgr10be
 	PixelFormatP210BE                            // p210be
 	PixelFormatP210LE                            // p210le
 	PixelFormatP410BE                            // p410be
@@ -261,36 +227,70 @@ const (
 	PixelFormatP416BE                            // p416be
 	PixelFormatP416LE                            // p416le
 	PixelFormatVUYA                              // vuya
-	PixelFormatVUYX                              // vuyx
-	PixelFormatRGBF16BE                          // rgbf16be
-	PixelFormatRGBF16LE                          // rgbf16le
 	PixelFormatRGBAF16BE                         // rgbaf16be
 	PixelFormatRGBAF16LE                         // rgbaf16le
-	PixelFormatY212LE                            // y212le
+	PixelFormatVUYX                              // vuyx
+	PixelFormatP012LE                            // p012le
+	PixelFormatP012BE                            // p012be
 	PixelFormatY212BE                            // y212be
-	PixelFormatXV30LE                            // xv30le
+	PixelFormatY212LE                            // y212le
 	PixelFormatXV30BE                            // xv30be
-	PixelFormatXV36LE                            // xv36le
+	PixelFormatXV30LE                            // xv30le
 	PixelFormatXV36BE                            // xv36be
-	PixelFormatXV48LE                            // xv48le
-	PixelFormatXV48BE                            // xv48be
-	PixelFormatV30XLE                            // v30xle
-	PixelFormatV30XBE                            // v30xbe
+	PixelFormatXV36LE                            // xv36le
 	PixelFormatRGBF32BE                          // rgbf32be
 	PixelFormatRGBF32LE                          // rgbf32le
-	PixelFormatRGB96BE                           // rgb96be
-	PixelFormatRGB96LE                           // rgb96le
 	PixelFormatRGBAF32BE                         // rgbaf32be
 	PixelFormatRGBAF32LE                         // rgbaf32le
-	PixelFormatRGBA128BE                         // rgba128be
-	PixelFormatRGBA128LE                         // rgba128le
 	PixelFormatP212BE                            // p212be
 	PixelFormatP212LE                            // p212le
 	PixelFormatP412BE                            // p412be
 	PixelFormatP412LE                            // p412le
-	PixelFormatY216LE                            // y216le
+	PixelFormatGBRAP14BE                         // gbrap14be
+	PixelFormatGBRAP14LE                         // gbrap14le
+	PixelFormatD3D12                             // d3d12
+	PixelFormatAYUV                              // ayuv
+	PixelFormatUYVA                              // uyva
+	PixelFormatVYU444                            // vyu444
+	PixelFormatV30XBE                            // v30xbe
+	PixelFormatV30XLE                            // v30xle
+	PixelFormatRGBF16BE                          // rgbf16be
+	PixelFormatRGBF16LE                          // rgbf16le
+	PixelFormatRGBA128BE                         // rgba128be
+	PixelFormatRGBA128LE                         // rgba128le
+	PixelFormatRGB96BE                           // rgb96be
+	PixelFormatRGB96LE                           // rgb96le
 	PixelFormatY216BE                            // y216be
+	PixelFormatY216LE                            // y216le
+	PixelFormatXV48BE                            // xv48be
+	PixelFormatXV48LE                            // xv48le
+	PixelFormatGBRPF16BE                         // gbrpf16be
+	PixelFormatGBRPF16LE                         // gbrpf16le
+	PixelFormatGBRAPF16BE                        // gbrapf16be
+	PixelFormatGBRAPF16LE                        // gbrapf16le
+	PixelFormatGRAYF16BE                         // grayf16be
+	PixelFormatGRAYF16LE                         // grayf16le
+	PixelFormatAMFSURFACE                        // amf
+	PixelFormatGRAY32BE                          // gray32be
+	PixelFormatGRAY32LE                          // gray32le
+	PixelFormatYAF32BE                           // yaf32be
+	PixelFormatYAF32LE                           // yaf32le
+	PixelFormatYAF16BE                           // yaf16be
+	PixelFormatYAF16LE                           // yaf16le
+	PixelFormatGBRAP32BE                         // gbrap32be
+	PixelFormatGBRAP32LE                         // gbrap32le
+	PixelFormatYUV444P10MSBBE                    // yuv444p10msbbe
+	PixelFormatYUV444P10MSBLE                    // yuv444p10msble
+	PixelFormatYUV444P12MSBBE                    // yuv444p12msbbe
+	PixelFormatYUV444P12MSBLE                    // yuv444p12msble
+	PixelFormatGBRP10MSBBE                       // gbrp10msbbe
+	PixelFormatGBRP10MSBLE                       // gbrp10msble
+	PixelFormatGBRP12MSBBE                       // gbrp12msbbe
+	PixelFormatGBRP12MSBLE                       // gbrp12msble
 	PixelFormatOHCODEC                           // ohcodec
+	PixelFormatCUARRAY                           // cuarray
+	PixelFormatXYZP12LE                          // xyzp12le
+	PixelFormatXYZP12BE                          // xyzp12be
 )
 
 // pixelDescriptors describes each pixel format.
