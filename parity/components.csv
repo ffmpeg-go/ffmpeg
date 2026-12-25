@@ -1545,7 +1545,7 @@ bsf,mov2textsub,core,yes,todo,,libavcodec/bsf/movsub.c,
 bsf,mpeg2_metadata,core,yes,todo,,libavcodec/bsf/mpeg2_metadata.c,cbs_mpeg2
 bsf,mpeg4_unpack_bframes,core,yes,todo,,libavcodec/bsf/mpeg4_unpack_bframes.c,
 bsf,noise,core,yes,todo,,libavcodec/bsf/noise.c,
-bsf,null,core,yes,todo,,libavcodec/bsf/null.c,
+bsf,null,core,yes,done,avcodec/bsf,libavcodec/bsf/null.c,
 bsf,opus_metadata,core,yes,todo,,libavcodec/bsf/opus_metadata.c,
 bsf,pcm_rechunk,core,yes,todo,,libavcodec/bsf/pcm_rechunk.c,
 bsf,pgs_frame_merge,core,yes,todo,,libavcodec/bsf/pgs_frame_merge.c,

@@ -411,3 +411,44 @@ func NextToken(s, terminators string) (token, rest string) {
 	}
 	return string(out[:protected]) + strings.TrimRight(string(out[protected:]), whitespace), s
 }
+
+// ParseOptionList reads options such as "640:480:flags=bilinear".
+//
+// Parameters:
+//   - text: the options.
+//   - unnamed: the names of the first options, for values without a name.
+//   - rename: changes each name that the text contains, for example to the full name of an option.
+func ParseOptionList(text string, unnamed []string, rename func(string) string) (map[string]string, error) {
+	options := map[string]string{}
+	for text != "" {
+		name, rest, named := cutOptionName(text)
+		switch {
+		case named:
+			unnamed = nil // After this option, all options need a name.
+			name = rename(name)
+		case len(unnamed) > 0:
+			name, rest = unnamed[0], text
+			unnamed = unnamed[1:]
+		default:
+			return nil, fmt.Errorf("there is no option name near %q", text)
+		}
+		options[name], text = NextToken(rest, ":")
+		text = strings.TrimPrefix(text, ":")
+	}
+	return options, nil
+}
+
+// cutOptionName separates the name of an option from the rest of the text.
+//
+// Parameters:
+//   - text: the text.
+//
+// The result found is false if the text does not start with a name and an equals sign.
+func cutOptionName(text string) (name, rest string, found bool) {
+	name, rest, found = strings.Cut(text, "=")
+	name = strings.Trim(name, whitespace)
+	bad := strings.ContainsFunc(name, func(r rune) bool {
+		return (r|32 < 'a' || r|32 > 'z') && (r < '0' || r > '9') && !strings.ContainsRune("-_/.", r)
+	})
+	return name, rest, found && !bad
+}
