@@ -102,7 +102,7 @@ func define(scope optionScope, value optionValue, names string) {
 }
 
 // commonCodecOptions contains the options that all codecs accept. Many codecs ignore them.
-const commonCodecOptions = "b q global_quality compression_level cutoff minrate maxrate bufsize bt profile level strict " +
+const commonCodecOptions = "err_detect b q global_quality compression_level cutoff minrate maxrate bufsize bt profile level strict " +
 	"frame_size trellis idct dct"
 
 // defineForCodec adds the options of a codec.
@@ -145,7 +145,7 @@ func init() {
 	// All versions of a hot function give the same results, thus these flags have no effect.
 	define(forCommand, valueText, "cpuflags")
 	define(forCommand, valueInteger, "filter_complex_threads")
-	define(forCommand, valueNumber, "max_error_rate dts_error_threshold frame_drop_threshold")
+	define(forCommand, valueNumber, "max_error_rate dts_error_threshold dts_delta_threshold frame_drop_threshold")
 
 	define(forFiles, valueText, "f")
 	define(forFiles, valueTime, "ss t to")
@@ -189,7 +189,7 @@ func init() {
 		}
 		return nil
 	}
-	options["flags"].check, options["fflags"].check = bitExact, bitExact
+	options["flags"].check = bitExact
 	options["metadata"].check = func(value string) error {
 		if key, _, found := strings.Cut(value, "="); !found || key == "" {
 			return fmt.Errorf("%q does not have the form key=value", value)
@@ -369,20 +369,29 @@ func (f *fileOptions) disabled(t avcodec.MediaType) bool {
 
 // bitExact tells if the file must not contain the version of the program or the date.
 func (f *fileOptions) bitExact() bool {
-	_, given := f.text("fflags")
-	return given || f.flag("bitexact", false)
+	flags, _ := f.text("fflags")
+	return strings.Contains(flags, "bitexact") || f.flag("bitexact", false)
 }
 
-// privateFor selects the private options that a component has.
+// sharedOptions lists the options that codecs and file formats have in common. Only the file format can reject them.
+var sharedOptions = []string{"fflags", "strict", "err_detect"}
+
+// privateFor selects the options of a file format.
 //
 // Parameters:
-//   - d: the component.
-func (f *fileOptions) privateFor(d *avformat.Descriptor) map[string]string {
+//   - d: the format.
+//   - general: the names of the options that all formats have.
+func (f *fileOptions) privateFor(d *avformat.Descriptor, general []string) map[string]string {
 	selected := map[string]string{}
 	for name, value := range f.private {
-		if d.HasOption(name) {
+		if d.HasOption(name) || slices.Contains(general, name) {
 			selected[name] = value
 			f.usedPrivate[name] = true
+		}
+	}
+	for _, name := range sharedOptions {
+		if value, given := f.text(name); given {
+			selected[name] = value
 		}
 	}
 	return selected
@@ -404,7 +413,7 @@ func (f *fileOptions) checkPrivate() error {
 //   - name, value: the option.
 func (f *fileOptions) addOther(name, value string) error {
 	switch {
-	case isPrivate(name):
+	case isFormatOption(name):
 		f.private[name] = value
 	case slices.Contains(swscale.OptionNames, name):
 		f.scale[name] = value
@@ -416,11 +425,14 @@ func (f *fileOptions) addOther(name, value string) error {
 	return nil
 }
 
-// isPrivate tells if a file format has a private option.
+// isFormatOption tells if an option is for a file format.
 //
 // Parameters:
 //   - name: the name of the option.
-func isPrivate(name string) bool {
+func isFormatOption(name string) bool {
+	if slices.Contains(avformat.InputOptionNames, name) || slices.Contains(avformat.OutputOptionNames, name) {
+		return true
+	}
 	for d := range avformat.Demuxers() {
 		if d.HasOption(name) {
 			return true

@@ -64,14 +64,15 @@ type outputStream interface {
 
 // streamBase is the part that all output streams have in common. It sends packets to the file.
 type streamBase struct {
-	file       *outputFile
-	index      int
-	options    optionSet
-	copied     bool               // The packets come from an input file.
-	parameters avcodec.Parameters // The format of the packets. It is complete if ready is true.
-	base       avutil.Rational    // The time base for the muxer, or zero to use the time base of the packets.
-	aspect     avutil.Rational    // The width of the image divided by its height, or zero.
-	most       int64              // The largest number of frames.
+	file        *outputFile
+	index       int
+	options     optionSet
+	copied      bool               // The packets come from an input file.
+	parameters  avcodec.Parameters // The format of the packets. It is complete if ready is true.
+	base        avutil.Rational    // The time base for the muxer, or zero to use the time base of the packets.
+	averageRate avutil.Rational    // The mean frame rate, or zero.
+	aspect      avutil.Rational    // The width of the image divided by its height, or zero.
+	most        int64              // The largest number of frames.
 
 	target   *avformat.Stream
 	ready    bool
@@ -124,7 +125,7 @@ func (c *conversion) openOutput(o *fileOptions) error {
 		return errors.New("output file does not contain any stream")
 	}
 	f.addPadding()
-	o.privateFor(&f.format.Descriptor)
+	o.privateFor(&f.format.Descriptor, avformat.OutputOptionNames)
 	if err := o.checkPrivate(); err != nil {
 		return err
 	}
@@ -232,12 +233,10 @@ func (f *outputFile) startIfReady() error {
 	}
 	for _, stream := range f.streams {
 		s := stream.common()
-		var err error
-		if s.target, err = f.out.AddStream(s.parameters, s.base); err != nil {
-			return err
-		}
+		s.target = f.out.AddStream(s.parameters, s.base)
+		s.target.Aspect, s.target.AverageRate = s.parameters.SampleAspect, s.averageRate
 	}
-	if err := f.out.WriteHeader(f.options.privateFor(&f.format.Descriptor)); err != nil {
+	if err := f.out.WriteHeader(f.options.privateFor(&f.format.Descriptor, avformat.OutputOptionNames)); err != nil {
 		return fmt.Errorf("could not write header: %w", err)
 	}
 	f.started = true

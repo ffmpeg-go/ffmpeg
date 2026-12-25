@@ -21,6 +21,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 
 	"github.com/ffmpeg-go/ffmpeg/avcodec"
 	"github.com/ffmpeg-go/ffmpeg/avformat"
@@ -123,13 +124,16 @@ func (p *probe) showEmpty(w *textformat.Writer, name string) {
 // open opens the input and the decoders.
 func (p *probe) open() (err error) {
 	warn := func(message string) { p.log.Print(cmdutil.LogWarning, "%s: %s", p.input, message) }
-	p.in, err = avformat.OpenInput(p.input, avformat.InputOptions{Format: p.demuxer, Hints: p.hints, Warn: warn})
+	p.in, err = avformat.OpenInput(p.input, avformat.InputOptions{Format: p.demuxer, Hints: p.hints, Warn: warn, HeaderOnly: !p.streamInfo})
 	if err != nil {
 		return err
 	}
+	if p.in.InfoErr != nil {
+		return errors.Join(p.in.InfoErr, p.in.Close())
+	}
 	p.log.Print(cmdutil.LogInfo, "Input #0: %s, %s", p.in.Format.Name, p.input)
 	for name := range p.hints {
-		if !p.in.Format.HasOption(name) {
+		if !p.in.Format.HasOption(name) && !slices.Contains(avformat.InputOptionNames, name) {
 			warn(fmt.Sprintf("Option %s skipped - not known to demuxer.", name))
 		}
 	}
@@ -157,16 +161,6 @@ func (p *probe) open() (err error) {
 	return nil
 }
 
-// start returns the time of the first packet in microseconds, or avutil.NoTimestamp if it is not known.
-func (p *probe) start() int64 {
-	for _, s := range p.in.Streams {
-		if s.Start != avutil.NoTimestamp {
-			return p.in.Start
-		}
-	}
-	return avutil.NoTimestamp
-}
-
 // showContents reads the packets and writes the sections for the packets and the frames.
 //
 // Parameters:
@@ -183,7 +177,7 @@ func (p *probe) showContents(w *textformat.Writer) error {
 		}
 		defer w.End()
 	}
-	p.position = p.start()
+	p.position = p.in.Start
 	reads := p.reads
 	if reads == nil {
 		reads = []interval{{start: avutil.NoTimestamp, end: avutil.NoTimestamp}}

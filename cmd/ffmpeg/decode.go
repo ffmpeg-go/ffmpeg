@@ -268,8 +268,8 @@ func (d *decoder) setVideoTime(frame *avutil.Frame) avutil.Rational {
 	}
 	d.length = d.estimateDuration(frame, base)
 	d.last = instant{frame.PTS, base}
-	if s.SampleAspect.Num != 0 {
-		frame.SampleAspect = s.SampleAspect
+	if s.Aspect.Num != 0 {
+		frame.SampleAspect = s.Aspect
 	}
 	return base
 }
@@ -287,8 +287,16 @@ func (d *decoder) estimateDuration(frame *avutil.Frame, base avutil.Rational) in
 	}
 	// A duration of one unit is usually not from the file, thus it is not correct if the frames are far apart.
 	doubtful := frame.Duration == 1 && difference > 2
-	if s.rate.Num > 0 || frame.Duration > 0 && !doubtful {
+	hasTimes := !s.file.in.Format.NoTimestamps
+	if s.rate.Num > 0 || frame.Duration > 0 && hasTimes && !doubtful {
 		return frame.Duration
+	}
+	codecDuration := int64(0)
+	if rate := s.FrameRate; rate.Num > 0 && rate.Den > 0 {
+		codecDuration = avutil.RescaleTime(1, rate.Inverse(), base)
+	}
+	if codecDuration > 0 && !hasTimes {
+		return codecDuration
 	}
 	if difference > 0 {
 		return difference
@@ -296,8 +304,11 @@ func (d *decoder) estimateDuration(frame *avutil.Frame, base avutil.Rational) in
 	if frame.Duration > 0 {
 		return frame.Duration
 	}
-	if s.FrameRate.Num > 0 {
-		if duration := avutil.RescaleTime(1, s.FrameRate.Inverse(), base); duration > 0 {
+	if codecDuration > 0 {
+		return codecDuration
+	}
+	if rate := s.AverageRate; rate.Num > 0 && rate.Den > 0 {
+		if duration := avutil.RescaleTime(1, rate.Inverse(), base); duration > 0 {
 			return duration
 		}
 	}

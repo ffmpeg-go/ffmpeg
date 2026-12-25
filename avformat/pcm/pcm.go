@@ -68,7 +68,7 @@ func init() {
 		})
 		d.Options = []string{"sample_rate", "ch_layout"}
 		avformat.RegisterDemuxer(&avformat.DemuxerDescriptor{
-			Descriptor: d,
+			Descriptor: d, GenericIndex: true, NoTimestamps: true,
 			Open: func(in *avformat.Input, options *avutil.Options) (avformat.Demuxer, error) {
 				return open(in, codec, options)
 			},

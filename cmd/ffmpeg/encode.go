@@ -21,6 +21,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"slices"
 
 	"github.com/ffmpeg-go/ffmpeg/avcodec"
 	"github.com/ffmpeg-go/ffmpeg/avfilter"
@@ -281,6 +282,7 @@ func (s *encodedStream) open(p avfilter.Properties, rawBits, samples int) error 
 	}
 	s.parameters = *s.encoder.Parameters()
 	s.parameters.Pool, s.parameters.Device = nil, nil
+	s.averageRate = s.parameters.FrameRate
 	if size := s.parameters.FrameSize; size > 0 && s.file.frames != nil {
 		s.file.frames.streams[s.frameQueue].store = &sampleStore{size: size}
 	}
@@ -451,14 +453,23 @@ func newCopiedStream(base streamBase, input *inputStream) (*copiedStream, error)
 		rate = input.rate
 	}
 	timeBase := input.TimeBase
-	if s.parameters.Type == avcodec.Video && rate.Num != 0 {
-		s.parameters.FrameRate, timeBase = rate, rate.Inverse()
+	if s.averageRate = input.AverageRate; rate.Num != 0 {
+		s.averageRate = rate
+		if s.parameters.Type == avcodec.Video {
+			timeBase = rate.Inverse()
+		}
+	}
+	if input.Aspect.Num != 0 {
+		s.parameters.SampleAspect = input.Aspect
+	}
+	if s.parameters.ID == avcodec.AC3 || s.parameters.ID == avcodec.MP3 && slices.Contains([]int{1, 576, 1152}, s.parameters.BlockAlign) {
+		s.parameters.BlockAlign = 0
 	}
 	f := base.file
 	if s.options.number("copypriorss", -1) == 0 {
 		s.first = orZero(f.start)
 		if f.conversion.command.flag("copyts", false) {
-			s.first = max(s.first, input.file.in.Start+input.file.offset)
+			s.first = max(s.first, orZero(input.file.in.Start)+input.file.offset)
 		}
 	}
 	input.copies = append(input.copies, s)

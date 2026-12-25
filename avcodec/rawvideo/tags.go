@@ -36,6 +36,20 @@ func Tag(format avutil.PixelFormat) uint32 {
 	return 0
 }
 
+// Format returns the pixel format for a code in a file with raw video, or avutil.PixelNone.
+//
+// Parameters:
+//   - tag: the code.
+func Format(tag uint32) avutil.PixelFormat {
+	text := string(binary.LittleEndian.AppendUint32(nil, tag))
+	for _, t := range tags {
+		if t.tag == text {
+			return t.format
+		}
+	}
+	return avutil.PixelNone
+}
+
 // tags connects the pixel formats with their codes, which have four bytes. The first code of a format is the usual one.
 var tags = []struct {
 	format avutil.PixelFormat

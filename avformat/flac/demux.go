@@ -40,7 +40,7 @@ const maxMask = 1<<18 - 1
 
 func init() {
 	d := avformat.Descriptor{Name: "flac", LongName: "raw FLAC", Extensions: []string{"flac"}, Options: raw.Options}
-	avformat.RegisterDemuxer(&avformat.DemuxerDescriptor{Descriptor: d, Probe: probe, Open: open})
+	avformat.RegisterDemuxer(&avformat.DemuxerDescriptor{Descriptor: d, Probe: probe, GenericIndex: true, Open: open})
 }
 
 // probe examines the start of a file.
@@ -89,7 +89,7 @@ func open(in *avformat.Input, options *avutil.Options) (avformat.Demuxer, error)
 				stream.TimeBase.Den = rate
 			}
 		}
-		return raw.New(in, stream, options)
+		return raw.New(in, stream, options), nil
 	}
 	in.Reader.Skip(4)
 	h := header{in: in, stream: stream}
@@ -99,7 +99,7 @@ func open(in *avformat.Input, options *avutil.Options) (avformat.Demuxer, error)
 			return nil, err
 		}
 	}
-	return raw.New(in, stream, options)
+	return raw.New(in, stream, options), nil
 }
 
 // frameRates gives the sample rate for each code in a frame header, divided by 50.

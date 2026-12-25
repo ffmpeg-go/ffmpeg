@@ -43,9 +43,7 @@ func write(tb testing.TB, layout avutil.ChannelLayout, samples []byte) ([]byte, 
 	file := &testmedia.Memory{}
 	out := avformat.NewOutput(file, format)
 	out.Metadata.Set("title", "A title")
-	if _, err := out.AddStream(stream, avutil.Rational{Num: 1, Den: 48000}); err != nil {
-		tb.Fatal(err)
-	}
+	out.AddStream(stream, avutil.Rational{Num: 1, Den: 48000})
 	if err := out.WriteHeader(nil); err != nil {
 		tb.Fatal(err)
 	}

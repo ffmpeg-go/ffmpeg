@@ -43,9 +43,7 @@ func newOutput(tb testing.TB, resource avformat.Resource, private map[string]str
 		Type: avcodec.Audio, ID: "pcm_s16le", SampleRate: 48000, Layout: avutil.Stereo,
 		BitsPerCodedSample: 16, BlockAlign: 4, BitRate: 1536000,
 	}
-	if _, err := out.AddStream(parameters, avutil.Rational{Num: 1, Den: 48000}); err != nil {
-		tb.Fatal(err)
-	}
+	out.AddStream(parameters, avutil.Rational{Num: 1, Den: 48000})
 	if err := out.WriteHeader(private); err != nil {
 		tb.Fatal(err)
 	}

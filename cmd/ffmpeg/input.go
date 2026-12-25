@@ -93,6 +93,8 @@ type inputFile struct {
 	loopLength  int64 // The time to add to each packet, because of the earlier loops.
 	loopBase    avutil.Rational
 	first, last instant // The limits of the times of the packets.
+	shift       int64   // The value that corrects the sudden changes of the times, in microseconds.
+	lastTime    int64   // The last decoding time in microseconds, or avutil.NoTimestamp.
 	finished    bool
 }
 
@@ -111,6 +113,7 @@ type inputStream struct {
 
 	// These times are in microseconds. They are avutil.NoTimestamp before the first packet.
 	dts, nextDTS int64
+	unwrapped    bool // The times that started at zero again before the start of the file are corrected.
 }
 
 // openInput opens an input file and goes to the start time.
@@ -121,12 +124,20 @@ func (c *conversion) openInput(o *fileOptions) error {
 	f := &inputFile{
 		conversion: c, index: len(c.inputs), options: o, start: o.time("ss", avutil.NoTimestamp),
 		loops: int(o.integer("stream_loop", 0)), loopBase: avutil.Rational{Num: 1, Den: 1}, first: noInstant, last: noInstant,
+		lastTime: avutil.NoTimestamp,
 	}
 	var err error
 	if f.recording, err = o.length(c.warner(o)); err != nil {
 		return err
 	}
-	options := avformat.InputOptions{Private: maps.Clone(o.private), Hints: map[string]string{}, Warn: c.warner(o)}
+	options := avformat.InputOptions{
+		Private: maps.Clone(o.private), Hints: map[string]string{}, Warn: c.warner(o), HeaderOnly: !o.flag("find_stream_info", true),
+	}
+	for _, name := range sharedOptions {
+		if value, given := o.text(name); given {
+			options.Hints[name] = value
+		}
+	}
 	if name, given := o.text("f"); given {
 		if options.Format, err = avformat.DemuxerByName(name); err != nil {
 			return err
@@ -189,10 +200,15 @@ func (f *inputFile) goToStart() error {
 	}
 	position := orZero(f.start)
 	if o.number("seek_timestamp", 0) == 0 {
-		position += in.Start
+		position += orZero(in.Start)
 	}
 	if f.start != avutil.NoTimestamp {
-		if err := in.SeekTo(position); err != nil {
+		target := position
+		delayed := func(s *avformat.Stream) bool { return s.VideoDelay > 0 }
+		if !in.Format.SeekToPTS && slices.ContainsFunc(in.Streams, delayed) {
+			target -= 3 * 1_000_000 / 23 // The decoding time of the frame is before its presentation time.
+		}
+		if err := in.SeekTo(target); err != nil {
 			warn(fmt.Sprintf("could not seek to position %.3f: %v", float64(position)/1e6, err))
 		}
 	}
@@ -201,7 +217,7 @@ func (f *inputFile) goToStart() error {
 	case !c.flag("copyts", false):
 		f.offset -= position
 	case c.flag("start_at_zero", false):
-		f.offset -= in.Start
+		f.offset -= orZero(in.Start)
 	}
 	return nil
 }
@@ -287,7 +303,7 @@ func (c *conversion) synchronize() error {
 			c.log.Print(cmdutil.LogError, "-isync for input %d references a resynced input %d. Sync not set.", f.index, reference)
 			continue
 		}
-		change := f.in.Start - r.in.Start + r.options.time("itsoffset", 0)
+		change := orZero(f.in.Start) - orZero(r.in.Start) + r.options.time("itsoffset", 0)
 		if !c.command.flag("copyts", false) {
 			change += orZero(f.start) - orZero(r.start)
 		}
@@ -389,7 +405,7 @@ func (s *inputStream) send(p *avcodec.Packet) error {
 	if limit != unlimited && f.conversion.command.flag("copyts", false) {
 		limit += orZero(f.start)
 		if !f.conversion.command.flag("start_at_zero", false) {
-			limit += f.in.Start
+			limit += orZero(f.in.Start)
 		}
 	}
 	for _, receiver := range s.copies {
@@ -446,7 +462,7 @@ func (f *inputFile) restart() error {
 			end = t
 		}
 	}
-	if err := f.in.SeekTo(f.in.Start); err != nil {
+	if err := f.in.SeekTo(orZero(f.in.Start)); err != nil {
 		return err
 	}
 	if end.known() && (!f.last.known() || f.last.before(end)) {
@@ -478,6 +494,7 @@ func (s *inputStream) fixTimes(p *avcodec.Packet) {
 	f, base := s.file, s.TimeBase
 	offset := avutil.RescaleTime(f.offset, avutil.Microseconds, base)
 	loop := avutil.RescaleTime(f.loopLength, f.loopBase, base)
+	s.unwrapStart(p)
 	for _, t := range []*int64{&p.PTS, &p.DTS} {
 		if *t != avutil.NoTimestamp {
 			if *t += offset; s.scale != 1 {
@@ -499,9 +516,72 @@ func (s *inputStream) fixTimes(p *avcodec.Packet) {
 			f.first = start
 		}
 	}
-	s.dropBadTimes(p)
+	p.Shift(avutil.RescaleTime(f.shift, avutil.Microseconds, base))
+	if p.DTS != avutil.NoTimestamp && (s.Type == avcodec.Video || s.Type == avcodec.Audio) {
+		if f.in.Format.Discontinuous {
+			s.fixDiscontinuity(p)
+		} else {
+			s.dropBadTimes(p)
+		}
+		f.lastTime = avutil.RescaleTime(p.DTS, base, avutil.Microseconds)
+	}
 	s.updateDTS(p)
 }
+
+// unwrapStart corrects the first times if they are from before the times in the file started at zero again.
+//
+// Parameters:
+//   - p: the packet.
+func (s *inputStream) unwrapStart(p *avcodec.Packet) {
+	start, bits := s.file.in.Start, s.WrapBits
+	if s.unwrapped || start == avutil.NoTimestamp || bits >= 64 {
+		return
+	}
+	s.unwrapped = true
+	start = avutil.RescaleTime(start, avutil.Microseconds, s.TimeBase)
+	for _, t := range []*int64{&p.DTS, &p.PTS} {
+		if *t != avutil.NoTimestamp && start+1<<bits > start && *t > start+1<<(bits-1) {
+			*t -= 1 << bits
+			s.unwrapped = false
+		}
+	}
+}
+
+// fixDiscontinuity finds a sudden change of the times, and corrects the times of this packet and the next packets.
+//
+// Parameters:
+//   - p: the packet.
+func (s *inputStream) fixDiscontinuity(p *avcodec.Packet) {
+	f, c := s.file, s.file.conversion
+	time := avutil.RescaleTime(p.DTS, s.TimeBase, avutil.Microseconds)
+	correct := !c.command.flag("copyts", false)
+	if !correct && s.nextDTS != avutil.NoTimestamp && s.WrapBits < 60 {
+		// Also correct the times if they only started at zero again.
+		wrapped := avutil.RescaleTime(p.DTS+1<<s.WrapBits, s.TimeBase, avutil.Microseconds)
+		correct = absolute(wrapped-s.nextDTS) < absolute(time-s.nextDTS)/10
+	}
+	expected := s.nextDTS
+	if expected == avutil.NoTimestamp {
+		expected = f.lastTime
+	}
+	if !correct || expected == avutil.NoTimestamp {
+		return
+	}
+	change := time - expected
+	limit := int64(float32(c.command.number("dts_delta_threshold", 10))) * 1_000_000
+	if absolute(change) <= limit && (s.nextDTS == avutil.NoTimestamp || time+100_000 >= s.dts) {
+		return
+	}
+	f.shift -= change
+	c.log.Print(cmdutil.LogWarning, "timestamp discontinuity (stream id=%d): %d, new offset= %d", s.Code, change, f.shift)
+	p.Shift(-avutil.RescaleTime(change, avutil.Microseconds, s.TimeBase))
+}
+
+// absolute returns the value of a number without its sign.
+//
+// Parameters:
+//   - n: the number.
+func absolute(n int64) int64 { return max(n, -n) }
 
 // dropBadTimes removes times that are very far from the time that the stream must have now.
 //
@@ -509,7 +589,7 @@ func (s *inputStream) fixTimes(p *avcodec.Packet) {
 //   - p: the packet.
 func (s *inputStream) dropBadTimes(p *avcodec.Packet) {
 	c := s.file.conversion
-	if p.DTS == avutil.NoTimestamp || s.nextDTS == avutil.NoTimestamp || c.command.flag("copyts", false) {
+	if s.nextDTS == avutil.NoTimestamp || c.command.flag("copyts", false) {
 		return
 	}
 	limit := int64(c.errorThreshold()) * 1_000_000
@@ -532,8 +612,11 @@ func (s *inputStream) dropBadTimes(p *avcodec.Packet) {
 func (s *inputStream) updateDTS(p *avcodec.Packet) {
 	if s.nextDTS == avutil.NoTimestamp {
 		s.nextDTS = 0
+		if s.AverageRate.Num != 0 {
+			s.nextDTS = int64(float64(-s.VideoDelay*1_000_000) / s.AverageRate.Float())
+		}
 		if p.PTS != avutil.NoTimestamp {
-			s.nextDTS = avutil.RescaleTime(p.PTS, s.TimeBase, avutil.Microseconds)
+			s.nextDTS += avutil.RescaleTime(p.PTS, s.TimeBase, avutil.Microseconds)
 		}
 	}
 	if p.DTS != avutil.NoTimestamp {
@@ -541,7 +624,7 @@ func (s *inputStream) updateDTS(p *avcodec.Packet) {
 	}
 	s.dts = s.nextDTS
 	if s.Type == avcodec.Audio && s.SampleRate > 0 {
-		// None of the present codecs has a constant frame size, thus FFmpeg adds no duration here.
+		s.nextDTS += int64(s.FrameSize) * 1_000_000 / int64(s.SampleRate)
 		return
 	}
 	if s.rate.Num > 0 {

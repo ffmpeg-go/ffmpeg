@@ -14,8 +14,6 @@
 
 package avcodec
 
-import "strings"
-
 // ID identifies a codec. It is the name of the codec in FFmpeg, such as "pcm_s16le".
 type ID string
 
@@ -37,30 +35,51 @@ const (
 	PCMF64LE ID = "pcm_f64le"
 	PCMAlaw  ID = "pcm_alaw"
 	PCMMulaw ID = "pcm_mulaw"
+
+	MP1     ID = "mp1"
+	MP2     ID = "mp2"
+	MP3     ID = "mp3"
+	AAC     ID = "aac"
+	AACLATM ID = "aac_latm"
+	AC3     ID = "ac3"
+	EAC3    ID = "eac3"
+	DTS     ID = "dts"
+	TrueHD  ID = "truehd"
+	MLP     ID = "mlp"
+	FLAC    ID = "flac"
+	ALAC    ID = "alac"
+	Opus    ID = "opus"
+	Vorbis  ID = "vorbis"
+	Speex   ID = "speex"
+
+	MPEG1Video ID = "mpeg1video"
+	MPEG2Video ID = "mpeg2video"
+	MPEG4      ID = "mpeg4"
+	MJPEG      ID = "mjpeg"
+	H261       ID = "h261"
+	H263       ID = "h263"
+	H264       ID = "h264"
+	HEVC       ID = "hevc"
+	VVC        ID = "vvc"
+	EVC        ID = "evc"
+	AV1        ID = "av1"
+	VP8        ID = "vp8"
+	VP9        ID = "vp9"
+	VC1        ID = "vc1"
+	Theora     ID = "theora"
+	ProRes     ID = "prores"
+	JPEG2000   ID = "jpeg2000"
+	PNG        ID = "png"
+	GIF        ID = "gif"
+
+	SubRip      ID = "subrip"
+	ASS         ID = "ass"
+	WebVTT      ID = "webvtt"
+	MovText     ID = "mov_text"
+	DVDSubtitle ID = "dvd_subtitle"
+	DVBSubtitle ID = "dvb_subtitle"
+	DVBTeletext ID = "dvb_teletext"
+	PGSSubtitle ID = "hdmv_pgs_subtitle"
+
+	BinaryData ID = "bin_data"
 )
-
-// sampleBits gives the size of a sample in the codecs that have a constant size.
-// The planar variants have the same size as the packed codecs.
-var sampleBits = map[ID]int{
-	PCMU8: 8, "pcm_s8": 8, PCMAlaw: 8, PCMMulaw: 8, "pcm_vidc": 8, "pcm_sga": 8,
-	PCMS16LE: 16, "pcm_s16be": 16, "pcm_u16le": 16, "pcm_u16be": 16,
-	PCMS24LE: 24, "pcm_s24be": 24, "pcm_u24le": 24, "pcm_u24be": 24, "pcm_s24daud": 24,
-	PCMS32LE: 32, "pcm_s32be": 32, "pcm_u32le": 32, "pcm_u32be": 32,
-	PCMF16LE: 32, PCMF24LE: 32, PCMF32LE: 32, "pcm_f32be": 32,
-	PCMF64LE: 64, "pcm_f64be": 64, PCMS64LE: 64, "pcm_s64be": 64,
-}
-
-// BitsPerSample returns the size of a sample of one channel in the encoded data. The result is zero if the
-// size is not constant or if the port does not have the codec yet.
-func (id ID) BitsPerSample() int { return sampleBits[ID(strings.TrimSuffix(string(id), "_planar"))] }
-
-// SamplesIn returns the number of samples of each channel in a packet. The result is zero if it is not known.
-//
-// Parameters:
-//   - size: the number of bytes in the packet.
-func (p *Parameters) SamplesIn(size int) int64 {
-	if bits := p.ID.BitsPerSample() * p.Layout.Channels; bits > 0 {
-		return int64(size) * 8 / int64(bits)
-	}
-	return 0
-}
