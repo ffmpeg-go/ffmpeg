@@ -104,3 +104,59 @@ func FuzzDemuxer(f *testing.F) {
 		}
 	})
 }
+
+// TestPictures writes a file with a picture that arrives after the audio, and reads it again. It also seeks in the file.
+func TestPictures(t *testing.T) {
+	file, packets := write(t, avutil.Stereo, testmedia.Noise(4*2560))
+	in, err := avformat.NewInput(&testmedia.Memory{Data: file}, "", avformat.InputOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	format, err := avformat.MuxerByName("flac")
+	if err != nil {
+		t.Fatal(err)
+	}
+	copied := &testmedia.Memory{}
+	out := avformat.NewOutput(copied, format)
+	out.AddStream(in.Streams[0].Parameters, in.Streams[0].TimeBase)
+	cover := out.AddStream(avcodec.Parameters{Type: avcodec.Video, ID: avcodec.PNG, Width: 8, Height: 8}, avutil.Rational{Num: 1, Den: 90000})
+	cover.Disposition = avformat.DispositionAttachedPicture
+	cover.Metadata.Set("comment", "Artist/performer")
+	if err := out.WriteHeader(nil); err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range append(packets, avcodec.Packet{Data: []byte("picture"), Stream: 1}) {
+		if err := out.WritePacket(&p); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := out.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	in, err = avformat.NewInput(&testmedia.Memory{Data: copied.Data}, "", avformat.InputOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(in.Streams) != 2 {
+		t.Fatalf("got %d streams", len(in.Streams))
+	}
+	for _, s := range in.Streams {
+		if s.Type != avcodec.Video {
+			if err := in.Seek(s, 1000, avformat.SeekBackward); err != nil {
+				t.Fatal(err)
+			}
+			continue
+		}
+		if kind, _ := s.Metadata.Get("comment"); string(s.Picture.Data) != "picture" || kind != "Artist/performer" || !s.Attached() {
+			t.Errorf("got the picture %q of the type %q", s.Picture.Data, kind)
+		}
+	}
+	var p avcodec.Packet
+	for p.Stream = 1; err == nil && in.Streams[p.Stream].Type == avcodec.Video; {
+		err = in.ReadPacket(&p)
+	}
+	if err != nil || p.PTS != 768 || !bytes.Equal(p.Data, packets[3].Data) {
+		t.Errorf("after the seek: got the time %d and the error %v", p.PTS, err)
+	}
+}

@@ -18,8 +18,8 @@
 // Package wav contains the demuxer and the muxer for WAVE files.
 //
 // It also reads and writes RF64 files, which can be larger than 4 GiB. The demuxer reads BW64 and big-endian
-// RIFX files too. It does not support chapters, ID3 tags, XMA2 audio, SMV video, or compressed streams that
-// use the header of PCM audio.
+// RIFX files too. It does not support XMA2 audio, SMV video, or compressed streams that use the
+// header of PCM audio.
 package wav
 
 import (
@@ -31,6 +31,7 @@ import (
 
 	"github.com/ffmpeg-go/ffmpeg/avcodec"
 	"github.com/ffmpeg-go/ffmpeg/avformat"
+	"github.com/ffmpeg-go/ffmpeg/avformat/id3"
 	"github.com/ffmpeg-go/ffmpeg/avformat/riff"
 	"github.com/ffmpeg-go/ffmpeg/avutil"
 )
@@ -41,7 +42,7 @@ var description = avformat.Descriptor{Name: "wav", LongName: "WAV / WAVE (Wavefo
 func init() {
 	d := description
 	d.Options = []string{"ignore_length", "max_size"}
-	avformat.RegisterDemuxer(&avformat.DemuxerDescriptor{Descriptor: d, GenericIndex: true, Probe: probe, Open: open})
+	avformat.RegisterDemuxer(&avformat.DemuxerDescriptor{Descriptor: d, GenericIndex: true, Probe: probe, Open: id3.WithTags(open)})
 }
 
 // unknownSize is the size of a chunk when the program that made the file could not go back to write it.
@@ -216,13 +217,82 @@ func (d *demuxer) readChunk(in *avformat.Input, tag string, size int64) (next in
 		if size < 4 {
 			return 0, fmt.Errorf("too short LIST tag: %w", avutil.ErrInvalidData)
 		}
-		if r.Tag() == "INFO" {
+		switch r.Tag() {
+		case "INFO":
 			riff.ReadInfo(in, size-4)
+		case "adtl":
+			d.readLabels(in, next)
 		}
+	case "ID3 ", "id3 ":
+		tag := id3.Read(in, "ID3")
+		in.Metadata.Merge(&tag.Metadata)
+		tag.Apply(in)
+	case "cue ":
+		return next, d.readCues(in, size)
 	case "XMA2", "SMV0":
 		return 0, fmt.Errorf("WAVE file with %s data: %w", tag, avutil.ErrUnsupported)
 	}
 	return next, nil
+}
+
+// cueSize is the number of bytes in the description of a mark.
+const cueSize = 24
+
+// readCues adds a chapter for each mark in the audio.
+//
+// Parameters:
+//   - in: the input.
+//   - size: the size of the chunk.
+func (d *demuxer) readCues(in *avformat.Input, size int64) error {
+	r := in.Reader
+	if size < 4 || d.stream == nil || d.stream.SampleRate <= 0 {
+		return nil
+	}
+	count := int64(r.Uint32(binary.LittleEndian))
+	if size < 4+cueSize*count {
+		return nil
+	}
+	for range count {
+		code := int64(r.Uint32(binary.LittleEndian))
+		if r.EOF() {
+			return fmt.Errorf("incomplete 'cue ' tag: %w", avutil.ErrInvalidData)
+		}
+		r.Skip(cueSize - 8)
+		in.AddChapter(code, avutil.Rational{Num: 1, Den: d.stream.SampleRate}, int64(r.Uint32(binary.LittleEndian)), avutil.NoTimestamp, "")
+	}
+	return nil
+}
+
+// maxLabel is the largest number of bytes in a title.
+const maxLabel = 511
+
+// readLabels reads the titles of the marks.
+//
+// Parameters:
+//   - in: the input.
+//   - end: the position after the list.
+func (d *demuxer) readLabels(in *avformat.Input, end int64) {
+	r := in.Reader
+	for len(in.Chapters) > 0 && r.Tell() < end && !r.EOF() && r.Tag() == "labl" {
+		size := r.Uint32(binary.LittleEndian)
+		if size < 5 {
+			break
+		}
+		code := int64(r.Uint32(binary.LittleEndian))
+		label, _, found := strings.Cut(string(r.Peek(int(min(size-4, 1<<16)))), "\x00")
+		if found {
+			r.Skip(int64(len(label)) + 1)
+		} else {
+			r.Skip(int64(size) - 4)
+		}
+		r.Skip(r.Tell() & 1)
+		for _, c := range in.Chapters {
+			if c.Code == code {
+				c.Metadata.Set("title", label[:min(len(label), maxLabel)])
+				break
+			}
+		}
+	}
 }
 
 // readDataHeader finds where the samples start and end.

@@ -114,10 +114,40 @@ func TestLargeFile(t *testing.T) {
 	}
 }
 
+// markedFile returns a file with two marks, a title for the second one, and an ID3 tag.
+func markedFile() []byte {
+	order := binary.LittleEndian
+	cues, labels := order.AppendUint32(nil, 2), []byte("adtl")
+	for i, position := range []uint32{10, 20} {
+		cues = order.AppendUint32(cues, uint32(i+1))
+		cues = append(cues, make([]byte, 16)...)
+		cues = order.AppendUint32(cues, position)
+	}
+	labels = append(labels, testmedia.Chunk("labl", append(order.AppendUint32(nil, 2), "Second\x00"...))...)
+	tag := []byte("ID3\x03\x00\x00\x00\x00\x00\x11TIT2\x00\x00\x00\x07\x00\x00\x00A name")
+	return testmedia.WAVE(8000, 2, testmedia.Noise(400), testmedia.Chunk("cue ", cues), testmedia.Chunk("LIST", labels), testmedia.Chunk("id3 ", tag))
+}
+
+// TestMetadata reads the marks and the tag of a file.
+func TestMetadata(t *testing.T) {
+	in, err := avformat.NewInput(&testmedia.Memory{Data: markedFile()}, "", avformat.InputOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if title, _ := in.Metadata.Get("title"); title != "A name" || len(in.Chapters) != 2 {
+		t.Fatalf("got the title %q and %d chapters", title, len(in.Chapters))
+	}
+	first, second := in.Chapters[0], in.Chapters[1]
+	if title, _ := second.Metadata.Get("title"); title != "Second" || first.Start != 10 || first.End != 20 || second.Start != 20 {
+		t.Errorf("got the chapters %+v and %+v", first, second)
+	}
+}
+
 // FuzzDemuxer reads damaged files. Each packet must be in the file, and a file must have an end.
 func FuzzDemuxer(f *testing.F) {
 	noise := testmedia.Noise(500)
 	plain := testmedia.WAVE(8000, 2, noise)
+	f.Add(markedFile(), int64(0))
 	bext := testmedia.Chunk("bext", bytes.Repeat([]byte("abc"), 300))
 	list := testmedia.Chunk("LIST", append([]byte("INFO"), testmedia.Chunk("INAM", []byte("title"))...))
 	f.Add(plain, int64(0))
