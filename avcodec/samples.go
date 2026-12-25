@@ -316,6 +316,9 @@ func (d *trimmer) Decode(packet *Packet, emit func(*avutil.Frame) error) error {
 			if packet.SkipEnd <= f.Samples {
 				end = packet.SkipEnd
 			}
+			if data := packet.SideData.Get(SideStrings); data != nil {
+				f.Metadata, _ = UnpackStrings(data) // The samples are correct without the metadata.
+			}
 		}
 		if d.skip == 0 && end == 0 {
 			return emit(f)

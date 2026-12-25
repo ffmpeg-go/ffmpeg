@@ -328,7 +328,7 @@ func (c *conversion) findStream(in *graphInput) (*inputStream, error) {
 		return nil, fmt.Errorf("invalid stream specifier: %s: %w", rest, err)
 	}
 	for i, s := range f.streams {
-		if s.Type == in.kind && specifier.Matches(f.parameters, i) {
+		if s.Type == in.kind && specifier.Matches(&f.in.Contents, i) {
 			return s, nil
 		}
 	}

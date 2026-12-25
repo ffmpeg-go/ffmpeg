@@ -18,8 +18,12 @@
 package avcodec
 
 import (
+	"bytes"
 	"encoding/binary"
+	"fmt"
 	"slices"
+
+	"github.com/ffmpeg-go/ffmpeg/avutil"
 )
 
 // SideDataType identifies additional information about a packet or a stream.
@@ -197,4 +201,34 @@ func (p *Packet) AllSideData() SideDataList {
 		list.Set(SideSkipSamples, append(data, 0, 0)) // The last bytes are the reasons, which are always zero here.
 	}
 	return list
+}
+
+// PackStrings returns the data for [SideStrings].
+//
+// Parameters:
+//   - tags: the metadata.
+func PackStrings(tags *avutil.Dict) []byte {
+	data := []byte{}
+	for key, value := range tags.All() {
+		data = append(append(data, key...), 0)
+		data = append(append(data, value...), 0)
+	}
+	return data
+}
+
+// UnpackStrings reads the data of [SideStrings].
+//
+// Parameters:
+//   - data: the data.
+func UnpackStrings(data []byte) (tags avutil.Dict, err error) {
+	for len(data) > 0 {
+		key, rest, hasValue := bytes.Cut(data, []byte{0})
+		value, rest, hasEnd := bytes.Cut(rest, []byte{0})
+		if !hasValue || !hasEnd {
+			return tags, fmt.Errorf("the strings in the side data are damaged: %w", avutil.ErrInvalidData)
+		}
+		tags.Set(string(key), string(value))
+		data = rest
+	}
+	return tags, nil
 }

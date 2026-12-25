@@ -1,0 +1,256 @@
+// This file is part of ffmpeg-go.
+//
+// ffmpeg-go is free software; you can redistribute it and/or
+// modify it under the terms of the GNU Lesser General Public
+// License as published by the Free Software Foundation; either
+// version 2.1 of the License, or (at your option) any later version.
+//
+// ffmpeg-go is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+// Lesser General Public License for more details.
+
+// Package formattest contains the functions that the tests of the file formats have in common.
+package formattest
+
+import (
+	"errors"
+	"io"
+	"math/rand/v2"
+	"testing"
+
+	"github.com/ffmpeg-go/ffmpeg/avcodec"
+	"github.com/ffmpeg-go/ffmpeg/avformat"
+	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/ffmpeg-go/ffmpeg/internal/testmedia"
+)
+
+// File is the contents of a file for a test.
+type File struct {
+	Setup   func(out *avformat.Output) // Adds the streams and the metadata.
+	Packets []avcodec.Packet           // The times are in the time base that the function Setup gives.
+	Options map[string]string          // The options of the muxer.
+}
+
+// Write makes a file. The file does not depend on the version of the program.
+//
+// Parameters:
+//   - tb: the test.
+//   - format: the name of the format.
+//   - f: the contents.
+func Write(tb testing.TB, format string, f File) []byte {
+	tb.Helper()
+	descriptor, err := avformat.MuxerByName(format)
+	if err != nil {
+		tb.Fatal(err)
+	}
+	file := &testmedia.Memory{}
+	out := avformat.NewOutput(file, descriptor)
+	out.BitExact = true
+	f.Setup(out)
+	var bases []avutil.Rational
+	for _, s := range out.Streams {
+		bases = append(bases, s.TimeBase)
+	}
+	if err := out.WriteHeader(f.Options); err != nil {
+		tb.Fatal(err)
+	}
+	for _, p := range f.Packets {
+		p.Rescale(bases[p.Stream], out.Streams[p.Stream].TimeBase)
+		if err := out.WritePacket(&p); err != nil {
+			tb.Fatal(err)
+		}
+	}
+	if err := out.Close(); err != nil {
+		tb.Fatal(err)
+	}
+	return file.Data
+}
+
+// Read opens a file and reads all its packets.
+//
+// Parameters:
+//   - tb: the test.
+//   - format: the name of the format, or empty to find it from the data.
+//   - data: the file.
+//   - options: the options of the demuxer. The map can be nil.
+func Read(tb testing.TB, format string, data []byte, options map[string]string) (*avformat.Input, []*avcodec.Packet) {
+	tb.Helper()
+	in, err := open(format, &testmedia.Memory{Data: data}, options)
+	if err != nil {
+		tb.Fatal(err)
+	}
+	packets, err := readAll(in, -1)
+	if err != io.EOF {
+		tb.Fatal(err)
+	}
+	return in, packets
+}
+
+// open opens a file.
+//
+// Parameters:
+//   - format: refer to [Read].
+//   - file: the file.
+//   - options: refer to [Read].
+func open(format string, file avformat.Resource, options map[string]string) (*avformat.Input, error) {
+	o := avformat.InputOptions{Private: options}
+	if format != "" {
+		var err error
+		if o.Format, err = avformat.DemuxerByName(format); err != nil {
+			return nil, err
+		}
+	}
+	return avformat.NewInput(file, "", o)
+}
+
+// readAll reads packets until an error occurs.
+//
+// Parameters:
+//   - in: the file.
+//   - most: the largest number of packets, or a negative number.
+func readAll(in *avformat.Input, most int) (packets []*avcodec.Packet, err error) {
+	for ; most != 0; most-- {
+		p := &avcodec.Packet{}
+		if err := in.ReadPacket(p); err != nil {
+			return packets, err
+		}
+		packets = append(packets, p)
+	}
+	return packets, errors.New("the file has too many packets")
+}
+
+// CheckDamaged reads a file that can have errors. The demuxer must not fail with a panic, and the file must have an end.
+//
+// Parameters:
+//   - tb: the test.
+//   - format: the name of the format.
+//   - data: the file.
+//   - pipe: true if the demuxer cannot go to a different position.
+func CheckDamaged(tb testing.TB, format string, data []byte, pipe bool) {
+	tb.Helper()
+	in, err := open(format, &testmedia.Memory{Data: data, Pipe: pipe}, nil)
+	if err != nil {
+		return
+	}
+	defer in.Close()
+	most := len(data) + 1000
+	if packets, _ := readAll(in, most); len(packets) == most {
+		tb.Fatalf("a file of %d bytes gives %d packets", len(data), most)
+	}
+	if pipe {
+		return
+	}
+	for _, time := range []int64{1_000_000, 0, 100_000} {
+		if in.SeekTo(time) == nil {
+			readAll(in, 10)
+		}
+	}
+}
+
+// Damage reads many copies of a file with errors at different positions.
+//
+// Parameters:
+//   - t: the test.
+//   - format: the name of the format.
+//   - file: the correct file.
+//   - repair: corrects the checksums, so that the demuxer reads the data with the errors. It can be nil.
+func Damage(t *testing.T, format string, file []byte, repair func([]byte)) {
+	random := rand.New(rand.NewPCG(1, 2))
+	for i := range 400 {
+		data := append([]byte(nil), file...)
+		for range 1 + i%4 {
+			// Most errors must be in the headers, because they have the largest effect.
+			at := random.IntN(len(data))
+			if i%2 == 0 {
+				at = random.IntN(min(len(data), 1000))
+			}
+			data[at] = byte(random.Uint32())
+		}
+		if i%5 == 0 {
+			data = data[:random.IntN(len(data))]
+		}
+		if repair != nil && i%6 < 4 {
+			repair(data)
+		}
+		CheckDamaged(t, format, data, i%3 == 0)
+	}
+}
+
+// Fuzz reads files that the fuzzer makes.
+//
+// Parameters:
+//   - f: the test.
+//   - format: the name of the format.
+//   - repair: corrects the checksums. It can be nil.
+//   - files: correct files.
+func Fuzz(f *testing.F, format string, repair func([]byte), files ...[]byte) {
+	for _, file := range files {
+		f.Add(file, false)
+		f.Add(file, true)
+	}
+	f.Fuzz(func(t *testing.T, data []byte, pipe bool) {
+		if repair != nil {
+			data = append([]byte(nil), data...)
+			repair(data)
+		}
+		CheckDamaged(t, format, data, pipe)
+	})
+}
+
+// BenchmarkRead measures the speed of a demuxer.
+//
+// Parameters:
+//   - b: the test.
+//   - format: the name of the format.
+//   - file: the file.
+func BenchmarkRead(b *testing.B, format string, file []byte) {
+	b.SetBytes(int64(len(file)))
+	b.ReportAllocs()
+	for b.Loop() {
+		in, err := open(format, &testmedia.Memory{Data: file}, nil)
+		if err != nil {
+			b.Fatal(err)
+		}
+		var p avcodec.Packet
+		for in.ReadPacket(&p) == nil {
+			p.Release()
+		}
+	}
+}
+
+// BenchmarkWrite measures the speed of a muxer.
+//
+// Parameters:
+//   - b: the test.
+//   - format: the name of the format.
+//   - f: the contents of the file.
+func BenchmarkWrite(b *testing.B, format string, f File) {
+	size := 0
+	for _, p := range f.Packets {
+		size += len(p.Data)
+	}
+	b.SetBytes(int64(size))
+	b.ReportAllocs()
+	for b.Loop() {
+		Write(b, format, f)
+	}
+}
+
+// Packets returns packets with different contents and equal durations.
+//
+// Parameters:
+//   - stream: the number of the stream.
+//   - count: the number of packets.
+//   - duration: the duration of each packet in the time base of the stream.
+//   - data: returns the contents of a packet. The second result is true if a decoder can start with the packet.
+func Packets(stream, count int, duration int64, data func(i int) ([]byte, bool)) []avcodec.Packet {
+	packets := make([]avcodec.Packet, count)
+	for i := range packets {
+		time := int64(i) * duration
+		p := avcodec.Packet{Stream: stream, PTS: time, DTS: time, Duration: duration}
+		p.Data, p.Key = data(i)
+		packets[i] = p
+	}
+	return packets
+}

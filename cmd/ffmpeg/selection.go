@@ -20,25 +20,31 @@ package main
 import (
 	"errors"
 	"fmt"
+	"iter"
 	"slices"
 	"strings"
 
 	"github.com/ffmpeg-go/ffmpeg/avcodec"
+	"github.com/ffmpeg-go/ffmpeg/avformat"
 	"github.com/ffmpeg-go/ffmpeg/avutil"
 	"github.com/ffmpeg-go/ffmpeg/internal/cmdutil"
 )
 
 // streamMap is one stream that the option -map selects.
 type streamMap struct {
-	stream *inputStream
-	label  string // The label of the output of a filter graph. If it is not empty, it has priority.
+	stream  *inputStream
+	label   string // The label of the output of a filter graph. If it is not empty, it has priority.
+	removed bool   // True if a later option such as "-map -0:1" removed the stream.
 }
 
 // selectStreams adds the streams of an output file. The user can select them with the option -map. If not, the function
 // selects the best stream of each type.
 func (f *outputFile) selectStreams() error {
 	c, o := f.conversion, f.options
-	automatic := map[avcodec.MediaType]bool{avcodec.Video: !o.disabled(avcodec.Video), avcodec.Audio: !o.disabled(avcodec.Audio)}
+	automatic := map[avcodec.MediaType]bool{}
+	for _, kind := range []avcodec.MediaType{avcodec.Video, avcodec.Audio, avcodec.Subtitle, avcodec.Data} {
+		automatic[kind] = !o.disabled(kind)
+	}
 	for _, g := range c.graphs {
 		for _, out := range g.outputs {
 			if g.simple || out.label != "" || out.bound {
@@ -50,20 +56,6 @@ func (f *outputFile) selectStreams() error {
 			}
 		}
 	}
-	if len(o.optionSet["map"]) == 0 {
-		for _, kind := range []avcodec.MediaType{avcodec.Video, avcodec.Audio} {
-			if !automatic[kind] || f.format.UsualCodec(kind) == "" {
-				continue
-			}
-			if s := c.bestStream(kind); s != nil {
-				if err := f.addStream(s, nil); err != nil {
-					return err
-				}
-			}
-		}
-		return nil
-	}
-
 	var maps []streamMap
 	for _, given := range o.optionSet["map"] {
 		var err error
@@ -71,9 +63,13 @@ func (f *outputFile) selectStreams() error {
 			return err
 		}
 	}
+	if len(maps) == 0 {
+		return f.selectAutomatically(automatic)
+	}
 	for _, m := range maps {
 		var err error
 		switch {
+		case m.removed:
 		case m.label != "":
 			out := c.findOutput(m.label)
 			if out == nil {
@@ -82,6 +78,11 @@ func (f *outputFile) selectStreams() error {
 			err = f.addStream(nil, out)
 		case m.stream.off:
 			err = fmt.Errorf("Stream #%d:%d is disabled and cannot be mapped.", m.stream.file.index, m.stream.index)
+		case m.stream.Type == avcodec.Unknown && !c.command.flag("copy_unknown", false):
+			if !c.command.flag("ignore_unknown", false) {
+				err = fmt.Errorf("Cannot map stream #%d:%d - unsupported type. "+
+					"Use -ignore_unknown to ignore such streams, or -copy_unknown to copy them", m.stream.file.index, m.stream.index)
+			}
 		case !o.disabled(m.stream.Type):
 			err = f.addStream(m.stream, nil)
 		}
@@ -92,28 +93,130 @@ func (f *outputFile) selectStreams() error {
 	return nil
 }
 
-// bestStream returns the best input stream of a type, or nil.
+// selectAutomatically adds the best video stream, the best audio stream, the first subtitles and all data.
 //
 // Parameters:
-//   - kind: the type.
-func (c *conversion) bestStream(kind avcodec.MediaType) *inputStream {
-	var best *inputStream
-	bestScore := 0
-	for _, f := range c.inputs {
-		for _, s := range f.streams {
-			if s.off || s.Type != kind {
-				continue
-			}
-			score := s.Layout.Channels
-			if kind == avcodec.Video {
-				score = s.Width * s.Height
-			}
-			if score > bestScore {
-				best, bestScore = s, score
+//   - kinds: tells which types of streams to add.
+func (f *outputFile) selectAutomatically(kinds map[avcodec.MediaType]bool) error {
+	var selected []*inputStream
+	for _, kind := range []avcodec.MediaType{avcodec.Video, avcodec.Audio} {
+		if s := f.bestStream(kind); s != nil && kinds[kind] {
+			selected = append(selected, s)
+		}
+	}
+	if s := f.firstSubtitles(); s != nil && kinds[avcodec.Subtitle] {
+		selected = append(selected, s)
+	}
+	if codec := f.format.UsualCodec(avcodec.Data); codec != "" && kinds[avcodec.Data] {
+		for s := range f.conversion.inputStreams(avcodec.Data) {
+			if s.ID == codec {
+				selected = append(selected, s)
 			}
 		}
 	}
-	return best
+	for _, s := range selected {
+		if err := f.addStream(s, nil); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// inputStreams returns all input streams of a type that the user did not disable.
+//
+// Parameters:
+//   - kind: the type.
+func (c *conversion) inputStreams(kind avcodec.MediaType) iter.Seq[*inputStream] {
+	return func(yield func(*inputStream) bool) {
+		for _, f := range c.inputs {
+			for _, s := range f.streams {
+				if !s.off && s.Type == kind && !yield(s) {
+					return
+				}
+			}
+		}
+	}
+}
+
+// bestStream returns the best input stream of a type, or nil. The best stream of a file is usually its default stream.
+// But this property does not make a stream better than the streams of the other files.
+//
+// Parameters:
+//   - kind: the type.
+func (f *outputFile) bestStream(kind avcodec.MediaType) *inputStream {
+	const forDefault, forPackets = 5_000_000, 100_000_000
+	if f.format.UsualCodec(kind) == "" {
+		return nil
+	}
+	// score returns the quality of a stream, with and without the value for the default stream.
+	score := func(s *inputStream) (inFile, total int) {
+		if kind == avcodec.Audio {
+			total = s.Layout.Channels
+		} else {
+			total = s.Width * s.Height
+		}
+		if s.HasPackets() {
+			total += forPackets
+		}
+		if kind == avcodec.Video && s.Attached() && !f.format.OnlyPictures {
+			return 1, 1
+		}
+		if inFile = total; s.Disposition&avformat.DispositionDefault != 0 {
+			inFile += forDefault
+		}
+		return inFile, total
+	}
+	best := map[*inputFile]*inputStream{}
+	for s := range f.conversion.inputStreams(kind) {
+		if s.ID.Has(avcodec.Enhancement) || kind == avcodec.Video && f.format.OnlyPictures && !s.Attached() {
+			continue
+		}
+		present, limit := best[s.file], 0
+		if present != nil {
+			limit, _ = score(present)
+		}
+		if value, _ := score(s); value > limit {
+			best[s.file] = s
+		}
+	}
+	var result *inputStream
+	limit := 0
+	for _, file := range f.conversion.inputs {
+		if s := best[file]; s != nil {
+			if _, total := score(s); total > limit {
+				result, limit = s, total
+			}
+		}
+	}
+	return result
+}
+
+// firstSubtitles returns the first subtitles that the program can write to the file, or nil.
+func (f *outputFile) firstSubtitles() *inputStream {
+	const kinds = avcodec.TextSubtitle | avcodec.BitmapSubtitle
+	codec, selected := "", false
+	for _, given := range f.options.optionSet["c"] {
+		if given.specifier.IsKind(avcodec.Subtitle) || given.specifier.IsKind(avcodec.Unknown) {
+			codec, selected = given.text, selected || given.specifier.IsKind(avcodec.Subtitle)
+		}
+	}
+	usual := f.format.UsualCodec(avcodec.Subtitle)
+	if usual == "" && !selected {
+		return nil
+	}
+	for s := range f.conversion.inputStreams(avcodec.Subtitle) {
+		from, to := s.ID.Info().Properties, usual.Info().Properties
+		// Teletext has no property. An encoder for text or for images can be correct for it.
+		if !selected && from&to&kinds == 0 && from != 0 && to != 0 {
+			continue
+		}
+		if _, err := findEncoder(codec, f.format, avcodec.Subtitle); err != nil && codec != "copy" && !selected {
+			f.out.Warn(fmt.Sprintf("ignoring the subtitles in stream #%d:%d: %v; use -c:s copy to copy them", s.file.index, s.index, err))
+			return nil
+		}
+		return s
+	}
+	return nil
 }
 
 // findOutput returns the output of a complex filter graph that has a label, or nil.
@@ -137,7 +240,7 @@ func (c *conversion) findOutput(label string) *graphOutput {
 //   - maps: the streams from the options before this one.
 //   - text: the value, such as "0:a:1", "-0:v", "1?" or "[label]".
 //
-// The result contains the streams that are still in use.
+// The result can be empty, because a value with "?" at its end can match no streams.
 func (c *conversion) addMap(maps []streamMap, text string) ([]streamMap, error) {
 	if label, isLabel := strings.CutPrefix(strings.TrimPrefix(text, "-"), "["); isLabel {
 		label, _ = avutil.NextToken(label, "]")
@@ -166,13 +269,16 @@ func (c *conversion) addMap(maps []streamMap, text string) ([]streamMap, error) 
 		if len(maps) == 0 && rest == "" {
 			return nil, fmt.Errorf("Stream map '%s' matches no streams.", text)
 		}
-		return slices.DeleteFunc(maps, func(m streamMap) bool {
-			return m.label == "" && m.stream.file == f && specifier.Matches(f.parameters, m.stream.index)
-		}), nil
+		for i := range maps {
+			if m := &maps[i]; m.label == "" && m.stream.file == f && specifier.Matches(&f.in.Contents, m.stream.index) {
+				m.removed = true
+			}
+		}
+		return maps, nil
 	}
 	found, disabled := false, false
 	for i, s := range f.streams {
-		if !specifier.Matches(f.parameters, i) {
+		if !specifier.Matches(&f.in.Contents, i) {
 			continue
 		}
 		if s.off {
@@ -203,25 +309,27 @@ func (f *outputFile) addStream(input *inputStream, graph *graphOutput) error {
 	} else {
 		kind = graph.kind
 	}
+	target := f.out.AddStream(avcodec.Parameters{Type: kind}, avutil.Rational{})
 	base := streamBase{
-		file: f, index: len(f.streams), last: avutil.NoTimestamp, progress: noInstant,
+		file: f, target: target, index: target.Index, most: unlimited, last: avutil.NoTimestamp, progress: noInstant,
 		rescaler: avutil.DeltaRescaler{Next: avutil.NoTimestamp},
 	}
-	base.parameters.Type = kind
-	// The stream specifiers of the options need the types of the streams before this one.
-	var types []*avcodec.Parameters
-	for _, s := range f.streams {
-		types = append(types, &s.common().parameters)
+	if err := base.selectOptions(input); err != nil {
+		return fmt.Errorf("stream %s: %w", base.name(), err)
 	}
-	base.options = f.options.forStream(append(types, &base.parameters), base.index)
 	if err := base.readOptions(); err != nil {
 		return fmt.Errorf("stream %s: %w", base.name(), err)
 	}
 	var stream outputStream
 	var err error
-	if codec, _ := base.options.text("c"); codec == "copy" {
+	codec, _ := base.options.text("c")
+	isMedia := kind == avcodec.Audio || kind == avcodec.Video || kind == avcodec.Subtitle
+	switch {
+	case !isMedia && codec != "" && codec != "copy":
+		return fmt.Errorf("Encoder '%s' specified, but only '-codec copy' supported for %s streams", codec, kind)
+	case !isMedia || codec == "copy":
 		stream, err = newCopiedStream(base, input)
-	} else {
+	default:
 		stream, err = newEncodedStream(base, codec, input, graph)
 	}
 	if err != nil {
@@ -229,6 +337,46 @@ func (f *outputFile) addStream(input *inputStream, graph *graphOutput) error {
 	}
 	f.streams = append(f.streams, stream)
 	return nil
+}
+
+// selectOptions finds the options for the stream. A stream specifier can depend on the disposition, thus the function sets
+// it for a picture before the search.
+//
+// Parameters:
+//   - input: the input stream, or nil.
+func (s *streamBase) selectOptions(input *inputStream) error {
+	file := &s.file.out.Contents
+	if s.target.Type == avcodec.Video {
+		if input != nil {
+			s.target.Disposition = input.Disposition
+		}
+		if text, given := s.file.options.forStream(file, s.index).text("disposition"); given {
+			disposition, err := avformat.ParseDisposition(text, s.target.Disposition)
+			if err != nil {
+				return err
+			}
+			s.target.Disposition = disposition
+		}
+		s.target.Disposition &= avformat.DispositionAttachedPicture
+	}
+	for _, given := range s.file.options.optionSet["streamid"] {
+		if stream, code, _ := parseStreamCode(given.text); stream == int64(s.index) {
+			s.target.Code = int(code)
+		}
+	}
+	s.options = s.file.options.forStream(file, s.index)
+	return nil
+}
+
+// parseTag reads the code of a codec.
+//
+// Parameters:
+//   - text: a number, or the four letters.
+func parseTag(text string) uint32 {
+	if number, rest, err := cmdutil.LeadingNumber(text); err == nil && rest == "" {
+		return uint32(number)
+	}
+	return avformat.MakeTag(text)
 }
 
 // readOptions reads the options that apply to all types of streams.
@@ -240,9 +388,12 @@ func (s *streamBase) readOptions() error {
 		if err != nil {
 			return fmt.Errorf("Invalid time base: %s", text)
 		}
-		s.base = base
+		s.target.TimeBase = base
 	}
-	if text, given := o.text("aspect"); given && s.parameters.Type == avcodec.Video {
+	if text, given := o.text("tag"); given {
+		s.target.Tag = parseTag(text)
+	}
+	if text, given := o.text("aspect"); given && s.target.Type == avcodec.Video {
 		aspect, err := parseRatio(text)
 		if err != nil {
 			return fmt.Errorf("Invalid aspect ratio: %s", text)
@@ -282,13 +433,13 @@ func (s *streamBase) rates() (rate, largest avutil.Rational, err error) {
 
 // addPadding applies the option -apad. As in FFmpeg, it operates only together with -shortest and a video stream.
 func (f *outputFile) addPadding() {
-	isVideo := func(s outputStream) bool { return s.common().parameters.Type == avcodec.Video }
+	isVideo := func(s outputStream) bool { return s.common().target.Type == avcodec.Video }
 	if !f.options.flag("shortest", false) || !slices.ContainsFunc(f.streams, isVideo) {
 		return
 	}
 	for _, stream := range f.streams {
 		if s, ok := stream.(*encodedStream); ok && !isVideo(stream) {
-			s.source.options.pad, s.source.options.hasPad = s.options.text("apad")
+			s.output.options.pad, s.output.options.hasPad = s.options.text("apad")
 		}
 	}
 }

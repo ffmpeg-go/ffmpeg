@@ -36,7 +36,7 @@ import (
 type Output struct {
 	Format *MuxerDescriptor
 	Writer *Writer
-	contents
+	Contents
 	GeneralOptions
 	OutputOptions
 

@@ -25,18 +25,30 @@ import (
 	"strings"
 
 	"github.com/ffmpeg-go/ffmpeg/avcodec"
+	"github.com/ffmpeg-go/ffmpeg/avformat"
 	"github.com/ffmpeg-go/ffmpeg/avutil"
+)
+
+// streamList is the list from which a [StreamSpecifier] selects streams.
+type streamList int
+
+const (
+	listAll        streamList = iota // All streams of the file.
+	listProgram                      // The streams of a program.
+	listIdentifier                   // The streams with an identifier.
+	listNothing                      // A list that no file has.
 )
 
 // StreamSpecifier selects streams of a file. The text after the colon in "-c:a:1" is a stream specifier.
 type StreamSpecifier struct {
-	index  int // The number of the stream in the streams that satisfy the other conditions, or -1 for all.
-	kind   avcodec.MediaType
-	other  bool // The type of the stream is one that the program does not support yet.
-	never  bool // The specifier is for a property that no stream has yet, such as a program or a tag.
-	usable bool // Only streams with a known format.
-	id     int64
-	hasID  bool
+	index       int // The number of the stream in the streams that satisfy the other conditions, or -1 for all.
+	kind        avcodec.MediaType
+	noPictures  bool // Do not select a stream that is only one picture.
+	usable      bool // Only streams with a known format.
+	disposition avformat.Disposition
+	list        streamList
+	number      int64  // The number of the program or the identifier of the stream.
+	key, value  string // The stream has this metadata. An empty value permits all values.
 }
 
 // errRepeated shows that a specifier has two conditions of the same type.
@@ -50,14 +62,15 @@ var errRepeated = errors.New("the stream specifier has the same type of conditio
 // The rest is the text after the specifier.
 func ParseSpecifier(text string) (s StreamSpecifier, rest string, err error) {
 	s.index = -1
-	hasKind, hasList := false, false
-	// list reads the number that selects a list of streams.
-	list := func(text string) (int64, string, error) {
-		if hasList {
-			return 0, "", errRepeated
+	hasKind := false
+	// readList reads the number of a list of streams.
+	readList := func(list streamList, text string) (rest string, err error) {
+		if s.list != listAll {
+			return "", errRepeated
 		}
-		hasList = true
-		return LeadingNumber(text)
+		s.list = list
+		s.number, rest, err = LeadingNumber(text)
+		return rest, err
 	}
 	for text != "" {
 		next := byte(0)
@@ -69,38 +82,39 @@ func ParseSpecifier(text string) (s StreamSpecifier, rest string, err error) {
 			index, rest, err := LeadingNumber(text)
 			s.index = int(index)
 			return s, strings.TrimPrefix(rest, ":"), err
-		case strings.IndexByte("vasdtV", first) >= 0 && !isAlphanumeric(next):
+		case streamKinds[first] != avcodec.Unknown && !isAlphanumeric(next):
 			if hasKind {
 				return s, "", errRepeated
 			}
 			hasKind = true
-			switch first {
-			case 'v', 'V':
-				s.kind = avcodec.Video
-			case 'a':
-				s.kind = avcodec.Audio
-			default:
-				s.other = true
-			}
+			s.kind, s.noPictures = streamKinds[first], first == 'V'
 			text = text[1:]
-		case (first == 'g' || first == 'p') && next == ':':
-			s.never = true
+		case first == 'g' && next == ':':
 			text = strings.TrimPrefix(strings.TrimPrefix(text[2:], "#"), "i:")
-			if _, text, err = list(text); err != nil {
+			if text, err = readList(listNothing, text); err != nil {
+				return s, "", err
+			}
+		case first == 'p' && next == ':':
+			if text, err = readList(listProgram, text[2:]); err != nil {
 				return s, "", err
 			}
 		case strings.HasPrefix(text, "disp:"):
-			s.never = true
-			text = strings.TrimLeftFunc(text[5:], func(c rune) bool { return c == '_' || c == '+' || c < 128 && isAlphanumeric(byte(c)) })
+			if s.disposition != 0 {
+				return s, "", errRepeated
+			}
+			text = text[5:]
+			after := strings.TrimLeftFunc(text, func(c rune) bool { return c == '_' || c == '+' || c < 128 && isAlphanumeric(byte(c)) })
+			if s.disposition, err = avformat.ParseDisposition(text[:len(text)-len(after)], 0); err != nil {
+				return s, "", err
+			}
+			text = after
 		case first == '#' || first == 'i' && next == ':':
-			s.id, rest, err = list(strings.TrimPrefix(strings.TrimPrefix(text, "#"), "i:"))
-			s.hasID = true
+			rest, err = readList(listIdentifier, strings.TrimPrefix(strings.TrimPrefix(text, "#"), "i:"))
 			return s, strings.TrimPrefix(rest, ":"), err
 		case first == 'm' && next == ':':
-			s.never = true
-			_, rest = avutil.NextToken(text[2:], ":")
+			s.key, rest = avutil.NextToken(text[2:], ":")
 			if strings.HasPrefix(rest, ":") {
-				_, rest = avutil.NextToken(rest[1:], ":")
+				s.value, rest = avutil.NextToken(rest[1:], ":")
 			}
 			return s, strings.TrimPrefix(rest, ":"), nil
 		case first == 'u' && (next == 0 || next == ':'):
@@ -112,6 +126,11 @@ func ParseSpecifier(text string) (s StreamSpecifier, rest string, err error) {
 		text = strings.TrimPrefix(text, ":")
 	}
 	return s, "", nil
+}
+
+// streamKinds gives the letter of each type of stream.
+var streamKinds = map[byte]avcodec.MediaType{
+	'v': avcodec.Video, 'V': avcodec.Video, 'a': avcodec.Audio, 's': avcodec.Subtitle, 'd': avcodec.Data, 't': avcodec.Attachment,
 }
 
 // isAlphanumeric tells if a character is an ASCII letter or a digit.
@@ -142,43 +161,83 @@ func LeadingNumber(text string) (number int64, rest string, err error) {
 	return number, text[end:], nil
 }
 
+// IsKind tells if the specifier is only the letter of a type, such as "s".
+//
+// Parameters:
+//   - kind: the type.
+func (s *StreamSpecifier) IsKind(kind avcodec.MediaType) bool {
+	return *s == StreamSpecifier{index: -1, kind: kind}
+}
+
 // Matches tells if the specifier selects a stream.
 //
 // Parameters:
-//   - streams: the streams of the file.
-//   - index: the number of the stream.
-func (s *StreamSpecifier) Matches(streams []*avcodec.Parameters, index int) bool {
-	if !s.accepts(streams[index]) {
-		return false
-	}
-	if s.index < 0 {
-		return true
+//   - file: the contents of the file.
+//   - stream: the position of the stream.
+func (s *StreamSpecifier) Matches(file *avformat.Contents, stream int) bool {
+	if s.index < 0 && s.list != listProgram {
+		return s.accepts(file.Streams[stream])
 	}
 	before := 0
-	for _, p := range streams[:index] {
-		if s.accepts(p) {
-			before++
+	for _, i := range s.candidates(file) {
+		if !s.accepts(file.Streams[i]) {
+			continue
 		}
-	}
-	return before == s.index
-}
-
-// accepts tells if a stream satisfies all conditions but the number.
-//
-// Parameters:
-//   - p: the format of the stream.
-func (s *StreamSpecifier) accepts(p *avcodec.Parameters) bool {
-	switch {
-	case s.never || s.other || s.hasID && s.id != 0: // The identifier of each stream is zero in the present formats.
-		return false
-	case s.kind != avcodec.Unknown && s.kind != p.Type:
-		return false
-	case !s.usable:
-		return true
-	case p.Type == avcodec.Audio:
-		return p.SampleRate > 0 && p.Layout.Channels > 0 && p.SampleFormat != avutil.SampleNone
-	case p.Type == avcodec.Video:
-		return p.Width > 0 && p.Height > 0 && p.PixelFormat != avutil.PixelNone
+		if i == stream {
+			return s.index < 0 || s.index == before
+		}
+		before++
 	}
 	return false
+}
+
+// candidates returns the positions of the streams in the list of the specifier.
+//
+// Parameters:
+//   - file: the contents of the file.
+func (s *StreamSpecifier) candidates(file *avformat.Contents) []int {
+	if s.list == listProgram {
+		for _, p := range file.Programs {
+			if int64(p.Code) == s.number {
+				return p.Streams
+			}
+		}
+		return nil
+	}
+	all := make([]int, len(file.Streams))
+	for i := range all {
+		all[i] = i
+	}
+	return all
+}
+
+// accepts tells if a stream satisfies all conditions but the number and the program.
+//
+// Parameters:
+//   - stream: the stream.
+func (s *StreamSpecifier) accepts(stream *avformat.Stream) bool {
+	switch {
+	case s.list == listNothing || s.list == listIdentifier && s.number != int64(stream.Code):
+		return false
+	case s.kind != avcodec.Unknown && s.kind != stream.Type || s.noPictures && stream.Attached():
+		return false
+	case stream.Disposition&s.disposition != s.disposition:
+		return false
+	}
+	if s.key != "" {
+		value, found := stream.Metadata.Get(s.key)
+		if !found || s.value != "" && s.value != value {
+			return false
+		}
+	}
+	if !s.usable {
+		return true
+	}
+	switch stream.Type {
+	case avcodec.Audio:
+		return stream.SampleRate > 0 && stream.Layout.Channels > 0 && stream.SampleFormat != avutil.SampleNone
+	case avcodec.Video:
+		return stream.Width > 0 && stream.Height > 0 && stream.PixelFormat != avutil.PixelNone
+	}
+	return stream.Type != avcodec.Unknown
 }

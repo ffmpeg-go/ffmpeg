@@ -109,6 +109,19 @@ const (
 	DiscardAll           Discard = 48
 )
 
+// ParseDiscard reads a value of [Discard], such as "nokey".
+//
+// Parameters:
+//   - text: the text.
+func ParseDiscard(text string) (Discard, error) {
+	o := avutil.NewOptions(map[string]string{"discard": text})
+	value := avutil.Choice(o, "discard", DiscardDefault, map[string]Discard{
+		"none": DiscardNone, "default": DiscardDefault, "noref": DiscardUnreferenced, "bidir": DiscardBidirectional,
+		"nointra": DiscardNonIntra, "nokey": DiscardNonKey, "all": DiscardAll,
+	})
+	return value, o.Err()
+}
+
 // ParseMode tells what to do with the packets of a stream after the demuxer read them.
 type ParseMode int
 
@@ -137,6 +150,9 @@ type Stream struct {
 	Metadata    avutil.Dict
 	Disposition Disposition
 	Discard     Discard
+
+	// MetadataUpdated tells that the metadata changed while the program read the file. The program can clear it.
+	MetadataUpdated bool
 
 	// Aspect is the width of a pixel divided by its height. It has priority over the value in the parameters, which comes
 	// from the codec. Zero if the file does not give it.
@@ -171,6 +187,9 @@ func (s *Stream) SetTimeBase(wrapBits int, num, den int64) {
 	}
 	s.TimeBase, s.WrapBits = base, wrapBits
 }
+
+// HasPackets tells if the search for the stream information found packets of the stream.
+func (s *Stream) HasPackets() bool { return s.read.infoPackets > 0 }
 
 // Attached tells if the stream is only one picture.
 func (s *Stream) Attached() bool { return s.Disposition&DispositionAttachedPicture != 0 }
@@ -225,8 +244,8 @@ type Program struct {
 	wrap wrapState
 }
 
-// contents is the part that [Input] and [Output] have in common.
-type contents struct {
+// Contents is the part that [Input] and [Output] have in common.
+type Contents struct {
 	Streams  []*Stream
 	Chapters []*Chapter
 	Programs []*Program
@@ -237,7 +256,7 @@ type contents struct {
 //
 // Parameters:
 //   - code: the number.
-func (c *contents) AddProgram(code int) *Program {
+func (c *Contents) AddProgram(code int) *Program {
 	for _, p := range c.Programs {
 		if p.Code == code {
 			return p
@@ -256,7 +275,7 @@ func (c *contents) AddProgram(code int) *Program {
 // Parameters:
 //   - code: the number of the program. The function does nothing if there is no such program.
 //   - stream: the position of the stream.
-func (c *contents) AddToProgram(code, stream int) {
+func (c *Contents) AddToProgram(code, stream int) {
 	for _, p := range c.Programs {
 		if p.Code == code {
 			if !slices.Contains(p.Streams, stream) {
@@ -271,7 +290,7 @@ func (c *contents) AddToProgram(code, stream int) {
 //
 // Parameters:
 //   - stream: the position of the stream.
-func (c *contents) ProgramsWith(stream int) (found []*Program) {
+func (c *Contents) ProgramsWith(stream int) (found []*Program) {
 	for _, p := range c.Programs {
 		if slices.Contains(p.Streams, stream) {
 			found = append(found, p)
@@ -289,7 +308,7 @@ func (c *contents) ProgramsWith(stream int) (found []*Program) {
 //   - title: the title, or an empty text.
 //
 // The result is nil if the end is before the start.
-func (c *contents) AddChapter(code int64, base avutil.Rational, start, end int64, title string) *Chapter {
+func (c *Contents) AddChapter(code int64, base avutil.Rational, start, end int64, title string) *Chapter {
 	if end != avutil.NoTimestamp && start > end {
 		return nil
 	}

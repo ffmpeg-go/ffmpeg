@@ -199,7 +199,7 @@ func (d *demuxer) readChunk(in *avformat.Input, tag string, size int64) (next in
 			in.Warn("found more than one 'fmt ' tag")
 			break
 		}
-		parameters, err := riff.ReadWaveHeader(in, size, d.order)
+		parameters, err := riff.ReadWaveHeader(in.Reader, size, d.order, in.Warn)
 		if err != nil {
 			return 0, err
 		}

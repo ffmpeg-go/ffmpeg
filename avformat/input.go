@@ -35,7 +35,7 @@ type Input struct {
 	Format  *DemuxerDescriptor
 	Address string
 	Reader  *Reader // It is at the end of an empty file if the format does not use a file.
-	contents
+	Contents
 	GeneralOptions
 
 	Start int64 // The time of the first packet in microseconds, or avutil.NoTimestamp if it is not known.

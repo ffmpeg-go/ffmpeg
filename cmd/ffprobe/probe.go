@@ -21,6 +21,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"slices"
 
 	"github.com/ffmpeg-go/ffmpeg/avcodec"
@@ -47,7 +48,8 @@ type probe struct {
 type stream struct {
 	*avformat.Stream
 	descriptor      *avcodec.DecoderDescriptor
-	decoder         avcodec.Decoder // It is nil if the port does not have the decoder.
+	decoder         avcodec.Decoder   // It is nil if the port does not have the decoder.
+	options         map[string]string // The options for all decoders.
 	selected        bool
 	packets, frames int64 // The numbers of packets and frames that the program read.
 }
@@ -57,17 +59,23 @@ func (s *stream) openDecoder() (err error) {
 	if s.descriptor.ID != s.ID {
 		return fmt.Errorf("the decoder %s cannot decode %s", s.descriptor.Name, s.ID)
 	}
-	s.decoder, err = avcodec.OpenDecoder(s.descriptor, &s.Parameters, s.TimeBase, avutil.NewOptions(nil))
+	own := maps.Clone(s.options)
+	maps.DeleteFunc(own, func(name, _ string) bool { return !slices.Contains(s.descriptor.Options, name) })
+	s.decoder, err = avcodec.OpenDecoder(s.descriptor, &s.Parameters, s.TimeBase, avutil.NewOptions(own))
 	return err
 }
 
 // rawBits returns the number of bits with information in a sample, or zero.
 func (s *stream) rawBits() int {
 	if s.decoder == nil {
-		return 0
+		return s.BitsPerRawSample
 	}
 	return s.decoder.Parameters().BitsPerRawSample
 }
+
+// hasDecoder tells if FFmpeg can decode the video stream. The port does not have all decoders yet, but it shows the fields
+// that the others give. A decoder starts with the size of the stream.
+func (s *stream) hasDecoder() bool { return s.decoder != nil || s.ID.Info().Type == avcodec.Video }
 
 // probe opens the input and writes the information about it.
 //
@@ -90,19 +98,28 @@ func (c *commandLine) probe(w *textformat.Writer, log *cmdutil.Logger) (err erro
 			return err
 		}
 	}
-	for _, name := range []string{"programs", "stream_groups"} {
-		p.showEmpty(w, name)
+	if c.selection.section("programs") {
+		if err := p.showPrograms(w); err != nil {
+			return err
+		}
 	}
+	p.showEmpty(w, "stream_groups")
 	if showStreams {
 		w.Begin("streams")
 		for i, s := range p.streams {
 			if s.selected {
-				p.showStream(w, i)
+				if err := p.showStream(w, i, "stream"); err != nil {
+					return err
+				}
 			}
 		}
 		w.End()
 	}
-	p.showEmpty(w, "chapters")
+	if c.selection.section("chapters") {
+		if err := p.showChapters(w); err != nil {
+			return err
+		}
+	}
 	if c.selection.section("format") {
 		return p.showFormat(w)
 	}
@@ -137,13 +154,9 @@ func (p *probe) open() (err error) {
 			warn(fmt.Sprintf("Option %s skipped - not known to demuxer.", name))
 		}
 	}
-	var parameters []*avcodec.Parameters
-	for _, s := range p.in.Streams {
-		parameters = append(parameters, &s.Parameters)
-	}
 	for i, s := range p.in.Streams {
 		p.log.Print(cmdutil.LogInfo, "  Stream #0:%d: %s", i, cmdutil.Describe(&s.Parameters))
-		own := &stream{Stream: s, descriptor: p.decoders[s.Type], selected: p.commandLine.streams == nil || p.commandLine.streams.Matches(parameters, i)}
+		own := &stream{Stream: s, descriptor: p.decoders[s.Type], selected: p.commandLine.streams == nil || p.commandLine.streams.Matches(&p.in.Contents, i), options: p.codec}
 		p.streams = append(p.streams, own)
 		if own.descriptor == nil {
 			if own.descriptor, err = avcodec.FindDecoder(s.ID); err != nil {

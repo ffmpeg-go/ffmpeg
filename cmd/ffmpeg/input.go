@@ -81,7 +81,6 @@ type inputFile struct {
 	index      int
 	options    *fileOptions
 	in         *avformat.Input
-	parameters []*avcodec.Parameters
 	streams    []*inputStream
 
 	// These times are in microseconds.
@@ -107,6 +106,9 @@ type inputStream struct {
 	rate    avutil.Rational // The frame rate that replaces the times in the file. Usually zero.
 	scale   float64         // Each time is multiplied by this value.
 	off     bool            // The user disabled the stream.
+	discard avformat.Discard
+	filter  avcodec.BitstreamFilter // The filter from the option -bsf, or nil.
+	base    avutil.Rational         // The time base of the packets at the output of the filter.
 
 	decoder *decoder // It is nil if nothing needs the decoded frames.
 	copies  []packetReceiver
@@ -169,9 +171,6 @@ func (c *conversion) openInput(o *fileOptions) error {
 		return err
 	}
 	c.inputs = append(c.inputs, f)
-	for _, s := range f.in.Streams {
-		f.parameters = append(f.parameters, &s.Parameters)
-	}
 	for index, s := range f.in.Streams {
 		if err := f.addStream(s, index); err != nil {
 			return err
@@ -228,7 +227,7 @@ func (f *inputFile) goToStart() error {
 //   - s: the stream.
 //   - index: the number of the stream.
 func (f *inputFile) addStream(s *avformat.Stream, index int) error {
-	o := f.options.forStream(f.parameters, index)
+	o := f.options.forStream(&f.in.Contents, index)
 	i := &inputStream{
 		Stream: s, file: f, index: index, options: o, scale: o.number("itsscale", 1), off: f.options.disabled(s.Type),
 		dts: avutil.NoTimestamp, nextDTS: avutil.NoTimestamp,
@@ -244,15 +243,56 @@ func (f *inputFile) addStream(s *avformat.Stream, index int) error {
 		}
 		s.ID = decoder.ID
 	}
+	if i.discard = avformat.DiscardNone; i.off {
+		i.discard = avformat.DiscardAll
+	}
+	if text, given := o.text("discard"); given {
+		var err error
+		if i.discard, err = avformat.ParseDiscard(text); err != nil {
+			return err
+		}
+		i.off = i.discard == avformat.DiscardAll
+	}
 	if o.number("drop_changed", 0) != 0 && o.number("reinit_filter", -1) > 0 {
 		return errors.New("the options -drop_changed and -reinit_filter are mutually exclusive")
 	}
-	if s.Type == avcodec.Video {
-		if text, given := o.text("r"); given {
-			var err error
-			i.rate, err = avutil.ParseFrameRate(text)
+	if text, given := o.text("r"); given && s.Type == avcodec.Video {
+		var err error
+		if i.rate, err = avutil.ParseFrameRate(text); err != nil {
 			return err
 		}
+	}
+	if err := i.readLayout(); err != nil {
+		return err
+	}
+	return i.openFilter()
+}
+
+// openFilter makes the filters from the option -bsf. The program then uses its own copy of the description of the stream,
+// because the demuxer continues with the original one.
+func (s *inputStream) openFilter() error {
+	description, _ := s.options.text("bsf")
+	if description == "" {
+		return nil
+	}
+	own := *s.Stream
+	if own.Aspect.Num != 0 {
+		own.SampleAspect = own.Aspect
+	}
+	format := avcodec.BitstreamFormat{Parameters: own.Parameters, TimeBase: own.TimeBase}
+	filter, err := avcodec.ParseBitstreamFilters(description, &format)
+	if err != nil {
+		return fmt.Errorf("stream #%d:%d: %w", s.file.index, s.index, err)
+	}
+	own.Parameters = format.Parameters
+	s.Stream, s.filter, s.base = &own, filter, format.TimeBase
+	return nil
+}
+
+// readLayout reads the options for the channel layout. A file does not always give the layout.
+func (s *inputStream) readLayout() error {
+	o := s.options
+	if s.Type != avcodec.Audio {
 		return nil
 	}
 	if text, given := o.text("ch_layout"); given {
@@ -392,14 +432,41 @@ func (f *inputFile) step() error {
 		}
 	}
 	s.fixTimes(&p)
-	return s.send(&p)
+	if s.filter != nil {
+		// A filter can keep the packet, but the estimate must stay with it.
+		p.Opaque = s.dts
+		return s.filterPacket(&p)
+	}
+	return s.send(&p, s.dts)
+}
+
+// filterPacket sends a packet through the filters from the option -bsf, and then to all receivers of the stream.
+//
+// Parameters:
+//   - p: the packet, or nil at the end of the file.
+func (s *inputStream) filterPacket(p *avcodec.Packet) error {
+	var sendErr error
+	err := s.filter.Filter(p, func(p *avcodec.Packet) error {
+		p.Rescale(s.base, s.TimeBase)
+		dts, _ := p.Opaque.(int64)
+		sendErr = s.send(p, dts)
+		return sendErr
+	})
+	if err != nil && sendErr == nil {
+		s.file.conversion.log.Print(cmdutil.LogError, "stream #%d:%d: Error applying bitstream filters to a packet: %v", s.file.index, s.index, err)
+		if !s.file.conversion.command.flag("xerror", false) {
+			return nil
+		}
+	}
+	return err
 }
 
 // send gives a packet to all receivers of the stream.
 //
 // Parameters:
 //   - p: the packet.
-func (s *inputStream) send(p *avcodec.Packet) error {
+//   - dts: the decoding time that the program calculated for the packet, in microseconds.
+func (s *inputStream) send(p *avcodec.Packet, dts int64) error {
 	f := s.file
 	limit := f.recording
 	if limit != unlimited && f.conversion.command.flag("copyts", false) {
@@ -416,7 +483,7 @@ func (s *inputStream) send(p *avcodec.Packet) error {
 		if s.dts >= limit {
 			err = receiver.end()
 		} else {
-			err = receiver.receive(p, s.TimeBase, s.dts)
+			err = receiver.receive(p, s.TimeBase, dts)
 		}
 		if err != nil && err != errFinished {
 			return err
@@ -432,6 +499,11 @@ func (s *inputStream) send(p *avcodec.Packet) error {
 func (f *inputFile) end() error {
 	f.finished = true
 	for _, s := range f.streams {
+		if s.filter != nil && s.live() {
+			if err := s.filterPacket(nil); err != nil {
+				return err
+			}
+		}
 		for _, receiver := range s.copies {
 			if receiver.live() {
 				if err := receiver.end(); err != nil && err != errFinished {
@@ -452,6 +524,12 @@ func (f *inputFile) end() error {
 func (f *inputFile) restart() error {
 	end := noInstant
 	for _, s := range f.streams {
+		if s.filter != nil && s.live() {
+			if err := s.filterPacket(nil); err != nil {
+				return err
+			}
+			avcodec.FlushFilter(s.filter)
+		}
 		if s.decoder == nil || !s.decoder.live() {
 			continue
 		}
@@ -479,6 +557,22 @@ func (f *inputFile) restart() error {
 		f.loops--
 	}
 	return nil
+}
+
+// discardUnused tells the demuxer which streams and programs no output uses.
+func (f *inputFile) discardUnused() {
+	for i, s := range f.streams {
+		// The filter of a stream can have its own copy of the description.
+		if f.in.Streams[i].Discard = s.discard; !s.live() {
+			f.in.Streams[i].Discard = avformat.DiscardAll
+		}
+	}
+	for _, p := range f.in.Programs {
+		p.Discard = avformat.DiscardAll
+		if slices.ContainsFunc(p.Streams, func(i int) bool { return f.streams[i].live() }) {
+			p.Discard = avformat.DiscardDefault
+		}
+	}
 }
 
 // hasAudioDecoder tells if the program decodes audio of the file.
@@ -623,15 +717,16 @@ func (s *inputStream) updateDTS(p *avcodec.Packet) {
 		s.nextDTS = avutil.RescaleTime(p.DTS, s.TimeBase, avutil.Microseconds)
 	}
 	s.dts = s.nextDTS
-	if s.Type == avcodec.Audio && s.SampleRate > 0 {
+	switch {
+	case s.Type == avcodec.Audio && s.SampleRate > 0:
 		s.nextDTS += int64(s.FrameSize) * 1_000_000 / int64(s.SampleRate)
-		return
-	}
-	if s.rate.Num > 0 {
+	case s.Type == avcodec.Video && s.rate.Num > 0:
 		frame := s.rate.Inverse()
 		next := avutil.RescaleTime(s.nextDTS, avutil.Microseconds, frame)
 		s.nextDTS = avutil.RescaleTime(next+1, frame, avutil.Microseconds)
-		return
+	case s.Type == avcodec.Video && p.Duration == 0 && s.FrameRate.Num > 0:
+		s.nextDTS += avutil.RescaleTime(1, s.FrameRate.Inverse(), avutil.Microseconds)
+	case s.Type == avcodec.Video || s.Type == avcodec.Audio:
+		s.nextDTS += avutil.RescaleTime(p.Duration, s.TimeBase, avutil.Microseconds)
 	}
-	s.nextDTS += avutil.RescaleTime(p.Duration, s.TimeBase, avutil.Microseconds)
 }
