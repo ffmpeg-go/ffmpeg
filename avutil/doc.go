@@ -45,3 +45,11 @@ func View[T int8 | uint8 | int16 | uint16 | int32 | uint32 | int64 | uint64 | fl
 	}
 	return unsafe.Slice((*T)(unsafe.Pointer(unsafe.SliceData(b))), len(b)/size)
 }
+
+// Bytes gives access to the memory of a slice of samples. It is the inverse of [View].
+//
+// Parameters:
+//   - samples: the samples.
+func Bytes[T int8 | uint8 | int16 | uint16 | int32 | uint32 | int64 | uint64 | float32 | float64](samples []T) []byte {
+	return unsafe.Slice((*byte)(unsafe.Pointer(unsafe.SliceData(samples))), len(samples)*int(unsafe.Sizeof(*new(T))))
+}

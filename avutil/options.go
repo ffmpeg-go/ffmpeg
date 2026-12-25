@@ -73,6 +73,22 @@ func (o *Options) Int(name string, value, low, high int) int {
 	})
 }
 
+// Float reads an option that is a number.
+//
+// Parameters:
+//   - name: the name of the option.
+//   - value: the default value.
+//   - low, high: the permitted range.
+func (o *Options) Float(name string, value, low, high float64) float64 {
+	return Option(o, name, value, func(s string) (float64, error) {
+		v, err := strconv.ParseFloat(s, 64)
+		if err != nil || !(v >= low && v <= high) {
+			return 0, fmt.Errorf("%q is not a number from %g to %g", s, low, high)
+		}
+		return v, nil
+	})
+}
+
 // Bool reads a Boolean option.
 //
 // Parameters:

@@ -17,8 +17,8 @@
 
 // Package swresample converts audio samples.
 //
-// Phase 1 of the port contains the conversion of the sample format. The conversion of the sample rate and of
-// the channels comes later.
+// A [Context] changes the sample rate, the channels and the sample format. A [Converter] changes only the
+// sample format.
 package swresample
 
 import (

@@ -1,0 +1,154 @@
+// This file is part of ffmpeg-go.
+//
+// ffmpeg-go is free software; you can redistribute it and/or
+// modify it under the terms of the GNU Lesser General Public
+// License as published by the Free Software Foundation; either
+// version 2.1 of the License, or (at your option) any later version.
+//
+// ffmpeg-go is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+// Lesser General Public License for more details.
+
+// Package libm contains mathematical functions with more accuracy than the package math.
+//
+// FFmpeg uses these functions to make its filters and tables. The last bit of a result can change the output.
+// The results here are the double-precision numbers that are nearest to the correct values, with very few
+// exceptions. The C library has almost the same accuracy. But the package math often has a different last bit.
+//
+// The functions are slow. Use them to make tables, and not for each sample.
+package libm
+
+import "math"
+
+// double is the sum of two numbers. The low part is smaller than the last bit of the high part. This gives
+// approximately 106 bits of precision.
+type double struct{ high, low float64 }
+
+// twoSum returns the exact sum of two numbers.
+func twoSum(a, b float64) double {
+	s := a + b
+	v := s - a
+	return double{s, (a - (s - v)) + (b - v)}
+}
+
+// twoProduct returns the exact product of two numbers.
+func twoProduct(a, b float64) double {
+	p := a * b
+	return double{p, math.FMA(a, b, -p)}
+}
+
+// add returns x + y.
+func (x double) add(y double) double {
+	s := twoSum(x.high, y.high)
+	return twoSum(s.high, s.low+(x.low+y.low))
+}
+
+// mul returns x * y.
+func (x double) mul(y double) double {
+	p := twoProduct(x.high, y.high)
+	return twoSum(p.high, p.low+(float64(x.high*y.low)+float64(x.low*y.high)))
+}
+
+// div returns x / n.
+func (x double) div(n float64) double {
+	q := x.high / n
+	p := twoProduct(q, n)
+	return twoSum(q, ((x.high-p.high)-p.low+x.low)/n)
+}
+
+// These constants have three parts, so that a product with a large integer is still accurate.
+var (
+	halfPi = [3]float64{0x1.921fb54442d18p+0, 0x1.1a62633145c07p-54, -0x1.f1976b7ed8fbcp-110}
+	ln2    = [3]float64{0x1.62e42fefa39efp-1, 0x1.abc9e3b39803fp-56, 0x1.7b57a079a1934p-111}
+)
+
+// reduce returns x - n*c.
+//
+// Parameters:
+//   - x: the number.
+//   - n: an integer.
+//   - c: the constant.
+func reduce(x, n float64, c [3]float64) double {
+	r := double{x, 0}
+	for _, part := range c {
+		r = r.add(twoProduct(-n, part))
+	}
+	return r
+}
+
+// series returns the sum of a Taylor series. Each term is the term before it, multiplied by x and divided by
+// two integers.
+//
+// Parameters:
+//   - first: the first term.
+//   - x: the multiplier.
+//   - n: the first of the integers.
+//   - step: 1 to divide only by n, or 2 to divide by n and n+1.
+func series(first, x double, n, step int) double {
+	sum, term := first, first
+	for term.high != 0 && math.Abs(term.high) > math.Abs(sum.high)*0x1p-110 {
+		term = term.mul(x).div(float64(n))
+		if step == 2 {
+			term = term.div(float64(n + 1))
+		}
+		n += step
+		sum = sum.add(term)
+	}
+	return sum
+}
+
+// quadrant returns the sine of x + turns*pi/2.
+//
+// Parameters:
+//   - x: the angle in radians. The accuracy decreases if it is larger than 1e9.
+//   - turns: the number of quarter turns to add.
+func quadrant(x float64, turns int) float64 {
+	if math.IsNaN(x) || math.IsInf(x, 0) {
+		return math.NaN()
+	}
+	n := math.RoundToEven(x / halfPi[0])
+	r := reduce(x, n, halfPi)
+	square := r.mul(r)
+	square = double{-square.high, -square.low}
+	var result double
+	turns += int(int64(n) & 3)
+	if turns&1 == 0 {
+		result = series(r, square, 2, 2)
+	} else {
+		result = series(double{1, 0}, square, 1, 2)
+	}
+	if turns&2 != 0 {
+		return -result.high
+	}
+	return result.high
+}
+
+// Sin returns the sine of x.
+//
+// Parameters:
+//   - x: the angle in radians.
+func Sin(x float64) float64 {
+	if x == 0 {
+		return x // Keep the sign of zero.
+	}
+	return quadrant(x, 0)
+}
+
+// Cos returns the cosine of x.
+//
+// Parameters:
+//   - x: the angle in radians.
+func Cos(x float64) float64 { return quadrant(x, 1) }
+
+// Exp returns e to the power x.
+//
+// Parameters:
+//   - x: the exponent.
+func Exp(x float64) float64 {
+	if !(math.Abs(x) < 700) {
+		return math.Exp(x) // The result is near a limit, or x is not a number.
+	}
+	n := math.RoundToEven(x / ln2[0])
+	return math.Ldexp(series(double{1, 0}, reduce(x, n, ln2), 1, 1).high, int(n))
+}

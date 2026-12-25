@@ -47,7 +47,8 @@ func New[F any](plain F) *Table[F] {
 //
 // Parameters:
 //   - name: the name of the version in test and benchmark output.
-//   - fn: the accelerated version. It must give the same output as the plain version.
+//   - fn: the accelerated version. It must give the same output as the plain version, or as the assembly code
+//     of FFmpeg if the two are different.
 //   - supported: false if this CPU cannot run fn. Add then ignores the version.
 func (t *Table[F]) Add(name string, fn F, supported bool) {
 	if !supported {
