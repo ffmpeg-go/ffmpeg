@@ -20,14 +20,19 @@ package flac
 
 import (
 	"encoding/binary"
+	"errors"
 	"fmt"
 	"io"
 	"strconv"
+	"strings"
 
 	"github.com/ffmpeg-go/ffmpeg/avcodec"
 	"github.com/ffmpeg-go/ffmpeg/avcodec/flac"
 	"github.com/ffmpeg-go/ffmpeg/avformat"
+	"github.com/ffmpeg-go/ffmpeg/avformat/flacpicture"
+	"github.com/ffmpeg-go/ffmpeg/avformat/id3"
 	"github.com/ffmpeg-go/ffmpeg/avformat/raw"
+	"github.com/ffmpeg-go/ffmpeg/avformat/replaygain"
 	"github.com/ffmpeg-go/ffmpeg/avformat/vorbiscomment"
 	"github.com/ffmpeg-go/ffmpeg/avutil"
 )
@@ -40,7 +45,7 @@ const maxMask = 1<<18 - 1
 
 func init() {
 	d := avformat.Descriptor{Name: "flac", LongName: "raw FLAC", Extensions: []string{"flac"}, Options: raw.Options}
-	avformat.RegisterDemuxer(&avformat.DemuxerDescriptor{Descriptor: d, Probe: probe, GenericIndex: true, Open: open})
+	avformat.RegisterDemuxer(&avformat.DemuxerDescriptor{Descriptor: d, Probe: probe, GenericIndex: true, Open: id3.WithTags(open)})
 }
 
 // probe examines the start of a file.
@@ -92,6 +97,7 @@ func open(in *avformat.Input, options *avutil.Options) (avformat.Demuxer, error)
 		return raw.New(in, stream, options), nil
 	}
 	in.Reader.Skip(4)
+	d := &demuxer{in: in}
 	h := header{in: in, stream: stream}
 	for last := false; !last && !in.Reader.EOF(); {
 		var err error
@@ -99,7 +105,57 @@ func open(in *avformat.Input, options *avutil.Options) (avformat.Demuxer, error)
 			return nil, err
 		}
 	}
-	return raw.New(in, stream, options), nil
+	replaygain.FromMetadata(&in.Metadata).Export(&stream.Parameters)
+	for i := range stream.Entries {
+		stream.Entries[i].Position += in.Reader.Tell() // The positions in the file are relative to the first frame.
+	}
+	d.Demuxer, d.hasSeekTable = raw.New(in, stream, options), h.hasSeekTable
+	return d, nil
+}
+
+// demuxer reads a file with a header.
+type demuxer struct {
+	*raw.Demuxer
+	in           *avformat.Input
+	hasSeekTable bool
+}
+
+// errNoTable is the error if the file has no table for a seek, or if the user did not select it.
+var errNoTable = errors.New("the seek table is not available")
+
+// Seek implements [avformat.Seeker]. It uses the seek table of the file, which is fast but not exact.
+func (d *demuxer) Seek(s *avformat.Stream, time int64, flags avformat.SeekFlags) error {
+	if !d.hasSeekTable || d.in.Flags&avformat.FlagFastSeek == 0 {
+		return errNoTable
+	}
+	stream := d.in.Streams[0]
+	i := stream.Entries.Search(time, flags)
+	if i < 0 {
+		return errNoTable
+	}
+	return d.in.Reader.SeekTo(stream.Entries[i].Position)
+}
+
+// ReadTime implements [avformat.TimeReader].
+func (d *demuxer) ReadTime(s *avformat.Stream, position, limit int64) (at, time int64) {
+	parser, parameters := avcodec.NewParser(flac.ID), s.Parameters
+	parser.CodecTimes = true
+	if d.in.Reader.SeekTo(position) != nil {
+		return position, avutil.NoTimestamp
+	}
+	for {
+		var p avcodec.Packet
+		err := d.ReadPacket(&p)
+		frame, _ := parser.Parse(&parameters, p.Data, avutil.NoTimestamp, avutil.NoTimestamp, position)
+		p.Release()
+		if len(frame) > 0 && parser.PTS != avutil.NoTimestamp {
+			// The position can be in the middle of a frame, thus calculate the start from the end.
+			return parser.Next() - int64(len(frame)), parser.PTS
+		}
+		if len(frame) == 0 && err != nil {
+			return position, avutil.NoTimestamp
+		}
+	}
 }
 
 // frameRates gives the sample rate for each code in a frame header, divided by 50.
@@ -110,6 +166,8 @@ type header struct {
 	in     *avformat.Input
 	stream *avformat.Stream
 	found  bool // The file has a STREAMINFO block.
+
+	hasSeekTable bool
 }
 
 // readBlock reads one metadata block. The result is true if it is the last block.
@@ -138,7 +196,21 @@ func (h *header) readBlock() (last bool, err error) {
 		// The parser gets the other parameters.
 		if rate := binary.BigEndian.Uint32(data[10:]) >> 12; rate > 0 {
 			h.stream.TimeBase = avutil.Rational{Num: 1, Den: int(rate)}
-			h.stream.Duration = int64(binary.BigEndian.Uint64(data[13:]) >> 24 & (1<<36 - 1))
+			if samples := int64(binary.BigEndian.Uint64(data[13:]) >> 24 & (1<<36 - 1)); samples > 0 {
+				h.stream.Duration = samples
+			}
+		}
+	case flac.BlockCueSheet:
+		return last, h.readCueSheet(data)
+	case flac.BlockPicture:
+		return last, flacpicture.Read(h.in, data, true)
+	case flac.BlockSeekTable:
+		h.hasSeekTable = true
+		if h.in.Flags&avformat.FlagFastSeek != 0 {
+			for ; len(data) >= seekPointSize; data = data[seekPointSize:] {
+				time, position := int64(binary.BigEndian.Uint64(data)), int64(binary.BigEndian.Uint64(data[8:]))
+				h.stream.AddEntry(avformat.IndexEntry{Position: position, Time: time, Key: true})
+			}
 		}
 	case flac.BlockVorbisComment:
 		if !h.found {
@@ -147,6 +219,49 @@ func (h *header) readBlock() (last bool, err error) {
 		h.readComments(data)
 	}
 	return last, nil
+}
+
+// These are the sizes of the parts of a cue sheet in bytes.
+const (
+	cueSheetStart = 395 // The number of tracks comes after this part.
+	cueTrackSize  = 36
+	cueIndexSize  = 12
+	recordingSize = 12 // The size of the international recording code of a track.
+)
+
+// seekPointSize is the size of an entry in the seek table.
+const seekPointSize = 18
+
+// readCueSheet adds a chapter for each track in a cue sheet. The last track is only the end of the disc.
+//
+// Parameters:
+//   - data: the block.
+func (h *header) readCueSheet(data []byte) error {
+	invalid := fmt.Errorf("bad CUESHEET block: %w", avutil.ErrInvalidData)
+	if len(data) < cueSheetStart+cueTrackSize {
+		return invalid
+	}
+	tracks := int(data[cueSheetStart]) - 1
+	data = data[cueSheetStart+1:]
+	if tracks <= 0 {
+		return invalid
+	}
+	for range tracks {
+		if len(data) < cueTrackSize {
+			return invalid
+		}
+		start, number := int64(binary.BigEndian.Uint64(data)), int64(data[8])
+		code, _, _ := strings.Cut(string(data[9:][:recordingSize]), "\x00")
+		indexes := int(data[cueTrackSize-1])
+		if indexes == 0 {
+			return invalid
+		}
+		if c := h.in.AddChapter(number, h.stream.TimeBase, start, avutil.NoTimestamp, code); c != nil {
+			c.Metadata.Set("title", code) // The title is there although the code can be empty.
+		}
+		data = data[min(cueTrackSize+indexes*cueIndexSize, len(data)):]
+	}
+	return nil
 }
 
 // readComments reads the metadata.

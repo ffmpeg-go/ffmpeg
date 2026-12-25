@@ -728,3 +728,18 @@ func (m *RawMuxer) WritePacket(p *avcodec.Packet) error {
 
 // WriteTrailer does nothing.
 func (m *RawMuxer) WriteTrailer() error { return nil }
+
+// NormalizeCreationTime changes the creation time in the metadata to the usual form with the time zone UTC.
+func (out *Output) NormalizeCreationTime() {
+	const key = "creation_time"
+	text, found := out.Metadata.Get(key)
+	if !found {
+		return
+	}
+	date, err := avutil.ParseDate(text)
+	if err != nil {
+		out.Warn("Failed to parse " + key + " " + text)
+		return
+	}
+	out.Metadata.Set(key, avutil.FormatDate(date))
+}

@@ -50,6 +50,9 @@ type Input struct {
 	// Warn gets messages about problems that do not stop the operation. It is never nil.
 	Warn func(message string)
 
+	// TraceID3 gets the contents of each frame of an ID3v2 tag. It is nil if the user does not want them.
+	TraceID3 func(message string)
+
 	options   inputOptions
 	demuxer   Demuxer
 	dataStart int64 // The size of the header.

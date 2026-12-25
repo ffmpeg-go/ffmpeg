@@ -17,6 +17,7 @@ package components
 import (
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/bsf"
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/flac"
+	_ "github.com/ffmpeg-go/ffmpeg/avcodec/mpegaudio"
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/pcm"
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/rawvideo"
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/vorbis"
@@ -31,6 +32,7 @@ import (
 	_ "github.com/ffmpeg-go/ffmpeg/avformat/checksum"
 	_ "github.com/ffmpeg-go/ffmpeg/avformat/file"
 	_ "github.com/ffmpeg-go/ffmpeg/avformat/flac"
+	_ "github.com/ffmpeg-go/ffmpeg/avformat/mp3"
 	_ "github.com/ffmpeg-go/ffmpeg/avformat/null"
 	_ "github.com/ffmpeg-go/ffmpeg/avformat/ogg"
 	_ "github.com/ffmpeg-go/ffmpeg/avformat/pcm"

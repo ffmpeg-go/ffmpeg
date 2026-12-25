@@ -330,6 +330,9 @@ type Descriptor struct {
 type DecoderDescriptor struct {
 	Descriptor
 
+	// Preferred tells to use this decoder if there are several for the codec. Without it, the first name has priority.
+	Preferred bool
+
 	// ChannelsFromData is true if the decoder must decode one packet to find the correct format of the audio.
 	ChannelsFromData bool
 
@@ -417,10 +420,14 @@ func EncoderByName(name string) (*EncoderDescriptor, error) {
 
 // FindDecoder returns a decoder for a codec.
 func FindDecoder(id ID) (*DecoderDescriptor, error) {
+	var found *DecoderDescriptor
 	for d := range decoders.All() {
-		if d.ID == id {
-			return d, nil
+		if d.ID == id && (found == nil || d.Preferred) {
+			found = d
 		}
+	}
+	if found != nil {
+		return found, nil
 	}
 	return nil, fmt.Errorf("decoder for codec %s: %w", id, avutil.ErrUnsupported)
 }

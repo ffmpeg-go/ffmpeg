@@ -319,18 +319,18 @@ decoder,mmvideo,core,yes,todo,,libavcodec/mmvideo.c,
 decoder,mobiclip,core,yes,todo,,libavcodec/mobiclip.c,bswapdsp golomb
 decoder,motionpixels,core,yes,todo,,libavcodec/motionpixels.c,bswapdsp
 decoder,movtext,core,yes,todo,,libavcodec/movtextdec.c libavcodec/ass.c,
-decoder,mp1,core,yes,todo,,libavcodec/mpegaudiodec_fixed.c,mpegaudio
+decoder,mp1,core,yes,done,avcodec/mpegaudio,libavcodec/mpegaudiodec_fixed.c,mpegaudio
 decoder,mp1_at,gpu,no,todo,,libavcodec/audiotoolboxdec.c,audiotoolbox mpegaudioheader
-decoder,mp1float,core,yes,todo,,libavcodec/mpegaudiodec_float.c,mpegaudio
-decoder,mp2,core,yes,todo,,libavcodec/mpegaudiodec_fixed.c,mpegaudio
+decoder,mp1float,core,yes,done,avcodec/mpegaudio,libavcodec/mpegaudiodec_float.c,mpegaudio
+decoder,mp2,core,yes,done,avcodec/mpegaudio,libavcodec/mpegaudiodec_fixed.c,mpegaudio
 decoder,mp2_at,gpu,no,todo,,libavcodec/audiotoolboxdec.c,audiotoolbox mpegaudioheader
-decoder,mp2float,core,yes,todo,,libavcodec/mpegaudiodec_float.c,mpegaudio
-decoder,mp3,core,yes,todo,,libavcodec/mpegaudiodec_fixed.c,mpegaudio
+decoder,mp2float,core,yes,done,avcodec/mpegaudio,libavcodec/mpegaudiodec_float.c,mpegaudio
+decoder,mp3,core,yes,done,avcodec/mpegaudio,libavcodec/mpegaudiodec_fixed.c,mpegaudio
 decoder,mp3_at,gpu,no,todo,,libavcodec/audiotoolboxdec.c,audiotoolbox mpegaudioheader
 decoder,mp3_mediacodec,gpu,no,todo,,libavcodec/mediacodecdec.c,mediacodec mpegaudioheader
-decoder,mp3adu,core,yes,todo,,libavcodec/mpegaudiodec_fixed.c,mpegaudio
-decoder,mp3adufloat,core,yes,todo,,libavcodec/mpegaudiodec_float.c,mpegaudio
-decoder,mp3float,core,yes,todo,,libavcodec/mpegaudiodec_float.c,mpegaudio
+decoder,mp3adu,core,yes,done,avcodec/mpegaudio,libavcodec/mpegaudiodec_fixed.c,mpegaudio
+decoder,mp3adufloat,core,yes,done,avcodec/mpegaudio,libavcodec/mpegaudiodec_float.c,mpegaudio
+decoder,mp3float,core,yes,done,avcodec/mpegaudio,libavcodec/mpegaudiodec_float.c,mpegaudio
 decoder,mp3on4,core,yes,todo,,libavcodec/mpegaudiodec_fixed.c,mpegaudio mpeg4audio
 decoder,mp3on4float,core,yes,todo,,libavcodec/mpegaudiodec_float.c,mpegaudio mpeg4audio
 decoder,mpc7,core,yes,todo,,libavcodec/mpc7.c libavcodec/mpc.c,bswapdsp mpegaudiodsp
@@ -975,7 +975,7 @@ demuxer,evc,core,yes,todo,,libavformat/evcdec.c libavformat/rawdec.c,evc_frame_m
 demuxer,ffmetadata,core,yes,todo,,libavformat/ffmetadec.c,
 demuxer,filmstrip,core,yes,todo,,libavformat/filmstripdec.c,
 demuxer,fits,core,yes,todo,,libavcodec/fits.c libavformat/fitsdec.c,
-demuxer,flac,core,yes,in_progress,avformat/flac,libavformat/flacdec.c libavformat/rawdec.c libavformat/flac_picture.c libavformat/oggparsevorbis.c libavformat/replaygain.c libavformat/vorbiscomment.c,flac_parser
+demuxer,flac,core,yes,done,avformat/flac,libavformat/flacdec.c libavformat/rawdec.c libavformat/flac_picture.c libavformat/oggparsevorbis.c libavformat/replaygain.c libavformat/vorbiscomment.c,flac_parser
 demuxer,flic,core,yes,todo,,libavformat/flic.c,
 demuxer,flv,core,yes,todo,,libavformat/flvdec.c,
 demuxer,fourxm,core,yes,todo,,libavformat/4xm.c,
@@ -1094,7 +1094,7 @@ demuxer,mmf,core,yes,todo,,libavformat/mmf.c,
 demuxer,mods,core,yes,todo,,libavformat/mods.c,
 demuxer,moflex,core,yes,todo,,libavformat/moflex.c,
 demuxer,mov,core,yes,todo,,libavformat/mov.c libavformat/mov_chan.c libavformat/mov_esds.c libavformat/qtpalette.c libavformat/replaygain.c libavformat/dovi_isom.c libavformat/dvdclut.c libavformat/ac3_channel_layout_tab.c,iso_media riffdec
-demuxer,mp3,core,yes,todo,,libavformat/mp3dec.c libavformat/replaygain.c,mpegaudio_parser
+demuxer,mp3,core,yes,done,avformat/mp3,libavformat/mp3dec.c libavformat/replaygain.c,mpegaudio_parser
 demuxer,mpc,core,yes,todo,,libavformat/mpc.c libavformat/apetag.c libavformat/img2.c,
 demuxer,mpc8,core,yes,todo,,libavformat/mpc8.c libavformat/apetag.c libavformat/img2.c,
 demuxer,mpegps,core,yes,todo,,libavformat/mpeg.c,
@@ -1302,7 +1302,7 @@ muxer,ffmetadata,core,yes,todo,,libavformat/ffmetaenc.c,
 muxer,fifo,core,yes,todo,,libavformat/fifo.c,threads
 muxer,filmstrip,core,yes,todo,,libavformat/filmstripenc.c libavformat/rawenc.c,
 muxer,fits,core,yes,todo,,libavformat/fitsenc.c,
-muxer,flac,core,yes,in_progress,avformat/flac,libavformat/flacenc.c libavformat/flacenc_header.c libavformat/vorbiscomment.c,
+muxer,flac,core,yes,done,avformat/flac,libavformat/flacenc.c libavformat/flacenc_header.c libavformat/vorbiscomment.c,
 muxer,flv,core,yes,todo,,libavformat/flvenc.c libavformat/mpeg4audio_sample_rates.c,aac_adtstoasc_bsf iso_writer
 muxer,framecrc,core,yes,done,avformat/checksum,libavformat/framecrcenc.c libavformat/framehash.c,
 muxer,framehash,core,yes,done,avformat/checksum,libavformat/hashenc.c libavformat/framehash.c,
@@ -1349,8 +1349,8 @@ muxer,mkvtimestamp_v2,core,yes,todo,,libavformat/mkvtimestamp_v2.c,
 muxer,mlp,core,yes,todo,,libavformat/rawenc.c,
 muxer,mmf,core,yes,todo,,libavformat/mmf.c libavformat/rawenc.c,riffenc
 muxer,mov,core,yes,todo,,libavformat/movenc.c libavformat/movenchint.c libavformat/mov_chan.c libavformat/rtp.c libavformat/movenccenc.c libavformat/movenc_ttml.c libavformat/rawutils.c libavformat/apv.c libavformat/dovi_isom.c libavformat/evc.c libavformat/mpegaudiotabs.c,cbs_apv_lavf cbs_av1_lavf iso_media iso_writer riffenc rtpenc_chain vp9_superframe_bsf aac_adtstoasc_bsf ac3_parser
-muxer,mp2,core,yes,todo,,libavformat/rawenc.c,
-muxer,mp3,core,yes,todo,,libavformat/mp3enc.c libavformat/rawenc.c libavformat/id3v2enc.c libavformat/mpegaudiotabs.c,mpegaudioheader
+muxer,mp2,core,yes,done,avformat/mp3,libavformat/rawenc.c,
+muxer,mp3,core,yes,done,avformat/mp3,libavformat/mp3enc.c libavformat/rawenc.c libavformat/id3v2enc.c libavformat/mpegaudiotabs.c,mpegaudioheader
 muxer,mp4,core,yes,todo,,,mov_muxer
 muxer,mpeg1system,core,yes,todo,,libavformat/mpegenc.c,
 muxer,mpeg1vcd,core,yes,todo,,libavformat/mpegenc.c,
@@ -1487,7 +1487,7 @@ parser,misc4,core,yes,todo,,libavcodec/misc4_parser.c,
 parser,mjpeg,core,yes,todo,,libavcodec/mjpeg_parser.c,
 parser,mlp,core,yes,todo,,libavcodec/mlp_parse.c libavcodec/mlp_parser.c libavcodec/mlp.c,
 parser,mpeg4video,core,yes,todo,,libavcodec/mpeg4video_parser.c libavcodec/h263.c libavcodec/mpeg4videodec.c libavcodec/mpeg4video.c libavcodec/ituh263dec.c libavcodec/h263data.c,mpegvideodec
-parser,mpegaudio,core,yes,todo,,libavcodec/mpegaudio_parser.c,mpegaudioheader
+parser,mpegaudio,core,yes,done,avcodec/mpegaudio,libavcodec/mpegaudio_parser.c,mpegaudioheader
 parser,mpegvideo,core,yes,todo,,libavcodec/mpegvideo_parser.c libavcodec/mpeg12data.c,
 parser,opus,core,yes,todo,,libavcodec/opus/frame_duration_tab.c libavcodec/opus/parser.c libavcodec/opus/parse.c libavcodec/vorbis_data.c,
 parser,png,core,yes,todo,,libavcodec/png_parser.c,
@@ -2195,7 +2195,7 @@ protocol,libsmbclient,wrappers,no,todo,,libavformat/libsmbclient.c,libsmbclient 
 protocol,libsrt,wrappers,no,todo,,libavformat/libsrt.c,libsrt network
 protocol,libssh,wrappers,no,todo,,libavformat/libssh.c,libssh
 protocol,libzmq,wrappers,no,todo,,libavformat/libzmq.c,libzmq network
-protocol,md5,core,yes,todo,,libavformat/md5proto.c,
+protocol,md5,core,yes,done,avformat/file,libavformat/md5proto.c,
 protocol,mmsh,core,yes,todo,,libavformat/mmsh.c libavformat/mms.c libavformat/asf_tags.c,http_protocol
 protocol,mmst,core,yes,todo,,libavformat/mmst.c libavformat/mms.c libavformat/asf_tags.c,network
 protocol,pipe,core,yes,in_progress,avformat/file,libavformat/file.c,
