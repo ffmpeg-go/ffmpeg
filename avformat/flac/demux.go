@@ -270,7 +270,7 @@ func (h *header) readCueSheet(data []byte) error {
 //   - data: the block.
 func (h *header) readComments(data []byte) {
 	tags := &h.in.Metadata
-	if _, err := vorbiscomment.Read(tags, data, vorbiscomment.Chapters(h.in)); err != nil {
+	if _, err := vorbiscomment.Read(tags, data, vorbiscomment.Pictures(h.in)); err != nil {
 		h.in.Warn("error parsing VorbisComment metadata")
 	}
 	text, found := tags.Get(maskTag)

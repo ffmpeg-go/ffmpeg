@@ -22,6 +22,7 @@ import (
 	"encoding/binary"
 
 	"github.com/ffmpeg-go/ffmpeg/avcodec"
+	"github.com/ffmpeg-go/ffmpeg/avcodec/opus"
 	"github.com/ffmpeg-go/ffmpeg/avutil"
 )
 
@@ -32,8 +33,8 @@ const (
 	opusTagsMagic  = "OpusTags"
 )
 
-// opus is the format of Opus streams.
-type opus struct {
+// opusStream is the format of Opus streams.
+type opusStream struct {
 	base
 	needComments bool  // The next header contains the metadata.
 	delay        int64 // The number of samples that the encoder added at the start.
@@ -44,7 +45,7 @@ type opus struct {
 //
 // Parameters:
 //   - header: the header.
-func (u *opus) readFormat(header []byte) error {
+func (u *opusStream) readFormat(header []byte) error {
 	if len(header) < opusHeaderSize || header[8]&0xF0 != 0 {
 		return invalid("the Opus header")
 	}
@@ -63,7 +64,7 @@ func (u *opus) readFormat(header []byte) error {
 }
 
 // header implements mapping.
-func (u *opus) header(packet []byte) (bool, error) {
+func (u *opusStream) header(packet []byte) (bool, error) {
 	if u.o.flags&flagFirst != 0 {
 		return true, u.readFormat(packet)
 	}
@@ -78,37 +79,8 @@ func (u *opus) header(packet []byte) (bool, error) {
 	return true, nil
 }
 
-// opusDuration returns the number of samples in a packet. The second result is false if the packet is damaged.
-//
-// Parameters:
-//   - packet: the packet.
-func opusDuration(packet []byte) (samples int64, correct bool) {
-	if len(packet) == 0 {
-		return 0, false
-	}
-	mode, frames := packet[0]>>3, int64(1)
-	switch {
-	case mode < 12:
-		samples = max(480, 960*int64(mode&3))
-	case mode < 16:
-		samples = 480 << (mode & 1)
-	default:
-		samples = 120 << (mode & 3)
-	}
-	switch packet[0] & 3 {
-	case 1, 2:
-		frames = 2
-	case 3:
-		if len(packet) < 2 {
-			return 0, false
-		}
-		frames = int64(packet[1] & 0x3F)
-	}
-	return samples * frames, true
-}
-
 // data implements mapping.
-func (u *opus) data(packet []byte) (bool, error) {
+func (u *opusStream) data(packet []byte) (bool, error) {
 	o := u.o
 	if len(packet) == 0 || o.granule > 1<<62 {
 		return false, invalid("an Opus packet or its time")
@@ -125,7 +97,7 @@ func (u *opus) data(packet []byte) (bool, error) {
 			return true, nil
 		}
 	}
-	samples, correct := opusDuration(packet)
+	samples, correct := opus.PacketDuration(packet)
 	if u.atUnknownTime() {
 		if !correct {
 			o.corrupt = true
@@ -133,7 +105,7 @@ func (u *opus) data(packet []byte) (bool, error) {
 		}
 		total := samples
 		for next := range o.followingPackets() {
-			more, _ := opusDuration(next)
+			more, _ := opus.PacketDuration(next)
 			total += more
 		}
 		o.pts = int64(o.granule) - total

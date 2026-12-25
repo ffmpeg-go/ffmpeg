@@ -208,6 +208,17 @@ type MasteringDisplay struct {
 	HasLuminance int32 // 1 if the luminance is known.
 }
 
+// NewMasteringDisplay returns a structure without information.
+func NewMasteringDisplay() (d MasteringDisplay) {
+	zero := SideRational{0, 1}
+	for i := range d.Primaries {
+		d.Primaries[i] = [2]SideRational{zero, zero}
+	}
+	d.WhitePoint = [2]SideRational{zero, zero}
+	d.MinLuminance, d.MaxLuminance = zero, zero
+	return d
+}
+
 // ContentLight is the contents of [SideContentLightLevel], in candelas for each square meter.
 type ContentLight struct {
 	Max        uint32 // The largest value of a pixel.

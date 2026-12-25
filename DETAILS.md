@@ -41,14 +41,17 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | --- | --- |
 | `avutil` | Buffers, frames, sample formats, pixel formats, channel layouts, times and metadata |
 | `avcodec` | The interfaces for decoders, encoders, parsers and bitstream filters, and their registries |
-| `avcodec/bsf` | The bitstream filters that operate on all codecs |
+| `avcodec/bsf` | The bitstream filters that operate on all codecs, and the filters for subtitles |
 | `avcodec/pcm`, `avcodec/flac`, `avcodec/mpegaudio`, `avcodec/rawvideo` | The codecs. `mpegaudio` has the decoders for MP1, MP2 and MP3, and the MP2 encoders |
 | `avcodec/vorbis`, `avcodec/vp3`, `avcodec/vpx`, `avcodec/dirac` | The parsers and the headers of these codecs, which the containers need |
+| `avcodec/nal`, `avcodec/av1`, `avcodec/mpeg4audio`, `avcodec/opus` | The parts of these streams that the containers need: units with start codes (H.264, HEVC, VVC), the units and the sequence header of AV1, the configuration of AAC, and the durations of Opus packets |
 | `avcodec/xiph` | The three headers of Vorbis and Theora in the global header of a stream |
 | `avcodec/wrapped` | A codec that sends a frame through the packet functions without a copy |
 | `avformat` | The interfaces for demuxers, muxers and protocols, the work that all formats have in common, and buffered input and output |
 | `avformat/wav`, `avformat/flac`, `avformat/mp3`, `avformat/pcm`, `avformat/rawvideo` | The file formats |
 | `avformat/ogg` | Ogg files with Vorbis, Opus, FLAC, Speex, Theora, VP8, Dirac and OGM streams |
+| `avformat/matroska` | Matroska and WebM files, WebM files in chunks, and the manifests of WebM DASH |
+| `avformat/isom` | The parts that MP4 and Matroska have in common: the codes of the codecs, the configuration records of H.264, HEVC, VVC, AV1 and Dolby Vision, and the palettes of QuickTime |
 | `avformat/raw` | A demuxer for files that contain only the packets of one codec. The parser of the codec finds the packets |
 | `avformat/vorbiscomment` | The metadata of FLAC and Ogg files |
 | `avformat/id3`, `avformat/flacpicture`, `avformat/replaygain`, `avformat/language` | ID3 tags, the pictures of FLAC and Ogg files, the replay gain, and the codes of languages |
@@ -389,6 +392,8 @@ The table then converts one 1920x1080 frame in 22 ms on one core.
 
 A vector shift by a variable number of bits is very slow in Go 1.27, because it mixes SSE and AVX instructions. Use `ShiftRight` with a vector of shifts. This change made the scaler 3 to 7 times faster.
 
+The benchmark of the Matroska demuxer reads 1600 MB in each second, and the benchmark of the muxer writes 430 MB in each second. The packets are small (200 to 3000 bytes).
+
 ## Differences from FFmpeg
 
 These parts give an error:
@@ -405,7 +410,6 @@ These parts have a different behaviour:
 - The command does not ask before it replaces a file. It stops, unless you use `-y`.
 - The messages on the terminal are shorter.
 - The command does not show the chapters and the ID3 tags of a WAV file.
-- The command does not read the pictures and the replay gain of an Ogg file.
 - The command does not find the size of a JPEG or PNG picture in an audio file, because the decoders for these formats are not in the port yet. FLAC files contain the size. For MP3 files, copy only the audio (`-map 0:a`).
 - If a frame of MPEG audio is too short for its contents, the decoder reads zeros. FFmpeg reads the bytes that are in the memory after the frame.
 - In an expression, a minus sign before `while`, `taylor` or `root` changes the sign of the result. FFmpeg ignores it.
@@ -414,6 +418,13 @@ These parts have a different behaviour:
 - The resampler corrects two defects of FFmpeg. FFmpeg gives incorrect sound when it mixes three channels or more with 32-bit integers, and when it uses noise shaping for 32-bit output.
 - A float sample that is much too large becomes the largest integer, as in the C code of FFmpeg. The assembly code of FFmpeg gives the lowest integer.
 - A float sample that is exactly between two 16-bit integers becomes the even integer, as in the C code and the x86 assembly code of FFmpeg. The ARM assembly code of FFmpeg rounds it up. Thus the comparison tests on ARM disable that code with `-cpuflags 0`.
+
+These parts of the containers have a different behaviour:
+
+- If a VVC picture has several subpictures, FFmpeg writes an incorrect bit depth in the configuration record. The port writes the correct one.
+- If the HEVC parameter sets contain the timing of a decoder, FFmpeg can read the values after it from an incorrect position. The port reads them from the correct position.
+- Matroska files with Dolby Vision in two streams do not give a stream group yet.
+- The muxer for Matroska does not accept AAC streams with ADTS headers yet, because the filter `aac_adtstoasc` is not in the port yet.
 
 These parts for devices have a different behaviour:
 

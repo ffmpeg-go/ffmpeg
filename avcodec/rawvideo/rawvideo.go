@@ -27,7 +27,9 @@ import (
 
 func init() {
 	d := avcodec.Descriptor{Name: "rawvideo", LongName: "raw video", ID: avcodec.RawVideo, Type: avcodec.Video}
-	avcodec.RegisterDecoder(&avcodec.DecoderDescriptor{Descriptor: d, New: newDecoder})
+	decoder := d
+	decoder.Options = []string{"top"}
+	avcodec.RegisterDecoder(&avcodec.DecoderDescriptor{Descriptor: decoder, New: newDecoder})
 	avcodec.RegisterEncoder(&avcodec.EncoderDescriptor{Descriptor: d, New: newEncoder})
 }
 
@@ -48,63 +50,6 @@ func newCodec(stream *avcodec.Parameters) (codec, error) {
 
 // Parameters returns the format of the stream.
 func (c *codec) Parameters() *avcodec.Parameters { return &c.parameters }
-
-// paletteSize is the number of bytes in a palette.
-const paletteSize = 1024
-
-// decoder makes frames that use the memory of the packets.
-type decoder struct {
-	codec
-	frame   avutil.Frame
-	palette [paletteSize]byte // The palette of the last frame. A short packet uses it again.
-}
-
-// newDecoder makes a decoder.
-//
-// Parameters:
-//   - stream: the format of the stream.
-func newDecoder(stream *avcodec.Parameters, _ *avutil.Options) (avcodec.Decoder, error) {
-	c, err := newCodec(stream)
-	return &decoder{codec: c}, err
-}
-
-// Decode makes a frame from one packet.
-func (d *decoder) Decode(packet *avcodec.Packet, emit func(*avutil.Frame) error) error {
-	if packet == nil {
-		return nil
-	}
-	p := &d.parameters
-	data, buffer := packet.Data, packet.Buffer()
-	want := d.frameSize
-	if p.PixelFormat == avutil.PixelFormatPAL8 {
-		want -= paletteSize // The palette is optional.
-	}
-	if len(data) < want {
-		return fmt.Errorf("packet has %d bytes, but a frame needs %d: %w", len(data), want, avutil.ErrInvalidData)
-	}
-	if p.PixelFormat == avutil.PixelFormatPAL8 {
-		if palette := data[want:]; len(palette) <= paletteSize {
-			copy(d.palette[:], palette)
-		}
-		if len(data) != d.frameSize {
-			buffer = avutil.NewBuffer(d.frameSize)
-			defer buffer.Release()
-			copy(buffer.Data, data[:want])
-			copy(buffer.Data[want:], d.palette[:])
-			data = buffer.Data
-		}
-	}
-	f := &d.frame
-	defer f.Release()
-	f.PixelFormat, f.Width, f.Height = p.PixelFormat, p.Width, p.Height
-	f.PTS, f.Duration = packet.PTS, packet.Duration
-	f.Key, f.Picture = true, avutil.PictureI
-	if err := f.SetImage(data); err != nil {
-		return err
-	}
-	f.SetBuffer(buffer)
-	return emit(f)
-}
 
 // encoder copies the pixels and removes the padding between the rows.
 type encoder struct{ codec }

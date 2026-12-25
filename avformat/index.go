@@ -142,3 +142,10 @@ func (s *Stream) AddEntry(e IndexEntry) int {
 	e.Time = s.unwrap(e.Time)
 	return s.Entries.Add(e)
 }
+
+// ReduceIndex removes entries from the index of a stream if the index is too large. Demuxers use it before they add an
+// entry while they read packets.
+//
+// Parameters:
+//   - s: the stream.
+func (in *Input) ReduceIndex(s *Stream) { s.Entries.reduce(in.options.indexEntries) }

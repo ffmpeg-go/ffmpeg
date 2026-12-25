@@ -79,14 +79,33 @@ func (n colorNames) parse(s string, code bool) (int, error) {
 		}
 	}
 	if v, err := strconv.Atoi(s); err == nil {
-		if code && (v == 0 || v == 2) {
-			v = 2 - v
+		if code {
+			v = int(FromColorCode[ColorSpace](v))
 		}
 		if _, ok := n[v]; ok {
 			return v, nil
 		}
 	}
 	return 0, fmt.Errorf("unknown color property %q", s)
+}
+
+// FromColorCode converts a code of ITU-T H.273, which files use, to a color property.
+//
+// Parameters:
+//   - code: the code.
+func FromColorCode[T ColorPrimaries | ColorTransfer | ColorSpace](code int) T {
+	if code == 0 || code == 2 {
+		return T(2 - code)
+	}
+	return T(code)
+}
+
+// ColorCode converts a color property to the code of ITU-T H.273.
+//
+// Parameters:
+//   - v: the property.
+func ColorCode[T ColorPrimaries | ColorTransfer | ColorSpace](v T) int {
+	return int(FromColorCode[T](int(v)))
 }
 
 // ColorPrimaries is the colors of the red, green and blue light.

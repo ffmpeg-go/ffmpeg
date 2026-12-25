@@ -22,7 +22,7 @@ import (
 // CommonCodecOptions lists the options that all codecs accept. Many codecs ignore them.
 var CommonCodecOptions = strings.Fields("flags flags2 threads thread_type err_detect b q global_quality compression_level cutoff minrate " +
 	"maxrate bufsize bt profile level strict frame_size trellis idct dct color_primaries color_trc colorspace color_range " +
-	"chroma_sample_location sar apply_cropping export_side_data side_data_prefer_packet")
+	"chroma_sample_location alpha_mode field_order sar apply_cropping export_side_data side_data_prefer_packet")
 
 // Describe returns a short text about the format of a stream.
 //

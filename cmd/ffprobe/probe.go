@@ -156,7 +156,11 @@ func (p *probe) open() (err error) {
 	}
 	for i, s := range p.in.Streams {
 		p.log.Print(cmdutil.LogInfo, "  Stream #0:%d: %s", i, cmdutil.Describe(&s.Parameters))
-		own := &stream{Stream: s, descriptor: p.decoders[s.Type], selected: p.commandLine.streams == nil || p.commandLine.streams.Matches(&p.in.Contents, i), options: p.codec}
+		own := &stream{Stream: s, descriptor: p.decoders[s.Type], options: p.codec}
+		own.selected = p.commandLine.streams == nil || p.commandLine.streams.Matches(&p.in.Contents, i)
+		if !own.selected {
+			s.Discard = avformat.DiscardAll
+		}
 		p.streams = append(p.streams, own)
 		if own.descriptor == nil {
 			if own.descriptor, err = avcodec.FindDecoder(s.ID); err != nil {

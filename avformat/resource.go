@@ -22,6 +22,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"strconv"
 	"strings"
 
 	"github.com/ffmpeg-go/ffmpeg/internal/registry"
@@ -118,6 +119,48 @@ func OpenResource(address string, write bool) (Resource, error) {
 		return nil, fmt.Errorf("protocol %q not found", name)
 	}
 	return p.Open(address, write)
+}
+
+// NumberedAddress returns the address of one file in a sequence of files.
+//
+// Parameters:
+//   - pattern: the address with "%d" or "%0Nd" at the position of the number. Two percent signs are one percent sign.
+//   - number: the number of the file.
+func NumberedAddress(pattern string, number int64) (string, error) {
+	var address strings.Builder
+	found, incorrect := false, fmt.Errorf("%q is not a pattern with one number, such as name%%03d", pattern)
+	for rest := pattern; rest != ""; {
+		text, after, hasNumber := strings.Cut(rest, "%")
+		address.WriteString(text)
+		if !hasNumber {
+			break
+		}
+		if rest = strings.TrimLeft(after, "0123456789"); rest == "" {
+			return "", incorrect
+		}
+		kind, digits := rest[0], after[:len(after)-len(rest)]
+		rest = rest[1:]
+		switch {
+		case kind == '%':
+			address.WriteByte('%')
+		case kind == 'd' && !found:
+			found = true
+			width, err := strconv.ParseInt("0"+digits, 10, 32)
+			if err != nil {
+				return "", incorrect
+			}
+			if number < 0 {
+				width++
+			}
+			fmt.Fprintf(&address, "%0*d", int(width), number)
+		default:
+			return "", incorrect
+		}
+	}
+	if !found {
+		return "", incorrect
+	}
+	return address.String(), nil
 }
 
 // isProtocolName tells if the text before a colon can be the name of a protocol.

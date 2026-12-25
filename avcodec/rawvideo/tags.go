@@ -50,6 +50,44 @@ func Format(tag uint32) avutil.PixelFormat {
 	return avutil.PixelNone
 }
 
+// AVIFormat returns the pixel format for a number of bits in an AVI file without a code, or avutil.PixelNone.
+//
+// Parameters:
+//   - bits: the number of bits for one pixel.
+func AVIFormat(bits int) avutil.PixelFormat {
+	switch bits {
+	case 1, 2, 4, 8:
+		return avutil.PixelFormatPAL8
+	case 12:
+		return avutil.PixelFormatRGB444LE
+	case 15, 16:
+		return avutil.PixelFormatRGB555LE
+	case 24:
+		return avutil.PixelFormatBGR24
+	case 32:
+		return avutil.PixelFormatBGRA
+	}
+	return avutil.PixelNone
+}
+
+// MOVFormat returns the pixel format for a number of bits in a QuickTime file, or avutil.PixelNone.
+//
+// Parameters:
+//   - bits: the number of bits for one pixel.
+func MOVFormat(bits int) avutil.PixelFormat {
+	switch bits {
+	case 1, 2, 4, 8, 33:
+		return avutil.PixelFormatPAL8
+	case 16:
+		return avutil.PixelFormatRGB555BE
+	case 24:
+		return avutil.PixelFormatRGB24
+	case 32:
+		return avutil.PixelFormatARGB
+	}
+	return avutil.PixelNone
+}
+
 // tags connects the pixel formats with their codes, which have four bytes. The first code of a format is the usual one.
 var tags = []struct {
 	format avutil.PixelFormat

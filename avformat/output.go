@@ -34,14 +34,18 @@ import (
 //
 // Call [NewOutput], AddStream, WriteHeader, WritePacket and Close in this order.
 type Output struct {
-	Format *MuxerDescriptor
-	Writer *Writer
+	Format  *MuxerDescriptor
+	Address string // The address of the file. It can be empty.
+	Writer  *Writer
 	Contents
 	GeneralOptions
 	OutputOptions
 
 	// BitExact removes data that depends on the version of the program or on the date.
 	BitExact bool
+
+	// Duration is the duration of the file in microseconds if it is known before the first packet. If not, it is zero.
+	Duration int64
 
 	// Warn gets messages about problems that do not stop the operation. It is never nil.
 	Warn func(message string)
@@ -321,6 +325,9 @@ func (out *Output) flushIfNecessary() error {
 // Parameters:
 //   - time: the time in the time base of the stream.
 func (s *Stream) SetLowestTime(time int64) { s.write.lowest = time }
+
+// LowestTime returns the value of [Stream.SetLowestTime].
+func (s *Stream) LowestTime() int64 { return s.write.lowest }
 
 // TimeShift returns the value that the program adds to the times of a stream.
 //
@@ -689,6 +696,16 @@ func (out *Output) avoidNegative(s *Stream, p *avcodec.Packet) {
 	}
 }
 
+// FlushPackets writes the data that the muxer keeps to the file.
+func (out *Output) FlushPackets() error {
+	if flusher, ok := out.muxer.(PacketFlusher); ok {
+		if err := flusher.FlushPackets(); err != nil {
+			return err
+		}
+	}
+	return out.Writer.Flush()
+}
+
 // Close completes the file and closes it. If WriteHeader was not successful, it only closes the file.
 func (out *Output) Close() error {
 	var err error
@@ -707,7 +724,7 @@ func (out *Output) Close() error {
 		p.Release()
 	}
 	out.queue = nil
-	return errors.Join(err, out.Writer.Flush(), out.Writer.resource.Close())
+	return errors.Join(err, out.Writer.Close())
 }
 
 // RawMuxer writes only the data of the packets. Formats without a header use it. Other muxers can embed it
