@@ -1,0 +1,26 @@
+name: Set up Go
+description: Install the pinned Go version and restore the build cache.
+inputs:
+  level:
+    description: The value of GOEXPERIMENT, which selects the vector code or the plain Go code.
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+      with:
+        go-version-file: go.work
+        # The cache below is separate for each level, which the cache of this action does not support.
+        cache: false
+    - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          ~/.cache/go-build
+          ~/go/pkg/mod
+        key: go-${{ runner.os }}-${{ runner.arch }}-${{ inputs.level }}-${{ hashFiles('go.work', '**/go.sum') }}-${{ github.sha }}
+        restore-keys: |
+          go-${{ runner.os }}-${{ runner.arch }}-${{ inputs.level }}-${{ hashFiles('go.work', '**/go.sum') }}-
+    - shell: bash
+      run: |
+        echo "GOEXPERIMENT=${{ inputs.level }}" >> "$GITHUB_ENV"
+        echo "CGO_ENABLED=0" >> "$GITHUB_ENV"
