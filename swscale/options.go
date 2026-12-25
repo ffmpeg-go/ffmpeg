@@ -19,6 +19,7 @@ package swscale
 
 import (
 	"math"
+	"strings"
 
 	"github.com/ffmpeg-go/ffmpeg/avutil"
 )
@@ -165,13 +166,27 @@ var algorithmNames = map[string]Algorithm{
 	"lanczos": AlgorithmLanczos, "spline": AlgorithmSpline,
 }
 
+// OptionNames lists the names that [ParseOptions] reads.
+var OptionNames = strings.Fields(`sws_flags scaler scaler_sub param0 param1 sws_dither alphablend gamma intent threads
+	src_h_chr_pos src_v_chr_pos dst_h_chr_pos dst_v_chr_pos`)
+
+// ParseFlags reads an option that contains flags.
+//
+// Parameters:
+//   - o: the set of options.
+//   - name: the name of the option.
+//   - value: the default flags.
+func ParseFlags(o *avutil.Options, name string, value Flags) Flags {
+	return avutil.Flags(o, name, value, flagNames)
+}
+
 // ParseOptions reads the options that have the names of FFmpeg. The caller must read the error from o.
 //
 // Parameters:
 //   - o: the set of options.
 func ParseOptions(o *avutil.Options) Options {
 	options := DefaultOptions()
-	options.Flags = avutil.Flags(o, "sws_flags", options.Flags, flagNames)
+	options.Flags = ParseFlags(o, "sws_flags", options.Flags)
 	options.Luma = avutil.Choice(o, "scaler", options.Luma, algorithmNames)
 	options.Chroma = avutil.Choice(o, "scaler_sub", options.Chroma, algorithmNames)
 	for i, name := range []string{"param0", "param1"} {
