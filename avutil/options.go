@@ -146,6 +146,45 @@ func Choice[T ~int](o *Options, name string, value T, names map[string]T) T {
 	})
 }
 
+// Flags reads an option that is a set of named bits. The text contains names or numbers with "+" or "-" before each
+// one. A sign before the first name keeps the default bits, and then adds or removes the bits of that name.
+//
+// Parameters:
+//   - o: the set of options.
+//   - name: the name of the option.
+//   - value: the default value.
+//   - names: the names and their bits.
+func Flags[T ~int](o *Options, name string, value T, names map[string]T) T {
+	return Option(o, name, value, func(s string) (T, error) {
+		bits := value
+		if s == "" || s[0] != '+' && s[0] != '-' {
+			bits, s = 0, "+"+s
+		}
+		for s != "+" && s != "" {
+			sign := s[0]
+			part := s[1:]
+			if end := strings.IndexAny(part, "+-"); end >= 0 {
+				part = part[:end]
+			}
+			s = s[1+len(part):]
+			flag, ok := names[part]
+			if !ok {
+				n, err := strconv.ParseInt(part, 0, 64)
+				if err != nil {
+					return 0, fmt.Errorf("%q is not one of %v", part, slices.Sorted(maps.Keys(names)))
+				}
+				flag = T(n)
+			}
+			if sign == '+' {
+				bits |= flag
+			} else {
+				bits &^= flag
+			}
+		}
+		return bits, nil
+	})
+}
+
 // Duration reads an option that is a time. The result is in microseconds.
 //
 // Parameters:
