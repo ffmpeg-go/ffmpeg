@@ -1,0 +1,240 @@
+// Buffered input and output
+// Copyright (c) 2000, 2001, 2002 Fabrice Bellard
+//
+// This file is part of ffmpeg-go.
+//
+// ffmpeg-go is free software; you can redistribute it and/or
+// modify it under the terms of the GNU Lesser General Public
+// License as published by the Free Software Foundation; either
+// version 2.1 of the License, or (at your option) any later version.
+//
+// ffmpeg-go is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+// Lesser General Public License for more details.
+
+// Ported to Go from libavformat/aviobuf.c in FFmpeg 9.1.
+
+package avformat
+
+import (
+	"encoding/binary"
+	"errors"
+	"io"
+
+	"github.com/ffmpeg-go/ffmpeg/avcodec"
+)
+
+// bufferSize is the size of the buffers for input, and for output that is not a file.
+const bufferSize = 32768
+
+// Reader reads a resource through a buffer.
+//
+// The methods for numbers do not return an error. After the end of the input they return zero, and EOF
+// returns true. Thus the code for a header can examine the error one time for several fields.
+type Reader struct {
+	resource Resource
+	buffer   []byte
+	next     int   // The position of the next byte in the buffer.
+	end      int   // The number of valid bytes in the buffer.
+	position int64 // The position in the resource of the byte after the valid bytes.
+	size     int64
+	eof      bool
+	err      error // The first error that is not the end of the input.
+}
+
+// NewReader makes a reader.
+//
+// Parameters:
+//   - resource: the resource, at its start.
+func NewReader(resource Resource) *Reader {
+	return &Reader{resource: resource, buffer: make([]byte, bufferSize), size: resource.Size()}
+}
+
+// Seekable tells if the reader can go to each position in the input.
+func (r *Reader) Seekable() bool { return r.resource.Seekable() }
+
+// Size returns the number of bytes in the input, or -1 if it is not known.
+func (r *Reader) Size() int64 { return r.size }
+
+// Tell returns the position of the next byte.
+func (r *Reader) Tell() int64 { return r.position - int64(r.end-r.next) }
+
+// EOF tells if a read operation reached the end of the input, or found an error.
+func (r *Reader) EOF() bool { return r.eof }
+
+// Err returns the first error from the resource. The end of the input is not an error.
+func (r *Reader) Err() error { return r.err }
+
+// receive reads from the resource and records the end of the input.
+//
+// Parameters:
+//   - p: the memory for the bytes. It must not be empty.
+//
+// The result is the number of bytes. It is zero only at the end or after an error.
+func (r *Reader) receive(p []byte) int {
+	for {
+		n, err := r.resource.Read(p)
+		r.position += int64(n)
+		if n > 0 {
+			return n
+		}
+		if err != nil {
+			r.eof = true
+			if err != io.EOF && r.err == nil {
+				r.err = err
+			}
+			return 0
+		}
+	}
+}
+
+// Peek returns the next bytes and does not go past them. The result is shorter at the end of the input.
+//
+// Parameters:
+//   - n: the number of bytes.
+func (r *Reader) Peek(n int) []byte {
+	if r.end-r.next < n {
+		buffer := r.buffer
+		if len(buffer) < n {
+			buffer = make([]byte, n)
+		}
+		r.end = copy(buffer, r.buffer[r.next:r.end])
+		r.buffer, r.next = buffer, 0
+		for r.end < n {
+			got := r.receive(r.buffer[r.end:])
+			if got == 0 {
+				break
+			}
+			r.end += got
+		}
+		r.eof = false // The program did not read past the end yet.
+	}
+	return r.buffer[r.next:min(r.next+n, r.end)]
+}
+
+// Read fills p as far as possible. The result is less than len(p) only at the end of the input.
+//
+// Parameters:
+//   - p: the memory for the bytes.
+func (r *Reader) Read(p []byte) int {
+	done := 0
+	for done < len(p) {
+		if r.next == r.end {
+			// Read a large block directly, and a small block through the buffer.
+			if left := p[done:]; len(left) >= len(r.buffer) {
+				n := r.receive(left)
+				if n == 0 {
+					return done
+				}
+				done += n
+				continue
+			}
+			r.next, r.end = 0, 0
+			if r.end = r.receive(r.buffer); r.end == 0 {
+				return done
+			}
+		}
+		n := copy(p[done:], r.buffer[r.next:r.end])
+		r.next += n
+		done += n
+	}
+	return done
+}
+
+// SeekTo goes to a position in the input. It can go forward if the input is not seekable, because it can read
+// the bytes and discard them.
+//
+// Parameters:
+//   - position: the number of bytes from the start of the input.
+func (r *Reader) SeekTo(position int64) error {
+	if position < 0 {
+		return errors.New("negative position")
+	}
+	if start := r.position - int64(r.end); position >= start && position <= r.position {
+		r.next = int(position - start)
+		r.eof = false
+		return nil
+	}
+	if r.Seekable() {
+		if _, err := r.resource.Seek(position, io.SeekStart); err != nil {
+			return err
+		}
+		r.next, r.end, r.position, r.eof = 0, 0, position, false
+		return nil
+	}
+	if position < r.position {
+		return errors.New("the input is not seekable")
+	}
+	for position > r.position {
+		r.next, r.end = 0, 0
+		if r.end = r.receive(r.buffer); r.end == 0 {
+			return io.EOF
+		}
+	}
+	r.next = r.end - int(r.position-position)
+	return nil
+}
+
+// Skip goes forward or backward from the current position.
+//
+// Parameters:
+//   - n: the number of bytes.
+func (r *Reader) Skip(n int64) error {
+	if n == 0 {
+		return nil // Do not change the result of EOF.
+	}
+	return r.SeekTo(r.Tell() + n)
+}
+
+// field reads up to 8 bytes. The bytes after the end of the input are zero.
+//
+// Parameters:
+//   - n: the number of bytes.
+func (r *Reader) field(n int) []byte {
+	if r.end-r.next >= n {
+		r.next += n
+		return r.buffer[r.next-n : r.next]
+	}
+	var b [8]byte
+	r.Read(b[:n])
+	return b[:n]
+}
+
+// Uint16 reads a number of 2 bytes.
+func (r *Reader) Uint16(order binary.ByteOrder) uint16 { return order.Uint16(r.field(2)) }
+
+// Uint32 reads a number of 4 bytes.
+func (r *Reader) Uint32(order binary.ByteOrder) uint32 { return order.Uint32(r.field(4)) }
+
+// Uint64 reads a number of 8 bytes.
+func (r *Reader) Uint64(order binary.ByteOrder) uint64 { return order.Uint64(r.field(8)) }
+
+// Tag reads a chunk identifier of 4 characters.
+func (r *Reader) Tag() string { return string(r.field(4)) }
+
+// ReadPacket reads the data of a packet. If the input ends early, the packet is short and is marked as
+// corrupt.
+//
+// Parameters:
+//   - p: the packet.
+//   - size: the number of bytes.
+//
+// The error is [io.EOF] if there are no more bytes.
+func (r *Reader) ReadPacket(p *avcodec.Packet, size int) error {
+	p.Position = r.Tell()
+	p.Allocate(size)
+	n := r.Read(p.Data)
+	if n == 0 {
+		p.Release()
+		if r.err != nil {
+			return r.err
+		}
+		return io.EOF
+	}
+	if n < size {
+		p.Data = p.Data[:n]
+		p.Corrupt = true
+	}
+	return nil
+}

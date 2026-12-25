@@ -1,0 +1,164 @@
+// rational numbers
+// Copyright (c) 2003 Michael Niedermayer <michaelni@gmx.at>
+//
+// This file is part of ffmpeg-go.
+//
+// ffmpeg-go is free software; you can redistribute it and/or
+// modify it under the terms of the GNU Lesser General Public
+// License as published by the Free Software Foundation; either
+// version 2.1 of the License, or (at your option) any later version.
+//
+// ffmpeg-go is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+// Lesser General Public License for more details.
+
+// Ported to Go from libavutil/rational.c and libavutil/mathematics.c in FFmpeg 9.1.
+
+package avutil
+
+import (
+	"fmt"
+	"math"
+	"math/bits"
+	"strconv"
+	"strings"
+)
+
+// NoTimestamp is the value of a timestamp that is not known. It is AV_NOPTS_VALUE in FFmpeg.
+const NoTimestamp = math.MinInt64
+
+// Microseconds is the time base for times that a user gives. It is AV_TIME_BASE_Q in FFmpeg.
+var Microseconds = Rational{1, 1000000}
+
+// Rational is a fraction. A time base is a rational number of seconds.
+type Rational struct{ Num, Den int }
+
+// Inverse returns 1/r.
+func (r Rational) Inverse() Rational { return Rational{r.Den, r.Num} }
+
+// String returns the text "Num/Den".
+func (r Rational) String() string { return fmt.Sprintf("%d/%d", r.Num, r.Den) }
+
+// Rounding tells [Rescale] what to do with a fraction.
+type Rounding int
+
+const (
+	RoundNearest Rounding = iota // To the nearest integer. A half goes away from zero.
+	RoundDown                    // Toward minus infinity.
+	RoundUp                      // Toward plus infinity.
+)
+
+// Rescale returns a*b/c. The product can have 128 bits.
+//
+// Parameters:
+//   - a: the value to change.
+//   - b: the multiplier. It must not be negative.
+//   - c: the divisor. It must be larger than zero.
+//   - rounding: the method for a result that is not an integer.
+//
+// The result is [NoTimestamp] if it does not fit in 64 bits.
+func Rescale(a, b, c int64, rounding Rounding) int64 {
+	if c <= 0 || b < 0 {
+		return NoTimestamp
+	}
+	if a < 0 {
+		// The sign changes the direction of RoundDown and RoundUp.
+		switch rounding {
+		case RoundDown:
+			rounding = RoundUp
+		case RoundUp:
+			rounding = RoundDown
+		}
+		return -Rescale(-max(a, -math.MaxInt64), b, c, rounding)
+	}
+	var add uint64
+	switch rounding {
+	case RoundNearest:
+		add = uint64(c / 2)
+	case RoundUp:
+		add = uint64(c - 1)
+	}
+	high, low := bits.Mul64(uint64(a), uint64(b))
+	low, carry := bits.Add64(low, add, 0)
+	high += carry
+	if high >= uint64(c) {
+		return NoTimestamp
+	}
+	quotient, _ := bits.Div64(high, low, uint64(c))
+	if quotient > math.MaxInt64 {
+		return NoTimestamp
+	}
+	return int64(quotient)
+}
+
+// RescaleTime converts a timestamp to a different time base.
+//
+// Parameters:
+//   - a: the timestamp. The function does not change [NoTimestamp].
+//   - from: the time base of a.
+//   - to: the time base of the result.
+func RescaleTime(a int64, from, to Rational) int64 {
+	if a == NoTimestamp {
+		return a
+	}
+	return Rescale(a, int64(from.Num)*int64(to.Den), int64(from.Den)*int64(to.Num), RoundNearest)
+}
+
+// ParseRational reads a positive fraction, such as "30000/1001", "25" or "29.97".
+//
+// Parameters:
+//   - s: the text.
+func ParseRational(s string) (Rational, error) {
+	bad := fmt.Errorf("%q is not a positive fraction", s)
+	if num, den, isFraction := strings.Cut(s, "/"); isFraction {
+		n, errNum := strconv.ParseInt(num, 10, 32)
+		d, errDen := strconv.ParseInt(den, 10, 32)
+		if errNum != nil || errDen != nil || n <= 0 || d <= 0 {
+			return Rational{}, bad
+		}
+		divisor := gcd(n, d)
+		return Rational{int(n / divisor), int(d / divisor)}, nil
+	}
+	v, err := strconv.ParseFloat(s, 64)
+	if err != nil || !(v > 0) || v > math.MaxInt32 {
+		return Rational{}, bad
+	}
+	// Continued fractions find the simplest fraction that is near the value.
+	r := nearest(v, 1001000)
+	if r.Num == 0 {
+		return Rational{}, bad
+	}
+	return r, nil
+}
+
+// nearest returns a fraction near v.
+//
+// Parameters:
+//   - v: a positive number.
+//   - limit: the largest numerator and denominator, if v itself is not larger.
+func nearest(v float64, limit float64) Rational {
+	limit = max(limit, math.Floor(v))
+	n0, d0, n1, d1 := 0.0, 1.0, 1.0, 0.0
+	for x := v; ; {
+		whole := math.Floor(x)
+		n, d := whole*n1+n0, whole*d1+d0
+		if n > limit || d > limit {
+			break
+		}
+		n0, d0, n1, d1 = n1, d1, n, d
+		if x-whole < 1e-9 {
+			break
+		}
+		x = 1 / (x - whole)
+	}
+	return Rational{int(n1), int(d1)}
+}
+
+// gcd returns the greatest common divisor of two positive integers.
+func gcd(a, b int64) int64 {
+	for b != 0 {
+		a, b = b, a%b
+	}
+	return a
+}

@@ -23,6 +23,21 @@ import (
 // EnvFFmpeg is the environment variable that holds the path of the C ffmpeg program.
 const EnvFFmpeg = "FFMPEG_REFERENCE"
 
+// Command prepares the C ffmpeg program. The caller can set the directory and the input before it runs the
+// program. The function skips the test if FFMPEG_REFERENCE is not set.
+//
+// Parameters:
+//   - tb: the current test or benchmark.
+//   - args: the arguments for ffmpeg. The function adds the arguments that make the output quiet.
+func Command(tb testing.TB, args ...string) *exec.Cmd {
+	tb.Helper()
+	program := os.Getenv(EnvFFmpeg)
+	if program == "" {
+		tb.Skipf("%s is not set. Run \"make reference\" to build the C version.", EnvFFmpeg)
+	}
+	return exec.CommandContext(tb.Context(), program, append([]string{"-nostdin", "-hide_banner", "-loglevel", "error"}, args...)...)
+}
+
 // FFmpeg runs the C ffmpeg program and returns its standard output.
 //
 // It skips the test if FFMPEG_REFERENCE is not set, and stops the test if the program fails.
@@ -30,16 +45,11 @@ const EnvFFmpeg = "FFMPEG_REFERENCE"
 //
 // Parameters:
 //   - tb: the current test or benchmark.
-//   - args: the arguments for ffmpeg. The function adds the arguments that make the output quiet.
+//   - args: refer to [Command].
 func FFmpeg(tb testing.TB, args ...string) []byte {
 	tb.Helper()
-	program := os.Getenv(EnvFFmpeg)
-	if program == "" {
-		tb.Skipf("%s is not set. Run \"make reference\" to build the C version.", EnvFFmpeg)
-	}
-
 	var stderr bytes.Buffer
-	cmd := exec.CommandContext(tb.Context(), program, append([]string{"-nostdin", "-hide_banner", "-loglevel", "error"}, args...)...)
+	cmd := Command(tb, args...)
 	cmd.Stderr = &stderr
 	out, err := cmd.Output()
 	if err != nil {
