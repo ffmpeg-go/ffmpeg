@@ -62,11 +62,13 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avfilter` | The filter graph: its description, the selection of formats, and the links between the filters |
 | `avfilter/flow`, `avfilter/picture`, `avfilter/sound`, `avfilter/source` | The filters for times and formats, for pictures and for audio, and the sources |
 | `avfilter/draw` | Rectangles, masks and text in all pixel formats |
+| `avutil/tx` | The transforms: FFT, MDCT, and the transforms for real numbers |
 | `avutil/hash` | The hash functions, by their FFmpeg names |
 | `avutil/eval` | The expressions in the options of the filters |
 | `avutil/crc` | The cyclic redundancy checks |
 | `internal/bitio` | Readers and writers for single bits, tables for variable-length codes, and Golomb codes |
 | `internal/lpc` | Linear prediction: the search for the coefficients that predict the next sample |
+| `internal/avsort` | The sort function of FFmpeg, for lists where the order of equal elements has an effect on the output |
 | `internal/libm` | Sine, cosine, exponential and Bessel functions that give the same result on all processors |
 | `internal/textformat` | The output formats of `ffprobe`: default, compact, CSV, flat, INI, JSON and XML |
 | `internal/cmdutil` | The parts that the commands have in common, such as stream specifiers and messages |
@@ -323,6 +325,21 @@ These are the speeds of the conversion functions for 2,048 samples on one core:
 | 16-bit to 32-bit integer | 1962 | 257 |
 | 32-bit integer to 24-bit little-endian packet | 1500 to 3300 | 710 |
 | 24-bit little-endian packet to 32-bit integer | 1250 to 1550 | 680 |
+
+These are the times of one transform on one core, in nanoseconds. The C version has assembly code only for floating-point numbers.
+
+| Transform | C, no assembly | C, assembly | Port, vector code | Port, plain Go |
+| --- | ---: | ---: | ---: | ---: |
+| FFT, 256 numbers, `float32` | 980 | 240 | 570 | 1600 |
+| FFT, 1024 numbers, `float32` | 4790 | 1080 | 2520 | 7470 |
+| FFT, 1024 numbers, `int32` | 4660 | 4660 | 3150 | 7790 |
+| MDCT, 1024 coefficients, `float32` | 3210 | 1620 | 3430 | 6790 |
+| Inverse MDCT, 256 coefficients, `float32` | 620 | 150 | 480 | 1370 |
+| Inverse MDCT, 1024 coefficients, `float32` | 2860 | 670 | 2030 | 5350 |
+| Inverse MDCT, 1024 coefficients, `int32` | 3330 | 3320 | 2360 | 5530 |
+| Inverse MDCT, 960 coefficients, `float32` | 2840 | 840 | 5930 | 6920 |
+
+The vector code supports the lengths that are a power of two. The transforms give the same result as the C version without assembly code, for `float32` and `int32`. There is one exception. FFmpeg calculates an in-place transform of nine `int32` numbers incorrectly, because it reads a number after it changed that number. The port gives the correct result. For `float64`, the last bit can be different, because the C library does not always round a sine or a cosine to the nearest number.
 
 These are the times to convert one second of audio on one core. They include the time to calculate the filter.
 
