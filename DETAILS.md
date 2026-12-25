@@ -47,6 +47,7 @@ Install the Go version that `go.work` gives. Then use these commands:
 | `avformat/riff` | The parts that WAV will have in common with AVI and other formats |
 | `avformat/file` | The protocols `file`, `pipe` and `fd` |
 | `swresample` | Conversion of the sample format, the sample rate and the channels, with dither. The command does not use the conversion of the rate and the channels yet |
+| `swscale` | Conversion of the size, the pixel format and the color matrix of pictures. The command does not use it yet |
 | `avfilter` | The filter graph: its description, the selection of formats, and the links between the filters. The command does not use it yet |
 | `avfilter/flow`, `avfilter/picture`, `avfilter/sound`, `avfilter/source` | The filters for times and formats, for pictures and for audio, and the sources |
 | `avfilter/draw` | Rectangles, masks and text in all pixel formats |
@@ -73,6 +74,17 @@ A component registers itself in an `init` function. A program gets the component
 4. Add graphs to `avfilter/reference_test.go`. The test compares the times and the data of each frame with the C program.
 
 A filter that needs its own queue has the method `Activate`. The graph calls it when a frame, a request or the end of a stream comes. `Context.Step` has the usual steps for a filter with one input and one output.
+
+### The picture scaler
+
+A `swscale.Context` converts one frame at a time. It keeps its filters and tables while the properties of the frames stay the same. There are two methods:
+
+- **Direct conversions** keep the size. Each one implements `step`. `unscaled.go` selects the first one that supports the two formats. For example, `mover` moves components without a calculation, and `fastRGB` changes YUV to RGB with tables.
+- **The scaler** changes the size, and it does all conversions that have no direct method. A reader changes a row of the source to luma, chroma and alpha. The horizontal filter changes the width. A writer then mixes the rows with the vertical filter and writes the output format.
+
+The scaler divides the output into slices and uses one goroutine for each slice. The number of goroutines does not change the output.
+
+To add a pixel format, add its properties to the table in `avutil`. The readers and writers use these properties, so most formats need no new code. Then add the format to the lists in `format.go`.
 
 ### Memory
 
@@ -164,6 +176,22 @@ These are the times of complete graphs for one second of audio, or for 25 frames
 | `testsrc2` | 13.6 |
 | `sine,volume=0.5` | 0.24 |
 
+These are the approximate times to convert one frame on one core. The source is a 1920x1080 picture, and the scaler uses the bicubic filter. The processor is a 2.3 GHz Intel Xeon with AVX-512.
+
+| Conversion | Plain Go (ms) | Vector (ms) |
+| --- | ---: | ---: |
+| `yuv420p` to 1280x720 | 25 | 13 |
+| `yuv420p` to 3840x2160 | 85 | 35 |
+| `yuv420p` to `rgba`, 1280x720 | 28 | 16 |
+| `rgba` to `yuv420p`, 1280x720 | 39 | 25 |
+| `yuv420p10le` to 1280x720 | 23 | 17 |
+| `rgba` to `yuv420p`, same size | 48 | 22 |
+| `yuv420p` to `rgba`, same size | 17 | 17 |
+| `rgb24` to `bgra`, same size | 9 | 7 |
+| `yuv420p` to `nv12`, same size | 1 | 1 |
+
+A vector shift by a variable number of bits is very slow in Go 1.27, because it mixes SSE and AVX instructions. Use `ShiftRight` with a vector of shifts. This change made the scaler 3 to 7 times faster.
+
 ## Differences from FFmpeg
 
 The command accepts one input file and one output file. It has no filters and no `-map` option. These parts give an error:
@@ -183,6 +211,16 @@ These parts have a different behaviour:
 - The resampler corrects two defects of FFmpeg. FFmpeg gives incorrect sound when it mixes three channels or more with 32-bit integers, and when it uses noise shaping for 32-bit output.
 - A float sample that is much too large becomes the largest integer, as in the C code of FFmpeg. The assembly code of FFmpeg gives the lowest integer.
 - A float sample that is exactly between two 16-bit integers becomes the even integer, as in the C code and the x86 assembly code of FFmpeg. The ARM assembly code of FFmpeg rounds it up. Thus the comparison tests on ARM disable that code with `-cpuflags 0`.
+
+These parts of the picture scaler have a different behaviour:
+
+- The scaler does not convert color primaries and transfer functions yet. It gives an error if they change.
+- The output agrees with the C code of FFmpeg (`-cpuflags 0`). The assembly code of FFmpeg gives different values unless you use the flags `accurate_rnd` and `bitexact`.
+- FFmpeg writes incorrect pixels at the end of a row in some conversions. This occurs when the width is not a multiple of 8 and the source has its values in the high bits, such as `p010le`. It also occurs for `monob` with an odd width. The port writes the correct pixels.
+- If the width or the height is odd, FFmpeg does not write the last chroma samples in some conversions, such as `nv24` to `yuv420p`. The port writes them.
+- FFmpeg copies only half of the last row between `gbrp` and `gbrap` formats with more than 8 bits. The port copies the full row.
+- If a Bayer picture has an odd width, FFmpeg reads memory outside the picture. The port does not.
+- With several threads, FFmpeg gives different output for Bayer pictures and for the option `gamma`. The port gives the output of one thread.
 
 ## Comparison with the C version
 
