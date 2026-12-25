@@ -1866,9 +1866,9 @@ filter,hsvhold,core,yes,todo,,libavfilter/vf_hsvkey.c,
 filter,hsvkey,core,yes,todo,,libavfilter/vf_hsvkey.c,
 filter,hue,core,yes,todo,,libavfilter/vf_hue.c,
 filter,huesaturation,core,yes,todo,,libavfilter/vf_huesaturation.c,
-filter,hwdownload,core,yes,todo,,libavfilter/vf_hwdownload.c,
-filter,hwmap,core,yes,todo,,libavfilter/vf_hwmap.c,
-filter,hwupload,core,yes,todo,,libavfilter/vf_hwupload.c,
+filter,hwdownload,core,yes,in_progress,avfilter/flow,libavfilter/vf_hwdownload.c,
+filter,hwmap,core,yes,in_progress,avfilter/flow,libavfilter/vf_hwmap.c,
+filter,hwupload,core,yes,in_progress,avfilter/flow,libavfilter/vf_hwupload.c,
 filter,hwupload_cuda,gpu,no,todo,,libavfilter/vf_hwupload_cuda.c,ffnvcodec
 filter,hysteresis,core,yes,todo,,libavfilter/vf_hysteresis.c libavfilter/framesync.c,
 filter,iccdetect,wrappers,no,todo,,libavfilter/vf_iccdetect.c libavfilter/fflcms2.c,lcms2

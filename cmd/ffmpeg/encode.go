@@ -254,11 +254,21 @@ func (s *encodedStream) initialize(p avfilter.Properties) error {
 		PixelFormat: p.PixelFormat, Width: p.Width, Height: p.Height, SampleAspect: p.SampleAspect,
 		FrameRate: p.FrameRate, Color: p.Color,
 	}
+	if p.Pool != nil && p.Pool.Format == p.PixelFormat {
+		frames.Pool, frames.Device = p.Pool, p.Pool.Device
+	} else {
+		frames.Device = s.file.conversion.devices.forCodec(&s.descriptor.Descriptor)
+	}
 	var err error
 	if s.encoder, err = s.descriptor.New(&frames, avutil.NewOptions(nil)); err != nil {
+		if frames.Pool != nil && len(s.descriptor.Devices) == 0 {
+			err = fmt.Errorf("%w; the frames are in a device of type %s, and the filter hwdownload can copy them to the program",
+				err, frames.Device.Type.Name)
+		}
 		return fmt.Errorf("encoder %s: %w", s.descriptor.Name, err)
 	}
 	s.parameters = *s.encoder.Parameters()
+	s.parameters.Pool, s.parameters.Device = nil, nil
 	return s.setReady(p.TimeBase)
 }
 
@@ -269,6 +279,7 @@ func (s *encodedStream) receive(frame *avutil.Frame, base avutil.Rational) error
 			Type: s.parameters.Type, TimeBase: base, FrameRate: s.source.frameTiming.rate,
 			SampleFormat: frame.SampleFormat, SampleRate: frame.SampleRate, Layout: frame.Layout,
 			PixelFormat: frame.PixelFormat, Width: frame.Width, Height: frame.Height, SampleAspect: frame.SampleAspect, Color: frame.Color,
+			Pool: frame.Pool(),
 		})
 		if err != nil {
 			frame.Release()

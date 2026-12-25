@@ -434,6 +434,9 @@ func (f *outputFile) close(failed bool) error {
 		}
 	}
 	for _, stream := range f.streams {
+		if s, ok := stream.(*encodedStream); ok {
+			avcodec.Close(s.encoder)
+		}
 		for _, p := range stream.common().waiting {
 			if p != nil {
 				p.Release()

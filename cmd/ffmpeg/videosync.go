@@ -255,6 +255,9 @@ func (t *frameTiming) synchronize(frame *avutil.Frame, base avutil.Rational, off
 		output := source.Share()
 		output.PTS = t.nextPTS
 		if err := send(output); err != nil {
+			if frame != nil {
+				frame.Release()
+			}
 			return err
 		}
 		t.count++

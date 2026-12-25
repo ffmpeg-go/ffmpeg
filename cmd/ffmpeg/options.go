@@ -79,7 +79,15 @@ var aliases = map[string]string{
 }
 
 // shown lists the options that show a list and stop the program.
-var shown = append([]string{"h"}, cmdutil.Lists...)
+var shown = append([]string{"h", "hwaccels"}, cmdutil.Lists...)
+
+// qsvDeviceName is the name of the device from the option -qsv_device.
+const qsvDeviceName = "__qsv_device"
+
+// deviceOptions gives the start of the value of -init_hw_device for the options that are a short form of it.
+var deviceOptions = map[string]string{
+	"vaapi_device": "vaapi:", "qsv_device": "qsv=" + qsvDeviceName + ":hw_any,child_device=",
+}
 
 // define adds options.
 //
@@ -95,7 +103,7 @@ func define(scope optionScope, value optionValue, names string) {
 func init() {
 	define(forCommand, valueNone, strings.Join(shown, " "))
 	define(forCommand, valueNone, "y n hide_banner stdin stats copyts start_at_zero auto_conversion_filters xerror")
-	define(forCommand, valueText, "v filter_complex filter_threads stats_period")
+	define(forCommand, valueText, "v filter_complex filter_threads stats_period init_hw_device filter_hw_device vaapi_device qsv_device")
 	define(forCommand, valueInteger, "filter_complex_threads")
 	define(forCommand, valueNumber, "max_error_rate dts_error_threshold frame_drop_threshold")
 
@@ -110,6 +118,7 @@ func init() {
 	define(forInput, valueNone, "accurate_seek find_stream_info")
 	define(forInput|forStream, valueInteger, "reinit_filter drop_changed guess_layout_max")
 	define(forInput|forStream, valueNumber, "itsscale")
+	define(forInput|forStream, valueText, "hwaccel hwaccel_device hwaccel_output_format")
 
 	define(forOutput, valueText, "map")
 	define(forOutput|forMetadata, valueText, "metadata map_metadata keep_metadata")
@@ -505,6 +514,13 @@ func parseArguments(arguments []string) (*commandLine, error) {
 			continue
 		}
 		if slices.Contains(shown, name) {
+			c.show = name
+			return c, nil
+		}
+		if start, isDevice := deviceOptions[name]; isDevice {
+			name, value = "init_hw_device", start+value
+		}
+		if name == "init_hw_device" && value == "list" {
 			c.show = name
 			return c, nil
 		}

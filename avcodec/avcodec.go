@@ -53,6 +53,11 @@ type Parameters struct {
 	SampleAspect  avutil.Rational // The width of a pixel divided by its height. Zero if it is not known.
 	FrameRate     avutil.Rational // Zero if it is not known.
 	Color         avutil.Color
+
+	// Device is the device that a decoder or an encoder must use, or nil. Pool is the origin of the frames for an
+	// encoder, if the frames are in a device. A codec that uses them after New must retain them.
+	Device *avutil.Device
+	Pool   *avutil.SurfacePool
 }
 
 // Packet holds encoded data.
@@ -155,12 +160,33 @@ type Encoder interface {
 	Encode(frame *avutil.Frame, emit func(*Packet) error) error
 }
 
+// Closer is a decoder or an encoder that has resources outside of the program, such as a session of a device.
+type Closer interface{ Close() }
+
+// Close releases the resources of a decoder or an encoder. The codec must not be used again.
+//
+// Parameters:
+//   - codec: the decoder or the encoder. It can be nil.
+func Close(codec any) {
+	if c, ok := codec.(Closer); ok {
+		c.Close()
+	}
+}
+
+// DeviceSupport is a type of device that a codec can use.
+type DeviceSupport struct {
+	Type   string             // The name of the type, such as "cuda".
+	Format avutil.PixelFormat // The format of the frames in the device.
+}
+
 // Descriptor contains the information that decoders and encoders have in common.
 type Descriptor struct {
 	Name     string // The name that a user gives, such as "pcm_s16le".
 	LongName string
 	ID       ID
 	Type     MediaType
+
+	Devices []DeviceSupport // It is empty for a codec that does not use a device.
 }
 
 // DecoderDescriptor describes a decoder.
@@ -186,10 +212,32 @@ type EncoderDescriptor struct {
 var (
 	decoders registry.Registry[DecoderDescriptor]
 	encoders registry.Registry[EncoderDescriptor]
+
+	accelerators registry.Registry[DecoderDescriptor]
 )
 
 // RegisterDecoder adds a decoder. Call it only from an init function.
 func RegisterDecoder(d *DecoderDescriptor) { decoders.Add(d.Name, d) }
+
+// RegisterAccelerator adds a decoder that uses a device. It replaces the usual decoder of its codec only if a user asks for
+// the type of device. Call the function only from an init function.
+//
+// New returns the error [avutil.ErrUnsupported] if the device cannot decode the stream. Decode can also return this error,
+// but only for a packet with which a decoder can start. The program then uses the usual decoder.
+func RegisterAccelerator(d *DecoderDescriptor) { accelerators.Add(d.Name, d) }
+
+// AcceleratorsFor returns the decoders that can replace the usual decoder of a codec, in the order of their names.
+//
+// Parameters:
+//   - id: the codec.
+func AcceleratorsFor(id ID) (found []*DecoderDescriptor) {
+	for d := range accelerators.All() {
+		if d.ID == id {
+			found = append(found, d)
+		}
+	}
+	return found
+}
 
 // RegisterEncoder adds an encoder. Call it only from an init function.
 func RegisterEncoder(e *EncoderDescriptor) { encoders.Add(e.Name, e) }

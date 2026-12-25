@@ -135,7 +135,7 @@ type graphOutput struct {
 //   - simple: refer to [filterGraph].
 func (c *conversion) newFilterGraph(text string, simple bool) (*filterGraph, error) {
 	g := &filterGraph{conversion: c, index: len(c.graphs), text: text, simple: simple, noConversion: !c.command.flag("auto_conversion_filters", true)}
-	graph := &avfilter.Graph{}
+	graph := &avfilter.Graph{Device: c.devices.graphDevice()}
 	defer graph.Close()
 	inputs, outputs, err := graph.Parse(text)
 	if err != nil {
@@ -427,7 +427,10 @@ func (out *graphOutput) connect(graph *avfilter.Graph, pad avfilter.OpenPad) err
 	}
 	filter := "format"
 	if out.kind == avcodec.Video {
-		if (p.Width != 0 || p.Height != 0) && !o.noScale {
+		// After a new configuration, the frames keep the size of the first frames. The filter scale cannot do this in a
+		// device.
+		inDevice := p.PixelFormat.Descriptor().Flags&avutil.PixelHardware != 0 && o.width == 0 && o.height == 0
+		if (p.Width != 0 || p.Height != 0) && !o.noScale && !inDevice {
 			options := map[string]string{"w": strconv.Itoa(p.Width), "h": strconv.Itoa(p.Height)}
 			maps.Copy(options, o.scale)
 			if err := c.add("scale", "scaler_out_"+o.name, options); err != nil {
@@ -528,6 +531,8 @@ func (g *filterGraph) close() {
 			frame.Release()
 		}
 		in.queue = nil
+		in.properties.Pool.Release()
+		in.properties.Pool = nil
 	}
 	for _, out := range g.outputs {
 		out.frameTiming.release()
@@ -539,7 +544,7 @@ func (g *filterGraph) configure() error {
 	if g.graph != nil {
 		g.graph.Close()
 	}
-	g.graph = &avfilter.Graph{NoConversion: g.noConversion}
+	g.graph = &avfilter.Graph{NoConversion: g.noConversion, Device: g.conversion.devices.graphDevice()}
 	if g.simple {
 		o := &g.outputs[0].options
 		g.graph.ScaleOptions, g.graph.ResampleOptions = o.scale, o.resample
@@ -606,7 +611,7 @@ func (in *graphInput) changed(frame *avutil.Frame) bool {
 	case in.kind == avcodec.Audio:
 		return p.SampleFormat != frame.SampleFormat || p.SampleRate != frame.SampleRate || p.Layout != frame.Layout
 	}
-	return p.PixelFormat != frame.PixelFormat || p.Width != frame.Width || p.Height != frame.Height || p.Color != graphColor(frame.Color)
+	return p.PixelFormat != frame.PixelFormat || p.Pool != frame.Pool() || p.Width != frame.Width || p.Height != frame.Height || p.Color != graphColor(frame.Color)
 }
 
 // graphColor returns the part of the color properties that a filter graph uses.
@@ -634,7 +639,9 @@ func (in *graphInput) setProperties(frame *avutil.Frame, base avutil.Rational) {
 	} else if in.constantRate {
 		base = in.rate.Inverse()
 	}
+	in.properties.Pool.Release()
 	in.properties = avfilter.Properties{
+		Pool: frame.Pool().Retain(),
 		Type: in.kind, TimeBase: base,
 		PixelFormat: frame.PixelFormat, Width: frame.Width, Height: frame.Height, SampleAspect: frame.SampleAspect,
 		FrameRate: in.rate, Color: graphColor(frame.Color),

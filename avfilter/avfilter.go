@@ -67,6 +67,10 @@ type Descriptor struct {
 	Inputs, Outputs []Pad
 	Timeline        Timeline
 
+	// Hardware is true if the filter sets the field Pool of its outputs. For the other filters, the graph copies it
+	// from the first input.
+	Hardware bool
+
 	// New makes the filter for a context. It can change the pads of the context.
 	New func(c *Context, options *avutil.Options) (Filter, error)
 }
@@ -147,6 +151,10 @@ type Context struct {
 	Inputs, Outputs []*Link // A link is nil until something is connected.
 	Disabled        bool    // True if the option enable is false for the current frame.
 
+	// SurfaceCount is the number of device frames that the filter must allocate at the start. Zero means that the
+	// device selects the number.
+	SurfaceCount int
+
 	inputPads, outputPads []Pad
 	filter                Filter
 	enable                *timeline
@@ -204,7 +212,10 @@ func (c *Context) create(values map[string]string) (Filter, error) {
 		full[c.Type.fullName(name)] = value
 	}
 	options := avutil.NewOptions(full)
-	for _, name := range []string{"thread_type", "threads", "extra_hw_frames"} {
+	if extra := options.Int("extra_hw_frames", -1, -1, 1<<31-1); extra >= 0 {
+		c.SurfaceCount = 2 + extra
+	}
+	for _, name := range []string{"thread_type", "threads"} {
 		options.String(name, "") // Each filter of FFmpeg has these options. They have no effect here.
 	}
 	if c.Type.Timeline != NoTimeline {

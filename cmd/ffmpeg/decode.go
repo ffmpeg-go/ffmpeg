@@ -18,6 +18,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"slices"
 
@@ -43,6 +44,12 @@ type decoder struct {
 	codec     avcodec.Decoder
 	receivers []frameReceiver
 
+	descriptor *avcodec.DecoderDescriptor
+	// These fields are for a decoder that uses a device. The accelerator replaces the usual decoder. It can be nil.
+	acceleration acceleration
+	accelerator  *avcodec.DecoderDescriptor
+	device       *avutil.Device
+
 	// These fields describe the last frame. The time base of audio can represent the times of all sample rates that
 	// occurred.
 	last       instant
@@ -59,24 +66,42 @@ type decoder struct {
 //   - s: the stream.
 func newDecoder(s *inputStream) (*decoder, error) {
 	d := &decoder{stream: s, last: noInstant, rescaler: avutil.DeltaRescaler{Next: avutil.NoTimestamp}}
+	var err error
+	if name, given := s.options.text("c"); given {
+		d.descriptor, err = findDecoder(name)
+	} else {
+		d.descriptor, err = avcodec.FindDecoder(s.ID)
+	}
+	if err == nil {
+		err = d.selectDevice()
+	}
+	if err != nil {
+		return nil, err
+	}
 	return d, d.open()
 }
 
 // open makes a new decoder without data from earlier packets.
-func (d *decoder) open() error {
-	descriptor, err := avcodec.FindDecoder(d.stream.ID)
-	if err != nil {
-		return err
-	}
-	if name, given := d.stream.options.text("c"); given {
-		if descriptor, err = findDecoder(name); err != nil {
-			return err
+func (d *decoder) open() (err error) {
+	d.close()
+	parameters := d.stream.Parameters
+	parameters.Device = d.device
+	if d.accelerator != nil {
+		if d.codec, err = d.accelerator.New(&parameters, avutil.NewOptions(nil)); err == nil {
+			return nil
 		}
+		d.stopAcceleration(err)
 	}
-	if d.codec, err = descriptor.New(&d.stream.Parameters, avutil.NewOptions(nil)); err != nil {
-		return fmt.Errorf("decoder %s: %w", descriptor.Name, err)
+	if d.codec, err = d.descriptor.New(&parameters, avutil.NewOptions(nil)); err != nil {
+		return fmt.Errorf("decoder %s: %w", d.descriptor.Name, err)
 	}
 	return nil
+}
+
+// close releases the resources of the decoder.
+func (d *decoder) close() {
+	avcodec.Close(d.codec)
+	d.codec = nil
 }
 
 // live tells if something needs the frames.
@@ -101,12 +126,24 @@ func (d *decoder) decode(p *avcodec.Packet) error {
 	if p != nil && p.Frame == nil && len(p.Data) == 0 {
 		return nil
 	}
-	err := d.codec.Decode(p, func(frame *avutil.Frame) error {
-		if err := d.emit(frame.Take()); err != nil {
+	emit := func(frame *avutil.Frame) error {
+		frame, err := d.retrieve(frame.Take())
+		if err != nil {
+			return err
+		}
+		if err := d.emit(frame); err != nil {
 			return receiverError{err}
 		}
 		return nil
-	})
+	}
+	err := d.codec.Decode(p, emit)
+	if d.accelerator != nil && errors.Is(err, avutil.ErrUnsupported) {
+		d.stopAcceleration(err)
+		if err := d.open(); err != nil {
+			return err
+		}
+		err = d.codec.Decode(p, emit)
+	}
 	if output, ok := err.(receiverError); ok {
 		if output.error == errFinished {
 			return nil
@@ -147,6 +184,9 @@ func (d *decoder) emit(frame *avutil.Frame) error {
 			own = frame.Share()
 		}
 		if err := receiver.receive(own, base); err != nil && err != errFinished {
+			if i < len(live)-1 {
+				frame.Release()
+			}
 			return err
 		}
 	}

@@ -122,11 +122,17 @@ Options for an input file that has no header:
   -ar RATE, -ac CHANNELS, -ch_layout LAYOUT   the format of the audio
   -s WIDTHxHEIGHT, -r RATE, -pix_fmt FORMAT   the format of the video
 
+Options for a device, such as a graphics card:
+  -hwaccel TYPE       before an input file: decode the video on a device of this type; "auto" uses any device
+  -hwaccel_device NAME, -hwaccel_output_format FORMAT   the device, and the format of the decoded frames
+  -init_hw_device TYPE[=NAME][:DEVICE][,KEY=VALUE...]   open a device; -init_hw_device list shows the types
+  -filter_hw_device NAME                                the device for the filters
+
 General options:
   -y                  replace an existing output file
   -filter_complex GRAPH   filters with several inputs or outputs, for example "[0:v][1:v]hstack[v]"
   -v LEVEL            the messages to show: quiet, error, warning or info
-  -version, -formats, -encoders, -decoders, -filters, -protocols, -pix_fmts, -sample_fmts   show a list
+  -version, -formats, -encoders, -decoders, -filters, -protocols, -pix_fmts, -sample_fmts, -hwaccels   show a list
 
 Private options of the file formats:
 `
@@ -152,6 +158,10 @@ func showList(w io.Writer, name string) {
 				fmt.Fprintf(w, "  output %s: -%s\n", m.Name, strings.Join(m.Options, ", -"))
 			}
 		}
+	case "hwaccels":
+		showDeviceTypes(w, "Hardware acceleration methods")
+	case "init_hw_device":
+		showDeviceTypes(w, "Supported hardware device types")
 	default:
 		cmdutil.ShowList(w, "ffmpeg", name)
 	}

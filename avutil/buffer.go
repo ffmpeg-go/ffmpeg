@@ -26,6 +26,8 @@ type Buffer struct {
 
 	references atomic.Int32
 	class      int
+	mapping    *mapping // The origin of the memory if it is from a device. Then Data is empty.
+	readOnly   bool     // Nothing may change the contents.
 }
 
 // bufferPools holds free buffers. The buffers in pool n have 1<<n bytes.
@@ -60,6 +62,8 @@ func (b *Buffer) Release() {
 		return
 	}
 	switch n := b.references.Add(-1); {
+	case n == 0 && b.mapping != nil:
+		b.mapping.end()
 	case n == 0:
 		bufferPools[b.class].Put(b)
 	case n < 0:

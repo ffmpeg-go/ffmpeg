@@ -96,6 +96,7 @@ func newSource(c *Context, p Properties) (*Source, error) {
 			return nil, fmt.Errorf("the time base %s is not valid", p.TimeBase)
 		}
 	}
+	p.Pool.Retain()
 	return &Source{context: c, properties: p}, nil
 }
 
@@ -167,7 +168,7 @@ func (s *Source) Negotiate() error {
 func (s *Source) ConfigureOutput(out *Link) error {
 	p := &s.properties
 	out.TimeBase, out.FrameRate, out.SampleAspect = p.TimeBase, p.FrameRate, p.SampleAspect
-	out.Width, out.Height = p.Width, p.Height
+	out.Width, out.Height, out.Pool = p.Width, p.Height, p.Pool
 	p.Layout = out.Layout
 	return nil
 }
@@ -237,6 +238,12 @@ func (s *Source) Finish(pts int64) {
 func (s *Source) Closed() bool {
 	s.closed = s.closed || s.context.Outputs[0].Closed()
 	return s.closed
+}
+
+// Close implements [Closer].
+func (s *Source) Close() {
+	s.properties.Pool.Release()
+	s.properties.Pool = nil
 }
 
 // Context returns the filter in the graph.
