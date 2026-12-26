@@ -16,11 +16,13 @@
 package http
 
 import (
+	"bufio"
 	"bytes"
 	"compress/gzip"
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -138,6 +140,50 @@ func TestDownload(t *testing.T) {
 			}
 			if len(s.requests) != test.requests || len(s.clients) != test.connections {
 				t.Errorf("%d requests and %d connections", len(s.requests), len(s.clients))
+			}
+		})
+	}
+}
+
+// TestCloseOrder reads a file from a server that examines the connection a short time after the last chunk, as the server of
+// FFmpeg does. The client must not close the connection before the server, but it must not wait for all time.
+func TestCloseOrder(t *testing.T) {
+	for _, test := range []struct {
+		name   string
+		wait   time.Duration // The time before the server examines the connection.
+		closed bool          // The client closes first.
+	}{{"correct server", 30 * time.Millisecond, false}, {"server that does not close", 5 * time.Second, true}} {
+		t.Run(test.name, func(t *testing.T) {
+			listener, err := net.Listen("tcp", "127.0.0.1:0")
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer listener.Close()
+			result := make(chan error, 1)
+			go func() {
+				conn, err := listener.Accept()
+				if err != nil {
+					result <- err
+					return
+				}
+				defer conn.Close()
+				if _, err = http.ReadRequest(bufio.NewReader(conn)); err == nil {
+					io.WriteString(conn, "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n4\r\ndata\r\n0\r\n\r\n")
+					conn.SetReadDeadline(time.Now().Add(test.wait))
+					_, err = conn.Read(make([]byte, 1))
+				}
+				result <- err
+			}()
+			r, err := openFile(t, "http://"+listener.Addr().String(), nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got, err := io.ReadAll(r); err != nil || string(got) != "data" {
+				t.Errorf("got %q and error %v", got, err)
+			}
+			r.Close()
+			if err := <-result; (err == io.EOF) != test.closed {
+				t.Errorf("the server got %v", err)
 			}
 		})
 	}

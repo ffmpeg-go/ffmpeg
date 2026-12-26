@@ -69,6 +69,7 @@ type request struct {
 	position int64     // The first byte to read.
 	size     int64     // The number of bytes to read, or zero to read all.
 	reuse    *exchange // A complete exchange. The request can use its connection. It can be nil.
+	closes   bool      // The header asks the server to close the connection after the answer.
 }
 
 // exchange is a request together with its answer.
@@ -79,6 +80,7 @@ type exchange struct {
 	reader    *bufio.Reader
 	keepAlive bool // The server accepts more requests through the connection.
 	complete  bool // The program read all data.
+	closes    bool // The request asked the server to close the connection.
 
 	// The answer is nil if an upload did not wait for it.
 	*http.Response
@@ -95,6 +97,17 @@ func (x *exchange) close() {
 	if x != nil {
 		x.conn.Close()
 	}
+}
+
+// closeAfterServer waits until the server closes the connection, if this is its next step, and then closes the connection. The
+// exchange can be nil. The server of FFmpeg gives an error if its client closes the connection first.
+func (x *exchange) closeAfterServer() {
+	const longest = 200 * time.Millisecond // Some servers do not obey the request to close.
+	if x != nil && x.complete && (x.closes || x.Close) {
+		x.conn.SetReadDeadline(time.Now().Add(longest))
+		x.conn.Conn.Read(make([]byte, 1)) // The result is not important, because the program has all data.
+	}
+	x.close()
 }
 
 // newSession starts a session.
@@ -344,6 +357,7 @@ const readBuffer = 32 << 10
 //   - header: the header and the data that belongs to it.
 //   - waits: the program waits for the answer.
 func (s *session) send(x *exchange, r *request, header []byte, waits bool) error {
+	x.closes = r.closes
 	if _, err := x.conn.Write(header); err != nil {
 		return err
 	}

@@ -362,7 +362,7 @@ func (d *download) Close() error {
 	if x := d.finish(d.current, d.position); d.shared != nil && x != nil {
 		d.shared.give(x)
 	} else {
-		d.current.close()
+		d.current.closeAfterServer()
 	}
 	d.current = nil
 	return nil

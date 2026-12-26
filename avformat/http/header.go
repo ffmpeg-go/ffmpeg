@@ -92,6 +92,7 @@ func (s *session) header(r *request, target *avformat.Address, proxy string) ([]
 	if s.keepAlive > 0 || s.keepAlive < 0 && partial {
 		connection = "keep-alive"
 	}
+	r.closes = connection == "close"
 	b.add("Connection", connection)
 	b.add("Host", host.HostPort())
 	if s.postData != nil {
