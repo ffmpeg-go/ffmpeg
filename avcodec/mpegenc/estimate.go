@@ -19,6 +19,7 @@
 package mpegenc
 
 import (
+	"encoding/binary"
 	"math"
 
 	"github.com/ffmpeg-go/ffmpeg/avcodec"
@@ -260,12 +261,11 @@ func (s *slice) measureVariance(block []byte, sum int) int {
 func (s *slice) scoreIntra(block []byte, sum, variance int) int {
 	score, stride := variance-500, s.stride
 	if s.options.compareFinal.method() != compareSSE {
-		mean := byte((sum + 128) >> 8)
+		row := uint64((sum+128)>>8) * 0x0101010101010101 // Eight pixels with the mean value.
 		for y := range 16 {
-			row := s.motion.scratch[y*stride:][:16]
-			for x := range row {
-				row[x] = mean
-			}
+			pixels := s.motion.scratch[y*stride:][:16]
+			binary.LittleEndian.PutUint64(pixels, row)
+			binary.LittleEndian.PutUint64(pixels[8:], row)
 		}
 		score = s.compareFinal.functions[blocks.Size16](s, s.motion.scratch, block, stride, 16)
 	}
@@ -690,10 +690,14 @@ func (s *slice) estimateDirect() int {
 	corner := point{16 * s.mbX, 16 * s.mbY}
 	for i := range count {
 		located := s.next.vectors[s.blocks[i]].point()
-		basis := located.scale(s.pastDistance)
-		basis = point{basis.x / s.referenceDistance, basis.y / s.referenceDistance}
-		basis = basis.add(point{(i & 1) << (shift + 3), (i >> 1) << (shift + 3)})
-		m.coLocated[i], m.directBasis[i] = located, basis
+		block := point{(i & 1) << (shift + 3), (i >> 1) << (shift + 3)} // The position in the macroblock.
+		// scaled returns the vector for a distance in time.
+		scaled := func(distance int) point {
+			v := located.scale(distance)
+			return point{v.x / s.referenceDistance, v.y / s.referenceDistance}.add(block)
+		}
+		basis := scaled(s.pastDistance)
+		m.coLocated[i], m.directBasis[i], m.directBackward[i] = located, basis, scaled(s.pastDistance-s.referenceDistance)
 
 		// Both vectors must stay near the picture. The value 1 makes the calculation of the limits simple.
 		other := basis.sub(located)

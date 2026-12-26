@@ -146,20 +146,21 @@ type motionSearch struct {
 	costs     *[2*maxDistance + 1]uint8
 	penalty   penalties
 
-	direct          bool     // The vector is a correction for the vectors of the direct mode.
-	coLocated       [4]point // The vectors at the same position in the next picture.
-	directBasis     [4]point // The vectors of the direct mode without the correction.
-	source, target  [4]window
-	stride          [3]int // The distance between two rows of each plane.
-	scratch         []byte // A block during the search.
-	generation      uint32 // Tells which values in the map are from this search.
-	positions       [mapSize]uint32
-	scores          [mapSize]uint32
-	varianceSum     int // The sum of the variances of the macroblocks.
-	differenceSum   int // The same sum for the differences after the motion.
-	sceneChange     int
-	pixelMode       blocks.Mode // How to round if there is only one block.
-	halfPelFunction func(p *probe)
+	direct         bool     // The vector is a correction for the vectors of the direct mode.
+	coLocated      [4]point // The vectors at the same position in the next picture.
+	directBasis    [4]point // The vectors of the direct mode without the correction.
+	directBackward [4]point // The vectors to the next picture if the correction is zero.
+	source, target [4]window
+	stride         [3]int // The distance between two rows of each plane.
+	scratch        []byte // A block during the search.
+	generation     uint32 // Tells which values in the map are from this search.
+	positions      [mapSize]uint32
+	scores         [mapSize]uint32
+	varianceSum    int // The sum of the variances of the macroblocks.
+	differenceSum  int // The same sum for the differences after the motion.
+	sceneChange    int
+	pixelMode      blocks.Mode // How to round if there is only one block.
+	onlySAD        bool        // All steps compare the sum of the absolute differences.
 }
 
 // cost returns the number of bits for a vector, multiplied by the cost of a bit.
@@ -276,10 +277,7 @@ func (p *probe) compareDirect(c *comparer, v, part point) int {
 		count, size, height = 4, blocks.Size8, 8
 	}
 	for i := range count {
-		forward := m.directBasis[i].add(correction)
-		backward := m.coLocated[i].scale(p.pastDistance - p.referenceDistance)
-		backward = point{backward.x / p.referenceDistance, backward.y / p.referenceDistance}
-		backward = backward.add(point{(i & 1) << (p.shift + 3), (i >> 1) << (p.shift + 3)})
+		forward, backward := m.directBasis[i].add(correction), m.directBackward[i]
 		if correction.x != 0 {
 			backward.x = forward.x - m.coLocated[i].x
 		}
@@ -745,7 +743,15 @@ func (p *probe) finish() {
 		p.best = point{}
 		return
 	}
-	p.m.halfPelFunction(p)
+	// A call through a variable would put each probe on the heap.
+	switch {
+	case p.quarter:
+		finishQuarter(p)
+	case p.m.onlySAD:
+		finishHalfSAD(p)
+	default:
+		finishHalf(p)
+	}
 }
 
 // compareAgain measures the best position again if the last step uses a different method.
