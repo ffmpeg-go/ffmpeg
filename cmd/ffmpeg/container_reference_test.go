@@ -13,6 +13,7 @@
 package main
 
 import (
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -152,6 +153,52 @@ func TestMatroskaAgainstFFmpeg(t *testing.T) {
 		comparison{args: "-i in.mkv -map 0 -c copy -reserve_index_space 40 OUT/out.mkv", out: "out.mkv", failure: true},
 		comparison{args: "-i in.mkv -map 0 -c copy -cues_to_front 1 -live 1 -bitexact OUT/out.mkv", out: "out.mkv"},
 	)
+	compareAll(t, input, all)
+}
+
+// TestFLVMuxerAgainstFFmpeg compares the files that the FLV muxer writes. The inputs have the codecs of FLV and of enhanced RTMP.
+func TestFLVMuxerAgainstFFmpeg(t *testing.T) {
+	input := t.TempDir()
+	in := func(name string) string { return filepath.Join(input, name) }
+	reftest.FFmpeg(t, "-f", "lavfi", "-i", "testsrc=s=61x47:r=25:d=1", "-f", "lavfi", "-i", "sine=d=1:r=44100", "-bf", "2", "-g", "10",
+		"-c:v", "mpeg4", "-c:a", "aac", "-metadata", "title=T", "-bitexact", in("in.mkv"))
+	for _, codec := range []string{"pcm_u8", "pcm_s16be", "pcm_s16le", "pcm_alaw", "adpcm_swf", "aac", "flac", "ac3", "eac3"} {
+		reftest.FFmpeg(t, "-f", "lavfi", "-i", "sine=d=0.3:r=44100", "-ac", "2", "-c", codec, "-strict", "-2", in(codec+".nut"))
+	}
+	reftest.FFmpeg(t, "-f", "lavfi", "-i", "sine=d=0.3:r=48000", "-ac", "6", "-c", "aac", in("surround.nut"))
+
+	const h264, hevc, vp9 = "h264.ts", "hevc.ts", "altref.ivf"
+	for _, name := range []string{"avformat/mpegts/testdata/" + h264, "avformat/mpegts/testdata/" + hevc, "avcodec/vp9/testdata/" + vp9} {
+		data, err := os.ReadFile(filepath.Join("../..", name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		write(t, input, filepath.Base(name), data)
+	}
+	var all []comparison
+	add := func(options string, failure bool) {
+		all = append(all, comparison{args: options + " -c copy -bitexact OUT/out.flv", out: "out.flv", failure: failure})
+	}
+	for _, options := range []string{
+		"", "-flvflags add_keyframe_index", "-flvflags no_metadata", "-flvflags no_duration_filesize+no_sequence_end",
+		"-flvflags no_duration_filesize+add_keyframe_index", "-flvflags aac_seq_header_detect", "-ss 0.3 -metadata stereo=no",
+		"-metadata creation_time=2024-05-06T07:08:09Z",
+	} {
+		add("-i in.mkv -strict -1 "+options, false)
+	}
+	for _, codec := range []string{"pcm_u8", "pcm_s16be", "pcm_s16le", "pcm_alaw", "adpcm_swf", "aac", "flac", "ac3", "eac3", "surround"} {
+		add("-i "+codec+".nut", false)
+	}
+	for _, name := range []string{h264, hevc, vp9} {
+		add("-i "+name, false)
+		add("-i "+name+" -flvflags add_keyframe_index", false)
+	}
+	add("-i "+h264+" -i "+hevc+" -i "+vp9+" -i aac.nut -i flac.nut -map 0:v -map 1:v -map 2 -map 3 -map 4 -map 3", false)
+	add("-i in.mkv", true)
+	add("-i in.mkv -i in.mkv -map 0:v -map 1:v -strict -1", true)
+	add("-i "+vp9+" -i "+vp9+" -map 0 -map 1 -flvflags add_keyframe_index", true)
+	add("-i pcm_u8.nut -i pcm_u8.nut -map 0 -map 1", true)
+	all = append(all, comparison{args: "-i in.mkv -strict -1 -c copy -bitexact -f flv -"})
 	compareAll(t, input, all)
 }
 

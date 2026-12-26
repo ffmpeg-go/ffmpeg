@@ -98,7 +98,7 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avformat/caf` | Core Audio Format (CAF) files with PCM, ALAC, FLAC, AMR and other audio |
 | `avformat/avi` | The demuxer for AVI and AMV files: both types of index, OpenDML files, files that are not interleaved, palettes, DV frames and subtitles in the file |
 | `avformat/dv` | The demuxer for raw DV files, and the separation of DV frames into video and audio for the AVI and MOV demuxers |
-| `avformat/flv` | The demuxer for FLV files, live FLV streams and KUX files, with the additions of enhanced RTMP: more codecs, several tracks and HDR colors |
+| `avformat/flv` | The demuxer and the muxer for FLV files, and the demuxers for live FLV streams and KUX files, with the additions of enhanced RTMP: more codecs, several tracks and HDR colors |
 | `avformat/nut` | NUT files, with their index, synchronization points and chapters. The versions that are not final can also contain side data |
 | `avformat/isom` | The parts that MP4 and Matroska have in common: the codes of the codecs, the configuration records of H.264, HEVC, VVC, EVC, LCEVC, AV1, VP9, APV and Dolby Vision, the palettes of QuickTime, the channels, the languages, and the descriptors of MPEG-4 |
 | `avformat/raw` | A demuxer for files that contain only the packets of one codec. The parser of the codec finds the packets |
@@ -111,6 +111,7 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avformat/file` | The protocols `file`, `pipe`, `fd` and `md5` |
 | `avformat/network` | The protocols `tcp`, `udp`, `unix`, `tls` and `httpproxy` |
 | `avformat/http` | The protocols `http`, `https` and `icecast`: files on web servers, uploads, internet radio, and a server for one client |
+| `avformat/rtmp` | The protocols `rtmp`, `rtmps`, `rtmpt`, `rtmpts`, `rtmpe` and `rtmpte`: live streams to and from media servers, and a server for one client |
 | `swresample` | Conversion of the sample format, the sample rate and the channels, with dither |
 | `swscale` | Conversion of the size, the pixel format and the colors of pictures |
 | `avfilter` | The filter graph: its description, the selection of formats, and the links between the filters |
@@ -135,6 +136,7 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `internal/cscan` | Reads numbers and words from text by the rules of the C function `sscanf`. Subtitle files with errors thus give the same result as in FFmpeg |
 | `internal/charset` | Conversion of the text in broadcast tables and in subtitles to UTF-8. It uses the package `golang.org/x/text`, because the standard library does not have these tables of characters |
 | `internal/textformat` | The output formats of `ffprobe`: default, compact, CSV, flat, INI, JSON and XML |
+| `internal/amf` | The format AMF0, which has the metadata of FLV files and the commands of RTMP |
 | `internal/httpauth` | The passwords for HTTP and RTSP servers, with the methods Basic and Digest |
 | `internal/nettest` | The parts that the tests of the network protocols have in common |
 | `internal/cmdutil` | The parts that the commands have in common, such as stream specifiers and messages |
@@ -1019,6 +1021,7 @@ A resource can also implement these interfaces:
 |---|---|
 | `PacketResource` | The writer fills one packet of the network, and then sends it |
 | `ShortSeeker` | The reader reads and discards data for a short distance, because a new request takes more time |
+| `TimeSeeker` | The server goes to a time, and then continues to send the stream |
 | `TypedResource` | The content type from the server helps to find the format |
 | `TaggedResource` | The metadata of a station, such as the title of the song, goes to the metadata of the input |
 
@@ -1030,7 +1033,18 @@ The protocol `http` has these parts:
 - `download` reads a file. It uses ranges for seek operations, and continues at the same position after the connection stops.
 - `upload` and `server` send data whose size is not known before its end.
 
-It uses `net/http` only to read the messages, because FFmpeg keeps one connection and controls when to use it again.
+It uses `net/http` only to read the messages, because FFmpeg keeps one connection and controls when to use it again. The type `Poster` sends the requests of other protocols.
+
+The protocols for RTMP give the reader an FLV file, and they accept an FLV file from the writer. The package `avformat/rtmp` has these parts:
+
+- `message` divides messages into chunks, and joins the chunks of the other program.
+- `handshake` starts a connection. `crypt` adds the encryption of RTMPE, and `tunnel` sends the data as HTTP requests for RTMPT.
+- `session` does what the messages tell. The files `client` and `server` have the commands of the two types of program, and `login` has the passwords.
+- `player` makes the FLV file from the messages, and `publisher` makes the messages from the FLV file. When the program publishes, a goroutine also reads the messages of the server. Thus the program finds immediately that the server ended the stream.
+
+At the end of a stream, the program sends the commands that end the stream. It then closes its direction of the connection, and waits up to 1 second for the other program. Thus the server receives all data.
+
+A message of 50 000 bytes takes approximately 0.04 ms in the two directions together, with chunks of 128 bytes.
 
 The first interrupt (Ctrl-C) ends the context of the inputs. The command then writes the end of the output files and closes the connections. The second interrupt stops the program immediately.
 
@@ -1081,6 +1095,12 @@ These parts have a different behaviour:
 - At the end of an upload, the protocol `http` waits up to 5 seconds for the answer of the server, and reports an error status. FFmpeg does not examine the answer.
 - If a web server does not give the size of a file, the end of the connection is the end of the file. FFmpeg also shows an error.
 - The protocol `http` does not have the corrections for the servers AkamaiGHost and MediaGateway, which gave incorrect file sizes.
+- If the other program ends an RTMP stream with a command, the port ends the input without an error. FFmpeg waits for the end of the connection, and then shows an error.
+- An RTMP publisher finds an error of the server at the next write operation. FFmpeg examines the messages of the server after 10 packets.
+- The protocol `rtmpt` always sends all data that waits in one request. Thus the option `rtmp_flush_interval` has no effect. At the end, it sends the last packets, which FFmpeg discards.
+- The protocol `rtmpe` finds the key of the server also if the server puts it in the other half of the handshake.
+- The FLV muxer gives an error for PCM and ADPCM sound with more than two channels. FFmpeg stops with a failed assertion.
+- With the options `no_metadata` and `add_keyframe_index` together, the FLV muxer writes no index. FFmpeg writes a damaged file.
 - With the option `bitrate`, the protocol `udp` waits in the write operation. FFmpeg uses a separate thread and a queue.
 - With `-re`, the command waits in the goroutine that also reads the other inputs. FFmpeg waits in the thread of the file.
 - FFmpeg shows the streams with SCTE 27 subtitles as streams without a known codec. It does not show emergency alerts.

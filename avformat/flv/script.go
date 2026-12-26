@@ -27,22 +27,8 @@ import (
 	"github.com/ffmpeg-go/ffmpeg/avcodec"
 	"github.com/ffmpeg-go/ffmpeg/avformat"
 	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/ffmpeg-go/ffmpeg/internal/amf"
 	"github.com/ffmpeg-go/ffmpeg/internal/cscan"
-)
-
-// These are the types of values in the Action Message Format (AMF).
-const (
-	valueNumber      = 0
-	valueBool        = 1
-	valueString      = 2
-	valueObject      = 3
-	valueNull        = 5
-	valueUndefined   = 6
-	valueMixedArray  = 8
-	valueObjectEnd   = 9
-	valueArray       = 10
-	valueDate        = 11
-	valueUnsupported = 13
 )
 
 // maxDepth is the largest number of objects in objects.
@@ -97,7 +83,7 @@ const (
 //   - end: the position after the script.
 func (d *demuxer) readScript(end int64) scriptKind {
 	r := d.in.Reader
-	if r.Byte() != valueString {
+	if r.Byte() != amf.String {
 		return scriptUnknown
 	}
 	name, size := readString(r, longestName)
@@ -160,17 +146,17 @@ func (o *object) read(key string, named bool, depth int) error {
 	}
 	v := value{kind: r.Byte()}
 	switch v.kind {
-	case valueNumber:
+	case amf.Number:
 		v.number = math.Float64frombits(r.Big64())
-	case valueBool:
+	case amf.Bool:
 		v.number = float64(r.Byte())
-	case valueString:
+	case amf.String:
 		var size int
 		if v.text, size = readString(r, longestValue); size < 0 {
 			return errScript
 		}
-	case valueObject, valueMixedArray:
-		if v.kind == valueMixedArray {
+	case amf.Object, amf.MixedArray:
+		if v.kind == amf.MixedArray {
 			r.Skip(4) // The number of values.
 		} else if named && r.Seekable() && key == "keyframes" && depth == 1 {
 			if o.readKeyframes(o.end) {
@@ -180,15 +166,15 @@ func (o *object) read(key string, named bool, depth int) error {
 		if err := o.readMembers(depth + 1); err != nil {
 			return err
 		}
-	case valueNull, valueUndefined, valueUnsupported:
-	case valueArray:
+	case amf.Null, amf.Undefined, amf.Unsupported:
+	case amf.Array:
 		inner := object{demuxer: o.demuxer, end: o.end, color: o.color}
 		for count := r.Big32(); count > 0 && r.Tell() < o.end-1; count-- {
 			if err := inner.read("", false, depth+1); err != nil {
 				return err
 			}
 		}
-	case valueDate:
+	case amf.Date:
 		v.number = math.Float64frombits(r.Big64())
 		r.Big16() // The time zone. There is no good method to use it.
 	default:
@@ -215,7 +201,7 @@ func (o *object) readMembers(depth int) error {
 			return err
 		}
 	}
-	if r.Byte() != valueObjectEnd {
+	if r.Byte() != amf.ObjectEnd {
 		return errScript
 	}
 	return nil
@@ -235,20 +221,20 @@ var streamKeys = map[string]bool{
 //   - v: the value.
 //   - depth: the number of objects that contain the value.
 func (o *object) use(key string, v value, depth int) error {
-	numeric := v.kind == valueNumber || v.kind == valueBool
+	numeric := v.kind == amf.Number || v.kind == amf.Bool
 	if depth == 1 && numeric {
 		if err := o.useNumber(key, v.number); err != nil {
 			return err
 		}
 	}
-	if depth == 1 && v.kind == valueString {
+	if depth == 1 && v.kind == amf.String {
 		o.findBrokenSizes(key, v.text)
 	}
-	if o.color && v.kind == valueNumber {
+	if o.color && v.kind == amf.Number {
 		o.demuxer.color.set(key, v.number)
 	}
 	// If the file does not have audio or video, the codec is an empty object.
-	if v.kind == valueObject && len(o.in.Streams) == 1 &&
+	if v.kind == amf.Object && len(o.in.Streams) == 1 &&
 		(o.audio == nil && key == "audiocodecid" || o.video == nil && key == "videocodecid") {
 		o.in.NoHeader = false
 	}
@@ -258,13 +244,13 @@ func (o *object) use(key string, v value, depth int) error {
 
 	o.in.MetadataUpdated = true
 	switch v.kind {
-	case valueBool:
+	case amf.Bool:
 		o.in.Metadata.Set(key, fmt.Sprint(v.number > 0))
-	case valueNumber:
+	case amf.Number:
 		o.in.Metadata.Set(key, formatNumber(v.number))
-	case valueString:
+	case amf.String:
 		o.in.Metadata.Set(key, v.text)
-	case valueDate:
+	case amf.Date:
 		if math.Abs(v.number) < math.MaxInt64/1000 {
 			o.in.Metadata.Set(key, avutil.FormatDate(time.UnixMilli(int64(v.number))))
 		}
@@ -405,7 +391,7 @@ func (d *demuxer) readKeyframes(end int64) bool {
 	var times, positions []int64
 	for r.Tell() < end-2 {
 		name, size := readString(r, longestKey)
-		if size <= 0 || r.Byte() != valueArray {
+		if size <= 0 || r.Byte() != amf.Array {
 			break
 		}
 		count := int64(r.Big32())
@@ -426,7 +412,7 @@ func (d *demuxer) readKeyframes(end int64) bool {
 			if r.Tell() >= end-1 {
 				break
 			}
-			if r.Byte() != valueNumber {
+			if r.Byte() != amf.Number {
 				d.in.Warn("Invalid keyframes object, skipping.")
 				return false
 			}
@@ -521,21 +507,21 @@ func skipValue(r *avformat.Reader, kind byte, depth int) error {
 		return errScript
 	}
 	switch kind {
-	case valueNumber:
+	case amf.Number:
 		r.Skip(8)
-	case valueBool:
+	case amf.Bool:
 		r.Skip(1)
-	case valueString:
+	case amf.String:
 		r.Skip(int64(r.Big16()))
-	case valueArray, valueMixedArray, valueObject:
+	case amf.Array, amf.MixedArray, amf.Object:
 		count := int32(-1)
-		if kind != valueObject {
+		if kind != amf.Object {
 			if count = int32(r.Big32()); count < 0 {
 				return errScript
 			}
 		}
-		for ; !r.EOF() && (count > 0 || kind != valueArray); count-- {
-			if kind != valueArray {
+		for ; !r.EOF() && (count > 0 || kind != amf.Array); count-- {
+			if kind != amf.Array {
 				size := int64(r.Big16())
 				if size == 0 {
 					r.Skip(1)
@@ -547,7 +533,7 @@ func skipValue(r *avformat.Reader, kind byte, depth int) error {
 				return err
 			}
 		}
-	case valueNull, valueObjectEnd:
+	case amf.Null, amf.ObjectEnd:
 	default:
 		return errScript
 	}
@@ -564,12 +550,12 @@ func (d *demuxer) readText(p *avcodec.Packet, t *tag) error {
 	defer r.SeekTo(t.next + 4)
 	array := false
 	switch r.Byte() {
-	case valueArray:
+	case amf.Array:
 		array = true
 		r.Skip(4)
-	case valueMixedArray:
+	case amf.MixedArray:
 		r.Skip(4)
-	case valueObject:
+	case amf.Object:
 	default:
 		return errScript
 	}
@@ -583,7 +569,7 @@ func (d *demuxer) readText(p *avcodec.Packet, t *tag) error {
 			}
 		}
 		kind := r.Byte()
-		if kind == valueString && (array || name == "text") {
+		if kind == amf.String && (array || name == "text") {
 			break
 		}
 		if err := skipValue(r, kind, 0); err != nil {
@@ -632,7 +618,7 @@ func (c *colorInfo) set(key string, number float64) {
 //   - end: the position after the tag.
 func (d *demuxer) readColor(end int64) error {
 	r := d.in.Reader
-	if r.Byte() != valueString {
+	if r.Byte() != amf.String {
 		d.in.Warn("Ignore invalid colorInfo")
 		return nil
 	}

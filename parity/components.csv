@@ -1303,7 +1303,7 @@ muxer,fifo,core,yes,todo,,libavformat/fifo.c,threads
 muxer,filmstrip,core,yes,todo,,libavformat/filmstripenc.c libavformat/rawenc.c,
 muxer,fits,core,yes,todo,,libavformat/fitsenc.c,
 muxer,flac,core,yes,done,avformat/flac,libavformat/flacenc.c libavformat/flacenc_header.c libavformat/vorbiscomment.c,
-muxer,flv,core,yes,todo,,libavformat/flvenc.c libavformat/mpeg4audio_sample_rates.c,aac_adtstoasc_bsf iso_writer
+muxer,flv,core,yes,done,avformat/flv,libavformat/flvenc.c libavformat/mpeg4audio_sample_rates.c,aac_adtstoasc_bsf iso_writer
 muxer,framecrc,core,yes,done,avformat/checksum,libavformat/framecrcenc.c libavformat/framehash.c,
 muxer,framehash,core,yes,done,avformat/checksum,libavformat/hashenc.c libavformat/framehash.c,
 muxer,framemd5,core,yes,done,avformat/checksum,libavformat/hashenc.c libavformat/framehash.c,
@@ -2171,8 +2171,8 @@ protocol,crypto,core,yes,todo,,libavformat/crypto.c,
 protocol,data,core,yes,todo,,libavformat/data_uri.c,
 protocol,dtls,core,no,todo,,libavformat/tls.c,openssl schannel gnutls mbedtls udp_protocol
 protocol,fd,core,yes,in_progress,avformat/file,libavformat/file.c,
-protocol,ffrtmpcrypt,core,no,todo,,libavformat/rtmpcrypt.c libavformat/rtmpdigest.c libavformat/rtmpdh.c,gcrypt gmp openssl mbedtls tcp_protocol
-protocol,ffrtmphttp,core,yes,todo,,libavformat/rtmphttp.c,http_protocol
+protocol,ffrtmpcrypt,core,no,done,avformat/rtmp,libavformat/rtmpcrypt.c libavformat/rtmpdigest.c libavformat/rtmpdh.c,gcrypt gmp openssl mbedtls tcp_protocol
+protocol,ffrtmphttp,core,yes,done,avformat/rtmp,libavformat/rtmphttp.c,http_protocol
 protocol,file,core,yes,in_progress,avformat/file,libavformat/file.c,
 protocol,ftp,core,yes,todo,,libavformat/ftp.c,tcp_protocol
 protocol,gopher,core,yes,todo,,libavformat/gopher.c,tcp_protocol
@@ -2200,12 +2200,12 @@ protocol,mmsh,core,yes,todo,,libavformat/mmsh.c libavformat/mms.c libavformat/as
 protocol,mmst,core,yes,todo,,libavformat/mmst.c libavformat/mms.c libavformat/asf_tags.c,network
 protocol,pipe,core,yes,in_progress,avformat/file,libavformat/file.c,
 protocol,prompeg,core,yes,todo,,libavformat/prompeg.c,
-protocol,rtmp,core,yes,todo,,libavformat/rtmpproto.c libavformat/rtmpdigest.c libavformat/rtmppkt.c,tcp_protocol
-protocol,rtmpe,core,no,todo,,libavformat/rtmpproto.c libavformat/rtmpdigest.c libavformat/rtmppkt.c,ffrtmpcrypt_protocol
-protocol,rtmps,core,no,todo,,libavformat/rtmpproto.c libavformat/rtmpdigest.c libavformat/rtmppkt.c,tls_protocol
-protocol,rtmpt,core,yes,todo,,libavformat/rtmpproto.c libavformat/rtmpdigest.c libavformat/rtmppkt.c,ffrtmphttp_protocol
-protocol,rtmpte,core,no,todo,,libavformat/rtmpproto.c libavformat/rtmpdigest.c libavformat/rtmppkt.c,ffrtmpcrypt_protocol ffrtmphttp_protocol
-protocol,rtmpts,core,no,todo,,libavformat/rtmpproto.c libavformat/rtmpdigest.c libavformat/rtmppkt.c,ffrtmphttp_protocol https_protocol
+protocol,rtmp,core,yes,done,avformat/rtmp,libavformat/rtmpproto.c libavformat/rtmpdigest.c libavformat/rtmppkt.c,tcp_protocol
+protocol,rtmpe,core,no,done,avformat/rtmp,libavformat/rtmpproto.c libavformat/rtmpdigest.c libavformat/rtmppkt.c,ffrtmpcrypt_protocol
+protocol,rtmps,core,no,done,avformat/rtmp,libavformat/rtmpproto.c libavformat/rtmpdigest.c libavformat/rtmppkt.c,tls_protocol
+protocol,rtmpt,core,yes,done,avformat/rtmp,libavformat/rtmpproto.c libavformat/rtmpdigest.c libavformat/rtmppkt.c,ffrtmphttp_protocol
+protocol,rtmpte,core,no,done,avformat/rtmp,libavformat/rtmpproto.c libavformat/rtmpdigest.c libavformat/rtmppkt.c,ffrtmpcrypt_protocol ffrtmphttp_protocol
+protocol,rtmpts,core,no,done,avformat/rtmp,libavformat/rtmpproto.c libavformat/rtmpdigest.c libavformat/rtmppkt.c,ffrtmphttp_protocol https_protocol
 protocol,rtp,core,yes,todo,,libavformat/rtpproto.c libavformat/ip.c,udp_protocol
 protocol,sctp,core,no,todo,,libavformat/sctp.c,struct_sctp_event_subscribe struct_msghdr_msg_flags network
 protocol,shared,core,yes,todo,,libavformat/shared.c,atomics_native

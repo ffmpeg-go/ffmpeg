@@ -24,6 +24,7 @@ import (
 	"io"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/ffmpeg-go/ffmpeg/avutil"
 )
@@ -54,6 +55,12 @@ type PacketResource interface {
 type ShortSeeker interface {
 	// ShortSeek returns the number of bytes for which it is faster to read the data than to do a seek operation.
 	ShortSeek() int64
+}
+
+// TimeSeeker is a stream whose server can do a seek operation to a time.
+type TimeSeeker interface {
+	// SeekToTime tells the server to continue at a time. The next data starts a new part of the file.
+	SeekToTime(time time.Duration) error
 }
 
 // TypedResource is a resource whose server gives its content type.

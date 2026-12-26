@@ -15,7 +15,7 @@
 
 // Ported to Go from libavformat/flvdec.c and libavformat/flv.h in FFmpeg 9.1.
 
-// Package flv reads FLV files (Flash Video). It also reads FLV streams from RTMP servers, and KUX files, which contain an FLV
+// Package flv reads and writes FLV files (Flash Video). It also reads FLV streams from RTMP servers, and KUX files, which contain an FLV
 // file after a header of a constant size.
 //
 // A file is a list of tags. Each tag has one audio packet, one video packet or a script with metadata, and the size of the
@@ -27,6 +27,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"io"
+	"time"
 
 	"github.com/ffmpeg-go/ffmpeg/avcodec"
 	"github.com/ffmpeg-go/ffmpeg/avformat"
@@ -421,7 +422,7 @@ func (d *demuxer) readVideoHeader(t *tag) (skip bool, err error) {
 	t.kind, t.flags = kindVideo, d.in.Reader.Byte()
 	t.size--
 	command := t.flags&frameTypeMask == frameCommand
-	if t.enhanced = t.flags&0x80 != 0; !t.enhanced {
+	if t.enhanced = t.flags&videoEnhanced != 0; !t.enhanced {
 		t.codec = uint32(t.flags & videoCodecMask)
 		return command, nil
 	}
@@ -805,8 +806,11 @@ func (d *demuxer) findDuration() {
 	r.SeekTo(position)
 }
 
-// Seek implements [avformat.Seeker]. The program must use the index of the stream.
-func (d *demuxer) Seek(*avformat.Stream, int64, avformat.SeekFlags) error {
+// Seek implements [avformat.Seeker]. If the input is a server that can go to a time, it does this. For the other inputs, the
+// program must use the index of the stream.
+//
+// Parameters: refer to [avformat.Seeker].
+func (d *demuxer) Seek(_ *avformat.Stream, at int64, _ avformat.SeekFlags) error {
 	d.index.checks = nil
-	return avutil.ErrUnsupported
+	return d.in.Reader.SeekToTime(time.Duration(max(at, 0)) * time.Millisecond)
 }

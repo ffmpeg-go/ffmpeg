@@ -16,12 +16,13 @@ ffmpeg-go is a port of [FFmpeg](https://ffmpeg.org) to the Go language. Its goal
 The project is at an early stage.
 The `ffmpeg` command converts WAV, FLAC, MP3, MP2, AAC, AC-3, E-AC-3 (Dolby Digital), DTS, Vorbis, Opus and ADPCM files, raw PCM audio and raw video.
 It also reads H.264, HEVC and VP9 video, writes MPEG-1, MPEG-2 and MPEG-4 video, and reads HE-AAC and xHE-AAC files, with their tags and cover pictures.
-It reads and writes MP4, MOV, 3GP, Matroska, WebM, Ogg, MPEG transport stream, IVF, CAF, NUT and IAMF (immersive audio) files, and copies their streams without a change.
-It reads FLV, AVI and raw DV files.
+It reads and writes MP4, MOV, 3GP, Matroska, WebM, FLV, Ogg, MPEG transport stream, IVF, CAF, NUT and IAMF (immersive audio) files, and copies their streams without a change.
+It reads AVI and raw DV files.
 It also shows the contents of HEIC and AVIF pictures.
 It converts between SRT, WebVTT and ASS subtitles, also inside MKV files.
 It converts the closed captions of American television (NTSC line 21 and digital captions) and teletext to subtitles.
-It sends and receives live streams over TCP, UDP and encrypted (TLS) connections, and it reads and writes files on web servers.
+It streams to and from media servers with RTMP, such as the servers of large video sites.
+It also sends and receives live streams over TCP, UDP and encrypted (TLS) connections, and it reads and writes files on web servers.
 It can change the sample rate, the channels, the picture size and the colors, and it can apply filters.
 The `ffprobe` command shows information about these files.
 The decoders for other video, such as AV1, come later.
@@ -65,6 +66,12 @@ Send a video over the network as it plays, and receive it on a different compute
 ```
 ./ffmpeg -re -i in.mp4 -c copy -f mpegts udp://192.168.1.20:5000
 ./ffmpeg -i udp://:5000 -c copy out.mkv
+```
+
+Publish a video as a live stream:
+
+```
+./ffmpeg -re -i in.mp4 -c copy -f flv rtmp://example.com/live/key
 ```
 
 Convert a file from a web server:

@@ -23,6 +23,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"time"
 	"unicode/utf16"
 
 	"github.com/ffmpeg-go/ffmpeg/avcodec"
@@ -262,6 +263,22 @@ func (r *Reader) SeekTo(position int64) error {
 		}
 	}
 	r.next = r.end - int(r.position-position)
+	return nil
+}
+
+// SeekToTime tells the server of a stream to continue at a time. It discards the data in the buffer.
+//
+// Parameters:
+//   - to: the time.
+func (r *Reader) SeekToTime(to time.Duration) error {
+	s, ok := r.resource.(TimeSeeker)
+	if !ok {
+		return avutil.ErrUnsupported
+	}
+	if err := s.SeekToTime(to); err != nil {
+		return err
+	}
+	r.next, r.end, r.kept, r.eof = 0, 0, 0, false
 	return nil
 }
 
