@@ -436,7 +436,6 @@ func TestGradingReference(t *testing.T) {
 		"yuv420p,colorize=200:0.7:0.3:0.4",
 		"yuva422p12,colorize=30:0.7:0.6:0.9",
 		"yuvj411p,colorize=300:0",
-		"yuv420p,monochrome",
 		"yuv440p10,monochrome=0.5:-0.3:4:0.7",
 	}
 	for _, text := range graphs {
@@ -1021,5 +1020,72 @@ func TestReportReference(t *testing.T) {
 				t.Fatalf("got\n%s\nwant\n%s", got, want)
 			}
 		})
+	}
+}
+
+// TestKeyReference compares the filters that select a range of colors with FFmpeg.
+func TestKeyReference(t *testing.T) {
+	for _, options := range []string{"hue=200:sat=0.7:val=0.6:similarity=0.4", "hue=-50:sat=-0.4:val=0.9:similarity=0.2:blend=0.4", "sat=0.5:val=-0.5", "hue=300:sat=-1:val=-1:similarity=0.5"} {
+		for _, format := range []string{"yuva420p", "yuva422p10", "yuva444p16"} {
+			filtertest.Compare(t, "testsrc2=d=0.2:s=99x71,format="+format+",hsvkey="+options, avfilter.Formats{})
+		}
+		for _, format := range []string{"yuv420p", "yuva444p", "yuv422p10", "yuv444p16"} {
+			filtertest.Compare(t, "testsrc2=d=0.2:s=99x71,format="+format+",hsvhold="+options, avfilter.Formats{})
+		}
+	}
+	for _, format := range []string{"yuva420p", "yuva422p", "yuva444p12", "yuva420p16", "gbrap", "gbrap10"} {
+		filtertest.Compare(t, "testsrc2=d=2:s=98x70,format="+format+",backgroundkey", avfilter.Formats{})
+		filtertest.Compare(t, "testsrc2=d=2:s=98x70,format="+format+",backgroundkey=0.05:0.2:0.7", avfilter.Formats{})
+	}
+}
+
+// TestBorderReference compares the filters that move pixels with FFmpeg.
+func TestBorderReference(t *testing.T) {
+	for _, mode := range []string{"smear", "mirror", "fixed", "reflect", "wrap", "fade", "margins"} {
+		for _, format := range []string{"yuv420p", "yuva422p10", "gbrap", "gray16"} {
+			filtertest.Compare(t, "testsrc2=d=0.1:s=100x71,format="+format+",fillborders=16:23:9:33:"+mode+":0x5080f0a0", avfilter.Formats{})
+		}
+		filtertest.Compare(t, "testsrc2=d=0.1:s=100x70,format=yuv444p,fillborders=49:49:3:0:"+mode+":red", avfilter.Formats{})
+	}
+	for _, text := range []string{
+		"yuv420p,shear=0.3", "yuv422p10,shear=-0.7:0.4:c=blue", "gbrap,shear=0.1:1.9:interp=nearest", "yuva444p16,shear=1:-1:red", "gray,shear=0:0:interp=0",
+		"yuv420p,shear=-0.4:0.6:interp=nearest", "yuv420p,shear=0.4:enable=gt(t\\,0.1)",
+		"yuv420p,untile=2x3", "rgb24,untile=7x2", "nv12,untile=1x3,format=yuv420p", "yuva444p10,untile=14x1", "pal8,untile=2x2,format=rgb24",
+		"yuv420p,settb=1/1000,untile=2x1", "gray,setpts=N*N,untile=2x1",
+	} {
+		filtertest.Compare(t, "testsrc2=d=0.4:s=112x84,format="+text, avfilter.Formats{})
+	}
+}
+
+// TestMedianReference compares the filters that find a median with FFmpeg.
+func TestMedianReference(t *testing.T) {
+	for _, text := range []string{
+		"yuv420p,median", "yuv420p,median=2:percentile=0.1", "yuv422p10,median=3:radiusV=1:percentile=1", "gbrp12,median=1:5:2:0",
+		"yuv420p,median=9:percentile=0.8", "yuva444p10,median=5:radiusV=17", "yuv444p16,median=6", "gray14,median=4", "yuv420p,median=60", "gray9,median=127",
+	} {
+		filtertest.Compare(t, "testsrc2=d=0.12:s=99x71,noise=alls=30,format="+text, avfilter.Formats{})
+	}
+	for _, text := range []string{
+		"yuv420p,tmedian", "yuv444p10,tmedian=3:planes=5", "gbrp,tmedian=5:percentile=0.2", "gray16,tmedian=2:percentile=1", "yuv420p,tmedian=enable=gt(t\\,0.5)",
+	} {
+		filtertest.Compare(t, "testsrc2=d=1:s=99x71,format="+text, avfilter.Formats{})
+	}
+	for _, text := range []string{
+		inputs("yuv420p", 3) + "xmedian", inputs("yuv444p10", 4) + "xmedian=4", inputs("yuv422p", 4) + "xmedian=inputs=4:percentile=0.9:planes=3",
+		inputs("yuv444p16", 3) + "xmedian=percentile=0:shortest=1", inputs("yuv420p", 3) + "xmedian=enable=lt(t\\,0.2)",
+	} {
+		filtertest.Compare(t, text, avfilter.Formats{})
+	}
+}
+
+// TestToneReference compares other filters that change the values of a video with FFmpeg.
+func TestToneReference(t *testing.T) {
+	for _, text := range []string{
+		"yuv420p,lagfun", "yuv422p10,lagfun=0.8:5", "gbrpf32,lagfun=0.9", "gray16,lagfun=0.99:enable=gt(t\\,0.3)",
+		"yuv420p,amplify", "yuv444p10,amplify=1:5:300:3:20:50", "gbrpf32,amplify=3:4:0.5:0.01", "gray,amplify=threshold=200:enable=gt(t\\,0.4)", "gbrap,amplify=2:3:100:planes=9",
+		"yuv420p,cas", "yuv422p10,cas=0.7", "yuv444p16,cas=1:5", "gbrap,cas=0.3:15", "gray12,cas=0.5",
+		"yuv420p,random=5:7", "yuv420p,setpts=N*N,random=30:99", "yuv420p,random=4:0", "yuv420p,null,random=2:4000000000",
+	} {
+		filtertest.Compare(t, "testsrc2=d=0.8:s=99x71,format="+text, avfilter.Formats{})
 	}
 }

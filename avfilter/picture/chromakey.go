@@ -39,6 +39,14 @@ func init() {
 	register("chromahold", "Turns a certain color range into gray.", true)
 }
 
+const (
+	// keyFormats are the names of the YUV formats with transparency.
+	keyFormats = "yuva420p yuva422p yuva444p " + pixels.YUVAlphaFormats16
+	// holdFormats are the names of the formats for the filters that make some colors gray.
+	holdFormats = "yuv420p yuv422p yuv444p yuv420p9 yuv422p9 yuv444p9 yuv420p10 yuv422p10 yuv444p10 yuv444p12 yuv422p12 yuv420p12 " +
+		"yuv444p14 yuv422p14 yuv420p14 yuv420p16 yuv422p16 yuv444p16 " + keyFormats
+)
+
 // chromaKey makes a color transparent, or it makes all other colors gray. It compares only the chroma.
 type chromaKey struct {
 	key
@@ -55,12 +63,9 @@ type chromaKey struct {
 
 // Negotiate implements [avfilter.Negotiator].
 func (k *chromaKey) Negotiate() error {
-	const alpha = "yuva420p yuva422p yuva444p yuva420p9 yuva422p9 yuva444p9 yuva420p10 yuva422p10 yuva444p10 " +
-		"yuva422p12 yuva444p12 yuva420p16 yuva422p16 yuva444p16"
-	names := alpha
+	names := keyFormats
 	if k.hold {
-		names = "yuv420p yuv422p yuv444p yuv420p9 yuv422p9 yuv444p9 yuv420p10 yuv422p10 yuv444p10 yuv444p12 yuv422p12 yuv420p12 " +
-			"yuv444p14 yuv422p14 yuv420p14 yuv420p16 yuv422p16 yuv444p16 " + alpha
+		names = holdFormats
 	}
 	k.context.SetCommon(avfilter.Formats{PixelFormats: avfilter.NewList(avfilter.PixelFormatsByName(names)...)})
 	return nil
