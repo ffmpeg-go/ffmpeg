@@ -31,6 +31,7 @@ import (
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/dsd"
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/dv"
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/dvbsub"
+	_ "github.com/ffmpeg-go/ffmpeg/avcodec/dvd"
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/evc"
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/flac"
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/g722"
@@ -85,6 +86,7 @@ import (
 	_ "github.com/ffmpeg-go/ffmpeg/avformat/matroska"
 	_ "github.com/ffmpeg-go/ffmpeg/avformat/mov"
 	_ "github.com/ffmpeg-go/ffmpeg/avformat/mp3"
+	_ "github.com/ffmpeg-go/ffmpeg/avformat/mpegps"
 	_ "github.com/ffmpeg-go/ffmpeg/avformat/mpegts"
 	_ "github.com/ffmpeg-go/ffmpeg/avformat/null"
 	_ "github.com/ffmpeg-go/ffmpeg/avformat/nut"
@@ -95,4 +97,5 @@ import (
 	_ "github.com/ffmpeg-go/ffmpeg/avformat/spdif"
 	_ "github.com/ffmpeg-go/ffmpeg/avformat/textsub"
 	_ "github.com/ffmpeg-go/ffmpeg/avformat/wav"
+	_ "github.com/ffmpeg-go/ffmpeg/avformat/yuv4mpeg"
 )
