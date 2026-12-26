@@ -6,7 +6,7 @@ This module is a port of [SoX](https://codeberg.org/sox_ng/sox_ng), the audio to
 
 ## Status
 
-The port has 67 of the 69 effects. They give the same sound as the C version. The [list of effects](PARITY.md) shows which ones are ready. The `sox` command and the file formats come next.
+The port has 68 of the 69 effects. They give the same sound as the C version. The [list of effects](PARITY.md) shows which ones are ready. The `sox` command and the file formats come next.
 
 ## Use it in a program
 

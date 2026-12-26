@@ -41,6 +41,26 @@ func TestReference(t *testing.T) {
 	}
 }
 
+// TestSpeech compares the effect speexdsp with the C version.
+func TestSpeech(t *testing.T) {
+	soxtest.Compare(t, []soxtest.Case{
+		{Effects: "speexdsp", Frames: 441000},
+		{Effects: "speexdsp -agc", Rate: 8000, Frames: 80000},
+		{Effects: "speexdsp -AGC 20", Rate: 16000, Channels: 1, Frames: 80000},
+		{Effects: "speexdsp -denoise", Rate: 48000, Half: true},
+		{Effects: "speexdsp -denoise 40 -agc 0x10", Rate: 32000, Channels: 3},
+		{Effects: "speexdsp -dereverb"},
+		{Effects: "speexdsp -fps 100"},
+		{Effects: "speexdsp -fps 7", Rate: 11025},
+		{Effects: "speexdsp -spf 1", Frames: 3000},
+		{Effects: "speexdsp -spf 2", Frames: 3000},
+		{Effects: "speexdsp -spf 143", Frames: 100000}, // 2 x 11 x 13
+		{Effects: "speexdsp -spf 625"},
+		{Effects: "speexdsp -spf 1024", Rate: 96000},
+		{Effects: "speexdsp -spf 100000"},
+	})
+}
+
 // TestProfileFile checks that the profile in a file is the same as the profile in the report.
 func TestProfileFile(t *testing.T) {
 	c := soxtest.Case{Effects: "noiseprof", Frames: 3000}
