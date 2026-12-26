@@ -123,6 +123,15 @@ func (h *coder[P]) blockError(size blockSize, x, y int) int {
 //   - lambda: the cost of a bit.
 func scaleBits(size, lambda int) int { return (size*lambda + 128) >> 8 }
 
+// macroblockError returns the error of the macroblock.
+func (h *coder[P]) macroblockError() int {
+	v := h.planeError(size16x16, 0, 0, 0)
+	if h.chromaFormat() != chroma400 {
+		v += h.weighChroma(h.chromaError(h.chromaSizes[size16x16], 0, 0))
+	}
+	return v
+}
+
 // macroblockCost encodes the macroblock and returns its cost.
 //
 // Parameters:
@@ -134,10 +143,7 @@ func (h *coder[P]) macroblockCost(lambda int) int {
 	if mb.deblock {
 		h.deblockCandidate()
 	}
-	distortion := h.planeError(size16x16, 0, 0, 0)
-	if h.chromaFormat() != chroma400 {
-		distortion += h.weighChroma(h.chromaError(h.chromaSizes[size16x16], 0, 0))
-	}
+	distortion := h.macroblockError()
 	var size int
 	if mb.kind.skip() {
 		size = scaleBits(1, lambda)

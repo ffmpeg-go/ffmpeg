@@ -66,7 +66,7 @@ type motion[P sample] struct {
 	index         int // The index of the reference picture.
 	weights       *[3]weight
 	references    *[3]reference[P]
-	whole         *wholeReference[P] // The reference with the weight.
+	whole         wholeReference[P] // The reference with the weight.
 	x, y          int                // The position of the block in the macroblock.
 	sourceAt      [3]int             // The position of the block in the copies of the source.
 	sums          []uint16           // The sums of blocks in the reference picture.

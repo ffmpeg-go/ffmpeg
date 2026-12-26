@@ -17,7 +17,6 @@
 
 package h264
 
-
 // lessProbableRange is the part of the range for the less probable symbol. The index is the state of the context plus two
 // bits of the range.
 var lessProbableRange = [512]uint8{

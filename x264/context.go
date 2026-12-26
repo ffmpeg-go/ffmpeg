@@ -96,7 +96,6 @@ type costTables struct {
 	vectors      [quantizers][]uint16 // The costs of the components of a vector. The middle is the value zero.
 	wholeVectors [quantizers][4][]uint16
 	references   [quantizers][3][33]uint16
-	modes4       [quantizers][17]uint16
 }
 
 // frameState has the fields of the encoder that a thread gets from the thread of the picture before.
@@ -231,7 +230,8 @@ type coder[P sample] struct {
 	predict4                   *[12]predictFunc[P]
 	trellisStates              trellisBuffers
 	pairs                      *pairBuffers[P]
-	black                      [16]P // Samples with the value zero.
+	black                      [8 * outputStride]P // Samples with the value zero.
+	decision                   *analysis[P]
 }
 
 // scratchBuffers has memory for results that a function needs only for a short time.

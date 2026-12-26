@@ -177,7 +177,7 @@ type macroblock[P sample] struct {
 	chromaPattern  int
 	mode16         int
 	chromaMode     int
-	skipIntra      int  // The state of the copies of the intra results: 0 for none, 1 if the coefficients are valid, 2 if not.
+	skipIntra      int  // The state of the copies of the intra results: 0 for none, 1 for no coefficients, 2 for all data.
 	skipMotion     bool // The prediction is complete.
 	reencode       bool
 	intraOffset    int // The change of the quantizer for the macroblocks of an intra refresh.
