@@ -305,3 +305,17 @@ func Packets(stream, count int, duration int64, data func(i int) ([]byte, bool))
 	}
 	return packets
 }
+
+// Next reads one packet. The test stops if there is no packet.
+//
+// Parameters:
+//   - tb: the test.
+//   - in: the input.
+func Next(tb testing.TB, in *avformat.Input) *avcodec.Packet {
+	tb.Helper()
+	p := &avcodec.Packet{}
+	if err := in.ReadPacket(p); err != nil {
+		tb.Fatal(err)
+	}
+	return p
+}

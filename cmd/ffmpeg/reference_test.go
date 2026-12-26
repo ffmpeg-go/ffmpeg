@@ -36,6 +36,25 @@ type comparison struct {
 	stdin   string // The name of the input file for the standard input, or empty.
 	failure bool   // True if the C version must fail.
 	plain   bool   // True to use only the C code of the C version, because its vector code gives different results.
+	ignore  string // The start of the text lines that can be different, or empty.
+}
+
+// withoutLines removes lines from a text.
+//
+// Parameters:
+//   - text: the text.
+//   - start: the start of the lines. If it is empty, the text stays the same.
+func withoutLines(text []byte, start string) []byte {
+	if start == "" {
+		return text
+	}
+	var out []byte
+	for line := range bytes.Lines(text) {
+		if !bytes.HasPrefix(line, []byte(start)) {
+			out = append(out, line...)
+		}
+	}
+	return out
 }
 
 // compare does a conversion with the two programs and compares the results.
@@ -71,7 +90,7 @@ func compare(t *testing.T, input string, c comparison) {
 				t.Fatal(err)
 			}
 		}
-		return data, failed, stderr.String()
+		return withoutLines(data, c.ignore), failed, stderr.String()
 	}
 	want, wantFailed, wantMessage := convert(func(tb testing.TB, args ...string) *exec.Cmd {
 		if c.plain {

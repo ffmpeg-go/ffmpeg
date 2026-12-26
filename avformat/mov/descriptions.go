@@ -20,6 +20,7 @@ package mov
 
 import (
 	"encoding/binary"
+	"errors"
 	"fmt"
 	"io"
 	"math"
@@ -27,6 +28,7 @@ import (
 
 	"github.com/ffmpeg-go/ffmpeg/avcodec"
 	"github.com/ffmpeg-go/ffmpeg/avformat"
+	"github.com/ffmpeg-go/ffmpeg/avformat/dv"
 	"github.com/ffmpeg-go/ffmpeg/avformat/isom"
 	"github.com/ffmpeg-go/ffmpeg/avformat/riff"
 	"github.com/ffmpeg-go/ffmpeg/avutil"
@@ -69,8 +71,7 @@ func (d *demuxer) readDescriptions(a atom) error {
 		return io.EOF
 	}
 	t.stream.Extradata = t.extradata[0]
-	d.finishCodec(t)
-	return nil
+	return d.finishCodec(t)
 }
 
 // readDescription reads one sample description.
@@ -396,12 +397,19 @@ func (d *demuxer) readDataDescription(t *track, size int64) error {
 //
 // Parameters:
 //   - t: the track.
-func (d *demuxer) finishCodec(t *track) {
+func (d *demuxer) finishCodec(t *track) error {
 	s := t.stream
 	if s.Type == avcodec.Audio && s.SampleRate == 0 && t.timeScale > 1 {
 		s.SampleRate = t.timeScale
 	}
 	switch s.ID {
+	case "dvaudio":
+		if d.hasCassette {
+			return errors.New("the port and FFmpeg cannot read two tracks with DV sound")
+		}
+		d.hasCassette = true
+		t.cassette = dv.NewSplitter(&avformat.Input{Warn: func(message string) { d.warn("%s", message) }})
+		s.ID = "pcm_s16le"
 	case "qcelp":
 		s.Layout = avutil.Mono
 		if tagText(s.Tag) != "Qclp" {
@@ -431,4 +439,5 @@ func (d *demuxer) finishCodec(t *track) {
 	case "prores_raw", avcodec.ProRes, "apv", avcodec.EVC, "lcevc", avcodec.AV1, avcodec.H264:
 		s.Parsing = avformat.ParseHeaders
 	}
+	return nil
 }
