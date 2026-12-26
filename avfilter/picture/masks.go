@@ -39,6 +39,7 @@ func init() {
 			New: func(c *avfilter.Context, o *avutil.Options) (avfilter.Filter, error) {
 				p := &planeCombiner{
 					FormatFilter: pixels.NewFormatFilter(c, blurFormats), planes: o.Int("planes", 15, 0, 15), after: avfilter.ExtensionInfinity,
+					options: avfilter.SyncOptions{RepeatLast: true},
 				}
 				return p, read(o, p)
 			},
@@ -146,8 +147,12 @@ type planeCombiner struct {
 	planes    int                // The planes to change. Each plane has one bit.
 	unchanged int                // The input that supplies the other planes.
 	after     avfilter.Extension // Tells what to do after the end of an input.
+	options   avfilter.SyncOptions
 	combine   func(depth int) rowCombiner
 	row       rowCombiner
+
+	// A filter that cannot calculate each row alone has this function instead of combine. It gets a plane of the output and of each input.
+	whole func(dst pixels.RowSet, inputs []pixels.RowSet, depth int)
 }
 
 // ConfigureOutput implements [avfilter.OutputConfigurer].
@@ -159,8 +164,10 @@ func (p *planeCombiner) ConfigureOutput(out *avfilter.Link) error {
 	for i := range inputs {
 		inputs[i] = avfilter.SyncInput{Level: 1, Before: avfilter.ExtensionStop, After: p.after}
 	}
-	p.row = p.combine(out.PixelFormat.Descriptor().Component[0].Depth)
-	err := p.Start(p.Context, avfilter.SyncOptions{RepeatLast: true}, p.makeFrame, inputs...)
+	if p.combine != nil {
+		p.row = p.combine(out.PixelFormat.Descriptor().Component[0].Depth)
+	}
+	err := p.Start(p.Context, p.options, p.makeFrame, inputs...)
 	out.TimeBase = p.TimeBase
 	return err
 }
@@ -202,6 +209,14 @@ func (p *planeCombiner) makeFrame() error {
 	for plane, dst := range pixels.PlaneRows(out) {
 		if p.planes>>plane&1 == 0 {
 			dst.CopyFrom(planes[p.unchanged][plane])
+			continue
+		}
+		if p.whole != nil {
+			inputs := make([]pixels.RowSet, len(planes))
+			for i := range inputs {
+				inputs[i] = planes[i][plane]
+			}
+			p.whole(dst, inputs, out.PixelFormat.Descriptor().Component[0].Depth)
 			continue
 		}
 		for y := range dst.Height {

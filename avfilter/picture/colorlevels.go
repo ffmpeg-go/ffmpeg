@@ -19,9 +19,11 @@ package picture
 
 import (
 	"math"
+	"slices"
 
 	"github.com/ffmpeg-go/ffmpeg/avfilter"
 	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/ffmpeg-go/ffmpeg/internal/kernel"
 	"github.com/ffmpeg-go/ffmpeg/internal/pixels"
 )
 
@@ -171,10 +173,46 @@ func changeLevels[T pixels.Value](l *colorLevels, frame *avutil.Frame, unit floa
 func extremes[T pixels.Value](frame *avutil.Frame, channel int, limit float32) (low, high float32) {
 	low = limit
 	eachRGBRow(frame, func(row rgbRow[T]) {
-		values := [4][]T{row.r, row.g, row.b, row.a}[channel]
-		for i := 0; i < len(values); i += row.step {
-			low, high = min(low, float32(values[i])), max(high, float32(values[i]))
-		}
+		smallest, largest := rowExtremes([4][]T{row.r, row.g, row.b, row.a}[channel], row.step)
+		low, high = min(low, float32(smallest)), max(high, float32(largest))
 	})
 	return low, high
+}
+
+// These are the versions of [plainExtremes] for values that are integers.
+var (
+	byteExtremes = kernel.New(plainExtremes[uint8])
+	wordExtremes = kernel.New(plainExtremes[uint16])
+)
+
+// rowExtremes returns the smallest and the largest value of a row.
+//
+// Parameters:
+//   - values: the row. It must not be empty.
+//   - step: the distance between two values of the channel.
+func rowExtremes[T pixels.Value](values []T, step int) (low, high T) {
+	if step == 1 {
+		switch values := any(values).(type) {
+		case []uint8:
+			a, b := byteExtremes.Best(values)
+			return T(a), T(b)
+		case []uint16:
+			a, b := wordExtremes.Best(values)
+			return T(a), T(b)
+		}
+		return plainExtremes(values)
+	}
+	low, high = values[0], values[0]
+	for i := step; i < len(values); i += step {
+		low, high = min(low, values[i]), max(high, values[i])
+	}
+	return low, high
+}
+
+// plainExtremes returns the smallest and the largest value.
+//
+// Parameters:
+//   - values: the values. There must be one or more.
+func plainExtremes[T pixels.Value](values []T) (low, high T) {
+	return slices.Min(values), slices.Max(values)
 }

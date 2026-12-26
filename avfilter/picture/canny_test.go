@@ -1,0 +1,90 @@
+// tests of the functions for edges and measurements
+// Copyright (c) 2012-2014 Clément Bœsch <u pkh me>
+// Copyright (c) 2021 Thilo Borgmann <thilo.borgmann _at_ mail.de>
+//
+// This file is part of ffmpeg-go.
+//
+// ffmpeg-go is free software; you can redistribute it and/or
+// modify it under the terms of the GNU Lesser General Public
+// License as published by the Free Software Foundation; either
+// version 2.1 of the License, or (at your option) any later version.
+//
+// ffmpeg-go is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+// Lesser General Public License for more details.
+
+package picture
+
+import "testing"
+
+// rowBytes returns the low bytes of rows.
+//
+// Parameters:
+//   - rows: the rows.
+func rowBytes(rows [][]uint16) [][]uint8 {
+	out := make([][]uint8, len(rows))
+	for i, row := range rows {
+		out[i] = make([]uint8, len(row))
+		convertRow(out[i], row)
+	}
+	return out
+}
+
+// TestEdgeKernels compares the versions with vectors of the edge functions with the plain versions.
+func TestEdgeKernels(t *testing.T) {
+	sameRows(t, smoothRow, func(f func([]uint8, [][]uint8), rows [][]uint16, limit int) []uint8 {
+		in := rowBytes(rows)
+		if limit == 1023 { // This is the largest sum.
+			for _, row := range in {
+				for x := range row {
+					row[x] = 255
+				}
+			}
+		}
+		dst := make([]uint8, len(in[0]))
+		f(dst, in[:5])
+		return dst
+	})
+	sameRows(t, sumChanges, func(f func([]uint16, []int16, []int16, []uint8, []uint8, []uint8), rows [][]uint16, _ int) []int {
+		in, size := rowBytes(rows), len(rows[0])
+		sums, across, down := make([]uint16, size), make([]int16, size), make([]int16, size)
+		f(sums, across, down, in[0], in[1], in[2])
+		out := make([]int, 0, 3*size)
+		for x := range size {
+			out = append(out, int(sums[x]), int(across[x]), int(down[x]))
+		}
+		return out
+	})
+}
+
+// TestMeasurementKernels compares the versions with vectors of the measurements with the plain versions.
+func TestMeasurementKernels(t *testing.T) {
+	sameRows(t, secondByteDifferences, func(f func(a, b, c []byte) int64, rows [][]uint16, _ int) []int64 {
+		in := rowBytes(rows)
+		return []int64{f(in[0], in[1], in[2])}
+	})
+	sameRows(t, secondWordDifferences, func(f func(a, b, c []byte) int64, rows [][]uint16, _ int) []int64 {
+		in := [3][]byte{}
+		for i := range in {
+			for _, v := range rows[i] {
+				in[i] = append(in[i], byte(v), byte(v>>8))
+			}
+		}
+		return []int64{f(in[0], in[1], in[2])}
+	})
+	sameRows(t, byteExtremes, func(f func([]uint8) (uint8, uint8), rows [][]uint16, _ int) []uint8 {
+		if len(rows[0]) == 0 {
+			return []uint8{0}
+		}
+		low, high := f(rowBytes(rows)[0])
+		return []uint8{low, high}
+	})
+	sameRows(t, wordExtremes, func(f func([]uint16) (uint16, uint16), rows [][]uint16, _ int) []uint16 {
+		if len(rows[0]) == 0 {
+			return []uint16{0}
+		}
+		low, high := f(rows[0])
+		return []uint16{low, high}
+	})
+}

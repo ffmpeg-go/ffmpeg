@@ -1089,3 +1089,76 @@ func TestToneReference(t *testing.T) {
 		filtertest.Compare(t, "testsrc2=d=0.8:s=99x71,format="+text, avfilter.Formats{})
 	}
 }
+
+// TestEquationReference compares the filters that change each pixel with an expression or with a table.
+func TestEquationReference(t *testing.T) {
+	for _, text := range []string{
+		"yuv420p,geq=lum(X+5*sin(Y/9)\\,Y)", "yuv422p10,geq=p(W-X\\,Y/3):cb(X\\,Y)+N*9:128+T*100", "yuva444p,geq=lum=p(X\\,Y):a=X*2",
+		"yuva420p,geq=lum(X\\,H-Y)", "gbrp,geq=r=g(X\\,Y)*SW:b=b(X/2\\,Y/2)", "gbrap12,geq=g=255:i=n", "gbrpf32,geq=r=p(X+0.3\\,Y*1.01)", "gray16,geq=p(X-7.5\\,Y+3.25):i=nearest",
+		"yuv444p,geq=lum=(psum(X+5\\,Y+5)-psum(X-5\\,Y+5)-psum(X+5\\,Y-5)+psum(X-5\\,Y-5))/100:cb=psum(X\\,Y)/(X+1)/(Y+1):cr=psum(X*2-9\\,Y*2-9)/9999",
+		"yuv420p,geq=random(1)*255+cr(X*SW\\,Y*SH)/9:128", "gray10,geq=st(0\\,ld(0)+1)+alpha(X\\,Y)+cb(1\\,1)", "yuv420p,geq=lum=0/0:enable=gt(t\\,0.2)",
+		"rgb24,normalize", "gbrp,normalize=0x102030:0xF0D0A0:3:0.4:0.7", "gbrap12,normalize=smoothing=20:strength=0.5", "bgra,normalize=whitept=gray:enable=gt(t\\,0.2)",
+		"rgb48,normalize=white:black:independence=0", "0rgb,normalize=smoothing=1", "gbrp9,normalize=0x010101:0x818181",
+		"yuv420p,tlut2=x-y+128:y:x", "gbrp10,tlut2=(x+y)/2:c3=0:enable=lt(t\\,0.2)",
+	} {
+		filtertest.Compare(t, "testsrc2=d=0.4:s=99x71,format="+text, avfilter.Formats{})
+	}
+	for _, text := range []string{
+		inputs("yuv420p", 2) + "lut2", inputs("yuv420p", 2) + "lut2=(x+y)/2:x-y:y+w", inputs("yuv444p10", 2) + "lut2=abs(x-y):c1=y/bdx:shortest=1",
+		inputs("gbrp", 2) + "lut2=x*4+y/bdy:d=10", inputs("yuv422p10", 2) + "lut2=(x+y)/8:d=8:enable=gt(t\\,0.2)", inputs("gray", 2) + "lut2=x*y:d=16",
+		"testsrc2=d=0.2:s=99x71,format=yuv420p[a];testsrc2=d=0.2:s=99x71,hflip,format=yuv420p9[b];[a][b]lut2=(x*2+y)/2:d=9",
+		"testsrc2=d=0.2:s=99x71,format=gbrp10[a];testsrc2=d=0.2:s=99x71,hflip,format=gbrp[b];[a][b]lut2=x-y:y*x:d=8",
+	} {
+		filtertest.Compare(t, text, avfilter.Formats{})
+	}
+}
+
+// TestEdgeReference compares the filters that find edges, correct the geometry and combine planes with FFmpeg.
+func TestEdgeReference(t *testing.T) {
+	for _, text := range []string{
+		"yuv420p,edgedetect", "gbrp,edgedetect=mode=colormix", "yuv422p,edgedetect=0.2:0.05:canny:planes=y+u", "gbrp,edgedetect=mode=canny:high=0.1:low=0.3", "gray,edgedetect=0:0",
+		"yuv420p,lenscorrection=k1=-0.2:k2=-0.02", "yuv422p10,lenscorrection=0.3:0.6:0.4:-0.3:i=bilinear", "gbrap,lenscorrection=k1=0.5:fc=orange@0.4:i=bilinear",
+		"yuva444p16,lenscorrection=k1=1:k2=1:fc=green", "yuv410p,lenscorrection=k2=0.9:fc=red:enable=gt(t\\,0.1)", "gbrp12,lenscorrection=k1=0.3:fc=blue", "gray14,lenscorrection=k1=-1:i=1",
+		"yuv420p,bitplanenoise=filter=1", "yuv444p10,bitplanenoise=3:1", "gbrp,bitplanenoise=8:1", "gray16,bitplanenoise=12:1",
+		"yuv420p,deflicker", "yuv422p10,deflicker=9:gm", "gray,deflicker=s=40:m=qm", "yuv444p12,deflicker=4:median", "yuv420p,deflicker=20:bypass=1",
+		"yuv422p,signalstats=out=brng:c=red", "yuv444p10,signalstats=out=vrep", "yuv420p,noise=alls=40:allf=t,signalstats=out=tout",
+		"yuv420p,mergeplanes=0x000201:yuv420p", "yuv444p,mergeplanes=0x020100:gbrp", "gbrap,mergeplanes=format=yuva444p:map0p=3:map1p=1:map2p=2", "yuv422p10,mergeplanes=0x000102:yuv422p10",
+	} {
+		filtertest.Compare(t, "testsrc2=d=0.6:s=99x71:r=20,format="+text, avfilter.Formats{})
+	}
+	for _, text := range []string{
+		inputs("yuv420p", 3) + "displace", inputs("yuv422p", 3) + "displace=blank", inputs("rgb24", 3) + "displace=wrap", inputs("bgra", 3) + "displace=mirror",
+		inputs("gbrp", 3) + "displace=blank", inputs("yuva444p", 3) + "displace=mirror:enable=gt(t\\,0.2)", inputs("rgba", 3) + "displace=blank",
+		inputs("yuv420p", 2) + "hysteresis", inputs("yuv444p", 2) + "hysteresis=threshold=120:planes=1", inputs("gbrap", 2) + "hysteresis=threshold=90:eof_action=pass",
+		inputs("yuv420p", 2) + "freezeframes=1:3:2", inputs("yuv444p", 2) + "freezeframes=first=2:last=99:replace=0", inputs("yuv444p", 2) + "freezeframes=9:12:3",
+		"testsrc2=d=0.3:s=100x80,format=yuv420p,extractplanes=y+u+v[y][u][v];[y][u][v]mergeplanes=0x001020:yuv420p",
+		"testsrc2=d=0.3:s=100x80,format=yuv444p[a];testsrc2=d=0.3:s=50x40,format=yuv444p[b];[a][b]mergeplanes=0x001112:yuv420p",
+		"testsrc2=d=0.04:s=100x80,format=yuv444p10,split[a][b];[a][b]hysteresis=threshold=300",
+	} {
+		filtertest.Compare(t, text, avfilter.Formats{})
+	}
+}
+
+// TestDetectionReference compares the filters that find or remove frames with a property, and their messages, with FFmpeg.
+func TestDetectionReference(t *testing.T) {
+	const source = "testsrc2=d=1:s=99x71:r=24,"
+	ignored := regexp.MustCompile(`(?m)^.*(Telecine pattern.*|(Neither|TFF):     0 (Top|BFF):     0 (Bottom|Progressive):     0( Undetermined:     0)?)\n`) // The command makes a second graph.
+	for _, text := range []string{
+		source + "format=yuv420p,decimate", source + "format=yuv444p10,decimate=3:blockx=16:blocky=8:chroma=0",
+		source + "format=yuv420p,fps=30,decimate", source + "format=yuv420p,fps=30,decimate=mixed=1",
+		source + "format=yuv420p,setpts=PTS+5,decimate=4:mixed=1", source + "format=gray16,fps=36,decimate=3:dupthresh=0:scthresh=0.1",
+		source + "format=yuv420p,fps=30,split[a][b];[b]scale=50:40:flags=neighbor[c];[a][c]decimate=ppsrc=1",
+	} {
+		filtertest.Compare(t, text, avfilter.Formats{})
+	}
+	for _, text := range []string{
+		"format=yuv420p,idet", "format=yuv422p10,telecine,idet=half_life=5", "format=yuv420p,telecine=bottom,idet=1.01:1.1:1.2", "format=gray,setfield=tff,idet=analyze_interlaced_flag=5",
+		"format=yuv420p,telecine,setfield=tff,idet=analyze_interlaced_flag=5", "format=yuv420p,trim=end_frame=1,idet", "format=yuv444p,trim=end_frame=2,idet",
+		"format=yuv420p,deflicker=6", "format=yuv420p,deflicker=6:hm:bypass=1", "format=gray10,deflicker=6:cm", "format=yuv420p,deflicker=7:pm", "format=yuv422p,deflicker=11:median",
+		"format=yuv420p,trim=end_frame=3,deflicker=9:am", "format=yuv420p,bitplanenoise", "format=gbrp10,bitplanenoise=5", "format=gray,bitplanenoise=16",
+		"format=yuv420p,signalstats", "format=yuv422p10,signalstats=tout+vrep+brng", "format=yuv444p16,signalstats=brng:brng", "format=yuv411p,noise=alls=30:allf=t,signalstats=stat=tout",
+		"format=yuv420p,blurdetect", "format=gbrap,blurdetect=0.4:0.1:20:50:32:24:planes=7", "format=yuv444p,avgblur=2,blurdetect=block_width=16:block_height=16:planes=7",
+	} {
+		filtertest.CompareMessages(t, source+text+",metadata=print", ignored)
+	}
+}

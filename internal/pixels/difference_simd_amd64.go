@@ -35,6 +35,10 @@ func sumDifferencesAVX2(a, b []uint8) uint64 {
 		a, b = a[32:], b[32:]
 	}
 	half := sum.GetLo().Add(sum.GetHi())
+	if len(a) >= 16 && len(b) >= 16 { // Some callers compare small blocks.
+		half = half.Add(archsimd.LoadUint8x16(a).SumOf8AbsDiff(archsimd.LoadUint8x16(b)))
+		a, b = a[16:], b[16:]
+	}
 	total := half.GetElem(0) + half.GetElem(1)
 	archsimd.ClearAVXUpperBits()
 	return total + sumDifferences(a, b)
