@@ -17,7 +17,11 @@
 
 package h264
 
-import "unsafe"
+import (
+	"unsafe"
+
+	"github.com/avsuite-go/ffmpeg/avcodec/intra"
+)
 
 // All transforms use coefficients in the order of the columns. The functions with "add" in their names add the result to a
 // prediction, with a limit, and then set the coefficients to zero.
@@ -27,7 +31,7 @@ import "unsafe"
 //
 // Parameters:
 //   - v: the coefficient.
-func wrap[P sample](v int32) int32 {
+func wrap[P intra.Sample](v int32) int32 {
 	if unsafe.Sizeof(P(0)) == 1 {
 		return int32(int16(v))
 	}
@@ -41,7 +45,7 @@ func wrap[P sample](v int32) int32 {
 //   - stride: the distance between two rows.
 //   - block: the coefficients.
 //   - most: the largest value of a sample.
-func addTransform4x4[P sample](pix []P, stride int, block *[16]int32, most int32) {
+func addTransform4x4[P intra.Sample](pix []P, stride int, block *[16]int32, most int32) {
 	block[0] = wrap[P](block[0] + 32) // This rounds all results.
 	for i := range 4 {
 		z0, z1 := block[i]+block[i+8], block[i]-block[i+8]
@@ -54,10 +58,10 @@ func addTransform4x4[P sample](pix []P, stride int, block *[16]int32, most int32
 		b := block[4*i : 4*i+4]
 		z0, z1 := b[0]+b[2], b[0]-b[2]
 		z2, z3 := b[1]>>1-b[3], b[1]+b[3]>>1
-		r0[i] = P(clip(int32(r0[i])+wrap[P](z0+z3)>>6, most))
-		r1[i] = P(clip(int32(r1[i])+wrap[P](z1+z2)>>6, most))
-		r2[i] = P(clip(int32(r2[i])+wrap[P](z1-z2)>>6, most))
-		r3[i] = P(clip(int32(r3[i])+wrap[P](z0-z3)>>6, most))
+		r0[i] = P(intra.Clip(int32(r0[i])+wrap[P](z0+z3)>>6, most))
+		r1[i] = P(intra.Clip(int32(r1[i])+wrap[P](z1+z2)>>6, most))
+		r2[i] = P(intra.Clip(int32(r2[i])+wrap[P](z1-z2)>>6, most))
+		r3[i] = P(intra.Clip(int32(r3[i])+wrap[P](z0-z3)>>6, most))
 	}
 	*block = [16]int32{}
 }
@@ -66,7 +70,7 @@ func addTransform4x4[P sample](pix []P, stride int, block *[16]int32, most int32
 //
 // Parameters:
 //   - v: the values. The function replaces them.
-func transform8[P sample](v *[8]int32) {
+func transform8[P intra.Sample](v *[8]int32) {
 	a0, a2 := v[0]+v[4], v[0]-v[4]
 	a4, a6 := v[2]>>1-v[6], v[6]>>1+v[2]
 	b0, b2, b4, b6 := a0+a6, a2+a4, a2-a4, a0-a6
@@ -86,7 +90,7 @@ func transform8[P sample](v *[8]int32) {
 // addTransform8x8 applies the inverse transform to an 8x8 block.
 //
 // Parameters: refer to [addTransform4x4].
-func addTransform8x8[P sample](pix []P, stride int, block *[64]int32, most int32) {
+func addTransform8x8[P intra.Sample](pix []P, stride int, block *[64]int32, most int32) {
 	block[0] = wrap[P](block[0] + 32)
 	var v [8]int32
 	for i := range 8 {
@@ -103,7 +107,7 @@ func addTransform8x8[P sample](pix []P, stride int, block *[64]int32, most int32
 		transform8[P](&v)
 		at := i
 		for j := range v {
-			pix[at] = P(clip(int32(pix[at])+wrap[P](v[j])>>6, most))
+			pix[at] = P(intra.Clip(int32(pix[at])+wrap[P](v[j])>>6, most))
 			at += stride
 		}
 	}
@@ -116,19 +120,19 @@ func addTransform8x8[P sample](pix []P, stride int, block *[64]int32, most int32
 //   - pix, stride, most: refer to [addTransform4x4].
 //   - n: the size of the block: 4 or 8.
 //   - first: the coefficient. The function sets it to zero.
-func addMean[P sample](pix []P, stride, n int, first *int32, most int32) {
+func addMean[P intra.Sample](pix []P, stride, n int, first *int32, most int32) {
 	mean := (*first + 32) >> 6
 	*first = 0
 	for range n - 1 {
 		row := pix[:n]
 		for x := range row {
-			row[x] = P(clip(int32(row[x])+mean, most))
+			row[x] = P(intra.Clip(int32(row[x])+mean, most))
 		}
 		pix = pix[stride:]
 	}
 	row := pix[:n]
 	for x := range row {
-		row[x] = P(clip(int32(row[x])+mean, most))
+		row[x] = P(intra.Clip(int32(row[x])+mean, most))
 	}
 }
 
@@ -138,7 +142,7 @@ func addMean[P sample](pix []P, stride, n int, first *int32, most int32) {
 //   - pix, stride: refer to [addTransform4x4].
 //   - n: the size of the block: 4 or 8.
 //   - block: the differences. The function sets them to zero.
-func addDifferences[P sample](pix []P, stride, n int, block []int32) {
+func addDifferences[P intra.Sample](pix []P, stride, n int, block []int32) {
 	block = block[:n*n]
 	for y := range n {
 		row := pix[y*stride : y*stride+n]
@@ -156,7 +160,7 @@ func addDifferences[P sample](pix []P, stride, n int, block []int32) {
 //   - blocks: the coefficients of the macroblock. The function writes the first one of each block.
 //   - means: the values from the stream.
 //   - scale: the scale.
-func spreadLumaMeans[P sample](blocks *[256]int32, means *[16]int32, scale int32) {
+func spreadLumaMeans[P intra.Sample](blocks *[256]int32, means *[16]int32, scale int32) {
 	var half [16]int32
 	for i := range 4 {
 		m := means[4*i : 4*i+4]
@@ -179,7 +183,7 @@ func spreadLumaMeans[P sample](blocks *[256]int32, means *[16]int32, scale int32
 // Parameters:
 //   - blocks: the coefficients of the plane. Each block has 16.
 //   - scale: the scale.
-func spreadChromaMeans[P sample](blocks *[256]int32, scale int32) {
+func spreadChromaMeans[P intra.Sample](blocks *[256]int32, scale int32) {
 	a, b, c, d := blocks[0], blocks[16], blocks[32], blocks[48]
 	a, b, c, d = a+b, a-b, c+d, c-d
 	blocks[0] = wrap[P]((a + c) * scale >> 7)
@@ -189,7 +193,7 @@ func spreadChromaMeans[P sample](blocks *[256]int32, scale int32) {
 }
 
 // spreadTallChromaMeans is [spreadChromaMeans] for 4:2:2, which has 8 blocks in a plane.
-func spreadTallChromaMeans[P sample](blocks *[256]int32, scale int32) {
+func spreadTallChromaMeans[P intra.Sample](blocks *[256]int32, scale int32) {
 	var half [8]int32
 	for i := range 4 {
 		a, b := blocks[32*i], blocks[32*i+16]

@@ -14,6 +14,7 @@ package bitio
 
 import (
 	"math"
+	"math/bits"
 	"math/rand/v2"
 	"slices"
 	"testing"
@@ -314,5 +315,36 @@ func TestHuffmanCodes(t *testing.T) {
 		if got := HuffmanCodes(counts, test.isSumFirst, test.isLastFirst); !slices.Equal(got, test.want) {
 			t.Errorf("%+v: got %v", test, got)
 		}
+	}
+}
+
+// TestInterleaved compares the codes with a plain version of the reader.
+func TestInterleaved(t *testing.T) {
+	random := rand.New(rand.NewPCG(1, 2))
+	for range 2000 {
+		var w Writer
+		want := random.Uint32() >> (5 + random.IntN(27))
+		for i := bits.Len32(want+1) - 2; i >= 0; i-- {
+			w.Bits(2, (want+1)>>i&1)
+		}
+		w.Bits(1, 1)
+		w.Bits(3, 5)
+		data := w.Bytes()
+		r := NewReader(data)
+		if v := r.Interleaved(); v != want || r.Bits(3) != 5 {
+			t.Fatalf("Interleaved() = %d, want %d", v, want)
+		}
+		r = NewReader(data)
+		signed := int(want+1) >> 1
+		if want&1 == 0 {
+			signed = -signed
+		}
+		if v, ok := r.SignedInterleaved(); ok != (want < 1<<16-1) || ok && v != signed {
+			t.Fatalf("SignedInterleaved() = %d, %v, want %d for %d", v, ok, signed, want)
+		}
+	}
+	r := NewReader(make([]byte, 9))
+	if _, ok := r.SignedInterleaved(); ok || r.Position() != 8 {
+		t.Errorf("a code without an end: %v at %d", ok, r.Position())
 	}
 }

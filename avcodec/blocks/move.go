@@ -59,6 +59,20 @@ var HalfPels = func() (table [Modes][Sizes][4]*kernel.Table[HalfPel]) {
 	return table
 }()
 
+// SmallHalfPels has the functions of [HalfPels] for blocks with 4 and 2 columns. As in FFmpeg, one of them is not correct: for 2
+// columns, half a pixel to the right and down, Average is the same as Put.
+var SmallHalfPels = func() (table [Modes][2][4]HalfPel) {
+	for size, width := range []int{4, 2} {
+		for mode := range Modes {
+			for position := range 4 {
+				table[mode][size][position] = newHalfPel(mode, width, position)
+			}
+		}
+	}
+	table[Average][1][3] = table[Put][1][3]
+	return table
+}()
+
 // newHalfPel makes the plain version of a function in [HalfPels].
 //
 // Parameters:
@@ -315,3 +329,13 @@ func clipByte(v int32) byte { return byte(min(max(v, 0), 255)) }
 // Parameters:
 //   - a, b, c: the numbers.
 func Median[T int | int16 | int32](a, b, c T) T { return max(min(a, b), min(max(a, b), c)) }
+
+// Draft4 calculates the transform of 4 values that was in the first drafts of H.264. SVQ3 and RealVideo 3 and 4 use it.
+//
+// Parameters:
+//   - a, b, c, d: the values.
+func Draft4(a, b, c, d int32) (w, x, y, z int32) {
+	even, odd := 13*(a+c), 13*(a-c)
+	low, high := 7*b-17*d, 17*b+7*d
+	return even + high, odd + low, odd - low, even - high
+}

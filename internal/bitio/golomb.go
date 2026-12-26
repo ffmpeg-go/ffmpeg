@@ -106,3 +106,57 @@ func (w *Writer) Golomb(v uint32, k int) {
 	w.Bits(zeros+1, 1)
 	w.Bits(k, v)
 }
+
+// interleavedStep is a part of an interleaved code: 4 pairs of bits, or fewer if the code ends in this part. A pair is a zero
+// and one bit of the number. A one ends the code.
+type interleavedStep struct {
+	length uint8 // The number of bits, which is odd if the code ends.
+	count  uint8 // The number of bits of the number.
+	value  uint8 // The bits of the number.
+}
+
+// interleavedSteps has the part for each value of the next 8 bits.
+var interleavedSteps = func() (steps [256]interleavedStep) {
+	for i := range steps {
+		s := &steps[i]
+		for s.length < 8 {
+			next := i << s.length
+			s.length++
+			if next&0x80 != 0 {
+				break
+			}
+			s.length++
+			s.count++
+			s.value = s.value<<1 | uint8(next>>6&1)
+		}
+	}
+	return steps
+}()
+
+// Interleaved reads an unsigned Exp-Golomb code in which the bits of the number alternate with the zeros of the length.
+func (r *Reader) Interleaved() uint32 {
+	const (
+		largest = 1 << 27 // A number of this size has no space for one more part.
+		extra   = 8       // The reader of FFmpeg stops this number of bits after the end of the data.
+	)
+	v := uint32(1)
+	for {
+		s := &interleavedSteps[r.Peek(8)]
+		r.pos += int(s.length)
+		v = v<<s.count | uint32(s.value)
+		if s.length&1 != 0 || v >= largest || r.Left() <= -extra {
+			return v - 1
+		}
+	}
+}
+
+// SignedInterleaved is [Reader.Interleaved] for the signed numbers 0, 1, -1, 2, -2 and so on. The result is false if the code has
+// more than 32 bits.
+func (r *Reader) SignedInterleaved() (v int, ok bool) {
+	const ends = 0xaaaaaaaa // The bits that can end the code.
+	if r.Peek(32)&ends == 0 {
+		r.pos += 8
+		return 0, false
+	}
+	return -int(Unzigzag(r.Interleaved())), true
+}
