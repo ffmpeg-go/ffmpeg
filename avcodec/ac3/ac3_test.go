@@ -21,6 +21,7 @@ import (
 
 	"github.com/ffmpeg-go/ffmpeg/avcodec"
 	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/ffmpeg-go/ffmpeg/internal/codectest"
 )
 
 // variants has the decoders and the options for the tests. The checksums have the same order.
@@ -166,38 +167,12 @@ func TestHeader(t *testing.T) {
 	}
 }
 
-// parse returns the packets that the parser finds.
-//
-// Parameters:
-//   - tb: the test.
-//   - data: the stream.
-//   - block: the number of bytes for each call.
-func parse(tb testing.TB, data []byte, block int) (packets [][]byte) {
-	parser, format := avcodec.NewParser(avcodec.AC3), avcodec.Parameters{Type: avcodec.Audio, ID: avcodec.AC3}
-	for idle := 0; ; {
-		part := data[:min(block, len(data))]
-		frame, used := parser.Parse(&format, part, avutil.NoTimestamp, avutil.NoTimestamp, -1)
-		data = data[used:]
-		if len(frame) > 0 {
-			packets = append(packets, slices.Clone(frame))
-		} else if len(part) == 0 {
-			return packets
-		}
-		if idle++; used > 0 {
-			idle = 0
-		}
-		if idle > 10 {
-			tb.Fatal("the parser does not use the data")
-		}
-	}
-}
-
 // TestParser divides streams into their packets again. A dependent frame stays with the frame before it.
 func TestParser(t *testing.T) {
 	for _, s := range testStreams {
 		packets := s.frames(5)
 		for _, block := range []int{1, 1000, 1 << 20} {
-			if got := parse(t, bytes.Join(packets, nil), block); !slices.EqualFunc(got, packets, bytes.Equal) {
+			if got := codectest.Parse(t, avcodec.AC3, bytes.Join(packets, nil), block); !slices.EqualFunc(got, packets, bytes.Equal) {
 				t.Errorf("%s: got %d packets, not the same %d packets", s.name, len(got), len(packets))
 			}
 		}
@@ -235,7 +210,7 @@ func FuzzParser(f *testing.F) {
 			return
 		}
 		size := 0
-		for _, packet := range parse(t, data, block) {
+		for _, packet := range codectest.Parse(t, avcodec.AC3, data, block) {
 			size += len(packet)
 		}
 		if size > len(data) {

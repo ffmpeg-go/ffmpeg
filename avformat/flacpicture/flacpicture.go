@@ -107,7 +107,7 @@ func read(in *avformat.Input, block []byte, truncated bool) error {
 		if size > maxTruncated {
 			return fmt.Errorf("attached picture metadata block too big %d: %w", size, avutil.ErrInvalidData)
 		}
-		if !truncated || in.Strict > avformat.ComplianceNormal || missing == 0 || size&maxBlock != len(picture) {
+		if !truncated || in.Strict > avutil.ComplianceNormal || missing == 0 || size&maxBlock != len(picture) {
 			return errShort
 		}
 		picture = slices.Grow(slices.Clone(picture), missing)[:size]

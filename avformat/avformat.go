@@ -183,7 +183,7 @@ func CodecFor(table []CodecTag, tag uint32) avcodec.ID {
 // Parameters:
 //   - p: the format of the stream.
 //   - strict: how strictly to follow the standards.
-func (t TagTables) accepts(p *avcodec.Parameters, strict Compliance) bool {
+func (t TagTables) accepts(p *avcodec.Parameters, strict avutil.Compliance) bool {
 	other, hasTag := false, false
 	for _, table := range t {
 		for _, entry := range table {
@@ -195,7 +195,7 @@ func (t TagTables) accepts(p *avcodec.Parameters, strict Compliance) bool {
 			hasTag = hasTag || entry.ID == p.ID
 		}
 	}
-	return !other && (!hasTag || strict < ComplianceNormal)
+	return !other && (!hasTag || strict < avutil.ComplianceNormal)
 }
 
 // The probe scores show how sure a demuxer is that it can read a file.

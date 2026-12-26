@@ -177,7 +177,7 @@ func (m *muxer) writeFormat() (int64, error) {
 	w := m.Out.Writer
 	start := riff.StartChunk(w, "fmt ")
 	if err := riff.WriteWaveHeader(m.Out.Writer, &m.stream.Parameters, riff.WaveOptions{
-		Unofficial: m.Out.Strict < avformat.ComplianceNormal, Warn: m.Out.Warn,
+		Unofficial: m.Out.Strict < avutil.ComplianceNormal, Warn: m.Out.Warn,
 	}); err != nil {
 		return 0, err
 	}

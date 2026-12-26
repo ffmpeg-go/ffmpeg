@@ -22,6 +22,7 @@ func init() {
 	Window.Add("avx2", applyWindowAVX2, supported)
 	Scale.Add("avx2", scaleAVX2, supported)
 	MulAdd.Add("avx2", mulAddAVX2, supported)
+	Butterfly.Add("avx2", butterflyAVX2, supported)
 }
 
 // reversed is the order of the elements that turns a vector around.
@@ -85,4 +86,18 @@ func mulAddAVX2(dst, src []float32, factor float32) {
 	}
 	archsimd.ClearAVXUpperBits()
 	mulAdd(dst[i:], src[i:], factor)
+}
+
+// butterflyAVX2 is the AVX2 version of [Butterfly].
+//
+// Parameters: refer to Butterfly.
+func butterflyAVX2(a, b []float32) {
+	i := 0
+	for ; i+8 <= len(a); i += 8 {
+		x, y := archsimd.LoadFloat32x8(a[i:]), archsimd.LoadFloat32x8(b[i:])
+		x.Add(y).Store(a[i:])
+		x.Sub(y).Store(b[i:])
+	}
+	archsimd.ClearAVXUpperBits()
+	butterfly(a[i:], b[i:])
 }

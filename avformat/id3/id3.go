@@ -34,8 +34,8 @@ import (
 	"github.com/ffmpeg-go/ffmpeg/avutil"
 )
 
-// headerSize is the number of bytes in the header of a tag, and in the header of a frame of versions 3 and 4.
-const headerSize = 10
+// HeaderSize is the number of bytes in the header of a tag, and in the header of a frame of versions 3 and 4.
+const HeaderSize = 10
 
 // privatePrefix is the start of the keys for the frames with private data.
 const privatePrefix = "id3v2_priv."
@@ -161,7 +161,7 @@ type Tag struct {
 //   - b: the bytes.
 //   - magic: the first three letters, which are usually "ID3".
 func Match(b []byte, magic string) bool {
-	return len(b) >= headerSize && string(b[:3]) == magic && b[3] != 0xFF && b[4] != 0xFF && (b[6]|b[7]|b[8]|b[9])&0x80 == 0
+	return len(b) >= HeaderSize && string(b[:3]) == magic && b[3] != 0xFF && b[4] != 0xFF && (b[6]|b[7]|b[8]|b[9])&0x80 == 0
 }
 
 // Size returns the number of bytes in a tag.
@@ -169,9 +169,9 @@ func Match(b []byte, magic string) bool {
 // Parameters:
 //   - b: the header, which [Match] accepted.
 func Size(b []byte) int {
-	size := headerSize + int(size7(b[6:]))
+	size := HeaderSize + int(size7(b[6:]))
 	if b[5]&0x10 != 0 {
-		size += headerSize // The tag has a footer.
+		size += HeaderSize // The tag has a footer.
 	}
 	return size
 }
@@ -192,13 +192,13 @@ func size7(b []byte) uint32 {
 func Read(in *avformat.Input, magic string) *Tag {
 	t := &Tag{warn: in.Warn, trace: in.TraceID3}
 	r := in.Reader
-	for header := r.Peek(headerSize); Match(header, magic); header = r.Peek(headerSize) {
+	for header := r.Peek(HeaderSize); Match(header, magic); header = r.Peek(HeaderSize) {
 		size := size7(header[6:])
-		version, flags, end := header[3], header[5], r.Tell()+headerSize+int64(size)
+		version, flags, end := header[3], header[5], r.Tell()+HeaderSize+int64(size)
 		if version == 4 && flags&0x10 != 0 {
-			end += headerSize
+			end += HeaderSize
 		}
-		r.Skip(headerSize)
+		r.Skip(HeaderSize)
 		if version < 2 || version > 4 {
 			in.Warn(fmt.Sprintf("ID3v2.%d tag skipped, cannot handle version", version))
 		} else if version == 2 && flags&0x40 != 0 {
@@ -278,6 +278,14 @@ func (t *Tag) Apply(in *avformat.Input) {
 			}
 		}
 	}
+	t.AddPrivates(&in.Metadata)
+}
+
+// AddPrivates adds the private data to metadata.
+//
+// Parameters:
+//   - d: the metadata.
+func (t *Tag) AddPrivates(d *avutil.Dict) {
 	for _, p := range t.Privates {
 		var text strings.Builder
 		for _, b := range p.Data {
@@ -287,7 +295,7 @@ func (t *Tag) Apply(in *avformat.Input) {
 				text.WriteByte(b)
 			}
 		}
-		add(&in.Metadata, privatePrefix+p.Owner, text.String())
+		add(d, privatePrefix+p.Owner, text.String())
 	}
 }
 
@@ -317,7 +325,7 @@ const (
 //   - left: the number of bytes that the header gives.
 //   - version, flags: the values from the header.
 func (t *Tag) parse(data []byte, left int, version, flags uint8) {
-	frameHeader := headerSize
+	frameHeader := HeaderSize
 	if version == 2 {
 		frameHeader = 6
 	} else if flags&0x40 != 0 {
@@ -349,7 +357,7 @@ func (t *Tag) parse(data []byte, left int, version, flags uint8) {
 			name, size, frameFlags = string(data[:4]), binary.BigEndian.Uint32(data[4:]), binary.BigEndian.Uint16(data[8:])
 			if version == 4 {
 				var ok bool
-				if size, ok = frameSize(data[headerSize:], size, left-headerSize); !ok {
+				if size, ok = frameSize(data[HeaderSize:], size, left-HeaderSize); !ok {
 					return
 				}
 			}
@@ -477,7 +485,7 @@ func isBoundary(data []byte, at, end int) bool {
 			return false
 		}
 	}
-	if left < headerSize {
+	if left < HeaderSize {
 		return false
 	}
 	var next uint32
@@ -486,7 +494,7 @@ func isBoundary(data []byte, at, end int) bool {
 			next = size7(data[4:])
 		}
 	}
-	return int64(next) <= int64(left-headerSize)
+	return int64(next) <= int64(left-HeaderSize)
 }
 
 // decompress expands a frame. The result is nil after an error.
@@ -801,13 +809,13 @@ func (t *Tag) readChapter(data []byte, version uint8) {
 		return
 	}
 	c := Chapter{Name: name, Start: binary.BigEndian.Uint32(rest), End: binary.BigEndian.Uint32(rest[4:])}
-	for rest = rest[16:]; len(rest) > headerSize; {
+	for rest = rest[16:]; len(rest) > HeaderSize; {
 		size := binary.BigEndian.Uint32(rest[4:])
 		if version == 4 {
 			size = size7(rest[4:])
 		}
 		name := string(rest[:4])
-		if rest = rest[headerSize:]; int64(size) > int64(len(rest)) {
+		if rest = rest[HeaderSize:]; int64(size) > int64(len(rest)) {
 			t.warn(fmt.Sprintf("Invalid ID3v2 chapter subframe %s size %d, keeping the chapter", name, size))
 			break
 		}

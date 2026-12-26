@@ -94,9 +94,6 @@ type settings struct {
 	refine    bool       // Try small changes of the coefficients.
 }
 
-// complianceNames contains the values of the option "strict".
-var complianceNames = map[string]int{"very": 2, "strict": 1, "normal": 0, "unofficial": -1, "experimental": -2}
-
 // readSettings reads the options of the encoder.
 //
 // Parameters:
@@ -199,7 +196,7 @@ type encoder struct {
 //   - frames: the format of the frames.
 //   - options: the options of the encoder.
 func newEncoder(frames *avcodec.Parameters, options *avutil.Options) (avcodec.Encoder, error) {
-	compliance := avutil.Choice(options, "strict", 0, complianceNames)
+	compliance := options.Compliance()
 	size := options.Int("frame_size", frames.FrameSize, 0, math.MaxInt32)
 	s, err := readSettings(options)
 	if err != nil {

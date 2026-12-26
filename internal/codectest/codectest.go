@@ -14,6 +14,7 @@
 package codectest
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/ffmpeg-go/ffmpeg/avcodec"
@@ -117,4 +118,32 @@ func Decode(tb testing.TB, stream *avcodec.Parameters, packets []avcodec.Packet)
 		tb.Fatal(err)
 	}
 	return planes
+}
+
+// Parse returns the packets that the parser of a codec finds in a stream.
+//
+// Parameters:
+//   - tb: the test.
+//   - id: the codec.
+//   - data: the stream.
+//   - block: the number of bytes for each call.
+func Parse(tb testing.TB, id avcodec.ID, data []byte, block int) (packets [][]byte) {
+	tb.Helper()
+	parser, format := avcodec.NewParser(id), avcodec.Parameters{Type: avcodec.Audio, ID: id}
+	for idle := 0; ; {
+		part := data[:min(block, len(data))]
+		frame, used := parser.Parse(&format, part, avutil.NoTimestamp, avutil.NoTimestamp, -1)
+		data = data[used:]
+		if len(frame) > 0 {
+			packets = append(packets, slices.Clone(frame))
+		} else if len(part) == 0 {
+			return packets
+		}
+		if idle++; used > 0 {
+			idle = 0
+		}
+		if idle > 10 {
+			tb.Fatal("the parser does not use the data")
+		}
+	}
 }

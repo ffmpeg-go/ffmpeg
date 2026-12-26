@@ -1,8 +1,8 @@
 kind,name,module,builtin,status,go_package,upstream_files,upstream_deps
-decoder,aac,core,yes,todo,,libavcodec/aac/aacdec.c libavcodec/aac/aacdec_tab.c libavcodec/aac/aacdec_float.c libavcodec/aac/aacdec_usac.c libavcodec/aac/aacdec_ac.c libavcodec/aac/aacdec_lpd.c libavcodec/aac/aacdec_usac_mps212.c libavcodec/aactab.c libavcodec/aacsbr.c libavcodec/aacps_common.c libavcodec/aacps_float.c libavcodec/kbdwin.c libavcodec/sbrdsp.c libavcodec/aacpsdsp_float.c libavcodec/cbrt_data.c,adts_header mpeg4audio sinewin
+decoder,aac,core,yes,in_progress,avcodec/aac,libavcodec/aac/aacdec.c libavcodec/aac/aacdec_tab.c libavcodec/aac/aacdec_float.c libavcodec/aac/aacdec_usac.c libavcodec/aac/aacdec_ac.c libavcodec/aac/aacdec_lpd.c libavcodec/aac/aacdec_usac_mps212.c libavcodec/aactab.c libavcodec/aacsbr.c libavcodec/aacps_common.c libavcodec/aacps_float.c libavcodec/kbdwin.c libavcodec/sbrdsp.c libavcodec/aacpsdsp_float.c libavcodec/cbrt_data.c,adts_header mpeg4audio sinewin
 decoder,aac_at,gpu,no,todo,,libavcodec/audiotoolboxdec.c,audiotoolbox aac_adtstoasc_bsf
-decoder,aac_fixed,core,yes,todo,,libavcodec/aac/aacdec.c libavcodec/aac/aacdec_tab.c libavcodec/aac/aacdec_fixed.c libavcodec/aactab.c libavcodec/aacsbr_fixed.c libavcodec/aacps_common.c libavcodec/aacps_fixed.c libavcodec/kbdwin.c libavcodec/sbrdsp_fixed.c libavcodec/aacpsdsp_fixed.c libavcodec/cbrt_data_fixed.c,adts_header mpeg4audio
-decoder,aac_latm,core,yes,todo,,,aac_decoder aac_latm_parser
+decoder,aac_fixed,core,yes,in_progress,avcodec/aac,libavcodec/aac/aacdec.c libavcodec/aac/aacdec_tab.c libavcodec/aac/aacdec_fixed.c libavcodec/aactab.c libavcodec/aacsbr_fixed.c libavcodec/aacps_common.c libavcodec/aacps_fixed.c libavcodec/kbdwin.c libavcodec/sbrdsp_fixed.c libavcodec/aacpsdsp_fixed.c libavcodec/cbrt_data_fixed.c,adts_header mpeg4audio
+decoder,aac_latm,core,yes,in_progress,avcodec/aac,,aac_decoder aac_latm_parser
 decoder,aac_mediacodec,gpu,no,todo,,libavcodec/mediacodecdec.c,mediacodec aac_adtstoasc_bsf aac_parser
 decoder,aasc,core,yes,todo,,libavcodec/aasc.c libavcodec/msrledec.c,
 decoder,ac3,core,yes,done,avcodec/ac3,libavcodec/ac3dec_float.c libavcodec/ac3dec_data.c libavcodec/ac3.c libavcodec/kbdwin.c libavcodec/ac3tab.c libavcodec/ac3_channel_layout_tab.c,ac3_parser ac3dsp bswapdsp
@@ -882,7 +882,7 @@ encoder,yuv4,core,yes,todo,,libavcodec/yuv4enc.c,
 encoder,zlib,core,yes,todo,,libavcodec/lclenc.c,deflate_wrapper
 encoder,zmbv,core,yes,todo,,libavcodec/zmbvenc.c,deflate_wrapper
 demuxer,aa,core,yes,todo,,libavformat/aadec.c,
-demuxer,aac,core,yes,todo,,libavformat/aacdec.c libavformat/apetag.c libavformat/img2.c libavformat/rawdec.c,
+demuxer,aac,core,yes,done,avformat/aac,libavformat/aacdec.c libavformat/apetag.c libavformat/img2.c libavformat/rawdec.c,
 demuxer,aax,core,yes,todo,,libavformat/aaxdec.c,
 demuxer,ac3,core,yes,done,avformat/ac3,libavformat/ac3dec.c libavformat/rawdec.c,ac3_parser
 demuxer,ac4,core,yes,todo,,libavformat/ac4dec.c,
@@ -1074,7 +1074,7 @@ demuxer,libmodplug,wrappers,no,todo,,libavformat/libmodplug.c,libmodplug
 demuxer,libopenmpt,wrappers,no,todo,,libavformat/libopenmpt.c,libopenmpt
 demuxer,live_flv,core,yes,todo,,libavformat/flvdec.c,
 demuxer,lmlm4,core,yes,todo,,libavformat/lmlm4.c,
-demuxer,loas,core,yes,todo,,libavformat/loasdec.c libavformat/rawdec.c,
+demuxer,loas,core,yes,done,avformat/aac,libavformat/loasdec.c libavformat/rawdec.c,
 demuxer,lrc,core,yes,todo,,libavformat/lrcdec.c libavformat/lrc.c libavformat/subtitles.c,
 demuxer,luodat,core,yes,todo,,libavformat/luodatdec.c,
 demuxer,lvf,core,yes,todo,,libavformat/lvfdec.c,
@@ -1255,7 +1255,7 @@ demuxer,yuv4mpegpipe,core,yes,todo,,libavformat/yuv4mpegdec.c,
 muxer,a64,core,yes,todo,,libavformat/a64.c libavformat/rawenc.c,
 muxer,ac3,core,yes,done,avformat/ac3,libavformat/rawenc.c,
 muxer,ac4,core,yes,todo,,libavformat/ac4enc.c,
-muxer,adts,core,yes,todo,,libavformat/adtsenc.c libavformat/apetag.c libavformat/img2.c libavformat/id3v2enc.c,mpeg4audio
+muxer,adts,core,yes,done,avformat/aac,libavformat/adtsenc.c libavformat/apetag.c libavformat/img2.c libavformat/id3v2enc.c,mpeg4audio
 muxer,adx,core,yes,todo,,libavformat/rawenc.c,
 muxer,aea,core,yes,todo,,libavformat/aeaenc.c libavformat/rawenc.c,
 muxer,aiff,core,yes,todo,,libavformat/aiffenc.c libavformat/aiff.c libavformat/id3v2enc.c,iso_media
@@ -1335,7 +1335,7 @@ muxer,jacosub,core,yes,todo,,libavformat/jacosubenc.c libavformat/rawenc.c,
 muxer,jpeg_mpf,core,yes,todo,,libavformat/jpegmpfenc.c,
 muxer,ktx,core,yes,todo,,libavformat/ktxenc.c,
 muxer,kvag,core,yes,todo,,libavformat/kvag.c libavformat/rawenc.c,
-muxer,latm,core,yes,todo,,libavformat/latmenc.c libavformat/rawenc.c,aac_adtstoasc_bsf mpeg4audio
+muxer,latm,core,yes,done,avformat/aac,libavformat/latmenc.c libavformat/rawenc.c,aac_adtstoasc_bsf mpeg4audio
 muxer,lc3,core,yes,todo,,libavformat/lc3.c,
 muxer,lrc,core,yes,todo,,libavformat/lrcenc.c libavformat/lrc.c,
 muxer,m4v,core,yes,done,avformat/elementary,libavformat/rawenc.c,
@@ -1441,8 +1441,8 @@ muxer,wsaud,core,yes,todo,,libavformat/westwood_audenc.c,
 muxer,wtv,core,yes,todo,,libavformat/wtvenc.c libavformat/wtv_common.c libavformat/asf.c,mpegts_muxer riffenc
 muxer,wv,core,yes,todo,,libavformat/wvenc.c libavformat/wv.c libavformat/apetag.c libavformat/img2.c,
 muxer,yuv4mpegpipe,core,yes,todo,,libavformat/yuv4mpegenc.c,
-parser,aac,core,yes,todo,,libavcodec/aac_parser.c libavcodec/aac_ac3_parser.c,adts_header mpeg4audio
-parser,aac_latm,core,yes,todo,,libavcodec/latm_parser.c,
+parser,aac,core,yes,done,avcodec/aac,libavcodec/aac_parser.c libavcodec/aac_ac3_parser.c,adts_header mpeg4audio
+parser,aac_latm,core,yes,done,avcodec/aac,libavcodec/latm_parser.c,
 parser,ac3,core,yes,done,avcodec/ac3,libavcodec/aac_ac3_parser.c libavcodec/ac3tab.c libavcodec/ac3_channel_layout_tab.c,
 parser,adx,core,yes,todo,,libavcodec/adx_parser.c,
 parser,ahx,gpl,yes,todo,,libavcodec/ahx_parser.c,lgpl_gpl
@@ -1510,7 +1510,7 @@ parser,webp,core,yes,todo,,libavcodec/webp_parser.c,
 parser,xbm,core,yes,todo,,libavcodec/xbm_parser.c,
 parser,xma,core,yes,todo,,libavcodec/xma_parser.c,
 parser,xwd,core,yes,todo,,libavcodec/xwd_parser.c,
-bsf,aac_adtstoasc,core,yes,todo,,libavcodec/bsf/aac_adtstoasc.c,adts_header mpeg4audio
+bsf,aac_adtstoasc,core,yes,done,avcodec/aac,libavcodec/bsf/aac_adtstoasc.c,adts_header mpeg4audio
 bsf,ahx_to_mp2,gpl,yes,todo,,libavcodec/bsf/ahx_to_mp2.c,lgpl_gpl
 bsf,apv_metadata,core,yes,todo,,libavcodec/bsf/apv_metadata.c,cbs_apv
 bsf,av1_frame_merge,core,yes,todo,,libavcodec/bsf/av1_frame_merge.c,cbs_av1

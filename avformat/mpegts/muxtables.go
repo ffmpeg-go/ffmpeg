@@ -359,7 +359,7 @@ func (m *muxer) describe(s *muxStream, kind byte, space int) (list []byte, compl
 		case typeVC1:
 			list = appendRegistration(nil, "VC-1")
 		case typeHEVC:
-			if m.out.Strict <= avformat.ComplianceNormal {
+			if m.out.Strict <= avutil.ComplianceNormal {
 				list = appendRegistration(nil, "HEVC")
 			}
 		case typeCAVS, typeAVS2, typeAVS3:

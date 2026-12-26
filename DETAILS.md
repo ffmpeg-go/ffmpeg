@@ -44,6 +44,7 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avcodec/bsf` | The bitstream filters that operate on all codecs, the filters for subtitles, and the filters that change H.264, HEVC and VVC packets to units with start codes or find their headers |
 | `avcodec/pcm`, `avcodec/flac`, `avcodec/mpegaudio`, `avcodec/rawvideo` | The codecs. `mpegaudio` has the decoders for MP1, MP2 and MP3, and the MP2 encoders |
 | `avcodec/ac3` | The decoders and the encoders for AC-3 and E-AC-3, with floating-point and fixed-point numbers, the parser, and the bitstream filter `eac3_core` |
+| `avcodec/aac` | The decoders for AAC with floating-point and fixed-point numbers, the decoder for LATM, the parsers, and the bitstream filter `aac_adtstoasc` |
 | `avcodec/vorbis`, `avcodec/vp3`, `avcodec/vpx`, `avcodec/dirac` | The parsers and the headers of these codecs, which the containers need |
 | `avcodec/nal`, `avcodec/av1`, `avcodec/mpeg4audio`, `avcodec/opus` | The parts of these streams that the containers need: units with start codes (H.264, HEVC, VVC), the units and the sequence header of AV1, the configuration of AAC, and the durations of Opus packets |
 | `avcodec/h264`, `avcodec/hevc`, `avcodec/mpegvideo`, `avcodec/mpeg4video`, `avcodec/h263`, `avcodec/h261`, `avcodec/mjpeg` | The parsers of these video codecs. They also find the properties of a stream (size, pixel format, colors, frame rate) while the decoders are not in the port yet |
@@ -51,7 +52,8 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avcodec/xiph` | The three headers of Vorbis and Theora in the global header of a stream |
 | `avcodec/wrapped` | A codec that sends a frame through the packet functions without a copy |
 | `avformat` | The interfaces for demuxers, muxers and protocols, the work that all formats have in common, and buffered input and output |
-| `avformat/wav`, `avformat/flac`, `avformat/mp3`, `avformat/ac3`, `avformat/pcm`, `avformat/rawvideo` | The file formats |
+| `avformat/wav`, `avformat/flac`, `avformat/mp3`, `avformat/ac3`, `avformat/aac`, `avformat/pcm`, `avformat/rawvideo` | The file formats |
+| `avformat/apetag` | The APE tags at the end of audio files |
 | `avformat/ogg` | Ogg files with Vorbis, Opus, FLAC, Speex, Theora, VP8, Dirac and OGM streams |
 | `avformat/matroska` | Matroska and WebM files, WebM files in chunks, and the manifests of WebM DASH |
 | `avformat/mpegts` | MPEG transport streams (`.ts`, `.m2ts`) with their programs and tables |
@@ -326,6 +328,14 @@ This table compares the decoders for an AC-3 file of 9.4 minutes and an E-AC-3 f
 | `ac3_fixed` | 1682 | 1859 | 2341 |
 | `eac3` | 893 | 1372 | 1731 |
 
+This table compares the decoders for an AAC file of 9 minutes at 48 kHz, with 2 channels.
+
+| Decoder | C version | Port, vector code | Port, plain Go |
+| --- | ---: | ---: | ---: |
+| `aac` | 657 | 709 | 884 |
+| `aac_fixed` | 1008 | 679 | 880 |
+| `aac_latm` | 698 | 631 | 885 |
+
 This table compares the MP2 encoders for 4.5 minutes of audio at 48 kHz.
 
 | Encoder | C version | Port, vector code | Port, plain Go |
@@ -434,6 +444,7 @@ These parts give an error:
 - WAV files with codecs other than PCM.
 - The options `-stereo3d`, `-dump_attachment` and `-stream_group` of `ffmpeg`.
 - Channel layouts with a custom order.
+- The extensions of AAC. The decoders ignore the data for SBR (HE-AAC), so the sound has the low frequencies only and half the sample rate. They do not use parametric stereo (HE-AAC v2), and they do not decode USAC (xHE-AAC).
 
 These parts have a different behaviour:
 
@@ -456,8 +467,7 @@ These parts of the containers have a different behaviour:
 - If a VVC picture has several subpictures, FFmpeg writes an incorrect bit depth in the configuration record. The port writes the correct one.
 - If the HEVC parameter sets contain the timing of a decoder, FFmpeg can read the values after it from an incorrect position. The port reads them from the correct position.
 - Matroska files with Dolby Vision in two streams do not give a stream group yet.
-- The muxer for Matroska does not accept AAC streams with ADTS headers yet, because the filter `aac_adtstoasc` is not in the port yet.
-- The muxer for MPEG-TS does not accept AAC streams yet, because it needs the muxers `adts` and `latm`. The demuxer does not find the sample rate of AAC, Opus and DTS streams yet, because it needs their parsers.
+- The demuxer for MPEG-TS does not find the sample rate of Opus and DTS streams yet, because it needs their parsers.
 - MPEG-TS files with an LCEVC or a Dolby Vision enhancement in a second stream do not give a stream group yet.
 - `mpegtsraw` reads files that are shorter than 8192 bytes. FFmpeg gives an error for these files.
 

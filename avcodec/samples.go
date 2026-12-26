@@ -298,6 +298,13 @@ type trimmer struct {
 // Delayer is an audio decoder whose first samples have no meaning.
 type Delayer interface{ Delay() int }
 
+// DelayFinder is an audio decoder that can find a delay of the encoder in the packets.
+type DelayFinder interface {
+	// TakeDelay returns the number of samples to remove from the present frame and the next frames. The result is zero if the
+	// decoder found no delay after the last call.
+	TakeDelay() int
+}
+
 // OpenDecoder makes a decoder that obeys the fields SkipStart and SkipEnd of the packets.
 //
 // Parameters:
@@ -322,7 +329,13 @@ func OpenDecoder(d *DecoderDescriptor, stream *Parameters, base avutil.Rational,
 
 // Decode implements [Decoder].
 func (d *trimmer) Decode(packet *Packet, emit func(*avutil.Frame) error) error {
+	finder, _ := d.Decoder.(DelayFinder)
 	return d.Decoder.Decode(packet, func(f *avutil.Frame) error {
+		if finder != nil {
+			if delay := finder.TakeDelay(); delay > 0 {
+				d.skip = delay
+			}
+		}
 		end := 0
 		if packet != nil {
 			if packet.SkipStart > 0 {

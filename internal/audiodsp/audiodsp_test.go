@@ -73,6 +73,15 @@ func TestKernels(t *testing.T) {
 				t.Errorf("%s: the sum of %d samples is different", name, n)
 			}
 		}
+		sum, difference := slices.Clone(last), slices.Clone(next)
+		butterfly(sum, difference)
+		for name, f := range Butterfly.All() {
+			a, b := slices.Clone(last), slices.Clone(next)
+			f(a, b)
+			if !slices.Equal(a, sum) || !slices.Equal(b, difference) {
+				t.Errorf("%s: the butterfly of %d samples is different", name, n)
+			}
+		}
 	}
 }
 
@@ -105,6 +114,39 @@ func TestWindow(t *testing.T) {
 	for i := range got {
 		if math.Abs(float64(got[i])-float64(want[i])*(1<<14)) > 1 {
 			t.Fatalf("the integer sample %d is %d, not %g", i, got[i], want[i]*(1<<14))
+		}
+	}
+}
+
+// TestSineWindow compares the window with the sine function, and the overlap of 32-bit integers with that of floating-point
+// numbers.
+func TestSineWindow(t *testing.T) {
+	const n = 128
+	var half [n]float32
+	var fixedHalf [n]int32
+	SineWindow(half[:])
+	SineWindow(fixedHalf[:])
+	for i, w := range half {
+		want := math.Sin((float64(i) + 0.5) * math.Pi / (2 * n))
+		if math.Abs(float64(w)-want) > 1e-7 || math.Abs(float64(fixedHalf[i])/(1<<31)-want) > 1e-7 {
+			t.Fatalf("the window at %d is %g and %d, want %g", i, w, fixedHalf[i], want)
+		}
+	}
+	window, fixed := append(half[:], half[:]...), append(fixedHalf[:], fixedHalf[:]...)
+	slices.Reverse(window[n:])
+	slices.Reverse(fixed[n:])
+	last, next := noise(n), noise(n + 1)[1:]
+	var integers [2][n]int32
+	for i := range last {
+		integers[0][i], integers[1][i] = int32(last[i]*(1<<22)), int32(next[i]*(1<<22))
+	}
+	var want [2 * n]float32
+	var got [2 * n]int32
+	overlap(want[:], last, next, window)
+	OverlapInt32(got[:], integers[0][:], integers[1][:], fixed)
+	for i := range got {
+		if math.Abs(float64(got[i])-float64(want[i])*(1<<22)) > 3 {
+			t.Fatalf("the integer sample %d is %d, not %g", i, got[i], want[i]*(1<<22))
 		}
 	}
 }
