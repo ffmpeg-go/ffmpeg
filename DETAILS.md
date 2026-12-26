@@ -118,6 +118,7 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `internal/lfg` | The random numbers of FFmpeg, which the decoders use as noise |
 | `internal/lpc` | Linear prediction: the search for the coefficients that predict the next sample |
 | `internal/avsort` | The sort function of FFmpeg, for lists where the order of equal elements has an effect on the output |
+| `internal/window` | The window functions for transforms and filters |
 | `internal/libm` | Sine, cosine, exponential and Bessel functions that give the same result on all processors |
 | `internal/cscan` | Reads numbers and words from text by the rules of the C function `sscanf`. Subtitle files with errors thus give the same result as in FFmpeg |
 | `internal/charset` | Conversion of the text in broadcast tables and in subtitles to UTF-8. It uses the package `golang.org/x/text`, because the standard library does not have these tables of characters |
@@ -441,7 +442,7 @@ The order of the additions changes the last bits of a floating-point result. The
 
 The option `-cpuflags` has no effect, because the versions of a function give the same results.
 
-For tables, use `internal/libm` and not `math`. The functions of `math` are different from the C library for up to 25% of the values. The functions of `internal/libm` are different for 0.2%. The sine and the cosine use a table and need approximately 20 ns. They use a slower calculation only if the last bit is not certain. For the exponential of each sample, use `libm.FastExp`. It is faster than `math.Exp` and has almost the same accuracy as the C library.
+For tables, use `internal/libm` and not `math`. The functions of `math` are different from the C library for up to 25% of the values. The functions of `internal/libm` are different for 0.2%. The sine and the cosine use a table and need approximately 20 ns. They use a slower calculation only if the last bit is not certain. For the exponential of each sample, use `libm.FastExp`. It is faster than `math.Exp` and has almost the same accuracy as the C library. `FastExp2`, `FastLog`, `FastLog2`, `FastPow` and `FastAtan` have the same purpose.
 
 ## Speed
 
@@ -831,6 +832,24 @@ This table shows the processor time for audio filters. The input is 10 minutes o
 | `ebur128` | 607 | 538 |
 | `ebur128=peak=true` | 1995 | 3955 |
 | `acrossover`, four bands of the 8th order | 4318 | 4538 |
+| `asubcut` | 1461 | 829 |
+| `atilt` | 1337 | 647 |
+| `asoftclip` | 974 | 1121 |
+| `asoftclip=oversample=4` | 3703 | 3647 |
+| `afreqshift` | 2035 | 1829 |
+| `adynamicequalizer` | 1097 | 1677 |
+| `adynamicequalizer=auto=adaptive` | 2426 | 3641 |
+| `adynamicequalizer` with `precision=double` | 1209 | 2259 |
+| `adecorrelate` | 1135 | 1585 |
+| `asubboost` | 522 | 665 |
+| `aexciter` | 909 | 1214 |
+| `virtualbass` | 755 | 2667 |
+| `adynamicsmooth` | 1022 | 1157 |
+| `dialoguenhance` | 2324 | 2361 |
+| `speechnorm` | 998 | 860 |
+| `drmeter` | 291 | 550 |
+| `anlms` (1 minute) | 513 | 1465 |
+| `arls` (1 minute) | 2324 | 2278 |
 
 These are the times for the table that changes HDR video (`bt2020`, `smpte2084`) to `bt709`. The calculation uses 4 cores, and occurs one time for each stream.
 
@@ -940,6 +959,10 @@ These parts have a different behaviour:
 - The functions of an expression use the package `math`. Thus the last bits of a sine can be different.
 - The filter `volume` does not use the replay gain of a file. Filters do not accept commands while they operate.
 - In the filters `loudnorm` and `dynaudnorm` (with the option `compress`), the last bit of some 64-bit samples can be different, because the C library does not round the power function and the error function in the same way. On ARM, this also occurs without the option `compress`, because the error function there uses fused operations.
+- With 64-bit samples, the last bit of some values from the filters `asoftclip`, `afreqshift`, `dialoguenhance` and `virtualbass` can be different, because the C library rounds its functions differently.
+- The filters `anlms`, `anlmf` and `arls` add the products in the same order as the C code of FFmpeg. The x86 assembly code of FFmpeg uses a different order, and thus its last bits are different.
+- If the order of the filter `arls` is not a multiple of 16, FFmpeg reads bytes that are outside of its memory for the coefficients. The port always reads the correct coefficients.
+- The filter `speechnorm` keeps all frames that it needs. FFmpeg removes frames if more than 1024 frames wait.
 - The filter `volumedetect` does not show `n_samples: 0` before the start. FFmpeg makes each graph two times and shows this message for the first one.
 - The filter `overlay` gives the same result as FFmpeg with one filter thread (`-filter_complex_threads 1`). With more threads, FFmpeg gives a different result each time when the main picture has transparency and colors at a lower resolution, because two threads use the same rows.
 - If the overlay picture is premultiplied, the filter `overlay` uses the formula in the C code of FFmpeg. The x86 assembly code of FFmpeg uses the formula for straight alpha for some formats.
