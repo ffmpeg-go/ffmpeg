@@ -163,7 +163,7 @@ decoder,dsd_msbf,core,yes,done,avcodec/dsd,libavcodec/dsddec.c libavcodec/dsd.c,
 decoder,dsd_msbf_planar,core,yes,done,avcodec/dsd,libavcodec/dsddec.c libavcodec/dsd.c,
 decoder,dsicinaudio,core,yes,todo,,libavcodec/dsicinaudio.c,
 decoder,dsicinvideo,core,yes,todo,,libavcodec/dsicinvideo.c,
-decoder,dss_sp,core,yes,todo,,libavcodec/dss_sp.c,
+decoder,dss_sp,core,yes,done,avcodec/dss,libavcodec/dss_sp.c,
 decoder,dst,core,yes,todo,,libavcodec/dstdec.c libavcodec/dsd.c,
 decoder,dvaudio,core,yes,todo,,libavcodec/dvaudiodec.c,
 decoder,dvbsub,core,yes,todo,,libavcodec/dvbsubdec.c,
@@ -356,7 +356,7 @@ decoder,mscc,core,yes,todo,,libavcodec/mscc.c,inflate_wrapper
 decoder,msmpeg4v1,core,yes,todo,,,msmpeg4dec
 decoder,msmpeg4v2,core,yes,todo,,,msmpeg4dec
 decoder,msmpeg4v3,core,yes,todo,,,msmpeg4dec
-decoder,msnsiren,core,yes,todo,,libavcodec/siren.c,
+decoder,msnsiren,core,yes,done,avcodec/siren,libavcodec/siren.c,
 decoder,msp2,core,yes,todo,,libavcodec/msp2dec.c,
 decoder,msrle,core,yes,todo,,libavcodec/msrle.c libavcodec/msrledec.c,
 decoder,mss1,core,yes,todo,,libavcodec/mss1.c libavcodec/mss12.c,
@@ -483,7 +483,7 @@ decoder,sheervideo,core,yes,todo,,libavcodec/sheervideo.c,
 decoder,shorten,core,yes,todo,,libavcodec/shorten.c,bswapdsp
 decoder,simbiosis_imx,core,yes,todo,,libavcodec/imx.c,
 decoder,sipr,core,yes,done,avcodec/sipr,libavcodec/sipr.c libavcodec/acelp_pitch_delay.c libavcodec/acelp_vectors.c libavcodec/acelp_filters.c libavcodec/celp_filters.c libavcodec/sipr16k.c,lsp celp_math
-decoder,siren,core,yes,todo,,libavcodec/siren.c,
+decoder,siren,core,yes,done,avcodec/siren,libavcodec/siren.c,
 decoder,smackaud,core,yes,todo,,libavcodec/smacker.c,
 decoder,smacker,core,yes,todo,,libavcodec/smacker.c,
 decoder,smc,core,yes,todo,,libavcodec/smc.c,
