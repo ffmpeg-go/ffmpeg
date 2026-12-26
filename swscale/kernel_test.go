@@ -13,6 +13,8 @@
 package swscale
 
 import (
+	"encoding/binary"
+	"math"
 	"math/rand/v2"
 	"slices"
 	"testing"
@@ -199,6 +201,29 @@ func TestLevels(t *testing.T) {
 				f(dst, widen(y), widen(u), widen(v), colors)
 				return dst
 			})
+		}
+	}
+}
+
+// TestLoadWords compares the function that reads four samples together with a loop for one sample.
+func TestLoadWords(t *testing.T) {
+	random := rand.New(rand.NewPCG(7, 8))
+	src := make([]byte, 2*31)
+	for i := range src {
+		src[i] = byte(random.Uint32())
+	}
+	for shift := range 16 {
+		for _, mask := range []uint32{math.MaxUint16, 1<<10 - 1, math.MaxUint32} {
+			for width := range len(src)/2 + 1 {
+				got, want := make([]uint16, width), make([]uint16, width)
+				loadWords(got, src, shift, mask)
+				for i := range want {
+					want[i] = uint16(uint32(binary.LittleEndian.Uint16(src[2*i:])) >> shift & mask)
+				}
+				if !slices.Equal(got, want) {
+					t.Fatalf("shift %d, mask %#x, width %d: got %v, want %v", shift, mask, width, got, want)
+				}
+			}
 		}
 	}
 }

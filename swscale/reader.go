@@ -113,6 +113,7 @@ func load[T integer](dst []T, src []byte, l layout) {
 //   - shift, mask: refer to [layout].
 func loadWords(dst []uint16, src []byte, shift int, mask uint32) {
 	src = src[:2*len(dst)]
+	mask &= math.MaxUint16 >> shift // Thus no sample gets bits of the subsequent one.
 	wide := uint64(mask) * 0x0001000100010001
 	for len(dst) >= 4 { // One 64-bit number has four samples.
 		v := binary.LittleEndian.Uint64(src) >> shift & wide
