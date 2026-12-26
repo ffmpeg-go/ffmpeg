@@ -200,7 +200,7 @@ func (r *RTP) LocalPort() int { return r.data.conn.LocalAddr().(*net.UDPAddr).Po
 //   - port: the port for the media. The next port gets the reports.
 //   - only: true to ignore the packets of all other computers.
 func (r *RTP) SetTarget(host string, port int, only bool) error {
-	target, err := resolve(r.access.Context, host, port)
+	target, err := Resolve(r.access.Context, host, port)
 	if err != nil {
 		return err
 	}

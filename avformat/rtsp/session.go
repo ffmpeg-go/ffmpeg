@@ -511,16 +511,17 @@ func (c *connections) next(expired <-chan time.Time) (delivery, error) {
 		}
 		err := c.control.take(a)
 		if errors.Is(err, io.EOF) && slices.ContainsFunc(c.tracks, func(t *track) bool { return t.conn != nil }) {
-			// The last packets can arrive after the message about the end, because they use other connections.
-			c.control, c.last = nil, time.After(patience)
+			c.finish()
 			return delivery{}, nil
 		}
 		return delivery{}, err
 	case <-alive:
 		return delivery{}, c.control.keepAlive()
 	case <-c.ended:
-		return delivery{}, io.EOF
+		c.finish()
+		return delivery{}, nil
 	case <-c.last:
+		c.last = time.After(0) // The caller can ask again after the end.
 		return delivery{}, io.EOF
 	case <-expired:
 		return delivery{}, os.ErrDeadlineExceeded
@@ -530,6 +531,9 @@ func (c *connections) next(expired <-chan time.Time) (delivery, error) {
 		return delivery{}, c.context.Err()
 	}
 }
+
+// finish starts the wait for the last packets. They can arrive after the message about the end, because they use other connections.
+func (c *connections) finish() { c.control, c.ended, c.last = nil, nil, time.After(patience) }
 
 // trackOf returns the track of a packet from the control connection, or nil.
 //

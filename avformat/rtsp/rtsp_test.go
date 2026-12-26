@@ -28,10 +28,10 @@ import (
 
 	"github.com/avsuite-go/ffmpeg/avcodec"
 	"github.com/avsuite-go/ffmpeg/avformat"
-	"github.com/avsuite-go/ffmpeg/avformat/rtp"
 	"github.com/avsuite-go/ffmpeg/avutil"
 	_ "github.com/avsuite-go/ffmpeg/internal/components"
 	"github.com/avsuite-go/ffmpeg/internal/formattest"
+	"github.com/avsuite-go/ffmpeg/internal/nettest"
 	"github.com/avsuite-go/ffmpeg/internal/rtsptest"
 	"github.com/avsuite-go/ffmpeg/internal/testmedia"
 )
@@ -74,60 +74,14 @@ func session() media {
 	}
 }
 
-// recorder is a resource that keeps the RTP packets.
-type recorder struct {
-	avformat.NotSeekable
-	packets [][]byte
-}
-
-func (*recorder) Read([]byte) (int, error) { return 0, io.EOF }
-func (*recorder) MaxPacketSize() int       { return 1200 }
-func (*recorder) Close() error             { return nil }
-func (r *recorder) Write(p []byte) (int, error) {
-	if !rtp.IsReport(p) {
-		r.packets = append(r.packets, bytes.Clone(p))
-	}
-	return len(p), nil
-}
-
 // newServer starts a server for the streams of [session]. The server can be nil.
 func newServer(tb testing.TB, s *rtsptest.Server) *rtsptest.Server {
 	tb.Helper()
 	if s == nil {
 		s = new(rtsptest.Server)
 	}
-	format, err := avformat.MuxerByName("rtp")
-	if err != nil {
-		tb.Fatal(err)
-	}
 	file := session()
-	var outputs []*avformat.Output
-	var recorders []*recorder
-	for i := range file.Streams {
-		r := new(recorder)
-		out := avformat.NewOutput(r, format)
-		out.AddStream(file.Streams[i].Parameters, file.Streams[i].TimeBase).Code = 96 + i
-		if err := out.WriteHeader(map[string]string{}); err != nil {
-			tb.Fatal(err)
-		}
-		outputs, recorders = append(outputs, out), append(recorders, r)
-	}
-	if s.Description, err = rtp.DescribeAt(context.Background(), "rtsp://127.0.0.1", "test", outputs); err != nil {
-		tb.Fatal(err)
-	}
-	for i := range file.Packets {
-		p := &file.Packets[i]
-		out := outputs[p.Stream]
-		p.Rescale(file.Streams[p.Stream].TimeBase, out.Streams[0].TimeBase)
-		p.Stream = 0
-		if err := out.WritePacket(p); err != nil {
-			tb.Fatal(err)
-		}
-	}
-	for i, r := range recorders {
-		outputs[i].Close()
-		s.Tracks = append(s.Tracks, rtsptest.Track{Rate: outputs[i].Streams[0].TimeBase.Den, Packets: r.packets})
-	}
+	s.Record(tb, file.Streams, file.Packets)
 	return rtsptest.Start(tb, s)
 }
 
@@ -283,12 +237,12 @@ func TestErrors(t *testing.T) {
 
 // TestPublish sends the streams from the muxer to the demuxer that waits for a client.
 func TestPublish(t *testing.T) {
-	for i, options := range []map[string]string{
+	for _, options := range []map[string]string{
 		{"rtsp_transport": "tcp"}, {"rtsp_transport": "udp"}, {}, {"rtsp_flags": "prefer_tcp"},
 	} {
 		t.Run(fmt.Sprint(options), func(t *testing.T) {
 			t.Parallel()
-			address := fmt.Sprintf("rtsp://127.0.0.1:%d/live", 18554+i)
+			address := fmt.Sprintf("rtsp://127.0.0.1:%d/live", nettest.Port(t, "tcp"))
 			sent := make(chan error, 1)
 			go func() { sent <- publish(address, options) }()
 			in := open(t, address, map[string]string{"listen_timeout": "10"})
@@ -304,19 +258,11 @@ func TestPublish(t *testing.T) {
 
 // publish sends the streams of [session] to a server. It waits for the server.
 func publish(address string, options map[string]string) error {
-	format, err := avformat.MuxerByName("rtsp")
-	if err != nil {
-		return err
-	}
-	file := session()
 	var out *avformat.Output
+	var err error
+	file := session()
 	for range 50 {
-		out = avformat.NewOutput(nil, format)
-		out.Address = address
-		for i := range file.Streams {
-			out.AddStream(file.Streams[i].Parameters, file.Streams[i].TimeBase)
-		}
-		if err = out.WriteHeader(options); err == nil {
+		if out, err = file.output("rtsp", address, options); err == nil {
 			break
 		}
 		time.Sleep(50 * time.Millisecond)
@@ -324,14 +270,96 @@ func publish(address string, options map[string]string) error {
 	if err != nil {
 		return err
 	}
-	for i := range file.Packets {
-		p := &file.Packets[i]
-		p.Rescale(file.Streams[p.Stream].TimeBase, out.Streams[p.Stream].TimeBase)
+	if err := file.send(out, file.Packets); err != nil {
+		return err
+	}
+	return out.Close()
+}
+
+// output makes an output with the streams.
+//
+// Parameters:
+//   - format: the name of the format.
+//   - address: the address.
+//   - options: the options of the muxer.
+func (m *media) output(format, address string, options map[string]string) (*avformat.Output, error) {
+	descriptor, err := avformat.MuxerByName(format)
+	if err != nil {
+		return nil, err
+	}
+	out := avformat.NewOutput(nil, descriptor)
+	out.Address = address
+	for _, s := range m.Streams {
+		out.AddStream(s.Parameters, s.TimeBase)
+	}
+	return out, out.WriteHeader(options)
+}
+
+// send writes packets to an output.
+//
+// Parameters:
+//   - out: the output.
+//   - packets: the packets.
+func (m *media) send(out *avformat.Output, packets []avcodec.Packet) error {
+	for i := range packets {
+		if i%10 == 9 {
+			time.Sleep(time.Millisecond) // The buffer of the receiver must not become full.
+		}
+		p := &packets[i]
+		p.Rescale(m.Streams[p.Stream].TimeBase, out.Streams[p.Stream].TimeBase)
 		if err := out.WritePacket(p); err != nil {
 			return err
 		}
 	}
-	return out.Close()
+	return nil
+}
+
+// TestAnnouncement sends the streams to a multicast group. The demuxer finds them with an announcement.
+func TestAnnouncement(t *testing.T) {
+	const group, announcements = "239.255.43.1", "239.255.43.2"
+	sent := make(chan error, 1)
+	go func() {
+		sent <- func() error {
+			time.Sleep(200 * time.Millisecond) // The demuxer must wait before the first announcement.
+			file := session()
+			out, err := file.output("sap", "sap://"+group+":26000?ttl=1&announce_port=26100&announce_addr="+announcements, nil)
+			if err != nil {
+				return err
+			}
+			// The first packets start the announcement. The other packets need an open socket.
+			out.InOrder = true
+			slices.SortStableFunc(file.Packets, func(a, b avcodec.Packet) int {
+				return avutil.CompareTimes(a.PTS, file.Streams[a.Stream].TimeBase, b.PTS, file.Streams[b.Stream].TimeBase)
+			})
+			first, rest := file.Packets[:2], file.Packets[2:]
+			if err := file.send(out, first); err != nil {
+				return err
+			}
+			time.Sleep(300 * time.Millisecond)
+			return errors.Join(file.send(out, rest), out.Close())
+		}()
+	}()
+	in := open(t, "sap://"+announcements+":26100", nil)
+	if len(in.Streams) != 2 || in.Streams[0].ID != avcodec.PCMMulaw || in.Streams[1].ID != avcodec.VP8 {
+		t.Fatalf("got the streams %v", in.Streams)
+	}
+	count := [2]int{}
+	for {
+		p := new(avcodec.Packet)
+		if err := in.ReadPacket(p); errors.Is(err, io.EOF) {
+			break
+		} else if err != nil {
+			t.Fatal(err)
+		}
+		count[p.Stream]++
+	}
+	// The first two packets have no receiver yet. Without its first packet, the video starts at the next key frame.
+	if want := [2]int{audioCount - 1, videoCount - 25}; count != want {
+		t.Errorf("got %d packets, want %d", count, want)
+	}
+	if err := errors.Join(in.Close(), <-sent); err != nil {
+		t.Error(err)
+	}
 }
 
 // TestProtocols examines that the user can prevent the connection.

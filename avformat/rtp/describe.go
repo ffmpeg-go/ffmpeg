@@ -25,7 +25,6 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
-	"net"
 	"net/netip"
 	"slices"
 	"strings"
@@ -38,6 +37,7 @@ import (
 	"github.com/avsuite-go/ffmpeg/avcodec/vp3"
 	"github.com/avsuite-go/ffmpeg/avcodec/xiph"
 	"github.com/avsuite-go/ffmpeg/avformat"
+	"github.com/avsuite-go/ffmpeg/avformat/network"
 	"github.com/avsuite-go/ffmpeg/avutil"
 )
 
@@ -205,12 +205,11 @@ func numericAddress(ctx context.Context, host string) string {
 	if _, err := netip.ParseAddr(host); err == nil || host == "" {
 		return host
 	}
-	addresses, err := net.DefaultResolver.LookupNetIP(ctx, "ip", host)
+	target, err := network.Resolve(ctx, host, 0)
 	if err != nil {
 		return host
 	}
-	best := slices.IndexFunc(addresses, func(a netip.Addr) bool { return a.Unmap().Is4() })
-	return addresses[max(best, 0)].Unmap().String()
+	return target.Addr().String()
 }
 
 // describe returns the lines for the stream.

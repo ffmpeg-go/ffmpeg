@@ -18,6 +18,8 @@ package rtsptest
 
 import (
 	"bufio"
+	"bytes"
+	"context"
 	"crypto/md5"
 	"encoding/base64"
 	"encoding/binary"
@@ -31,6 +33,10 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/avsuite-go/ffmpeg/avcodec"
+	"github.com/avsuite-go/ffmpeg/avformat"
+	"github.com/avsuite-go/ffmpeg/avformat/rtp"
 )
 
 // Track is one stream of the server.
@@ -55,6 +61,70 @@ type Server struct {
 	tunnels  map[string]*tunnel
 	open     []net.Conn
 	work     sync.WaitGroup
+}
+
+// recorder is a resource that keeps the RTP packets of a muxer.
+type recorder struct {
+	avformat.NotSeekable
+	packets [][]byte
+}
+
+// Read implements [avformat.Resource].
+func (*recorder) Read([]byte) (int, error) { return 0, io.EOF }
+
+// MaxPacketSize implements [avformat.PacketResource].
+func (*recorder) MaxPacketSize() int { return 1200 }
+
+// Close implements [avformat.Resource].
+func (*recorder) Close() error { return nil }
+
+// Write implements [avformat.Resource].
+func (r *recorder) Write(p []byte) (int, error) {
+	if !rtp.IsReport(p) {
+		r.packets = append(r.packets, bytes.Clone(p))
+	}
+	return len(p), nil
+}
+
+// Record makes the tracks and the description from media.
+//
+// Parameters:
+//   - tb: the test.
+//   - streams: the streams.
+//   - packets: the packets, in the time bases of the streams. The function changes them.
+func (s *Server) Record(tb testing.TB, streams []*avformat.Stream, packets []avcodec.Packet) {
+	tb.Helper()
+	format, err := avformat.MuxerByName("rtp")
+	if err != nil {
+		tb.Fatal(err)
+	}
+	var outputs []*avformat.Output
+	var recorders []*recorder
+	for i, stream := range streams {
+		r := new(recorder)
+		out := avformat.NewOutput(r, format)
+		out.AddStream(stream.Parameters, stream.TimeBase).Code = rtp.FirstDynamic + i
+		if err := out.WriteHeader(map[string]string{}); err != nil {
+			tb.Fatal(err)
+		}
+		outputs, recorders = append(outputs, out), append(recorders, r)
+	}
+	if s.Description, err = rtp.DescribeAt(context.Background(), "rtsp://127.0.0.1", "test", outputs); err != nil {
+		tb.Fatal(err)
+	}
+	for i := range packets {
+		p := &packets[i]
+		out := outputs[p.Stream]
+		p.Rescale(streams[p.Stream].TimeBase, out.Streams[0].TimeBase)
+		p.Stream = 0
+		if err := out.WritePacket(p); err != nil {
+			tb.Fatal(err)
+		}
+	}
+	for i, r := range recorders {
+		outputs[i].Close()
+		s.Tracks = append(s.Tracks, Track{Rate: outputs[i].Streams[0].TimeBase.Den, Packets: r.packets})
+	}
 }
 
 // tunnel is a connection over HTTP that waits for its second part.
@@ -140,7 +210,7 @@ func (s *Server) serve(conn net.Conn) {
 		s.lock.Lock()
 		s.commands = append(s.commands, words[0])
 		s.lock.Unlock()
-		if words[2] == "HTTP/1.0" {
+		if strings.HasPrefix(words[2], "HTTP/1.") {
 			second, done := s.tunnel(words[0], header, conn, r)
 			if done {
 				return
@@ -409,8 +479,10 @@ func (c *client) play(start float64) {
 					route(packet, false)
 				}
 			}
-			const end = 203 // The packet type of a message that a stream ended.
-			route(append([]byte{0x81, end, 0, 1}, t.Packets[0][8:12]...), true)
+			// The standard needs a different report before the message that a stream ended.
+			const receiverReport, end = 201, 203
+			source := t.Packets[0][8:12]
+			route(slices.Concat([]byte{0x80, receiverReport, 0, 1}, source, []byte{0x81, end, 0, 1}, source), true)
 		})
 	}
 }

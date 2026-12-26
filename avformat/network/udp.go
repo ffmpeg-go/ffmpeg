@@ -153,13 +153,13 @@ func newDatagrams(address avformat.Address, options *udpOptions, a *avformat.Acc
 	return d, nil
 }
 
-// resolve returns the IP address and the port for a host.
+// Resolve returns the IP address and the port for a host.
 //
 // Parameters:
 //   - ctx: the context that stops the search.
 //   - host: the name.
 //   - port: the port.
-func resolve(ctx context.Context, host string, port int) (netip.AddrPort, error) {
+func Resolve(ctx context.Context, host string, port int) (netip.AddrPort, error) {
 	addresses, err := net.DefaultResolver.LookupNetIP(ctx, "ip", host)
 	if err != nil {
 		return netip.AddrPort{}, err
@@ -184,7 +184,7 @@ func (d *datagrams) open(ctx context.Context, address avformat.Address, directio
 	var target netip.AddrPort
 	if address.Host != "" {
 		var err error
-		if target, err = resolve(ctx, address.Host, max(address.Port, 0)); err != nil {
+		if target, err = Resolve(ctx, address.Host, max(address.Port, 0)); err != nil {
 			return err
 		}
 	} else if !d.reading {
@@ -427,6 +427,9 @@ func (d *datagrams) Write(p []byte) (int, error) {
 // MaxPacketSize implements [avformat.PacketResource].
 func (d *datagrams) MaxPacketSize() int { return d.packetSize }
 
+// LocalAddr returns the address of the socket.
+func (d *datagrams) LocalAddr() net.Addr { return d.conn.LocalAddr() }
+
 // Close implements [avformat.Resource]. The operating system then also leaves the multicast group.
 func (d *datagrams) Close() error {
 	d.release()
@@ -489,7 +492,7 @@ func (f *sourceFilter) parse(ctx context.Context, permitted, blocked string) err
 		target *[]netip.Addr
 	}{{permitted, &f.permitted}, {blocked, &f.blocked}} {
 		for host := range strings.FieldsFuncSeq(list.text, func(r rune) bool { return r == ',' }) {
-			address, err := resolve(ctx, host, 0)
+			address, err := Resolve(ctx, host, 0)
 			if err != nil {
 				return err
 			}
