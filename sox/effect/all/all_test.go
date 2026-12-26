@@ -85,6 +85,7 @@ var examples = []string{
 	"spectrogram -o " + os.DevNull,
 	"noiseprof",
 	"noisered testdata/noise.txt",
+	"speexdsp",
 }
 
 // BenchmarkEffects measures the examples.
@@ -139,6 +140,7 @@ func TestErrors(t *testing.T) {
 		"spectrogram 1", "spectrogram -k", "spectrogram -x 99", "spectrogram -x 200 -X 9 -d 1", "spectrogram -y 100 -Y 300",
 		"spectrogram -L -R 0:9k", "spectrogram -R 100", "spectrogram -R 9:x", "spectrogram -R 9:8", "spectrogram -w H", "spectrogram -d x",
 		"spectrogram -S x", "spectrogram -S 2", "spectrogram -f 44100", "spectrogram -Z 101", "noiseprof 1 2", "noiseprof testdata/missing/file", "noisered testdata/missing.txt", "noisered testdata/noise.txt 2",
+		"speexdsp 1", "speexdsp -x", "speexdsp -agc 0", "speexdsp -denoise 101", "speexdsp -spf", "speexdsp -spf -agc", "speexdsp -fps x",
 	} {
 		args := soxtest.Split(text)[0]
 		chain := soxtest.NewChain(t, soxtest.Case{}, 88200)
