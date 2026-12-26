@@ -263,8 +263,12 @@ func moreHEVCSets(tb testing.TB, g *Generator) (units []cbs.Unit) {
 		return start, size
 	}, func(u *cbs.Unit) bool { return u.Content.(*hevc.RawSPS).SeqParameterSetID > 0 }))
 	for _, needs := range []func(h *hevc.RawPPS) bool{
-		func(h *hevc.RawPPS) bool { return h.MultilayerExtensionFlag && h.MultilayerExtension.NumRefLocOffsets > 0 },
-		func(h *hevc.RawPPS) bool { return h.MultilayerExtensionFlag && h.MultilayerExtension.ColourMappingEnabledFlag },
+		func(h *hevc.RawPPS) bool {
+			return h.MultilayerExtensionFlag && h.MultilayerExtension.NumRefLocOffsets > 0
+		},
+		func(h *hevc.RawPPS) bool {
+			return h.MultilayerExtensionFlag && h.MultilayerExtension.ColourMappingEnabledFlag
+		},
 		func(h *hevc.RawPPS) bool { return h.TilesEnabledFlag },
 		func(h *hevc.RawPPS) bool { return h.SCCExtensionFlag },
 	} {
