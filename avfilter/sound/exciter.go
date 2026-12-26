@@ -28,6 +28,7 @@ import (
 func init() {
 	registerEffects(effectKind{
 		name: "aexciter", description: "Enhance high frequency part of audio.",
+		commands: avfilter.AllOptions,
 		options:  []string{"level_in", "level_out", "amount", "drive", "blend", "freq", "ceil", "listen"},
 		timeline: avfilter.InternalTimeline, formats: []avutil.SampleFormat{avutil.SampleDouble},
 		make: func(o *avutil.Options) (processor, error) {
@@ -107,6 +108,11 @@ func (e *exciter) configure(in *avfilter.Link) error {
 	}
 	e.channels = make([]exciterChannel, in.Layout.Channels)
 	return nil
+}
+
+// inherit implements [heir].
+func (e *exciter) inherit(previous any) {
+	e.channels = previous.(*exciter).channels
 }
 
 // process implements [processor].

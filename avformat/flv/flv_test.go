@@ -13,9 +13,12 @@
 package flv_test
 
 import (
+	"fmt"
+	"reflect"
 	"testing"
 
 	"github.com/avsuite-go/ffmpeg/avcodec"
+	"github.com/avsuite-go/ffmpeg/avformat"
 	"github.com/avsuite-go/ffmpeg/internal/formattest"
 
 	_ "github.com/avsuite-go/ffmpeg/internal/components"
@@ -71,6 +74,28 @@ func TestKeyframes(t *testing.T) {
 	}
 }
 
+// TestWrite checks that the demuxer finds the same packets in a file that the muxer writes.
+func TestWrite(t *testing.T) {
+	source := formattest.Load(t, keyframes)
+	// describe lists the packets of each type. Packets with the same time can have a different order in the two files.
+	describe := func(in *avformat.Input, packets []*avcodec.Packet) map[avcodec.MediaType][]string {
+		lists := map[avcodec.MediaType][]string{}
+		for _, p := range packets {
+			kind := in.Streams[p.Stream].Type
+			lists[kind] = append(lists[kind], fmt.Sprint(p.PTS, p.DTS, p.Key, p.Data))
+		}
+		return lists
+	}
+	want := describe(formattest.Read(t, "flv", source, nil))
+	for _, flags := range []string{"0", "add_keyframe_index", "no_metadata"} {
+		in, packets := formattest.Read(t, "flv", source, nil)
+		file := formattest.Write(t, "flv", formattest.Copy(in, packets, map[string]string{"flvflags": flags}))
+		if got := describe(formattest.Read(t, "flv", file, nil)); !reflect.DeepEqual(got, want) {
+			t.Errorf("%s: the packets are different", flags)
+		}
+	}
+}
+
 // TestDamaged reads files with errors.
 func TestDamaged(t *testing.T) {
 	for _, name := range []string{keyframes, enhanced} {
@@ -86,4 +111,10 @@ func FuzzDemuxer(f *testing.F) {
 // BenchmarkRead measures the speed of the demuxer.
 func BenchmarkRead(b *testing.B) {
 	formattest.BenchmarkRead(b, "flv", formattest.Load(b, keyframes))
+}
+
+// BenchmarkWrite measures the speed of the muxer.
+func BenchmarkWrite(b *testing.B) {
+	in, packets := formattest.Read(b, "flv", formattest.Load(b, keyframes), nil)
+	formattest.BenchmarkWrite(b, "flv", formattest.Copy(in, packets, nil))
 }

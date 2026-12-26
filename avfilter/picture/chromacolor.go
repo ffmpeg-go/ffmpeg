@@ -31,7 +31,8 @@ func init() {
 	register := func(name, description string, options []string, create avfilterConstructor) {
 		avfilter.Register(&avfilter.Descriptor{
 			Name: name, Description: description, Options: options,
-			Inputs: avfilter.VideoPads, Outputs: avfilter.VideoPads, Timeline: avfilter.GenericTimeline,
+			Commands: avfilter.AllOptions,
+			Inputs:   avfilter.VideoPads, Outputs: avfilter.VideoPads, Timeline: avfilter.GenericTimeline,
 			New: create,
 		})
 	}

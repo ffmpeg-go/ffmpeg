@@ -86,18 +86,17 @@ type filter struct {
 	edges   []filterEdge
 
 	// These fields are for the current macroblock.
-	slice      *filteredSlice
-	x, y, mb   int
-	field      bool
-	t          blockType
-	top        int
-	left       [2]int
-	topType    blockType
-	leftType   [2]blockType
-	qp         [3]uint8
-	vectors    [2][5 * cacheWidth]vector
-	references [2][5 * cacheWidth]int32
-	counts     [5 * cacheWidth]uint8
+	slice     *filteredSlice
+	x, y, mb  int
+	field     bool
+	t         blockType
+	top       int
+	left      [2]int
+	topType   blockType
+	leftType  [2]blockType
+	qp        [3]uint8
+	blocks    blockData
+	strengths strengthTable
 }
 
 // skippedMacroblock is a macroblock that the filter does not change. If a later slice contains the same macroblock, the owner
@@ -254,6 +253,13 @@ func (f *filter) filterMacroblock(x, y int) {
 		return
 	}
 	f.fillCaches()
+	if !f.t.has(typeIntra) {
+		most := 4
+		if f.field {
+			most = 2
+		}
+		findStrengths.Best(&f.blocks, most, f.slice.hasLists, &f.strengths)
+	}
 	f.qp = f.planeQP(f.mb)
 	f.edges = f.edges[:0]
 	leftDone := f.picture.adaptive && f.leftType[0] != 0 && f.leftType[0].has(typeField) != f.field
@@ -363,7 +369,7 @@ func (f *filter) fillCaches() {
 	if f.slice.hasLists {
 		f.fillMotion(1)
 	}
-	counts := &f.counts
+	counts := &f.blocks.counts
 	own := &f.grid.counts[f.mb]
 	for y := range 4 {
 		*(*[4]uint8)(counts[cacheFirst+y*cacheWidth:]) = *(*[4]uint8)(own[4*y:])
@@ -405,7 +411,7 @@ func (f *filter) fillCaches() {
 //   - list: the list of the references.
 func (f *filter) fillMotion(list int) {
 	m := f.picture.motion
-	vectors, references := &f.vectors[list], &f.references[list]
+	vectors, references := &f.blocks.vectors[list], &f.blocks.references[list]
 	first := 0
 	if f.picture.adaptive && f.field {
 		first = 16
@@ -449,38 +455,6 @@ func (f *filter) fillMotion(list int) {
 	}
 }
 
-// isFar tells if two vectors are different by one sample or more.
-//
-// Parameters:
-//   - a, b: the vectors.
-//   - most: the first difference between the rows that is too large, in quarters.
-func isFar(a, b vector, most int) bool {
-	x, y := int(a.x)-int(b.x), int(a.y)-int(b.y)
-	return uint(x+3) >= 7 || uint(y+most-1) >= uint(2*most-1)
-}
-
-// movesDifferently tells if two blocks have different references or vectors.
-//
-// Parameters:
-//   - a, b: the positions of the blocks in the caches.
-func (f *filter) movesDifferently(a, b int) uint8 {
-	most := 4
-	if f.field {
-		most = 2
-	}
-	r, v := &f.references, &f.vectors
-	differ := r[0][a] != r[0][b] || r[0][a] != listNotUsed && isFar(v[0][a], v[0][b], most)
-	if f.slice.hasLists {
-		differ = differ || r[1][a] != r[1][b] || isFar(v[1][a], v[1][b], most)
-		if differ {
-			// The blocks can use the same pictures from different lists.
-			differ = r[0][a] != r[1][b] || r[1][a] != r[0][b] ||
-				isFar(v[0][a], v[1][b], most) || isFar(v[1][a], v[0][b], most)
-		}
-	}
-	return uint8(boolInt(differ))
-}
-
 // addEdges finds the edges of one direction.
 //
 // Parameters:
@@ -488,36 +462,23 @@ func (f *filter) movesDifferently(a, b int) uint8 {
 //   - firstDone: the edge at the side of the macroblock is complete.
 func (f *filter) addEdges(vertical, firstDone bool) {
 	other, otherType := f.top, f.topType
-	partType, step, along := type16x8, cacheWidth, 1
+	partType, strengths := type16x8, &f.strengths[0]
 	if vertical {
 		other, otherType = f.left[0], f.leftType[0]
-		partType, step, along = type8x16, 1, cacheWidth
+		partType, strengths = type8x16, &f.strengths[1]
 	}
 	isIntra := f.t.has(typeIntra)
-	// All blocks along an edge have the same vector.
-	uniform := type16x16 | partType
 
 	if otherType != 0 && !firstDone {
 		if !vertical && f.picture.adaptive && f.y&1 == 0 && !f.field && otherType.has(typeField) {
 			f.addMixedTop()
 		} else {
-			f.addSide(vertical, other, otherType, uniform, step, along)
+			f.addSide(vertical, other, otherType, strengths[0])
 		}
 	}
 
-	// skipped has the edges that are inside a part, thus the vectors on their two sides are the same.
-	skipped := 0
-	switch {
-	case f.t.has(type16x16):
-		skipped = 3
-	case f.t.has(type16x8 | type8x16):
-		skipped = 3
-		if f.t.has(partType) {
-			skipped = 1
-		}
-	}
-	if skipped == 3 && f.coded[f.mb]&15 == 0 {
-		return
+	if (f.t.has(type16x16) || f.t.has(type16x8|type8x16) && !f.t.has(partType)) && f.coded[f.mb]&15 == 0 {
+		return // All edges are inside a part, and the blocks have no coefficients.
 	}
 	tall := f.picture.chroma == 2
 	for i := 1; i < 4; i++ {
@@ -532,22 +493,7 @@ func (f *filter) addEdges(vertical, firstDone bool) {
 		if isIntra {
 			e.strengths = [4]uint8{3, 3, 3, 3}
 		} else {
-			at := cacheFirst + i*step
-			switch {
-			case i&skipped != 0:
-			case f.t.has(uniform):
-				value := f.movesDifferently(at, at-step)
-				e.strengths = [4]uint8{value, value, value, value}
-			default:
-				for j := range e.strengths {
-					e.strengths[j] = f.movesDifferently(at+j*along, at-step+j*along)
-				}
-			}
-			for j := range e.strengths {
-				if f.counts[at+j*along]|f.counts[at-step+j*along] != 0 {
-					e.strengths[j] = 2
-				}
-			}
+			e.strengths = strengths[i]
 			if e.strengths == [4]uint8{} {
 				continue
 			}
@@ -564,9 +510,8 @@ func (f *filter) addEdges(vertical, firstDone bool) {
 // Parameters:
 //   - vertical: the edge is vertical.
 //   - other, otherType: the position and the type of the other macroblock.
-//   - uniform: the types of macroblocks with only one vector along the edge.
-//   - step, along: the distances in the caches across the edge and along it.
-func (f *filter) addSide(vertical bool, other int, otherType, uniform blockType, step, along int) {
+//   - strengths: the strengths if the macroblocks have motion.
+func (f *filter) addSide(vertical bool, other int, otherType blockType, strengths [4]uint8) {
 	e := filterEdge{vertical: vertical, step: 1, run: 4, qp: f.meanQP(other), luma: true, chroma: true}
 	switch {
 	case (f.t | otherType).has(typeIntra):
@@ -575,20 +520,9 @@ func (f *filter) addSide(vertical bool, other int, otherType, uniform blockType,
 			e.strengths = [4]uint8{4, 4, 4, 4}
 		}
 	default:
-		switch {
-		case !vertical && f.picture.adaptive && f.field != otherType.has(typeField):
-			e.strengths = [4]uint8{1, 1, 1, 1}
-		case f.t.has(uniform) && otherType.has(uniform):
-			value := f.movesDifferently(cacheFirst, cacheFirst-step)
-			e.strengths = [4]uint8{value, value, value, value}
-		default:
+		if e.strengths = strengths; !vertical && f.picture.adaptive && f.field != otherType.has(typeField) {
 			for j := range e.strengths {
-				e.strengths[j] = f.movesDifferently(cacheFirst+j*along, cacheFirst-step+j*along)
-			}
-		}
-		for j := range e.strengths {
-			if f.counts[cacheFirst+j*along]|f.counts[cacheFirst-step+j*along] != 0 {
-				e.strengths[j] = 2
+				e.strengths[j] = max(e.strengths[j], 1)
 			}
 		}
 		if e.strengths == [4]uint8{} {
@@ -613,7 +547,7 @@ func (f *filter) addMixedTop() {
 			switch {
 			case (f.t | types[other]).has(typeIntra):
 				e.strengths[j] = 3
-			case count|f.counts[cacheFirst+j] != 0:
+			case count|f.blocks.counts[cacheFirst+j] != 0:
 				e.strengths[j] = 2
 			default:
 				e.strengths[j] = 1
@@ -646,7 +580,7 @@ func (f *filter) addMixedLeft() {
 		switch {
 		case otherType.has(typeIntra):
 			strengths[i] = 4
-		case count|f.counts[cacheFirst+i>>1*cacheWidth] != 0:
+		case count|f.blocks.counts[cacheFirst+i>>1*cacheWidth] != 0:
 			strengths[i] = 2
 		default:
 			strengths[i] = 1

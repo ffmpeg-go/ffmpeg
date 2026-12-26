@@ -18,8 +18,10 @@ package avutil
 
 import (
 	"fmt"
+	"maps"
 	"math"
 	"math/rand/v2"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -476,4 +478,28 @@ func ParsePairs(text, assign, separators string) (pairs [][2]string, err error) 
 		}
 	}
 	return pairs, nil
+}
+
+// JoinPairs makes a text that [ParsePairs] can read.
+//
+// Parameters:
+//   - pairs: the keys and the values.
+//   - assign: the character between a key and its value.
+//   - separator: the character between two pairs.
+func JoinPairs(pairs map[string]string, assign, separator string) string {
+	escape := func(text string) string {
+		var out strings.Builder
+		for i := range len(text) {
+			if strings.Contains(whitespace+`\'`+assign+separator, text[i:i+1]) {
+				out.WriteByte('\\')
+			}
+			out.WriteByte(text[i])
+		}
+		return out.String()
+	}
+	var parts []string
+	for _, key := range slices.Sorted(maps.Keys(pairs)) {
+		parts = append(parts, escape(key)+assign+escape(pairs[key]))
+	}
+	return strings.Join(parts, separator)
 }

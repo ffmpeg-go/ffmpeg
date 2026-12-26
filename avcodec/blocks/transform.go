@@ -35,6 +35,9 @@ var (
 	Add      = kernel.New(addPixels)
 	Write    = kernel.New(writePixels)
 	AddMean  = kernel.New(addMean) // Inverse and Add for a block that has only the first coefficient.
+
+	ForwardDeep = kernel.New(forwardDCTDeep) // Forward for pixels with 9 or 10 bits.
+	InverseDeep = kernel.New(inverseDCTDeep) // Inverse for pixels with 9 or 10 bits.
 )
 
 // readPixels copies pixels to a block.
@@ -143,6 +146,20 @@ func forwardDCT(b *Block) {
 	}
 }
 
+// forwardDCTDeep is [forwardDCT] for pixels with 9 or 10 bits. The coefficients are four times as large as in the usual
+// definition of the transform.
+//
+// Parameters:
+//   - b: the block.
+func forwardDCTDeep(b *Block) {
+	for y := range 8 {
+		forwardLine(b[y*8:][:8], 1, -1, 13-1)
+	}
+	for x := range 8 {
+		forwardLine(b[x:], 8, 2, 13+2)
+	}
+}
+
 // forwardLine transforms one row or column. It is the method of C. Loeffler, A. Ligtenberg and G. Moschytz.
 //
 // Parameters:
@@ -189,6 +206,10 @@ const (
 	w5 = 12873
 	w6 = 8867
 	w7 = 4520
+
+	// The transform for 9 and 10 bits uses these values.
+	w3Deep = 19265
+	w4Deep = 16384
 )
 
 // inverseDCT transforms the coefficients in a block to pixels.
@@ -203,10 +224,29 @@ func inverseDCT(b *Block) {
 			*row = [8]int16{v, v, v, v, v, v, v, v}
 			continue
 		}
-		inverseLine(row[:], 1, 1<<10, 11)
+		inverseLine(row[:], 1, w3, w4, 1<<10, 11)
 	}
 	for x := range 8 {
-		inverseLine(b[x:], 8, (1<<19)/w4*w4, 20)
+		inverseLine(b[x:], 8, w3, w4, (1<<19)/w4*w4, 20)
+	}
+}
+
+// inverseDCTDeep is [inverseDCT] for pixels with 9 or 10 bits.
+//
+// Parameters:
+//   - b: the block.
+func inverseDCTDeep(b *Block) {
+	for y := range 8 {
+		row := (*[8]int16)(b[y*8:])
+		if row[1]|row[2]|row[3]|row[4]|row[5]|row[6]|row[7] == 0 {
+			v := row[0] << 2
+			*row = [8]int16{v, v, v, v, v, v, v, v}
+			continue
+		}
+		inverseLine(row[:], 1, w3Deep, w4Deep, 1<<11, 12)
+	}
+	for x := range 8 {
+		inverseLine(b[x:], 8, w3Deep, w4Deep, 1<<18, 19)
 	}
 }
 
@@ -215,9 +255,10 @@ func inverseDCT(b *Block) {
 // Parameters:
 //   - v: the values.
 //   - step: the distance between two values.
+//   - w3, w4: the constants that depend on the number of bits.
 //   - round: the value to add before the shift.
 //   - shift: the number of bits to remove.
-func inverseLine(v []int16, step int, round int32, shift uint) {
+func inverseLine(v []int16, step int, w3, w4, round int32, shift uint) {
 	_ = v[7*step]
 	at := func(i int) int32 { return int32(v[i*step]) }
 	even0, even4, even2, even6 := at(0)*w4+round, at(4)*w4, at(2), at(6)

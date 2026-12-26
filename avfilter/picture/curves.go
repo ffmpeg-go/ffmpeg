@@ -58,9 +58,10 @@ var curvePresets = []struct {
 func init() {
 	avfilter.Register(&avfilter.Descriptor{
 		Name: "curves", Description: "Adjust components curves.",
-		Options: []string{"preset", "master", "red", "green", "blue", "all", "psfile", "plot", "interp"},
-		Aliases: map[string]string{"m": "master", "r": "red", "g": "green", "b": "blue"},
-		Inputs:  avfilter.VideoPads, Outputs: avfilter.VideoPads, Timeline: avfilter.GenericTimeline,
+		Commands: avfilter.AllOptions,
+		Options:  []string{"preset", "master", "red", "green", "blue", "all", "psfile", "plot", "interp"},
+		Aliases:  map[string]string{"m": "master", "r": "red", "g": "green", "b": "blue"},
+		Inputs:   avfilter.VideoPads, Outputs: avfilter.VideoPads, Timeline: avfilter.GenericTimeline,
 		New: func(c *avfilter.Context, o *avutil.Options) (avfilter.Filter, error) {
 			presets := map[string]int{}
 			for i, preset := range curvePresets {

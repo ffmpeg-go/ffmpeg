@@ -18,3 +18,6 @@ package blocks
 
 // addMoves does nothing, because the program has no assembly code.
 func addMoves() {}
+
+// addTransforms does nothing, because the program has no assembly code.
+func addTransforms() {}

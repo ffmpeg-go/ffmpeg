@@ -26,6 +26,7 @@ import (
 	"fmt"
 	"io"
 	"iter"
+	"maps"
 	"os"
 	"slices"
 
@@ -65,6 +66,8 @@ type Descriptor struct {
 	Unnamed int
 	// Aliases gives the full name of each short name of an option.
 	Aliases map[string]string
+	// Commands tells if an option can change while the filter runs. It is nil if no option can. Refer to [Context.Command].
+	Commands func(option string) bool
 
 	Inputs, Outputs []Pad
 	Timeline        Timeline
@@ -162,6 +165,7 @@ type Context struct {
 
 	inputPads, outputPads []Pad
 	filter                Filter
+	options               map[string]string // The full names and the values of the options.
 	enable                *timeline
 	ready                 int // The priority of the next activation, or zero.
 }
@@ -197,10 +201,21 @@ func OpenReport(name string) (io.WriteCloser, error) {
 }
 
 // SetInputs changes the number of inputs. Call it only when the filter is made.
-func (c *Context) SetInputs(pads []Pad) { c.inputPads, c.Inputs = pads, make([]*Link, len(pads)) }
+func (c *Context) SetInputs(pads []Pad) { setPads(&c.inputPads, &c.Inputs, pads) }
 
 // SetOutputs changes the number of outputs. Call it only when the filter is made.
-func (c *Context) SetOutputs(pads []Pad) { c.outputPads, c.Outputs = pads, make([]*Link, len(pads)) }
+func (c *Context) SetOutputs(pads []Pad) { setPads(&c.outputPads, &c.Outputs, pads) }
+
+// setPads changes the inputs or the outputs of a filter. If the number of pads is the same, the links stay connected.
+//
+// Parameters:
+//   - pads, links: the fields of the filter.
+//   - next: the new pads.
+func setPads(pads *[]Pad, links *[]*Link, next []Pad) {
+	if *pads = next; len(*links) != len(next) {
+		*links = make([]*Link, len(next))
+	}
+}
 
 // NumberedPads returns pads with names such as "input0" and "input1".
 //
@@ -258,6 +273,7 @@ func (c *Context) create(values map[string]string) (Filter, error) {
 			}
 		}
 	}
+	c.options = maps.Clone(full)
 	filter, err := c.Type.New(c, options)
 	if optionErr := options.Err(); optionErr != nil {
 		return nil, optionErr // The options are the usual cause of the other error.

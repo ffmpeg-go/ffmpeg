@@ -22,7 +22,6 @@ import (
 	"errors"
 	"fmt"
 	"math"
-	"math/rand/v2"
 	"os"
 	"strconv"
 	"strings"
@@ -73,11 +72,7 @@ type randomCells struct {
 // Parameters:
 //   - o: the options.
 func newRandomCells(o *avutil.Options) randomCells {
-	seed := o.Int("random_seed", -1, -1, math.MaxUint32)
-	if seed < 0 {
-		seed = int(rand.Uint32())
-	}
-	return randomCells{o.Float("random_fill_ratio", 1/math.Phi, 0, 1), uint32(seed)}
+	return randomCells{o.Float("random_fill_ratio", 1/math.Phi, 0, 1), randomSeed(o, "random_seed")}
 }
 
 // fill sets random cells.

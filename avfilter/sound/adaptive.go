@@ -56,6 +56,11 @@ func init() {
 	}
 	register("anlms", "Apply Normalized Least-Mean-Squares algorithm to first audio stream.", []string{"order", "mu", "eps", "leakage"}, meanSquares(false))
 	register("anlmf", "Apply Normalized Least-Mean-Fourth algorithm to first audio stream.", []string{"order", "mu", "eps", "leakage"}, meanSquares(true))
+	register("aap", "Apply Affine Projection algorithm to first audio stream.", []string{"order", "projection", "mu", "delta"}, func(o *avutil.Options, a *adaptiveFilter) {
+		order, length := o.Int("order", 16, 1, 32767), o.Int("projection", 2, 1, 256)
+		speed, start := single(o, "mu", 0.0001, 0, 1), single(o, "delta", 0.001, 0, 1)
+		a.single, a.double = runAdaptive(newAffineProjection[float32](order, length, speed, start)), runAdaptive(newAffineProjection[float64](order, length, speed, start))
+	})
 	register("arls", "Apply Recursive Least Squares algorithm to first audio stream.", []string{"order", "lambda", "delta"}, func(o *avutil.Options, a *adaptiveFilter) {
 		order, memory, start := o.Int("order", 16, 1, 32767), single(o, "lambda", 1, 0, 1), single(o, "delta", 2, 0, 32767)
 		a.single, a.double = runAdaptive(newLeastSquares[float32](order, memory, start)), runAdaptive(newLeastSquares[float64](order, memory, start))

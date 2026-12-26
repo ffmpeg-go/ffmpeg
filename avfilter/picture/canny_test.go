@@ -16,7 +16,12 @@
 
 package picture
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/avsuite-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/internal/kernel"
+)
 
 // rowBytes returns the low bytes of rows.
 //
@@ -87,4 +92,155 @@ func TestMeasurementKernels(t *testing.T) {
 		low, high := f(rows[0])
 		return []uint16{low, high}
 	})
+}
+
+// TestFieldMatchKernels compares the versions with vectors of the functions of the filter fieldmatch with the plain versions.
+func TestFieldMatchKernels(t *testing.T) {
+	sameRows(t, absoluteDifferences, func(f func(dst, a, b []uint8), rows [][]uint16, _ int) []uint8 {
+		in, dst := rowBytes(rows), make([]uint8, len(rows[0]))
+		f(dst, in[0], in[1])
+		return dst
+	})
+	for _, threshold := range []int{0, 9, 60, 255} {
+		sameRows(t, findCombs, func(f func([]uint8, *[5][]uint8, int), rows [][]uint16, _ int) []uint8 {
+			in, dst := rowBytes(rows), make([]uint8, len(rows[0]))
+			f(dst, (*[5][]uint8)(in[:5]), threshold)
+			return dst
+		})
+	}
+}
+
+// TestChooseKernels compares the versions with vectors of the functions of the filter morpho with the plain versions.
+func TestChooseKernels(t *testing.T) {
+	for _, table := range []*kernel.Table[chooseFunction[uint8]]{lowerBytes, higherBytes} {
+		sameRows(t, table, func(f chooseFunction[uint8], rows [][]uint16, _ int) []uint8 {
+			in := rowBytes(rows)
+			f(in[0], in[0], in[1])
+			return in[0]
+		})
+	}
+	for _, table := range []*kernel.Table[chooseFunction[uint16]]{lowerWords, higherWords} {
+		sameRows(t, table, func(f chooseFunction[uint16], rows [][]uint16, _ int) []uint16 {
+			dst := make([]uint16, len(rows[0]))
+			f(dst, rows[0], rows[1])
+			return dst
+		})
+	}
+}
+
+// TestActivityKernels compares the versions with vectors of the functions for the filter xpsnr with the plain versions.
+func TestActivityKernels(t *testing.T) {
+	// The planes have eight rows. The block has all values that are not in the border.
+	const height, border = 8, 2
+	prepare := func(rows [][]uint16) (h history, block activityBlock) {
+		width := len(rows[0]) &^ 1
+		for i, plane := range []*[]int16{&h.now, &h.last, &h.secondLast} {
+			*plane = make([]int16, width*height)
+			for x := range *plane {
+				(*plane)[x] = int16(rows[(x/width+i)%len(rows)][x%width])
+			}
+		}
+		h.factors = [2]int16{-2, 1}
+		if width > 2*border {
+			block = activityBlock{border*width + border, width, width - 2*border, height - 2*border}
+		}
+		return h, block
+	}
+	for _, table := range []*kernel.Table[func([]int16, activityBlock) int]{sumDetails, sumWideDetails} {
+		sameRows(t, table, func(f func([]int16, activityBlock) int, rows [][]uint16, _ int) []int {
+			h, block := prepare(rows)
+			return []int{f(h.now, block)}
+		})
+	}
+	for _, table := range []*kernel.Table[func(*history, activityBlock) int]{sumHistory, sumWideHistory} {
+		sameRows(t, table, func(f func(*history, activityBlock) int, rows [][]uint16, _ int) []int {
+			h, block := prepare(rows)
+			return []int{f(&h, block)}
+		})
+	}
+}
+
+// TestBlockDifferenceKernels compares the versions of the function that compares two blocks.
+func TestBlockDifferenceKernels(t *testing.T) {
+	const strideA, strideB = 70, 65
+	rows := rowBytes(randomValues(2, strideA*64, 255))
+	for _, size := range []int{8, 16, 32, 64} {
+		full := blockDifferencePlain(rows[0], rows[1], strideA, strideB, size, 1<<63)
+		for name, f := range blockDifference.All() {
+			for _, limit := range []uint64{1, full / 2, full, full + 1} {
+				if got := f(rows[0], rows[1], strideA, strideB, size, limit); got < limit != (full < limit) || got < limit && got != full {
+					t.Errorf("%s: the difference of blocks with the width %d is %d, want %d with the limit %d", name, size, got, full, limit)
+				}
+			}
+		}
+	}
+}
+
+// TestBlockMixerKernels compares the versions with vectors of the functions for the filter minterpolate with the plain versions.
+func TestBlockMixerKernels(t *testing.T) {
+	// widen returns numbers with 32 bits that are not larger than a limit.
+	widen := func(row []uint16, limit uint32) []uint32 {
+		wide := make([]uint32, len(row))
+		for i, v := range row {
+			wide[i] = uint32(v) * 60001 % (limit + 1)
+		}
+		return wide
+	}
+	for _, part := range []int{1, 300, wholeTime - 1} {
+		sameRows(t, addMixedRow, func(f func(sums, weights []uint32, a, b []uint8, part int), rows [][]uint16, _ int) []uint32 {
+			bytes, sums := rowBytes(rows), widen(rows[0], 1<<30)
+			f(sums, widen(rows[1], 255), bytes[2], bytes[3], part)
+			return sums
+		})
+		sameRows(t, mixTimeRows, func(f func(dst, a, b []uint8, part int), rows [][]uint16, _ int) []uint8 {
+			bytes := rowBytes(rows)
+			f(bytes[0], bytes[1], bytes[2], part)
+			return bytes[0]
+		})
+	}
+	sameRows(t, divideRow, func(f func(dst []uint8, sums, totals []uint32), rows [][]uint16, _ int) []uint8 {
+		// The sums contain exact multiples and the numbers near them, because the rounding is different there.
+		sums, totals := make([]uint32, len(rows[0])), widen(rows[1], 16*255)
+		for i := range sums {
+			sums[i] = max(uint32(rows[0][i]%255)*totals[i]*wholeTime+totals[i]*wholeTime/2+uint32(i%3), 1) - 1
+		}
+		dst := make([]uint8, len(sums))
+		f(dst, sums, totals)
+		for i, total := range totals {
+			if total == 0 {
+				dst[i] = 0
+			}
+		}
+		return dst
+	})
+}
+
+// TestMixWordsKernels compares the versions with vectors of the functions for the filter colorspace with the plain versions.
+func TestMixWordsKernels(t *testing.T) {
+	signed := func(row []uint16) []int16 { return avutil.View[int16](avutil.Bytes(row)) }
+	sameRows(t, meanWords, func(f func(dst, a, b []int16), rows [][]uint16, _ int) []int16 {
+		dst := make([]int16, len(rows[0])/2)
+		f(dst, signed(rows[0]), signed(rows[1]))
+		return dst
+	})
+	sameRows(t, repeatWords, func(f func(dst, src []int16), rows [][]uint16, _ int) []int16 {
+		dst := make([]int16, 2*len(rows[0]))
+		f(dst, signed(rows[0]))
+		return dst
+	})
+	for _, m := range []wordMix{
+		{factors: [3]int16{9000, -20000, 32767}, round: 12345, shift: 14, low: -32768, high: 32767},
+		{factors: [3]int16{-32768, 300, 1000}, round: 1 << 20, shift: 21, offset: 128, low: 0, high: 255},
+		{factors: [3]int16{16384, 0, 28000}, round: -5 << 20, shift: 7, offset: 16, low: 0, high: 4095},
+	} {
+		sameRows(t, mixWords, func(f func(dst, a, b, c []int16, m *wordMix), rows [][]uint16, _ int) []int16 {
+			var in [3][]int16
+			for i := range in {
+				in[i] = signed(rows[i])
+			}
+			dst := make([]int16, len(rows[0]))
+			f(dst, in[0], in[1], in[2], &m)
+			return dst
+		})
+	}
 }

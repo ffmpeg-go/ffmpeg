@@ -265,11 +265,11 @@ func (p *samplePainter[P]) addBlock(s *slice, t blockType, index int, pix []P, s
 	case s.isRaw():
 		addDifferences(pix, stride, size, block)
 	case count == 1 && block[0] != 0:
-		addMean(pix, stride, size, &block[0], p.most)
+		p.addMean(pix, stride, size, &block[0], p.most)
 	case size == 8:
-		addTransform8x8(pix, stride, (*[64]int32)(block), p.most)
+		p.addTransform8(pix, stride, (*[64]int32)(block), p.most)
 	default:
-		addTransform4x4(pix, stride, (*[16]int32)(block), p.most)
+		p.addTransform4(pix, stride, (*[16]int32)(block), p.most)
 	}
 }
 
@@ -305,9 +305,9 @@ func (p *samplePainter[P]) addFirst(s *slice, index int, count uint8, pix []P, s
 	case s.isRaw():
 		addDifferences(pix, stride, 4, block[:])
 	case count == 0:
-		addMean(pix, stride, 4, &block[0], p.most)
+		p.addMean(pix, stride, 4, &block[0], p.most)
 	default:
-		addTransform4x4(pix, stride, block, p.most)
+		p.addTransform4(pix, stride, block, p.most)
 	}
 }
 
@@ -488,7 +488,7 @@ func (p *samplePainter[P]) movePart(s *slice, part part, planes *[3][]P, place *
 			if mode == weightExplicit && (plane == 0 || w.chroma) {
 				one := w.explicit[numbers[list]][list][plane]
 				offset := int32(one.offset) << (p.depth - 8)
-				scaleBlock(dst, width, height, w.shifts[min(plane, 1)], int32(one.scale), offset, p.most)
+				p.weigh(dst, dst, width, height, scaleOne(w.shifts[min(plane, 1)], int32(one.scale), offset), p.most)
 			}
 			continue
 		}
@@ -499,11 +499,11 @@ func (p *samplePainter[P]) movePart(s *slice, part part, planes *[3][]P, place *
 		case weightNone:
 			p.mean(dst, second, width, height)
 		case weightImplicit:
-			mixBlocks(dst, second, width, height, 5, [2]int32{implicit, 64 - implicit}, 0, p.most)
+			p.weigh(dst, second, width, height, scaleTwo(5, [2]int32{implicit, 64 - implicit}, 0), p.most)
 		default:
 			a, b := w.explicit[numbers[0]][0][plane], w.explicit[numbers[1]][1][plane]
 			offset := (int32(a.offset) + int32(b.offset)) << (p.depth - 8)
-			mixBlocks(dst, second, width, height, w.shifts[min(plane, 1)], [2]int32{int32(a.scale), int32(b.scale)}, offset, p.most)
+			p.weigh(dst, second, width, height, scaleTwo(w.shifts[min(plane, 1)], [2]int32{int32(a.scale), int32(b.scale)}, offset), p.most)
 		}
 	}
 }
@@ -579,7 +579,7 @@ func (p *samplePainter[P]) fetchLuma(dst, plane block[P], x, y, width, height, p
 	fx, fy := x&3, y&3
 	x, y = x>>2, y>>2
 	if fx|fy == 0 {
-		copyBlock(dst, p.inside(plane, x, y, width, height, planeWidth, planeHeight), width, height)
+		p.copy(dst, p.inside(plane, x, y, width, height, planeWidth, planeHeight), width, height)
 		return
 	}
 	// The filters use two samples before the block and three samples after it.

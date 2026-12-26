@@ -28,7 +28,8 @@ import (
 func init() {
 	avfilter.Register(&avfilter.Descriptor{
 		Name: "cas", Description: "Contrast Adaptive Sharpen.", Options: []string{"strength", "planes"},
-		Inputs: avfilter.VideoPads, Outputs: avfilter.VideoPads, Timeline: avfilter.GenericTimeline,
+		Commands: avfilter.AllOptions,
+		Inputs:   avfilter.VideoPads, Outputs: avfilter.VideoPads, Timeline: avfilter.GenericTimeline,
 		New: func(c *avfilter.Context, o *avutil.Options) (avfilter.Filter, error) {
 			strength := float32(o.Float("strength", 0, 0, 1))
 			const weakest, strongest = float32(16), float32(4.01)

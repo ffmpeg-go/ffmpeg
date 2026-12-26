@@ -30,7 +30,8 @@ func init() {
 	avfilter.Register(&avfilter.Descriptor{
 		Name: "cropdetect", Description: "Auto-detect crop size.", Timeline: avfilter.GenericTimeline,
 		Options: []string{"limit", "round", "reset", "skip", "max_outliers", "mode"}, Aliases: map[string]string{"reset_count": "reset"},
-		Inputs: avfilter.VideoPads, Outputs: avfilter.VideoPads,
+		Commands: avfilter.Only("limit"),
+		Inputs:   avfilter.VideoPads, Outputs: avfilter.VideoPads,
 		New: func(c *avfilter.Context, o *avutil.Options) (avfilter.Filter, error) {
 			d := &cropDetector{
 				FormatFilter: pixels.NewFormatFilter(c, "yuv420p yuvj420p yuv422p yuvj422p yuv444p yuvj444p yuv411p gray yuv440p yuv410p "+
@@ -75,6 +76,15 @@ func (d *cropDetector) ConfigureInput(in *avfilter.Link) error {
 //   - width, height: the size of the picture.
 func (d *cropDetector) clear(width, height int) {
 	d.left, d.top, d.right, d.bottom = width-1, height-1, 0, 0
+}
+
+// Succeed implements [avfilter.Successor]. After a new limit, the filter starts the search again if it has a reset interval.
+func (d *cropDetector) Succeed(previous avfilter.Filter) {
+	old := previous.(*cropDetector)
+	d.left, d.top, d.right, d.bottom, d.number = old.left, old.top, old.right, old.bottom, old.number
+	if d.limit != old.limit {
+		d.number = d.reset
+	}
 }
 
 // FilterFrame implements [avfilter.FrameFilter].

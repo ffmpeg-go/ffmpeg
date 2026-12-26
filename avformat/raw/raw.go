@@ -61,14 +61,19 @@ func (d *Demuxer) ReadPacket(p *avcodec.Packet) error {
 	if p.Position != d.next && d.next != 0 {
 		d.origin = p.Position // The program went to a different position.
 	}
-	block := r.Peek(int(min(int64(d.blockSize), partSize-(p.Position-d.origin)%partSize)))
-	d.next = p.Position + int64(len(block))
-	if len(block) == 0 {
+	size := int(min(int64(d.blockSize), partSize-(p.Position-d.origin)%partSize))
+	if r.Seekable() {
+		size = len(r.Peek(size))
+	} else {
+		size = min(size, r.Available()) // Do not wait for a full block, because the data can come from a live stream.
+	}
+	d.next = p.Position + int64(size)
+	if size == 0 {
 		r.Next(1) // Record the end of the input. A demuxer that repeats the file examines it.
 		if err := r.Err(); err != nil {
 			return err
 		}
 		return io.EOF
 	}
-	return r.ReadPacket(p, len(block))
+	return r.ReadPacket(p, size)
 }

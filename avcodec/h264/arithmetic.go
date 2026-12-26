@@ -153,6 +153,7 @@ func (a *arithmetic) end() bool {
 type arithmeticSymbols struct {
 	arithmetic
 	*slice
+	list [64]int32 // The levels of the current block.
 }
 
 // owned tells if a macroblock is in the current slice.
@@ -564,14 +565,25 @@ var tallOffsets = [7]uint8{0, 0, 1, 1, 2, 2, 2}
 // plainOffsets selects a separate context for each position.
 var plainOffsets = [15]uint8{0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14}
 
-// These tables select the contexts for the levels. The index depends on the levels before it: 0 to 3 is the number of
-// levels of one, and 4 to 7 is the number of larger levels plus three.
-var (
-	oneContexts    = [8]uint8{1, 2, 3, 4, 0, 0, 0, 0}
-	largeContexts  = [2][8]uint8{{5, 5, 5, 5, 6, 7, 8, 9}, {5, 5, 5, 5, 6, 7, 8, 8}}
-	nextAfterOne   = [8]uint8{1, 2, 3, 3, 4, 5, 6, 7}
-	nextAfterLarge = [8]uint8{4, 4, 4, 4, 5, 6, 7, 7}
-)
+// levelTables select the contexts for the levels. The index depends on the levels before it: 0 to 3 is the number of levels of
+// one, and 4 to 7 is the number of larger levels plus three. The assembly code uses the order of the fields.
+type levelTables struct {
+	one, large           [8]uint8 // The offsets of the contexts for the first symbol and for the other symbols.
+	afterOne, afterLarge [8]uint8 // The subsequent index.
+}
+
+// levelContexts has the tables for most blocks, and for the first coefficients of a chroma plane in 4:2:2.
+var levelContexts = func() (tables [2]levelTables) {
+	tables[0] = levelTables{
+		one:        [8]uint8{1, 2, 3, 4, 0, 0, 0, 0},
+		large:      [8]uint8{5, 5, 5, 5, 6, 7, 8, 9},
+		afterOne:   [8]uint8{1, 2, 3, 3, 4, 5, 6, 7},
+		afterLarge: [8]uint8{4, 4, 4, 4, 5, 6, 7, 7},
+	}
+	tables[1] = tables[0]
+	tables[1].large[7] = 8
+	return tables
+}()
 
 // isCoded reads the flag that shows that a block contains coefficients.
 //
@@ -641,23 +653,36 @@ func (a *arithmeticSymbols) coefficients(kind coefficientKind, plane, index int,
 	}
 
 	// The levels are in the opposite order.
-	node := uint8(0)
-	for i := count - 1; i >= 0; i-- {
-		to := scan[positions[i]&63]
-		level := int32(1)
-		if !a.flag(contexts.level + int(oneContexts[node&7])) {
-			node = nextAfterOne[node&7]
-		} else {
-			level = a.largeLevel(contexts.level + int(largeContexts[large][node&7]))
-			node = nextAfterLarge[node&7]
-		}
-		level = a.sign(level)
+	list := a.list[:min(count, len(a.list))]
+	a.levels(contexts.level, &levelContexts[large], list)
+	for i, level := range list {
+		to := scan[positions[(count-1-i)&63]&63]
 		if scales != nil {
 			level = (level*scales[to] + 32) >> 6
 		}
 		block[to] = level << (a.emptyBits & 31) >> (a.emptyBits & 31)
 	}
 	return nil
+}
+
+// levelsPlain reads the levels of the coefficients in a block.
+//
+// Parameters:
+//   - context: the first context.
+//   - tables: the selection of the contexts.
+//   - to: gets the levels. Its length is their number.
+func (a *arithmetic) levelsPlain(context int, tables *levelTables, to []int32) {
+	node := uint8(0)
+	for i := range to {
+		level := int32(1)
+		if !a.flag(context + int(tables.one[node&7])) {
+			node = tables.afterOne[node&7]
+		} else {
+			level = a.largeLevel(context + int(tables.large[node&7]))
+			node = tables.afterLarge[node&7]
+		}
+		to[i] = a.sign(level)
+	}
 }
 
 // positionsPlain reads the positions of the coefficients in a block. It returns their number.

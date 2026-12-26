@@ -13,9 +13,23 @@ ffmpeg-go is a port of [FFmpeg](https://ffmpeg.org) to the Go language. Its goal
 
 ## Status
 
-The project is at an early stage. The `ffmpeg` command converts WAV, FLAC, MP3, MP2, AAC, AC-3, E-AC-3 (Dolby Digital), DTS, Vorbis, Opus and ADPCM files, raw PCM audio and raw video. It also reads H.264, HEVC and VP9 video, writes MPEG-1, MPEG-2, MPEG-4, H.263, WMV, Flash, RealVideo and Motion JPEG video, and reads HE-AAC and xHE-AAC files, with their tags and cover pictures. It also reads the lossless formats ALAC, TTA, WavPack, Monkey's Audio and Dolby TrueHD in the containers below. It also reads Windows Media Audio (WMA 1, WMA 2, WMA Pro, WMA Lossless and XMA) in WAV and AVI files. It has decoders for all other sound formats that FFmpeg itself can decode, such as AMR, Speex, ATRAC, RealAudio, Musepack, TAK, aptX and the sound of many old games. It reads and writes MP4, MOV, 3GP, Matroska, WebM, Ogg, MPEG transport stream, IVF, CAF, NUT and IAMF (immersive audio) files, and copies their streams without a change. It reads FLV files. It reads and writes MXF, AVI, raw DV and MPEG program stream files (MPG, VOB, VCD, SVCD and DVD). It reads and writes Windows Media (ASF, WMV and WMA) and RealMedia files and copies their streams. It converts AIFF, AU, VOC, Wave64, APE, WavPack, TTA, TAK and DSF files. It also reads AMR and Musepack files. It reads the audio files of many games, game consoles, samplers, sound recorders, telephones, dictation machines and MiniDisc players, and it writes the most common ones. It reads the audio books of Audible and rare formats such as Shorten, TwinVQ, QOA and xWMA. It reads the video files of old computer games, game consoles, cameras and paint programs (such as Bink, Smacker, FLIC and IFF), and copies their streams. The decoders for most of this video come later. It reads PNG, JPEG, GIF, WebP, TIFF and many other pictures, one by one or as a numbered sequence, and copies them to other files. It also shows the contents of HEIC and AVIF pictures. It reads the pictures of telescopes (FITS), JPEG files with several pictures (MPO and Ultra HDR), and the text screens of old computers (ANSI art). It converts between SRT, WebVTT and ASS subtitles, also inside MKV files. It converts the closed captions of American television (NTSC line 21 and digital captions) and teletext to subtitles. It can change the sample rate, the channels, the picture size and the colors, and it can apply filters. It can join files with a `concat` script, and it can write the tags and the chapters of a file to a text file and read them again. The `ffprobe` command shows information about these files. The decoders for other video, such as AV1, come later. The output is the same as from FFmpeg. The [parity report](parity/README.md) shows which parts of FFmpeg are complete.
+The project is at an early stage. The `ffmpeg` command converts WAV, FLAC, MP3, MP2, AAC, AC-3, E-AC-3 (Dolby Digital), DTS, Vorbis, Opus and ADPCM files, raw PCM audio and raw video. It also reads H.264, HEVC, VP9 and AV1 video, writes MPEG-1, MPEG-2, MPEG-4, H.263, WMV, Flash, RealVideo and Motion JPEG video, and reads HE-AAC and xHE-AAC files, with their tags and cover pictures. It also reads the lossless formats ALAC, TTA, WavPack, Monkey's Audio and Dolby TrueHD in the containers below. It also reads Windows Media Audio (WMA 1, WMA 2, WMA Pro, WMA Lossless and XMA) in WAV and AVI files. It has decoders for all other sound formats that FFmpeg itself can decode, such as AMR, Speex, ATRAC, RealAudio, Musepack, TAK, aptX and the sound of many old games. It reads and writes MP4, MOV, 3GP, Matroska, WebM, Ogg, MPEG transport stream, IVF, CAF, NUT and IAMF (immersive audio) files, and copies their streams without a change. It reads FLV files. It reads and writes MXF, AVI, raw DV and MPEG program stream files (MPG, VOB, VCD, SVCD and DVD). It reads and writes Windows Media (ASF, WMV and WMA) and RealMedia files and copies their streams. It converts AIFF, AU, VOC, Wave64, APE, WavPack, TTA, TAK and DSF files. It also reads AMR and Musepack files. It reads the audio files of many games, game consoles, samplers, sound recorders, telephones, dictation machines and MiniDisc players, and it writes the most common ones. It reads the audio books of Audible and rare formats such as Shorten, TwinVQ, QOA and xWMA. It reads the video files of old computer games, game consoles, cameras and paint programs (such as Bink, Smacker, FLIC and IFF), and copies their streams. The decoders for most of this video come later. It reads PNG, JPEG, GIF, WebP, TIFF and many other pictures, one by one or as a numbered sequence, and copies them to other files. It also shows the contents of HEIC and AVIF pictures. It reads the pictures of telescopes (FITS), JPEG files with several pictures (MPO and Ultra HDR), and the text screens of old computers (ANSI art). It converts between SRT, WebVTT and ASS subtitles, also inside MKV files. It converts the closed captions of American television (NTSC line 21 and digital captions) and teletext to subtitles. It can change the sample rate, the channels, the picture size and the colors, and it can apply filters. It can join files with a `concat` script, and it can write the tags and the chapters of a file to a text file and read them again. The `ffprobe` command shows information about these files. The decoders for other video, such as VVC, come later. The output is the same as from FFmpeg. The [parity report](parity/README.md) shows which parts of FFmpeg are complete.
 
-The program also sends and receives live streams over TCP, UDP and encrypted (TLS) connections.
+The program also sends and receives live streams:
+
+- It streams to and from media servers with RTMP, such as the servers of large video sites. It also writes FLV files.
+- It plays and makes HLS streams (`.m3u8`), live or recorded, as most television and video websites send them. With low-latency HLS, viewers in a web browser are approximately one second behind.
+- It plays and makes MPEG-DASH streams (`.mpd`), live or recorded, as web players use them.
+- It writes streams for older web players: Smooth Streaming and HDS (Flash Player).
+- It divides a recording into files of equal duration, and it sends one stream to many places at the same time.
+- It plays network cameras and media servers with RTSP, and it sends live streams to such servers.
+- It sends and receives RTP streams for one receiver or for a group of receivers, with encryption if you want it. It also finds the streams that other programs announce on the network.
+- It sends and receives streams with SRT and RIST, which keep the quality on connections that lose data. It can encrypt them with a password.
+- It publishes live streams with WebRTC (WHIP) and plays them (WHEP). Viewers see such a stream in a web browser with a delay of less than one second.
+- It publishes and plays live streams with Media over QUIC, the new standard that brings the short delay of WebRTC to very large audiences. The standard is not final, thus both sides need the same draft version (23).
+- It uses TCP, UDP and encrypted (TLS) connections, and it reads and writes files on web servers.
+
+The project also includes a port of [x264](https://www.videolan.org/developers/x264.html), the H.264 encoder. The [x264 page](x264/README.md) tells you how to write H.264 video.
 
 The project also includes a port of [SoX](https://codeberg.org/sox_ng/sox_ng), the audio tool. Almost all of its effects are ready for Go programs. The [SoX page](sox/README.md) tells you more.
 
@@ -49,11 +63,48 @@ Read a video, make its pictures smaller, and save them without compression:
 ./ffmpeg -i in.mp4 -vf scale=640:360 out.yuv
 ```
 
+Write H.264 video, which almost all devices can play. This needs the command with the GPL parts:
+
+```
+GOEXPERIMENT=simd go build -o ffmpeg-gpl ./gpl/cmd/ffmpeg
+./ffmpeg-gpl -i in.mov -crf 20 out.mp4
+```
+
 Send a video over the network as it plays, and receive it on a different computer:
 
 ```
 ./ffmpeg -re -i in.mp4 -c copy -f mpegts udp://192.168.1.20:5000
 ./ffmpeg -i udp://:5000 -c copy out.mkv
+```
+
+Publish a video as a live stream:
+
+```
+./ffmpeg -re -i in.mp4 -c copy -f flv rtmp://example.com/live/key
+```
+
+Record a network camera:
+
+```
+./ffmpeg -i rtsp://user:password@192.168.1.30/stream -c copy out.mkv
+```
+
+Make an HLS stream for a web page. Copy the files to your web server, or give the address of the server:
+
+```
+./ffmpeg -i in.mp4 -c copy -hls_time 6 -hls_playlist_type vod stream.m3u8
+```
+
+Convert a file from a web server:
+
+```
+./ffmpeg -i https://example.com/song.mp3 song.wav
+```
+
+Save a live stream from a website:
+
+```
+./ffmpeg -i https://example.com/live.m3u8 -c copy out.mkv
 ```
 
 Convert subtitles to a different format:

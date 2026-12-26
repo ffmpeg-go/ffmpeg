@@ -36,6 +36,7 @@ func init() {
 		},
 		effectKind{
 			name: "acrusher", description: "Reduce audio bit resolution.",
+			commands: avfilter.AllOptions,
 			options: []string{
 				"level_in", "level_out", "bits", "mix", "mode", "dc", "aa", "samples", "lfo", "lforange", "lforate",
 			},
@@ -206,6 +207,12 @@ func (c *crusher) configure(in *avfilter.Link) error {
 	c.wave.step = c.rate * (1 / float64(in.SampleRate))
 	c.holds = make([]sampleHold, in.Layout.Channels)
 	return nil
+}
+
+// inherit implements [heir].
+func (c *crusher) inherit(previous any) {
+	old := previous.(*crusher)
+	c.holds, c.wave.phase = old.holds, old.wave.phase
 }
 
 // process implements [processor].

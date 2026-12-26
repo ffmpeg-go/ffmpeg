@@ -45,3 +45,16 @@ func (r *Reader) LEB128() (number int64) {
 	}
 	return number
 }
+
+// InterleavedUE reads a number of Dirac or SVQ3. Before each bit of the number there is a zero bit. A one bit is after the last bit. The
+// result is the largest number if the size is not correct.
+func (r *Reader) InterleavedUE() uint32 {
+	value := uint32(1)
+	for !r.Flag() {
+		if value >= 1<<31 || r.Left() <= 0 {
+			return 1<<32 - 1
+		}
+		value = value<<1 | r.Bit()
+	}
+	return value - 1
+}

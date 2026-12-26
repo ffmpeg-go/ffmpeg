@@ -156,8 +156,7 @@ func (g *Graph) RequestOldest() error {
 // Parameters:
 //   - other: the other link.
 func (l *Link) compareTime(other *Link) int {
-	a := avutil.RescaleTime(l.currentPTS, l.TimeBase, avutil.Microseconds)
-	b := avutil.RescaleTime(other.currentPTS, other.TimeBase, avutil.Microseconds)
+	a, b := l.CurrentTime(), other.CurrentTime()
 	switch {
 	case a < b:
 		return -1

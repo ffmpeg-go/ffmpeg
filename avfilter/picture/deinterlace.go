@@ -25,6 +25,7 @@ import (
 
 	"github.com/avsuite-go/ffmpeg/avfilter"
 	"github.com/avsuite-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/internal/captions"
 	"github.com/avsuite-go/ffmpeg/internal/kernel"
 	"github.com/avsuite-go/ffmpeg/internal/pixels"
 )
@@ -81,6 +82,7 @@ func newFieldSettings(c *avfilter.Context, o *avutil.Options, formats string, ea
 func (f *fieldSettings) configureTimes(out *avfilter.Link) {
 	in := f.Context.Inputs[0]
 	out.TimeBase = in.TimeBase.Mul(avutil.Rational{Num: 1, Den: 2})
+	out.FrameRate = in.FrameRate
 	if f.eachField {
 		out.FrameRate = in.FrameRate.Mul(avutil.Rational{Num: 2, Den: 1})
 	}
@@ -115,13 +117,15 @@ func (f *fieldSettings) firstRow(frame *avutil.Frame, second bool) int {
 type deinterlacer struct {
 	fieldSettings
 	rowFilter
-	scalesDurations bool // Convert the duration of a frame to the time base of the output. Only w3fdif does not do this.
+	scalesDurations bool // Convert the duration of a frame to the time base of the output. Also put the correct quantity of captions in the frames. Only w3fdif does not do this.
 
 	previous, current, next *avutil.Frame
 	pending                 bool // The filter must send the second field of the current picture.
 	ending                  bool // The current picture is the last one.
+	captions                *captions.Queue
 	rows                    fieldRows
-	buffer                  []uint16 // The memory for the rows, if the program converts them.
+	buffer                  []uint16         // The memory for the rows, if the program converts them.
+	converted               [3][rowSlots]int // The positions of the rows in the buffer for each picture, or -1.
 }
 
 // rowFilter calculates the missing rows of a picture.
@@ -153,6 +157,9 @@ func (d *deinterlacer) ConfigureOutput(out *avfilter.Link) error {
 	in := d.Context.Inputs[0]
 	d.configureTimes(out)
 	d.buffer = make([]uint16, fieldRowCount*in.Width)
+	if d.scalesDurations {
+		d.captions = captions.NewQueue(out.FrameRate)
+	}
 	return d.checkSize(in)
 }
 
@@ -168,6 +175,7 @@ func (d *deinterlacer) Close() {
 
 // FilterFrame implements [avfilter.FrameFilter].
 func (d *deinterlacer) FilterFrame(_ *avfilter.Link, frame *avutil.Frame) error {
+	d.captions.Take(frame)
 	if d.pending {
 		if err := d.send(true); err != nil {
 			frame.Release()
@@ -197,6 +205,7 @@ func (d *deinterlacer) FilterFrame(_ *avfilter.Link, frame *avutil.Frame) error 
 	if d.scalesDurations {
 		out.Duration *= 2
 	}
+	d.captions.Give(out)
 	return d.Context.Outputs[0].Push(out)
 }
 
@@ -249,6 +258,7 @@ func (d *deinterlacer) send(second bool) error {
 	d.draw(out, d.firstRow(d.current, second), second)
 	d.rows.last = false
 	d.pending = d.eachField && !second
+	d.captions.Give(out)
 	return d.Context.Outputs[0].Push(out)
 }
 
@@ -262,6 +272,11 @@ func (d *deinterlacer) draw(out *avutil.Frame, copied int, second bool) {
 	depth := out.PixelFormat.Descriptor().Component[0].Depth
 	for plane := range out.Data {
 		width, height := pixels.PlaneSize(out, plane)
+		for i := range d.converted {
+			for slot := range d.converted[i] {
+				d.converted[i][slot] = -1
+			}
+		}
 		for y := range height {
 			dst := out.Data[plane][y*out.Linesize[plane]:]
 			switch {
@@ -278,8 +293,12 @@ func (d *deinterlacer) draw(out *avutil.Frame, copied int, second bool) {
 	}
 }
 
-// fieldRowCount is the largest number of rows that [deinterlacer.collect] converts, and one more row for the result.
-const fieldRowCount = 1 + 2*3 + 2*5 + 2
+// The program keeps the converted rows, because it uses each row for many rows of the result. It needs the rows with a
+// maximum distance of four. Thus the low bits of the position select the memory for a row.
+const (
+	rowSlots      = 16
+	fieldRowCount = 1 + 3*rowSlots // One more row is for the result.
+)
 
 // collect gets the rows near a missing row. If the values have 8 bits, it converts them.
 //
@@ -290,14 +309,18 @@ const fieldRowCount = 1 + 2*3 + 2*5 + 2
 //   - depth: the number of bits in a value.
 //   - second: refer to [deinterlacer.draw].
 func (d *deinterlacer) collect(plane, y, width, height, depth int, second bool) *fieldRows {
-	buffer := d.buffer[width:]
-	row := func(frame *avutil.Frame, y int) []uint16 {
+	frames := [3]*avutil.Frame{d.previous, d.current, d.next}
+	row := func(index, y int) []uint16 {
+		frame := frames[index]
 		if depth > 8 {
 			return pixels.PlaneRow[uint16](frame, plane, y, width)
 		}
-		converted := buffer[:width]
-		buffer = buffer[width:]
-		widen.Best(converted, pixels.PlaneRow[uint8](frame, plane, y, width))
+		slot := y % rowSlots
+		converted := d.buffer[(1+index*rowSlots+slot)*width:][:width]
+		if d.converted[index][slot] != y {
+			d.converted[index][slot] = y
+			widen.Best(converted, pixels.PlaneRow[uint8](frame, plane, y, width))
+		}
 		return converted
 	}
 	d.rows = fieldRows{y: y, height: height, limit: 1<<depth - 1, last: d.rows.last}
@@ -308,26 +331,26 @@ func (d *deinterlacer) collect(plane, y, width, height, depth int, second bool) 
 	} else if below == height {
 		below = above
 	}
-	for i, frame := range []*avutil.Frame{d.previous, d.current, d.next} {
-		r.above[i], r.below[i] = row(frame, above), row(frame, below)
+	for i := range frames {
+		r.above[i], r.below[i] = row(i, above), row(i, below)
 	}
-	fields := [2]*avutil.Frame{d.previous, d.current}
+	firstField := 0
 	if second {
-		fields = [2]*avutil.Frame{d.current, d.next}
+		firstField = 1
 	}
-	for i, frame := range fields {
+	for i := range r.same {
 		for j := range r.same[i] {
 			if at := y + 2*j - 4; at >= 0 && at < height {
-				r.same[i][j] = row(frame, at)
+				r.same[i][j] = row(firstField+i, at)
 			}
 		}
 	}
 	r.farAbove, r.farBelow = r.below[1], r.above[1]
 	if y > 2 {
-		r.farAbove = row(d.current, y-3)
+		r.farAbove = row(1, y-3)
 	}
 	if y+3 < height {
-		r.farBelow = row(d.current, y+3)
+		r.farBelow = row(1, y+3)
 	}
 	return r
 }

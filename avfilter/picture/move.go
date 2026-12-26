@@ -82,7 +82,8 @@ func init() {
 	})
 	avfilter.Register(&avfilter.Descriptor{
 		Name: "scroll", Description: "Scroll input video.", Options: []string{"horizontal", "vertical", "hpos", "vpos"},
-		Aliases: map[string]string{"h": "horizontal", "v": "vertical"}, Timeline: avfilter.GenericTimeline,
+		Commands: avfilter.Except("hpos", "vpos"),
+		Aliases:  map[string]string{"h": "horizontal", "v": "vertical"}, Timeline: avfilter.GenericTimeline,
 		Inputs: avfilter.VideoPads, Outputs: avfilter.VideoPads,
 		New: func(c *avfilter.Context, o *avutil.Options) (avfilter.Filter, error) {
 			s := &scroll{FormatFilter: pixels.NewFormatFilter(c, blurFormats)}
@@ -165,6 +166,12 @@ type scroll struct {
 	speed    [2]float32 // The horizontal and the vertical distance, as a part of the size of the picture.
 	position [2]float32 // The part of the picture at the top left. After the first frame, it is a number of pixels.
 	started  bool
+}
+
+// Succeed implements [avfilter.Successor].
+func (s *scroll) Succeed(previous avfilter.Filter) {
+	old := previous.(*scroll)
+	s.position, s.started = old.position, old.started
 }
 
 // FilterFrame implements [avfilter.FrameFilter].

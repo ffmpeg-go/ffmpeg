@@ -89,6 +89,7 @@ type demuxer struct {
 	foundMovie bool     // The program found the header.
 	foundData  bool     // The program found the samples.
 	nextRoot   int64    // The position of the next atom that is not in a different atom, or zero.
+	restarted  bool     // The resource contains different data from its start.
 
 	hasCassette   bool     // A track has DV frames that contain the sound.
 	tracks        []*track // A track with immersive audio has several streams.
@@ -348,6 +349,12 @@ func (d *demuxer) nextTrack() (best *track) {
 
 // ReadPacket implements [avformat.Demuxer].
 func (d *demuxer) ReadPacket(p *avcodec.Packet) error {
+	if d.restarted {
+		d.restarted = false
+		if err := d.switchRoot(none, none); err != nil {
+			return err
+		}
+	}
 	for {
 		t := d.nextTrack()
 		if t == nil || d.nextRoot != 0 && t.stream.Entries[t.sample].Position > d.nextRoot {
@@ -559,6 +566,16 @@ func (t *track) trimEnd(p *avcodec.Packet) {
 	}
 	first := avutil.AddSaturated(avutil.RescaleTime(p.PTS, s.TimeBase, unit), avutil.RescaleTime(duration, s.TimeBase, unit))
 	s.TrimEnd(first, avutil.RescaleTime(s.Duration, s.TimeBase, unit))
+}
+
+// Restarted implements [avformat.Restarter]. It discards the index, because the samples are at different positions.
+func (d *demuxer) Restarted() {
+	d.fragments = fragmentIndex{current: none}
+	for _, t := range d.tracks {
+		t.stream.Entries, t.times, t.ranges = nil, nil, nil
+		t.setSample(0)
+	}
+	d.restarted = true
 }
 
 // switchRoot reads the atoms at a position in the file, until the next samples.

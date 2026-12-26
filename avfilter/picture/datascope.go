@@ -33,7 +33,8 @@ import (
 func init() {
 	avfilter.Register(&avfilter.Descriptor{
 		Name: "datascope", Description: "Video data analysis.",
-		Options: []string{"size", "x", "y", "mode", "axis", "opacity", "format", "components"}, Aliases: map[string]string{"s": "size"},
+		Commands: avfilter.Except("size"),
+		Options:  []string{"size", "x", "y", "mode", "axis", "opacity", "format", "components"}, Aliases: map[string]string{"s": "size"},
 		Inputs: avfilter.VideoPads, Outputs: avfilter.VideoPads,
 		New: func(c *avfilter.Context, o *avutil.Options) (avfilter.Filter, error) {
 			d := &datascope{
@@ -60,8 +61,9 @@ func init() {
 	})
 	avfilter.Register(&avfilter.Descriptor{
 		Name: "oscilloscope", Description: "2D Video Oscilloscope.",
-		Options: []string{"x", "y", "s", "t", "o", "tx", "ty", "tw", "th", "c", "g", "st", "sc"},
-		Inputs:  avfilter.VideoPads, Outputs: avfilter.VideoPads, Timeline: avfilter.GenericTimeline,
+		Commands: avfilter.AllOptions,
+		Options:  []string{"x", "y", "s", "t", "o", "tx", "ty", "tw", "th", "c", "g", "st", "sc"},
+		Inputs:   avfilter.VideoPads, Outputs: avfilter.VideoPads, Timeline: avfilter.GenericTimeline,
 		New: func(c *avfilter.Context, o *avutil.Options) (avfilter.Filter, error) {
 			number := func(name string, value, low float64) float32 { return float32(o.Float(name, value, low, 1)) }
 			return &oscilloscope{
@@ -475,6 +477,11 @@ func eachPoint(f *avutil.Frame, x, y, endX, endY int, visit func(x, y int)) {
 			y += stepY
 		}
 	}
+}
+
+// Succeed implements [avfilter.Successor].
+func (s *oscilloscope) Succeed(previous avfilter.Filter) {
+	s.frames = previous.(*oscilloscope).frames
 }
 
 // FilterFrame implements [avfilter.FrameFilter].

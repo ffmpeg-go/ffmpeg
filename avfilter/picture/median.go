@@ -29,7 +29,8 @@ import (
 func init() {
 	avfilter.Register(&avfilter.Descriptor{
 		Name: "median", Description: "Apply Median filter.", Options: []string{"radius", "planes", "radiusV", "percentile"},
-		Inputs: avfilter.VideoPads, Outputs: avfilter.VideoPads, Timeline: avfilter.GenericTimeline,
+		Commands: avfilter.AllOptions,
+		Inputs:   avfilter.VideoPads, Outputs: avfilter.VideoPads, Timeline: avfilter.GenericTimeline,
 		New: func(c *avfilter.Context, o *avutil.Options) (avfilter.Filter, error) {
 			return &median{
 				planeFilter: newPlaneFilter(c, o), across: o.Int("radius", 1, 1, 127), down: o.Int("radiusV", 0, 0, 127),
@@ -39,8 +40,9 @@ func init() {
 	})
 	avfilter.Register(&avfilter.Descriptor{
 		Name: "xmedian", Description: "Pick median pixels from several video inputs.",
-		Options: append([]string{"inputs", "planes", "percentile"}, avfilter.SyncOptionNames...),
-		Outputs: avfilter.VideoPads, Timeline: avfilter.InternalTimeline,
+		Commands: avfilter.Only("percentile", "planes"),
+		Options:  append([]string{"inputs", "planes", "percentile"}, avfilter.SyncOptionNames...),
+		Outputs:  avfilter.VideoPads, Timeline: avfilter.InternalTimeline,
 		New: func(c *avfilter.Context, o *avutil.Options) (avfilter.Filter, error) {
 			count := o.Int("inputs", 3, 3, 255)
 			c.SetInputs(avfilter.NumberedPads("input", avutil.MediaVideo, count))
@@ -49,7 +51,8 @@ func init() {
 	})
 	avfilter.Register(&avfilter.Descriptor{
 		Name: "tmedian", Description: "Pick median pixels from successive frames.", Options: []string{"radius", "planes", "percentile"},
-		Inputs: avfilter.VideoPads, Outputs: avfilter.VideoPads, Timeline: avfilter.InternalTimeline,
+		Commands: avfilter.Except("radius"),
+		Inputs:   avfilter.VideoPads, Outputs: avfilter.VideoPads, Timeline: avfilter.InternalTimeline,
 		New: func(c *avfilter.Context, o *avutil.Options) (avfilter.Filter, error) {
 			count := 2*o.Int("radius", 1, 1, 127) + 1
 			return &medianFrames{frameMedian: newFrameMedian(c, o, count), frameWindow: frameWindow{size: count}}, nil
@@ -61,13 +64,14 @@ func init() {
 type median struct {
 	planeFilter
 	across, down int     // The number of values on each side, and the number of rows above and below.
+	square       bool    // The user gave only one radius.
 	percentile   float32 // The position of the result in the sorted values. The median has the position 0.5.
 }
 
 // ConfigureInput implements [avfilter.InputConfigurer].
 func (m *median) ConfigureInput(in *avfilter.Link) error {
 	if m.down == 0 {
-		m.down = m.across
+		m.square, m.down = true, m.across
 	}
 	d := in.PixelFormat.Descriptor()
 	for plane := range d.Planes() {
@@ -96,6 +100,13 @@ func (m *median) ConfigureInput(in *avfilter.Link) error {
 //   - dst: receives the values.
 //   - rows: the rows near the values. Refer to [neighborhood].
 type medianRowFunction = func(dst []uint16, rows [][]uint16)
+
+// Succeed implements [avfilter.Successor].
+func (m *median) Succeed(previous avfilter.Filter) {
+	if m.square {
+		m.down = previous.(*median).down // FFmpeg calculates the vertical radius only at the start.
+	}
+}
 
 // FilterFrame implements [avfilter.FrameFilter].
 func (m *median) FilterFrame(_ *avfilter.Link, frame *avutil.Frame) error {
@@ -526,6 +537,14 @@ func (m *medianFrames) FilterFrame(_ *avfilter.Link, frame *avutil.Frame) error 
 type frameWindow struct {
 	size   int
 	frames []*avutil.Frame // From the oldest one to the newest one.
+}
+
+// window returns the frames of a filter that embeds the type.
+func (w *frameWindow) window() *frameWindow { return w }
+
+// Succeed implements [avfilter.Successor].
+func (w *frameWindow) Succeed(previous avfilter.Filter) {
+	w.frames = previous.(interface{ window() *frameWindow }).window().frames
 }
 
 // Close implements [avfilter.Closer].

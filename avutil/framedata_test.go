@@ -17,6 +17,21 @@ import (
 	"testing"
 )
 
+// colorNote is information that can depend on the colors.
+type colorNote bool
+
+func (colorNote) FrameDataName() string   { return "note" }
+func (colorNote) DependsOnChannels() bool { return false }
+func (c colorNote) DependsOnColor() bool  { return bool(c) }
+
+// TestFrameDataWithoutColor removes the information that depends on the colors.
+func TestFrameDataWithoutColor(t *testing.T) {
+	list := FrameDataList{colorNote(false), colorNote(true), MatrixEncodingDolby}
+	if left := list.WithoutColor(); !slices.Equal(left, FrameDataList{colorNote(false), MatrixEncodingDolby}) {
+		t.Errorf("got %v", left)
+	}
+}
+
 // TestFrameData changes the information about a frame. A frame that shares the information must not change.
 func TestFrameData(t *testing.T) {
 	var f Frame
