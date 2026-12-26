@@ -91,6 +91,10 @@ func (in *Input) SetNextTimes(s *Stream, time int64) {
 	}
 }
 
+// NextTime returns the decoding time that the program expects for the next packet, in the time base of the stream. It is
+// avutil.NoTimestamp if it is not known.
+func (s *Stream) NextTime() int64 { return s.read.next }
+
 // flushQueues removes the packets that wait for the caller.
 func (in *Input) flushQueues() {
 	for _, queue := range []*[]*avcodec.Packet{&in.raw, &in.parsed, &in.ahead} {

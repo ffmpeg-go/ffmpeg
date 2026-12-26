@@ -123,6 +123,8 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avformat/rm` | The demuxers for RealMedia, RealAudio and IVR files, and the muxer for RealMedia files: slices of video frames, groups of audio frames, streams with several bit rates, metadata and the index |
 | `avformat/dv` | The demuxer for raw DV files, and the separation of DV frames into video and audio for the AVI and MOV demuxers |
 | `avformat/image2` | Pictures: a sequence of files with a number in their names, the files that agree with a pattern, and many pictures in one file or pipe. The file `formats.go` finds the format of a picture from its first bytes |
+| `avformat/concat` | A script with a list of files, which the program reads as one file: parts of files, durations, options, metadata, and one chapter for each file (`-chapter_per_file 1`) |
+| `avformat/ffmetadata` | Text files with the metadata and the chapters of a media file |
 | `avformat/gif`, `avformat/apng`, `avformat/webp`, `avformat/jpegxl` | Animated pictures. The package `avformat/jpegxl` has only a demuxer |
 | `avformat/ico`, `avformat/mpjpeg` | Icons of Windows, and JPEG pictures in the parts of an HTTP answer, as cameras in a network send them |
 | `avformat/flv` | The demuxer for FLV files, live FLV streams and KUX files, with the additions of enhanced RTMP: more codecs, several tracks and HDR colors |

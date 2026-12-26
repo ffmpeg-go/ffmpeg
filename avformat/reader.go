@@ -375,6 +375,34 @@ func (r *Reader) Line(most int) string {
 	}
 }
 
+// TextLine reads a line of text without the characters at its end. The line can have any length. A line ends with a line feed, a
+// carriage return, both, or a zero byte.
+//
+// Parameters:
+//   - escaped: true if a backslash makes the subsequent character a part of the line.
+//
+// The error is [io.EOF] if there are no more lines.
+func (r *Reader) TextLine(escaped bool) (string, error) {
+	var line []byte
+	for previous := byte(' '); ; {
+		b := r.Byte()
+		if escaped && previous == '\\' || b != '\r' && b != '\n' && b != 0 {
+			line, previous = append(line, b), b
+			continue
+		}
+		if b == '\r' && r.Byte() != '\n' && !r.EOF() {
+			r.Skip(-1)
+		}
+		if b == 0 && r.Err() != nil {
+			return "", r.Err()
+		}
+		if b == 0 && len(line) == 0 && r.EOF() {
+			return "", io.EOF
+		}
+		return string(line), nil
+	}
+}
+
 // Text reads a field with a text. The text ends at the first zero byte or at the end of the field.
 //
 // Parameters:

@@ -209,14 +209,22 @@ func CheckCopy(t *testing.T, format string, options map[string]string, names ...
 //   - file: the file.
 //   - options: refer to [Read].
 func open(format string, file avformat.Resource, options map[string]string) (*avformat.Input, error) {
-	o := avformat.InputOptions{Private: options}
-	if format != "" {
-		var err error
-		if o.Format, err = avformat.DemuxerByName(format); err != nil {
-			return nil, err
-		}
+	o, err := inputOptions(format, options)
+	if err != nil {
+		return nil, err
 	}
 	return avformat.NewInput(file, "", o)
+}
+
+// inputOptions returns the options to open a file.
+//
+// Parameters:
+//   - format, options: refer to [Read].
+func inputOptions(format string, options map[string]string) (o avformat.InputOptions, err error) {
+	if o.Private = options; format != "" {
+		o.Format, err = avformat.DemuxerByName(format)
+	}
+	return o, err
 }
 
 // readAll reads packets until an error occurs.

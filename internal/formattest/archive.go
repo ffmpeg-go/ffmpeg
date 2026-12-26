@@ -22,11 +22,13 @@ import (
 	"io"
 	"maps"
 	"path"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 
 	"github.com/avsuite-go/ffmpeg/avcodec"
+	"github.com/avsuite-go/ffmpeg/avformat"
 	"github.com/avsuite-go/ffmpeg/internal/testmedia"
 )
 
@@ -110,21 +112,61 @@ func formatOf(file string) string {
 	return ""
 }
 
-// DescribeFile returns a text with the format, the streams, the packets, the error at the end of a file and the result of a seek
-// operation. Refer to [Describe].
+// DescribeFile returns a text with the results for a file. Refer to describeInput.
 //
 // Parameters:
 //   - format: the name of the format, or empty to find it from the data.
 //   - data: the file.
 func DescribeFile(format string, data []byte) string {
+	return describeInput(open(format, &testmedia.Memory{Data: data}, nil))
+}
+
+// DescribeAddress does the same as [DescribeFile] for a file that refers to other files.
+//
+// Parameters:
+//   - format: the name of the format, or empty to find it from the data.
+//   - address: the address of the file.
+//   - private: the options of the demuxer. The map can be nil.
+func DescribeAddress(format, address string, private map[string]string) string {
+	options, err := inputOptions(format, private)
+	if err != nil {
+		return describeInput(nil, err)
+	}
+	return describeInput(avformat.OpenInput(address, options))
+}
+
+// CheckAddress reads a file in the directory testdata that refers to other files, and compares the result with that of FFmpeg. It
+// is in a file with the same name and the extension ".txt".
+//
+// Parameters:
+//   - t: the test.
+//   - format: the name of the format, or empty to find it from the data.
+//   - name: the name of the file.
+func CheckAddress(t *testing.T, format, name string) {
+	t.Helper()
+	got := DescribeAddress(format, filepath.Join("testdata", name), nil)
+	if want := string(Load(t, name+referenceExtension)); got != want {
+		t.Errorf("%s: got\n%swant\n%s", name, got, want)
+	}
+}
+
+// describeInput returns a text with the format, the metadata, the streams, the packets, the chapters, the error at the end of a file
+// and the result of a seek operation. Refer to [Describe].
+//
+// Parameters:
+//   - in: the input. The function closes it.
+//   - err: the error if there is no input.
+func describeInput(in *avformat.Input, err error) string {
 	const seekTime = 100_000 // In microseconds.
-	in, err := open(format, &testmedia.Memory{Data: data}, nil)
 	if err != nil {
 		return fmt.Sprintf("error: %v\n", err)
 	}
 	defer in.Close()
 	packets, err := readAll(in, -1)
-	text := fmt.Sprintf("format %s\n%s", in.Format.Name, Describe(in, packets))
+	text := fmt.Sprintf("format %s %s\n%s", in.Format.Name, describeMetadata(&in.Metadata), Describe(in, packets))
+	for _, c := range in.Chapters {
+		text += fmt.Sprintf("chapter,%d,%s,%s,%s,%s\n", c.Code, c.TimeBase, number(c.Start), number(c.End), describeMetadata(&c.Metadata))
+	}
 	if !errors.Is(err, io.EOF) {
 		text += fmt.Sprintf("error: %v\n", err)
 	}

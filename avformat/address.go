@@ -21,6 +21,7 @@ package avformat
 import (
 	"net"
 	"net/url"
+	"runtime"
 	"strconv"
 	"strings"
 )
@@ -98,4 +99,125 @@ func (a *Address) Credentials() (name, password string, found bool) {
 		}
 	}
 	return name, password, found
+}
+
+// authorityEnd returns the end of the scheme and the host in an address. The second result is false if the address has no
+// host, for example the path of a file.
+//
+// Parameters:
+//   - address: the address.
+func authorityEnd(address string) (int, bool) {
+	scheme := strings.IndexAny(address, ":/?#")
+	if scheme < 0 || address[scheme] != ':' {
+		scheme = -1
+	}
+	rest := address[scheme+1:]
+	if !strings.HasPrefix(rest, "//") {
+		return scheme + 1, false
+	}
+	if i := strings.IndexAny(rest[2:], "/?#"); i >= 0 {
+		return scheme + 1 + 2 + i, true
+	}
+	return len(address), true
+}
+
+// onWindows tells if the paths of files can have drives and backslashes.
+const onWindows = runtime.GOOS == "windows"
+
+// isDrivePath tells if a path starts with a Windows drive or a network share, such as "C:\\".
+//
+// Parameters:
+//   - path: the path.
+func isDrivePath(path string) bool {
+	isSeparator := func(c byte) bool { return c == '/' || c == '\\' }
+	return onWindows && len(path) > 2 && (path[1] == ':' && isSeparator(path[2]) || isSeparator(path[0]) && isSeparator(path[1]))
+}
+
+// ResolveAddress returns the full address for an address in a file, such as a playlist.
+//
+// The parts ".." remove a directory only if the address has a host. In the path of a file, a directory can be a link, thus
+// they stay in the path.
+//
+// Parameters:
+//   - base: the address of the file.
+//   - relative: the address in the file. It can be a full address.
+func ResolveAddress(base, relative string) string {
+	if isDrivePath(relative) {
+		return relative
+	}
+	start, hasHost := authorityEnd(relative)
+	path := relative[start:]
+	if start > 0 {
+		if strings.HasPrefix(relative, "//") {
+			if scheme, _, found := strings.Cut(base, ":"); found && isProtocolName(scheme) {
+				relative, start = scheme+":"+relative, start+len(scheme)+1
+			}
+		}
+		if !hasHost {
+			return relative
+		}
+		return relative[:start] + simplifyPath(path)
+	}
+	end, hasHost := authorityEnd(base)
+	separators := "/"
+	if onWindows && !hasHost && (isDrivePath(base) || end == 0 || strings.HasPrefix(base, "file:")) {
+		separators = `/\`
+	}
+	if isDrivePath(base) {
+		end = 0
+	}
+	directory := base[end:]
+	switch {
+	case strings.HasPrefix(path, "/"):
+		directory = ""
+	case strings.HasPrefix(path, "#"):
+		directory, _, _ = strings.Cut(directory, "#")
+	case path == "":
+	default:
+		directory = directory[:pathEnd(directory)]
+		if path[0] != '?' {
+			directory = directory[:strings.LastIndexAny(directory, separators)+1]
+		}
+	}
+	if path = directory + path; hasHost && relative != "" {
+		path = simplifyPath(path)
+	}
+	return base[:end] + path
+}
+
+// pathEnd returns the position of the query, or the length of the text.
+//
+// Parameters:
+//   - path: the path with the query.
+func pathEnd(path string) int {
+	if i := strings.IndexAny(path, "?#"); i >= 0 {
+		return i
+	}
+	return len(path)
+}
+
+// simplifyPath removes the parts "." and "..".
+//
+// Parameters:
+//   - path: the path with the query.
+func simplifyPath(path string) string {
+	end := pathEnd(path)
+	query := path[end:]
+	if path = strings.TrimPrefix(path[:end], "/"); path == "" {
+		if end > 0 {
+			return "/" + query
+		}
+		return query
+	}
+	var parts []string
+	for part := range strings.SplitAfterSeq(path, "/") {
+		switch strings.TrimSuffix(part, "/") {
+		case ".":
+		case "..":
+			parts = parts[:max(len(parts)-1, 0)]
+		default:
+			parts = append(parts, part)
+		}
+	}
+	return "/" + strings.Join(parts, "") + query
 }

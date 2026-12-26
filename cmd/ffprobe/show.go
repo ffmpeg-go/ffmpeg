@@ -286,7 +286,7 @@ func (p *probe) showStream(w *textformat.Writer, index int, section string) erro
 	w.Begin(section)
 	defer w.End()
 	w.Integer("index", int64(index))
-	w.StringOr("codec_name", string(s.ID), s.ID != avcodec.None, "unknown")
+	w.StringOr("codec_name", string(s.ID), s.ID.Info().ID != avcodec.None, "unknown")
 	if !p.bitExact {
 		longName := s.ID.Info().LongName
 		w.StringOr("codec_long_name", longName, longName != "", "unknown")

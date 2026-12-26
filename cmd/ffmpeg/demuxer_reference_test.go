@@ -180,6 +180,22 @@ func TestSmallAudioFilesAgainstFFmpeg(t *testing.T) {
 	}
 }
 
+// TestScriptsAgainstFFmpeg compares the concat demuxer and the files with metadata with the C version.
+func TestScriptsAgainstFFmpeg(t *testing.T) {
+	var all []comparison
+	for _, name := range []string{"join", "parts", "codes"} {
+		for _, options := range []string{"", "-ss 0.3 ", "-segment_time_metadata 1 -auto_convert 0 ", "-chapter_per_file 1 -ss 0.7 "} {
+			all = append(all, comparison{args: options + "-i " + name + ".ffconcat -map 0:v -map 0:a? -c copy -f framecrc -"})
+		}
+		all = append(all, comparison{args: "-chapter_per_file 1 -i " + name + ".ffconcat -bitexact -f ffmetadata -"})
+	}
+	compareAll(t, "../../avformat/concat/testdata", all)
+	compareAll(t, "../../avformat/ffmetadata/testdata", []comparison{
+		{args: "-i usual.ffmeta -map 0 -c copy -bitexact -f ffmetadata -"},
+		{args: "-i crlf.ffmeta -bitexact -f ffmetadata -"},
+	})
+}
+
 // TestDVAgainstFFmpeg compares the DV demuxer with the C version.
 func TestDVAgainstFFmpeg(t *testing.T) {
 	const size = "#dimensions" // The decoder gives the size, and there is no DV decoder yet.

@@ -144,7 +144,7 @@ func (c *conversion) openOutput(o *fileOptions) error {
 	if err := f.attachFiles(); err != nil {
 		return err
 	}
-	if len(f.streams) == 0 {
+	if len(f.streams) == 0 && !f.format.NoStreams {
 		return errors.New("output file does not contain any stream")
 	}
 	f.addPadding()

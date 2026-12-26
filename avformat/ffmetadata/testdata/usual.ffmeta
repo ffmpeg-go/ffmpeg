@@ -1,0 +1,32 @@
+;FFMETADATA1
+title=bike\\shed
+;this is a comment
+# also
+artist=FFmpeg troll team\
+second \= line
+
+album=
+novalue
+[CHAPTER]
+TIMEBASE=1/1000
+START=0
+#chapter ends at 0:01:00
+END=60000
+title=chapter \#1
+[CHAPTER]
+TIMEBASE=1/1000000000
+START=70000000000
+END=80000000000
+title=two
+[CHAPTER]
+END=85000000000
+x=y
+[CHAPTER]
+TIMEBASE=1/10
+START=900
+[STREAM]
+title=multi\
+line
+language=eng
+[STREAM]
+a=b

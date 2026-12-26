@@ -1,0 +1,5 @@
+ffconcat version 1.0
+# H.264 streams with different headers
+file a.mp4
+file 'b.mp4'
+file a.mp4

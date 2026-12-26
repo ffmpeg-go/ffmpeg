@@ -1,0 +1,9 @@
+format ffmetadata title=bike\shed artist=FFmpeg troll team
+second = line album=
+0,ffmetadata,unknown,-99,,0/0,0/0,1/90000,N/A,N/A,0,,a=b
+chapter,0,1/1000,0,60000,title=chapter #1
+chapter,1,1/1000000000,70000000000,80000000000,title=two
+chapter,2,1/1000000000,80000000000,85000000000,x=y
+chapter,3,1/10,900,900,title=multi
+line language=eng
+seek error: seek in format ffmetadata: cannot find the time in the file

@@ -946,7 +946,7 @@ demuxer,cdxl,core,yes,todo,,libavformat/cdxl.c,
 demuxer,cine,core,yes,todo,,libavformat/cinedec.c,
 demuxer,codec2,core,yes,todo,,libavformat/codec2.c libavformat/pcm.c,
 demuxer,codec2raw,core,yes,todo,,libavformat/codec2.c libavformat/pcm.c,
-demuxer,concat,core,yes,todo,,libavformat/concatdec.c,
+demuxer,concat,core,yes,done,avformat/concat,libavformat/concatdec.c,
 demuxer,dash,wrappers,no,todo,,libavformat/dash.c libavformat/dashdec.c,libxml2
 demuxer,data,core,yes,done,avformat/elementary,libavformat/rawdec.c,
 demuxer,daud,core,yes,done,avformat/recorder,libavformat/dauddec.c,
@@ -972,7 +972,7 @@ demuxer,ea_cdata,core,yes,todo,,libavformat/eacdata.c,
 demuxer,eac3,core,yes,done,avformat/ac3,libavformat/ac3dec.c libavformat/rawdec.c,ac3_parser
 demuxer,epaf,core,yes,done,avformat/recorder,libavformat/epafdec.c libavformat/pcm.c,
 demuxer,evc,core,yes,done,avformat/elementary,libavformat/evcdec.c libavformat/rawdec.c,evc_frame_merge_bsf evc_parser
-demuxer,ffmetadata,core,yes,todo,,libavformat/ffmetadec.c,
+demuxer,ffmetadata,core,yes,done,avformat/ffmetadata,libavformat/ffmetadec.c,
 demuxer,filmstrip,core,yes,todo,,libavformat/filmstripdec.c,
 demuxer,fits,core,yes,todo,,libavcodec/fits.c libavformat/fitsdec.c,
 demuxer,flac,core,yes,done,avformat/flac,libavformat/flacdec.c libavformat/rawdec.c libavformat/flac_picture.c libavformat/oggparsevorbis.c libavformat/replaygain.c libavformat/vorbiscomment.c,flac_parser
@@ -1298,7 +1298,7 @@ muxer,dv,core,yes,todo,,libavformat/dvenc.c,dvprofile
 muxer,eac3,core,yes,done,avformat/ac3,libavformat/rawenc.c,
 muxer,evc,core,yes,done,avformat/elementary,libavformat/rawenc.c,
 muxer,f4v,core,yes,done,avformat/mov,,mov_muxer
-muxer,ffmetadata,core,yes,todo,,libavformat/ffmetaenc.c,
+muxer,ffmetadata,core,yes,done,avformat/ffmetadata,libavformat/ffmetaenc.c,
 muxer,fifo,core,yes,todo,,libavformat/fifo.c,threads
 muxer,filmstrip,core,yes,todo,,libavformat/filmstripenc.c libavformat/rawenc.c,
 muxer,fits,core,yes,todo,,libavformat/fitsenc.c,
