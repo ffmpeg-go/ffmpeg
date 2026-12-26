@@ -715,7 +715,7 @@ func (s *slice) encode() {
 	if s.partitioned {
 		s.bits[1], s.bits[2] = bitio.NewWriter(s.bits[1].Bytes()), bitio.NewWriter(s.bits[2].Bytes())
 	}
-	for y := s.startY; y < s.endY; y++ {
+	for y := s.startY; y < s.endY; y += s.rowStep {
 		s.startRow(y)
 		s.setQuantizer(s.qscale)
 		for x := range s.mbWidth {

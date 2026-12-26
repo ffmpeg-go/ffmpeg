@@ -188,6 +188,7 @@ func readOptions(o *avutil.Options) (v options) {
 	if o.Bool("bitexact", false) {
 		v.flags |= avcodec.FlagBitExact
 	}
+	o.String("sar", "") // The frames have the correct value.
 	v.gray = v.flags.Has(avcodec.FlagGray)
 	checkTransforms(o)
 	return v
@@ -380,7 +381,10 @@ func (e *encoder) setComparers() error {
 
 // sliceCount returns the number of slices.
 func (e *encoder) sliceCount() int {
-	if !e.hasSlices {
+	switch {
+	case e.interleaved != 0:
+		return min(e.interleaved, e.mbHeight)
+	case !e.hasSlices && !e.joinsSlices:
 		return 1
 	}
 	count := e.options.slices
@@ -393,6 +397,9 @@ func (e *encoder) sliceCount() int {
 		}
 	}
 	if limit := min(maxSlices, e.mbHeight); count > limit {
+		if e.joinsSlices {
+			return limit
+		}
 		e.warn(fmt.Sprintf("too many threads/slices (%d), reducing to %d", count, limit))
 		count = limit
 	}
@@ -463,7 +470,7 @@ func (e *encoder) setUp(frames *avcodec.Parameters, o *avutil.Options) error {
 	}
 	e.lastTime = avutil.NoTimestamp
 	e.allocate(e.sliceCount())
-	if len(e.slices) > 1 {
+	if len(e.slices) > 1 && !e.joinsSlices && e.interleaved == 0 {
 		e.hasPackets = true
 	}
 	var err error
@@ -476,10 +483,14 @@ func (e *encoder) setUp(frames *avcodec.Parameters, o *avutil.Options) error {
 
 // setMatrices copies the matrices of the user and calculates the factors of the quantizer.
 func (e *encoder) setMatrices() error {
+	matrices := &e.options
+	if e.family == familyJPEG {
+		matrices = &options{} // The limits for the values depend on the quantizer.
+	}
 	for _, m := range [2]struct {
 		values []uint16
 		matrix *[64]uint16
-	}{{e.options.intraMatrix, &e.tables.intraMatrix}, {e.options.interMatrix, &e.tables.interMatrix}} {
+	}{{matrices.intraMatrix, &e.tables.intraMatrix}, {matrices.interMatrix, &e.tables.interMatrix}} {
 		if m.values == nil {
 			continue
 		}
@@ -498,7 +509,11 @@ func (e *encoder) setMatrices() error {
 	} else {
 		e.tables.interBias = -(1 << (biasShift - 2))
 	}
-	e.tables.prepare(e.options.smallestQuantizer)
+	first := e.options.smallestQuantizer
+	if e.family == familyJPEG {
+		first = len(e.tables.scales) // The matrix is different for each picture. Refer to [motionJPEG.prepareQuantizer].
+	}
+	e.tables.prepare(first)
 	return nil
 }
 

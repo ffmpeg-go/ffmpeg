@@ -179,7 +179,11 @@ func (e *encoder) copyPixels(p *picture, frame *avutil.Frame) {
 		}
 		dst := &p.source[i]
 		for y := range height {
-			copy(dst.at(0, y)[:width], frame.Data[i][y*frame.Linesize[i]:])
+			row := y
+			if e.upsideDown {
+				row = height - 1 - y
+			}
+			copy(dst.at(0, y)[:width], frame.Data[i][row*frame.Linesize[i]:])
 		}
 		dst.extend(width, height)
 	}
@@ -771,6 +775,9 @@ func (e *encoder) encodePicture() error {
 		e.groupPosition = 0
 	}
 
+	if err := e.format.prepareQuantizer(e); err != nil {
+		return err
+	}
 	first := e.slices[0]
 	for _, s := range e.slices {
 		for i := range s.bits {
@@ -790,7 +797,7 @@ func (e *encoder) encodePicture() error {
 	for _, s := range e.slices[1:] {
 		first.merge(s)
 	}
-	return nil
+	return e.format.endPicture(e)
 }
 
 // merge adds the output and the statistics of a different slice.
@@ -881,7 +888,7 @@ func (e *encoder) fillIntra() {
 
 // measureVariances measures the noise of the macroblocks of the slice.
 func (s *slice) measureVariances() {
-	for y := s.startY; y < s.endY; y++ {
+	for y := s.startY; y < s.endY; y += s.rowStep {
 		s.mbY = y
 		for x := range s.mbWidth {
 			s.setPosition(x)

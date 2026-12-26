@@ -65,6 +65,8 @@ type format interface {
 	restorePicture(e *encoder)
 	// limitQuantizers changes the quantizers of the macroblocks to values that the format permits.
 	limitQuantizers(e *encoder)
+	// prepareQuantizer changes the matrices for the quantizer of the picture.
+	prepareQuantizer(e *encoder) error
 	// writePictureHeader writes the header to the first slice.
 	writePictureHeader(s *slice) error
 	// startsPacket tells if a packet starts at the macroblock. The parameter wanted tells if the encoder needs a packet.
@@ -79,6 +81,8 @@ type format interface {
 	endPacket(s *slice)
 	// endSlice writes the data after the last macroblock of a slice. The encoder calls endPacket after it.
 	endSlice(s *slice)
+	// endPicture completes the output of the first slice, after the encoder added the output of the other slices to it.
+	endPicture(e *encoder) error
 	// writeStuffing fills the output if the picture is too small for a constant bit rate. The parameter count is the number of
 	// bytes. The result is false if the format cannot do this.
 	writeStuffing(w *bitio.Writer, count int) bool
@@ -90,11 +94,13 @@ type plainFormat struct{}
 func (plainFormat) startPicture(*encoder)                   {}
 func (plainFormat) restorePicture(*encoder)                 {}
 func (plainFormat) limitQuantizers(*encoder)                {}
+func (plainFormat) prepareQuantizer(*encoder) error         { return nil }
 func (plainFormat) startsPacket(_ *slice, wanted bool) bool { return wanted }
 func (plainFormat) startPacket(*slice)                      {}
 func (plainFormat) startMacroblock(*slice)                  {}
 func (plainFormat) endPacket(*slice)                        {}
 func (plainFormat) endSlice(*slice)                         {}
+func (plainFormat) endPicture(*encoder) error               { return nil }
 func (plainFormat) writeStuffing(*bitio.Writer, int) bool   { return false }
 
 // properties has the values that a format sets one time.
@@ -105,6 +111,8 @@ type properties struct {
 	mpegMatrix         bool // The quantizer uses a matrix.
 	hasPackets         bool // The slices have more than one packet, or there is more than one slice.
 	hasSlices          bool // The format permits more than one slice.
+	joinsSlices        bool // The format combines the slices. Their number does not change the output, thus the user does not select it.
+	interleaved        int  // If it is not zero, the number of slices. Each slice then has the rows at this distance from each other.
 	hasFourVectors     bool // A macroblock can have a vector for each block.
 	hasPrediction      bool // The format predicts the coefficients of an intra block from the blocks near it.
 	predictsPattern    bool // The format predicts the pattern of an intra macroblock from the blocks near it.
@@ -123,6 +131,7 @@ type properties struct {
 	partitioned        bool // The macroblocks have their data in different partitions.
 	alternateScan      bool
 	progressive        bool // All pictures are progressive.
+	upsideDown         bool // The first row in the bitstream is the last row of the picture.
 	firstMean          int  // The mean value for the prediction of the first block, if the prediction uses the last block.
 
 	lumaMeanScales, chromaMeanScales *[32]uint8 // The scale of the mean value for each quantizer.
@@ -279,6 +288,8 @@ type quality struct {
 type slice struct {
 	*encoder
 	startY, endY int
+	rowStep      int // The distance between two rows of the slice.
+	index        int // The position in the list of slices.
 
 	codingState
 	macroblock
@@ -370,8 +381,11 @@ func (e *encoder) allocate(count int) {
 	e.slices = make([]*slice, count)
 	for i := range e.slices {
 		s := &slice{
-			encoder: e, startY: (e.mbHeight*i + count/2) / count, endY: (e.mbHeight*(i+1) + count/2) / count,
+			encoder: e, startY: (e.mbHeight*i + count/2) / count, endY: (e.mbHeight*(i+1) + count/2) / count, rowStep: 1, index: i,
 			coefficients: new([maxBlocks]block), trials: &trials{pixels: make([]byte, 32*e.stride)},
+		}
+		if e.interleaved != 0 {
+			s.startY, s.endY, s.rowStep = i, e.mbHeight, count
 		}
 		s.motion.scratch = make([]byte, 64*e.stride)
 		s.motion.stride = [3]int{e.stride, e.chromaStride, e.chromaStride}

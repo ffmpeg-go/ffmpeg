@@ -398,8 +398,9 @@ func (m *microsoft) writeMacroblock(s *slice, v point) {
 	bits := &s.interBits
 	if s.intra {
 		m.writeIntraType(s, s.codedBlocks(1))
-		s.intraCount++
-		bits = &s.intraBits
+		if bits = &s.intraBits; m.version != versionWMV8 { // In FFmpeg, the statistics of version 8 do not have this number.
+			s.intraCount++
+		}
 	} else {
 		pattern := s.codedBlocks(0)
 		if m.hasSkip && pattern == 0 && v == (point{}) {
