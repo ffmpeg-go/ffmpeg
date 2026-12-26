@@ -315,8 +315,12 @@ func (s *encodedStream) open(p avfilter.Properties, first *avutil.Frame) error {
 		frames.Device = s.file.conversion.devices.forCodec(&s.descriptor.Descriptor)
 	}
 	options := s.options.forCodec(&s.descriptor.Descriptor, s.file.options)
-	if err := s.setPass(options); err != nil {
+	flags := s.encoderFlags()
+	if err := s.setPass(options, &flags); err != nil {
 		return err
+	}
+	if slices.Contains(s.descriptor.Options, "flags") {
+		options.Set("flags", flags)
 	}
 	var err error
 	if s.encoder, err = avcodec.OpenEncoder(s.descriptor, &frames, p.TimeBase, options); err != nil {
@@ -341,11 +345,21 @@ func (s *encodedStream) open(p avfilter.Properties, first *avutil.Frame) error {
 	return s.setReady(p.TimeBase)
 }
 
+// encoderFlags returns the option "flags" for the encoder. It contains the flags that the format of the file needs.
+func (s *encodedStream) encoderFlags() string {
+	flags, _ := s.options.text("flags")
+	if s.file.format.GlobalHeader {
+		flags += "+global_header"
+	}
+	return flags
+}
+
 // setPass opens the file with the statistics if the user selected one of two passes.
 //
 // Parameters:
 //   - options: gets the options of the pass.
-func (s *encodedStream) setPass(options *avutil.Options) error {
+//   - flags: gets the flags of the pass.
+func (s *encodedStream) setPass(options *avutil.Options, flags *string) error {
 	const first, second = 1, 2
 	pass := s.options.integer("pass", 0)
 	if pass&(first|second) == 0 || s.target.Type != avcodec.Video {
@@ -363,9 +377,8 @@ func (s *encodedStream) setPass(options *avutil.Options) error {
 		index += len(f.streams)
 	}
 	path := fmt.Sprintf("%s-%d.log", prefix, index)
-	flags, _ := s.options.text("flags")
 	if pass&second != 0 {
-		flags += "+pass2"
+		*flags += "+pass2"
 		text, err := os.ReadFile(path)
 		if err != nil {
 			return fmt.Errorf("Error reading log file '%s' for pass-2 encoding: %w", path, err)
@@ -373,14 +386,13 @@ func (s *encodedStream) setPass(options *avutil.Options) error {
 		options.Set("stats", string(text))
 	}
 	if pass&first != 0 {
-		flags += "+pass1"
+		*flags += "+pass1"
 		file, err := os.Create(path)
 		if err != nil {
 			return fmt.Errorf("Cannot write log file '%s' for pass-1 encoding: %w", path, err)
 		}
 		s.statistics = file
 	}
-	options.Set("flags", flags)
 	return nil
 }
 

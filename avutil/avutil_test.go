@@ -17,6 +17,7 @@ import (
 	"bytes"
 	"fmt"
 	"math"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -304,6 +305,14 @@ func TestTimecode(t *testing.T) {
 		if got := timecode.Text(test.frame); got != test.want {
 			t.Errorf("%s + %d: got %s, want %s", test.start, test.frame, got, test.want)
 		}
+		var want [4]int
+		for i, digits := range strings.FieldsFunc(test.want, func(r rune) bool { return r == ':' || r == ';' }) {
+			want[i], _ = strconv.Atoi(digits)
+		}
+		var got [4]int
+		if got[0], got[1], got[2], got[3] = timecode.Digits(test.frame); got != want {
+			t.Errorf("%s + %d: got the digits %v, want %v", test.start, test.frame, got, want)
+		}
 	}
 	if _, err := ParseTimecode(Rational{Num: 25, Den: 1}, "00:00:00;00"); err == nil {
 		t.Error("a drop frame timecode with 25 frames per second must be an error")
@@ -327,5 +336,20 @@ func TestReduce(t *testing.T) {
 		if got, exact := Reduce(c.num, c.den, limit); got != c.want || exact != c.exact {
 			t.Errorf("Reduce(%d, %d) is %v, %t, want %v, %t", c.num, c.den, got, exact, c.want, c.exact)
 		}
+	}
+}
+
+// TestNearest examines the comparison of distances between fractions.
+func TestNearest(t *testing.T) {
+	rates := []Rational{{24, 1}, {25, 1}, {30000, 1001}, {30, 1}}
+	for _, test := range []struct{ value, want Rational }{
+		{Rational{1, 1}, rates[0]}, {Rational{49, 2}, rates[0]}, {Rational{25, 1}, rates[1]}, {Rational{2997, 100}, rates[2]}, {Rational{60, 1}, rates[3]},
+	} {
+		if got := test.value.Nearest(rates); got != test.want {
+			t.Errorf("%v: got %v, want %v", test.value, got, test.want)
+		}
+	}
+	if got := (Rational{49, 2}).CompareDistance(rates[0], rates[1]); got != 0 {
+		t.Errorf("equal distances: got %d", got)
 	}
 }

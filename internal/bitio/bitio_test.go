@@ -75,6 +75,36 @@ func TestRoundTrip(t *testing.T) {
 	}
 }
 
+// TestJoin puts fields in two writers and joins the writers. The result must be the same as the result of one writer.
+func TestJoin(t *testing.T) {
+	fields := randomFields()
+	for _, split := range []int{0, 1, 2, 3, 50, len(fields)} {
+		var one, first, second Writer
+		for i, f := range fields {
+			one.Bits64(f.n, f.v)
+			if i < split {
+				first.Bits64(f.n, f.v)
+			} else {
+				second.Bits64(f.n, f.v)
+			}
+		}
+		if first.Join(&second); !slices.Equal(first.Bytes(), one.Bytes()) {
+			t.Errorf("the bits are different after a split at field %d", split)
+		}
+	}
+}
+
+// TestTruncate writes new bits after it removes some.
+func TestTruncate(t *testing.T) {
+	var w Writer
+	w.Append([]byte{1, 2, 3, 4, 5, 6, 7, 8, 9, 10})
+	w.Truncate(3)
+	w.Bits(8, 11)
+	if got := w.Bytes(); !slices.Equal(got, []byte{1, 2, 3, 11}) {
+		t.Errorf("got %v", got)
+	}
+}
+
 // TestSpecialNumbers reads signed numbers and runs of zeros.
 func TestSpecialNumbers(t *testing.T) {
 	var w Writer

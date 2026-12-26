@@ -89,26 +89,26 @@ func (e *encoder) replaceIfChanged(kind, other candidates) {
 func (s *slice) predictVector(n int) point {
 	vectors, at := s.current.vectors, s.blocks[n]
 	left := &vectors[at-1]
-	top := vectors[at-s.blockStride].point()
-	right := vectors[at-s.blockStride+[4]int{2, 1, 1, -1}[n]].point()
+	top, right := &vectors[at-s.blockStride], &vectors[at-s.blockStride+[4]int{2, 1, 1, -1}[n]]
 	if !s.firstLine || n == 3 {
-		return medianPoint(left.point(), top, right)
+		return medianPoint(left.point(), top.point(), right.point())
 	}
-	// The macroblocks above are in a different packet, but the macroblock above on the right can be in the same packet.
+	// The macroblocks above are in a different packet, but the macroblock above on the right can be in the same packet. Do not
+	// read the others, because a different thread can write them.
 	switch {
 	case n == 2:
 		if s.mbX == s.packetX {
 			*left = vector{} // The direct mode of B-pictures also uses this value.
 		}
-		return medianPoint(left.point(), top, right)
+		return medianPoint(left.point(), top.point(), right.point())
 	case n == 0 && s.mbX == s.packetX:
 		return point{}
 	case s.mbX+1 != s.packetX:
 		return left.point()
 	case n == 0 && s.mbX == 0:
-		return right
+		return right.point()
 	}
-	return medianPoint(left.point(), point{}, right)
+	return medianPoint(left.point(), point{}, right.point())
 }
 
 // selectPattern finds the blocks of an inter macroblock that have coefficients. The first block has the highest bit. If the

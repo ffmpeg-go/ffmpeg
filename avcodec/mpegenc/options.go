@@ -119,7 +119,7 @@ var optionNames = []string{
 	"quantizer_noise_shaping", "noise_reduction", "luma_elim_threshold", "chroma_elim_threshold", "error_rate", "ps",
 	"skip_threshold", "skip_factor", "skip_exp", "b_strategy", "b_sensitivity", "brd_scale", "sc_threshold", "mpv_flags",
 	"qsquish", "rc_qmod_amp", "rc_qmod_freq", "rc_eq", "rc_init_cplx", "rc_buf_aggressivity", "border_mask", "lmin", "lmax",
-	"intra_matrix", "inter_matrix", "stats", "sar", "bitexact",
+	"intra_matrix", "inter_matrix", "stats", "sar", "bitexact", "dct", "idct",
 }
 
 // readOptions reads the options that all encoders of the package have.
@@ -189,7 +189,31 @@ func readOptions(o *avutil.Options) (v options) {
 		v.flags |= avcodec.FlagBitExact
 	}
 	v.gray = v.flags.Has(avcodec.FlagGray)
+	checkTransforms(o)
 	return v
+}
+
+// The names of the transforms in FFmpeg. The value is true if the package has a transform with the same results.
+var (
+	forwardNames = map[string]bool{
+		"auto": true, "int": true, "mmx": true, "altivec": true, "neon": true, "fastint": false, "faan": false,
+	}
+	inverseNames = map[string]bool{
+		"auto": true, "simple": true, "simplemmx": true, "arm": true, "altivec": true, "simplearm": true, "simplearmv5te": true,
+		"simplearmv6": true, "simpleneon": true, "simpleauto": true, "int": false, "xvid": false, "xvidmmx": false, "faani": false,
+	}
+)
+
+// checkTransforms adds a warning if the user selects a transform that the package does not have.
+//
+// Parameters:
+//   - o: the options.
+func checkTransforms(o *avutil.Options) {
+	for name, transforms := range map[string]map[string]bool{"dct": forwardNames, "idct": inverseNames} {
+		if value := o.String(name, "auto"); !transforms[value] {
+			o.Warnings = append(o.Warnings, fmt.Sprintf("the transform -%s %s is not available. The encoder uses the usual transform", name, value))
+		}
+	}
 }
 
 // readMatrix reads a matrix for the quantizer. The result is nil if the user did not give one.
