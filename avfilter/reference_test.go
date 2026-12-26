@@ -776,7 +776,25 @@ func TestRecursiveReference(t *testing.T) {
 	filtertest.CompareMessages(t, source+"k=9:e=i16", nil)
 }
 
-// TestCoefficientReference compares the sources hilbert and afdelaysrc with FFmpeg.
+// TestImpulseReference compares the filter afir with FFmpeg.
+func TestImpulseReference(t *testing.T) {
+	const (
+		sound  = "aevalsrc='random(0)-0.5|mod(n,70)/199+random(1)*0.1':d=0.8:n=777,aformat=fltp[a];"
+		mono   = "aevalsrc='(random(3)-0.5)*exp(-3*t)':d=0.4,aformat=fltp[b];[a][b]afir"
+		stereo = "aevalsrc='(random(3)-0.5)*exp(-3*t)|(random(4)-0.5)*exp(-9*t)':d=0.4,aformat=fltp[b];[a][b]afir"
+	)
+	for _, text := range []string{
+		mono, mono + "=minp=256", mono + "=minp=1024:maxp=4096:wet=0.7", mono + "=minp=8:maxp=65536:irnorm=2", mono + "=minp=2:maxp=16",
+		mono + "=irnorm=0:length=0.3:irgain=0.5", mono + "=irnorm=-1", mono + "=minp=500:enable='gt(mod(t,0.2),0.1)'", stereo + "=irnorm=0.7",
+		stereo + "=irlink=0:minp=64", stereo + "=precision=double:dry=0.5,aformat=fltp",
+	} {
+		filtertest.Compare(t, sound+text, avfilter.Formats{}, "-cpuflags", "0", "-c", "pcm_f32le")
+	}
+	filtertest.Compare(t, "aevalsrc='random(0)-0.5':d=0.3,aformat=fltp[a];afirsrc=t=99[b];afirsrc=t=99:m=1 0[c];[a][b][c]afir=nbirs=2:ir=1:irload=access",
+		avfilter.Formats{}, "-cpuflags", "0", "-c", "pcm_f32le")
+}
+
+// TestCoefficientReference compares the sources hilbert, afdelaysrc, afirsrc and afireqsrc with FFmpeg.
 func TestCoefficientReference(t *testing.T) {
 	graphs := []string{"hilbert=48000:99:10", "hilbert", "afdelaysrc", "afdelaysrc=3.7", "afdelaysrc=99.3:8000:77:500:mono", "afdelaysrc=8:t=20"}
 	for name := range window.Names {
@@ -784,6 +802,13 @@ func TestCoefficientReference(t *testing.T) {
 	}
 	for _, text := range graphs {
 		filtertest.Compare(t, text, avfilter.Formats{}, "-c", "pcm_f32le")
+	}
+	for _, text := range []string{
+		"afirsrc", "afirsrc=t=99:f=0 0.3 0.3 1:m=1 0.5 0.2 0:p=0 1 2 3:w=hann", "afirsrc=t=1024:r=8000:n=100", "afireqsrc", "afireqsrc=rock",
+		"afireqsrc=p=jazz:i=cubic", "afireqsrc=p=metal:h=linear", "afireqsrc=custom:t=256:g=3 5 -7 90:b=100 1k 5000 9000:i=cubic",
+		"afireqsrc=custom:t=2048:g=3 5 -7 -200:b=100 1k 5000 9000:r=8000:h=linear", "afireqsrc=custom:t=1024:g=3 5 -7:b=100 1k 5000:r=96000",
+	} {
+		filtertest.Compare(t, text, avfilter.Formats{}, "-cpuflags", "0", "-c", "pcm_f32le")
 	}
 	// The assembly code of FFmpeg gives a different phase, because this calculation makes rounding errors much larger.
 	for _, options := range []string{

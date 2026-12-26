@@ -82,16 +82,61 @@ func initRDFT[T Sample](s *context[T], r *request) error {
 //   - data: the numbers. The function changes them.
 func (s *context[T]) convertRDFT(data []Complex[T]) {
 	n, quarter, f := s.n/2, s.n/4, s.factors
-	cos, sin := f[8:][:quarter], f[8+quarter:][:quarter]
 	first := data[0]
 	data[0] = Complex[T]{mul(f[0], first.Re+first.Im), mul(f[1], first.Re-first.Im)}
 	data[quarter] = Complex[T]{mul(f[2], data[quarter].Re), mul(f[3], data[quarter].Im)}
-	for i := 1; i < quarter; i++ {
+	s.tables.kernels.separate.Best(data[:n], f[:8+2*quarter])
+}
+
+// separate is the plain version of the kernel separate. It converts all results of an FFT that are not at the start or in the middle.
+//
+// Parameters:
+//   - data: the numbers. The function changes them.
+//   - factors: the factors of [initRDFT].
+func separate[T Sample](data []Complex[T], factors []T) { separateFrom(data, factors, 1) }
+
+// separateFrom does the work of [separate], but not for the first and the last results.
+//
+// Parameters:
+//   - data, factors: refer to separate.
+//   - start: the index of the first result.
+func separateFrom[T Sample](data []Complex[T], factors []T, start int) {
+	n, quarter, f := len(data), len(data)/2, factors[:8]
+	cos, sin := factors[8:][:quarter], factors[8+quarter:][:quarter]
+	for i := start; i < quarter; i++ {
 		a, b := data[i], data[n-i]
 		even := Complex[T]{mul(f[4], a.Re+b.Re), mul(f[5], a.Im-b.Im)}
 		odd := Complex[T]{mul(f[6], a.Im+b.Im), mul(f[7], a.Re-b.Re)}.times(Complex[T]{cos[i], sin[i]})
 		data[i] = Complex[T]{even.Re + odd.Re, odd.Im - even.Im}
 		data[n-i] = Complex[T]{even.Re - odd.Re, odd.Im + even.Im}
+	}
+}
+
+// AddProducts multiplies the results of two forward transforms of the type [RDFT] and adds the products to a third. This is a
+// convolution of the two sounds.
+//
+// Parameters:
+//   - sum: the numbers that the function changes. As in all results of the transform, the last number is real.
+//   - a, b: the factors. They must have the same length as sum.
+func AddProducts[T Sample](sum, a, b []Complex[T]) {
+	last := len(sum) - 1
+	tablesOf[T]().kernels.addProducts.Best(sum[:last], a[:last], b[:last])
+	sum[last].Re += mul(a[last].Re, b[last].Re)
+}
+
+// addProducts is the plain version of the kernel addProducts.
+//
+// Parameters: refer to [AddProducts]. All products are complex.
+func addProducts[T Sample](sum, a, b []Complex[T]) {
+	a, b = a[:len(sum)], b[:len(sum)]
+	if isFixed[T]() {
+		for i, x := range a {
+			sum[i] = sum[i].plus(x.timesFixed(b[i]))
+		}
+		return
+	}
+	for i, x := range a {
+		sum[i] = sum[i].plus(x.timesReal(b[i]))
 	}
 }
 

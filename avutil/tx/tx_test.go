@@ -272,6 +272,23 @@ func testKernels[T Sample](t *testing.T) {
 			f(got, w)
 			same("rotate "+name, n, got, want)
 		}
+		want = clone(src)
+		addProducts(want, w, src)
+		for name, f := range tab.kernels.addProducts.All() {
+			got := clone(src)
+			f(got, w, src)
+			same("addProducts "+name, n, got, want)
+		}
+		if n > 1 && n%2 == 0 {
+			factors := FromComplex(noise[T](r, 4+n/2))
+			want := clone(src)
+			separate(want, factors)
+			for name, f := range tab.kernels.separate.All() {
+				got := clone(src)
+				f(got, factors)
+				same("separate "+name, n, got, want)
+			}
+		}
 		for _, inverse := range []bool{false, true} {
 			want := clone(src)
 			unfold(want, w, inverse)

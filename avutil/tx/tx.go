@@ -131,3 +131,14 @@ func ToComplex[T Sample](s []T) []Complex[T] {
 	}
 	return unsafe.Slice((*Complex[T])(unsafe.Pointer(&s[0])), len(s)/2)
 }
+
+// FromComplex returns the same memory as real numbers. It is the opposite of [ToComplex].
+//
+// Parameters:
+//   - s: the complex numbers.
+func FromComplex[T Sample](s []Complex[T]) []T {
+	if len(s) == 0 {
+		return nil
+	}
+	return unsafe.Slice(&s[0].Re, 2*len(s))
+}

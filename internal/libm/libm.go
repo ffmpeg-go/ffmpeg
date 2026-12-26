@@ -332,6 +332,12 @@ func Exp2(x float64) float64 {
 //   - x: the exponent.
 func Exp10(x float64) float64 { return Exp2(float64(math.Ln10 / math.Ln2 * x)) }
 
+// Exp1032 is the function ff_exp10f of FFmpeg, which returns 10**x in single precision.
+//
+// Parameters:
+//   - x: the exponent.
+func Exp1032(x float32) float32 { return Exp232(float32(math.Ln10 / math.Ln2 * float64(x))) }
+
 // Sinh returns the hyperbolic sine of x.
 //
 // Parameters:

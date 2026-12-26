@@ -64,6 +64,7 @@ type superEqualizer struct {
 	rest             [][]float32 // For each channel, the result that belongs to the next frame.
 	samples          []float32
 	spectrum         []float32
+	product          []float32 // The transform of the output.
 }
 
 // configure implements [processor].
@@ -74,7 +75,9 @@ func (e *superEqualizer) configure(in *avfilter.Link) (err error) {
 	if e.inverse, err = tx.New[float32](tx.RDFT, superSize, true, 1, 0); err != nil {
 		return err
 	}
-	e.response, e.spectrum, e.samples = make([]float32, superSize+2), make([]float32, superSize+2), make([]float32, superSize+2)
+	for _, values := range []*[]float32{&e.response, &e.spectrum, &e.product, &e.samples} {
+		*values = make([]float32, superSize+2)
+	}
 	e.rest = make([][]float32, in.Layout.Channels)
 	for i := range e.rest {
 		e.rest[i] = make([]float32, superBlock)
@@ -149,13 +152,9 @@ func (e *superEqualizer) process(frame *avutil.Frame, _ bool) {
 	eachChannel(frame, func(c int, samples []float32, _ int) {
 		clear(e.samples[copy(e.samples, samples):])
 		e.forward.Real(e.spectrum, e.samples, 1)
-		response := tx.ToComplex(e.response)
-		for i, v := range tx.ToComplex(e.spectrum) {
-			r := response[i]
-			e.spectrum[2*i] = float32(r.Re*v.Re) - float32(r.Im*v.Im)
-			e.spectrum[2*i+1] = float32(r.Im*v.Re) + float32(r.Re*v.Im)
-		}
-		e.inverse.Real(e.samples, e.spectrum, 1)
+		clear(e.product)
+		tx.AddProducts(tx.ToComplex(e.product), tx.ToComplex(e.response), tx.ToComplex(e.spectrum))
+		e.inverse.Real(e.samples, e.product, 1)
 		// The sum of the rest of the frame before and the start of the result is the output. As in FFmpeg, a short frame does not change
 		// the position of the rest.
 		rest := e.rest[c]

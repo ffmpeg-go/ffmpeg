@@ -184,3 +184,41 @@ func floatUnfoldAVX2(z, w []Complex[float32], inverse bool) {
 	archsimd.ClearAVXUpperBits()
 	unfoldFrom(z, w, inverse, i)
 }
+
+// floatSeparateAVX2 is the AVX2 version of [separate].
+//
+// Parameters: refer to separate.
+func floatSeparateAVX2(data []Complex[float32], factors []float32) {
+	n, quarter, i := len(data), len(data)/2, 1
+	cos, sin := factors[8:][:quarter], factors[8+quarter:][:quarter]
+	var evenFactors, oddFactors [8]float32
+	for j := range evenFactors {
+		evenFactors[j], oddFactors[j] = factors[4+j%2], factors[6+j%2]
+	}
+	even, odd := archsimd.LoadFloat32x8Array(&evenFactors), archsimd.LoadFloat32x8Array(&oddFactors)
+	reverse, pairs := archsimd.LoadUint32x8Array(&reverseOrder), archsimd.LoadUint32x8Array(&pairOrder)
+	for ; i+4 <= quarter; i += 4 {
+		a := archsimd.LoadFloat32x8Array(load4(data, i))
+		b := floatSigns(archsimd.LoadFloat32x8Array(load4(data, n-i-3)).Permute(reverse), &floatImaginary) // The conjugate values.
+		var w archsimd.Float32x8
+		w = w.SetLo(archsimd.LoadFloat32x4(cos[i:])).SetHi(archsimd.LoadFloat32x4(sin[i:])).Permute(pairs)
+		x, y := a.Add(b).Mul(even), floatTimes(floatSwap(a.Sub(b)).Mul(odd), w)
+		y.Add(floatSigns(x, &floatImaginary)).StoreArray(load4(data, i))
+		x.AddOddSubEven(y).Permute(reverse).StoreArray(load4(data, n-i-3))
+	}
+	archsimd.ClearAVXUpperBits()
+	separateFrom(data, factors, i)
+}
+
+// floatAddProductsAVX2 is the AVX2 version of [addProducts].
+//
+// Parameters: refer to addProducts.
+func floatAddProductsAVX2(sum, a, b []Complex[float32]) {
+	i := 0
+	for ; i+4 <= len(sum); i += 4 {
+		x, y := archsimd.LoadFloat32x8Array(load4(a, i)), archsimd.LoadFloat32x8Array(load4(b, i))
+		archsimd.LoadFloat32x8Array(load4(sum, i)).Add(floatTimes(x, y)).StoreArray(load4(sum, i))
+	}
+	archsimd.ClearAVXUpperBits()
+	addProducts(sum[i:], a[i:], b[i:])
+}

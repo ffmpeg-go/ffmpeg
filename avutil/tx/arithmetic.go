@@ -171,14 +171,18 @@ type tables[T Sample] struct {
 
 // kernels contains the functions that use most of the time.
 type kernels[T Sample] struct {
-	fft    *kernel.Table[func(dst, src []Complex[T], tab *tables[T])]
-	rotate *kernel.Table[func(z, w []Complex[T])]
-	unfold *kernel.Table[func(z, w []Complex[T], inverse bool)]
+	fft         *kernel.Table[func(dst, src []Complex[T], tab *tables[T])]
+	rotate      *kernel.Table[func(z, w []Complex[T])]
+	unfold      *kernel.Table[func(z, w []Complex[T], inverse bool)]
+	separate    *kernel.Table[func(data []Complex[T], factors []T)]
+	addProducts *kernel.Table[func(sum, a, b []Complex[T])]
 }
 
 // newKernels makes the tables of the functions that use most of the time.
 func newKernels[T Sample]() kernels[T] {
-	return kernels[T]{kernel.New(splitRadixFFT[T]), kernel.New(rotate[T]), kernel.New(unfold[T])}
+	return kernels[T]{
+		kernel.New(splitRadixFFT[T]), kernel.New(rotate[T]), kernel.New(unfold[T]), kernel.New(separate[T]), kernel.New(addProducts[T]),
+	}
 }
 
 var (

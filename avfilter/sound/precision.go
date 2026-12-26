@@ -86,7 +86,7 @@ var (
 		sqrt: func(x float32) float32 { return float32(math.Sqrt(float64(x))) },
 		sin:  libm.Sin32, cos: libm.Cos32, tan: libm.Tan32, atan: libm.Atan32, tanh: libm.Tanh32, erf: libm.Erf32,
 		exp: libm.Exp32, exp2: libm.Exp232, log2: libm.Log232, log10: libm.Log1032, pow: libm.Pow32,
-		exp10: func(x float32) float32 { return libm.Exp232(float32(math.Ln10 / math.Ln2 * float64(x))) },
+		exp10: libm.Exp1032,
 	}
 	doubleMath = &realMath[float64]{
 		sqrt: math.Sqrt, sin: libm.Sin, cos: libm.Cos, tan: libm.Tan, tanh: libm.Tanh, erf: libm.Erf,
