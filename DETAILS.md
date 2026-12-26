@@ -319,6 +319,8 @@ These common parts are for more audio filters:
 - `effect`, with `registerEffects`: a filter that changes the samples of each channel. A new filter supplies only a `processor` for 32-bit or 64-bit samples. If the processor needs a constant number of samples, it has the method `block`. The filter `anlmdn` is an example.
 - `pairedInputs` and `predictor`: a filter that compares two sounds, or that predicts one sound from the other. The filters `axcorrelate` and `aap` are examples.
 - `responseOutput`: a second output with a picture of the gain for each frequency. The filters `anequalizer` and `aiir` use it.
+- `binauralEngine`: the calculation of the sound for two ears, from impulse responses for each channel. The filter `headphone` has one engine with transforms and one with sums.
+- `internal/gaincurve`: a line or a cubic curve between the points of an equalizer.
 - `coefficients`, in `avfilter/source`: a source that sends the coefficients of a filter as sound. A new source supplies only the numbers. The source `afirsrc` is an example.
 - `selectChannels`: the option `channels`. `channelViews` gives access to the samples of each channel in packed and planar formats.
 - `internal/ebur128`: the measurement of the loudness according to EBU R 128.
@@ -1014,6 +1016,8 @@ This table shows the processor time for audio filters. The input is 10 minutes o
 | `stereotools` | 483 | 355 |
 | `crossfeed` | 355 | 265 |
 | `earwax` | 630 | 881 |
+| `headphone`, 5.1 channels, 2000 values of response (1 minute) | 330 | 370 |
+| `headphone=type=time`, 5.1 channels, 2000 values of response (1 minute) | 4960 | 3194 |
 | `acontrast` | 1052 | 1393 |
 | `deesser=0.5` | 667 | 766 |
 | `aemphasis` | 543 | 448 |
@@ -1283,10 +1287,13 @@ These parts have a different behaviour:
 - In the filters `loudnorm` and `dynaudnorm` (with the option `compress`), the last bit of some 64-bit samples can be different, because the C library does not round the power function and the error function in the same way. On ARM, this also occurs without the option `compress`, because the error function there uses fused operations.
 - With 64-bit samples, the last bit of some values from the filters `asoftclip`, `afreqshift`, `dialoguenhance` and `virtualbass` can be different, because the C library rounds its functions differently.
 - The filters `anlms`, `anlmf`, `arls`, `aap` and `anlmdn` add the values in the same order as the C code of FFmpeg. The x86 assembly code of FFmpeg uses a different order, and thus its last bits are different.
-- The filters `afftdn`, `afir`, `superequalizer`, `aiir` and `anequalizer`, and the sources `afirsrc` and `afireqsrc`, agree with the C code of FFmpeg (`-cpuflags 0`) for 32-bit samples. For 64-bit samples, the last bit can be different, because the C library rounds the sine and the cosine differently.
+- The filters `afftdn`, `afir`, `firequalizer`, `headphone`, `superequalizer`, `aiir` and `anequalizer`, and the sources `afirsrc` and `afireqsrc`, agree with the C code of FFmpeg (`-cpuflags 0`) for 32-bit samples. For 64-bit samples, the last bit can be different, because the C library rounds the sine and the cosine differently.
 - With the option `curves`, the filter `anequalizer` draws the gain for each frequency. FFmpeg 9.1 stops with an error for this option.
 - For a band at 0 Hz or at half of the sample rate, the filter `anequalizer` uses the correct formula for the types 1 and 2. FFmpeg squares a value two times.
 - If two times the option `taps` is not a power of two, the source `afireqsrc` of FFmpeg gives incorrect coefficients, and most of them are zero. The port gives the correct coefficients.
+- The option `map` of the filter `headphone` gives the channel for each input, in any order. In FFmpeg, this is correct only with `type=time`.
+- If the impulse responses for the filter `headphone` have different lengths, the port adds zeros at the end of the short responses. FFmpeg uses old data, or it delays the short responses.
+- With `type=time`, the filter `headphone` uses the correct samples for all lengths of the impulse responses. For some lengths, FFmpeg uses incorrect samples at the end of its ring buffer.
 - The source `afirsrc` must have the same number of frequencies, magnitudes and phases. FFmpeg reads memory after the shorter list.
 - If the order of the filter `arls` is not a multiple of 16, FFmpeg reads bytes that are outside of its memory for the coefficients. The port always reads the correct coefficients.
 - The filter `speechnorm` keeps all frames that it needs. FFmpeg removes frames if more than 1024 frames wait.

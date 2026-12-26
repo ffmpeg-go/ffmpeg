@@ -18,6 +18,7 @@
 package sound
 
 import (
+	"errors"
 	"fmt"
 	"math"
 	"math/bits"
@@ -152,20 +153,9 @@ func (f *impulseFilter) loadResponse() (ready bool, err error) {
 		if f.received[i] {
 			continue
 		}
-		samples := in.QueuedSamples()
-		if limit := int(f.seconds * float32(out.SampleRate)); samples > limit {
-			return false, fmt.Errorf("the impulse response is longer than %d samples", limit)
-		}
-		// This request for one more sample gives a frame only at the end of the input.
-		response := in.NextSamples(samples+1, samples+1)
-		if response == nil {
-			if status, _ := in.Status(); status != nil {
-				return false, fmt.Errorf("the impulse response %d has no samples", i)
-			}
-			if out.Wanted() {
-				in.Request()
-			}
-			return false, nil
+		response, err := completeSound(in, int(f.seconds*float32(out.SampleRate)))
+		if response == nil || err != nil {
+			return false, err
 		}
 		if f.received[i] = true; i == f.selected {
 			err = f.response.load(f, response)
@@ -176,6 +166,27 @@ func (f *impulseFilter) loadResponse() (ready bool, err error) {
 	}
 	f.loaded = true
 	return true, nil
+}
+
+// completeSound reads all samples of an input. If the input has not reached its end, the function asks for more samples and returns nil.
+//
+// Parameters:
+//   - in: the input.
+//   - limit: the maximum number of samples.
+func completeSound(in *avfilter.Link, limit int) (*avutil.Frame, error) {
+	samples := in.QueuedSamples()
+	if samples > limit {
+		return nil, fmt.Errorf("the impulse response is longer than %d samples", limit)
+	}
+	// This request for one more sample gives a frame only at the end of the input.
+	if frame := in.NextSamples(samples+1, samples+1); frame != nil {
+		return frame, nil
+	}
+	if status, _ := in.Status(); status != nil {
+		return nil, errors.New("the impulse response has no samples")
+	}
+	in.Request()
+	return nil, nil
 }
 
 // filterFrame filters a frame of the sound.

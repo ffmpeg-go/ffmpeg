@@ -814,6 +814,28 @@ func TestImpulseReference(t *testing.T) {
 		avfilter.Formats{}, "-cpuflags", "0", "-c", "pcm_f32le")
 }
 
+// TestBinauralReference compares the filter headphone with FFmpeg.
+func TestBinauralReference(t *testing.T) {
+	const sound = "aevalsrc='random(0)-0.5|mod(n,70)/199|random(1)*0.3|sin(n/99)/3|random(2)*0.2|0.3*sin(n/30)':c=5.1:d=0.4:n=777,aformat=flt[a];"
+	response := func(count, samples int) (text string) {
+		for i := range count {
+			text += fmt.Sprintf("aevalsrc='(random(%d)-0.5)*exp(-90*t)|(random(%d)-0.5)*exp(-70*t)',aformat=flt,atrim=end_sample=%d[h%d];", i, i+3, samples, i)
+		}
+		return text
+	}
+	const separate, joined = "[a][h0][h1][h2][h3][h4][h5]headphone=map=FL|FR|FC|LFE|BL|BR", "[a][h]headphone=map=FL|FR|FC|LFE|BL|BR:hrir=multich"
+	all := response(6, 300) + "[h0][h1][h2][h3][h4][h5]amerge=6[h];"
+	for _, text := range []string{
+		sound + response(6, 512) + separate, sound + response(6, 512) + separate + ":type=time", sound + response(6, 1) + separate,
+		sound + response(6, 2000) + separate + ":gain=9:lfe=3:size=5000", sound + response(6, 1100) + separate + ":gain=9:lfe=3:type=time",
+		sound + all + joined, sound + all + joined + ":type=time",
+		"aevalsrc='random(0)-0.5|mod(n,70)/199':d=0.4,aformat=flt[a];" + response(2, 300) + "[a][h0][h1]headphone=map=FR|FL:type=time",
+	} {
+		filtertest.Compare(t, text, avfilter.Formats{}, "-cpuflags", "0", "-c", "pcm_f32le")
+	}
+	filtertest.CompareMessages(t, sound+response(6, 512)+separate+":gain=9", nil)
+}
+
 // TestCoefficientReference compares the sources hilbert, afdelaysrc, afirsrc and afireqsrc with FFmpeg.
 func TestCoefficientReference(t *testing.T) {
 	graphs := []string{"hilbert=48000:99:10", "hilbert", "afdelaysrc", "afdelaysrc=3.7", "afdelaysrc=99.3:8000:77:500:mono", "afdelaysrc=8:t=20"}

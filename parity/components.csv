@@ -1816,7 +1816,7 @@ filter,fieldmatch,core,yes,done,avfilter/picture,libavfilter/vf_fieldmatch.c,
 filter,fieldorder,core,yes,done,avfilter/picture,libavfilter/vf_fieldorder.c,
 filter,fillborders,core,yes,done,avfilter/picture,libavfilter/vf_fillborders.c,
 filter,find_rect,gpl,yes,todo,,libavfilter/vf_find_rect.c libavfilter/lavfutils.c,avcodec avformat gpl
-filter,firequalizer,core,yes,todo,,libavfilter/af_firequalizer.c,
+filter,firequalizer,core,yes,done,avfilter/sound,libavfilter/af_firequalizer.c,
 filter,flanger,core,yes,done,avfilter/sound,libavfilter/af_flanger.c libavfilter/generate_wave_table.c,
 filter,flip_vulkan,gpu,no,todo,,,vulkan spirv_compiler
 filter,flite,wrappers,no,todo,,libavfilter/asrc_flite.c,libflite threads
@@ -1849,7 +1849,7 @@ filter,haas,core,yes,done,avfilter/sound,libavfilter/af_haas.c,
 filter,haldclut,core,yes,done,avfilter/picture,libavfilter/vf_lut3d.c libavfilter/framesync.c,
 filter,haldclutsrc,core,yes,done,avfilter/source,libavfilter/vsrc_testsrc.c,
 filter,hdcd,core,yes,todo,,libavfilter/af_hdcd.c,
-filter,headphone,core,yes,todo,,libavfilter/af_headphone.c,
+filter,headphone,core,yes,done,avfilter/sound,libavfilter/af_headphone.c,
 filter,hflip,core,yes,done,avfilter/picture,libavfilter/vf_hflip.c,
 filter,hflip_vulkan,gpu,no,todo,,libavfilter/vf_flip_vulkan.c libavfilter/vulkan.c,vulkan spirv_compiler
 filter,highpass,core,yes,done,avfilter/sound,libavfilter/af_biquads.c,

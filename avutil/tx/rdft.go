@@ -112,21 +112,19 @@ func separateFrom[T Sample](data []Complex[T], factors []T, start int) {
 	}
 }
 
-// AddProducts multiplies the results of two forward transforms of the type [RDFT] and adds the products to a third. This is a
-// convolution of the two sounds.
+// AddProducts multiplies complex numbers and adds the products to other numbers. If the numbers are the results of forward transforms,
+// this is a convolution of the two sounds.
 //
 // Parameters:
-//   - sum: the numbers that the function changes. As in all results of the transform, the last number is real.
+//   - sum: the numbers that the function changes.
 //   - a, b: the factors. They must have the same length as sum.
 func AddProducts[T Sample](sum, a, b []Complex[T]) {
-	last := len(sum) - 1
-	tablesOf[T]().kernels.addProducts.Best(sum[:last], a[:last], b[:last])
-	sum[last].Re += mul(a[last].Re, b[last].Re)
+	tablesOf[T]().kernels.addProducts.Best(sum, a[:len(sum)], b[:len(sum)])
 }
 
 // addProducts is the plain version of the kernel addProducts.
 //
-// Parameters: refer to [AddProducts]. All products are complex.
+// Parameters: refer to [AddProducts].
 func addProducts[T Sample](sum, a, b []Complex[T]) {
 	a, b = a[:len(sum)], b[:len(sum)]
 	if isFixed[T]() {

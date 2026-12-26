@@ -36,3 +36,26 @@ func TestEarwaxKernels(t *testing.T) {
 		}
 	}
 }
+
+// TestSlidingSumsKernels compares the versions of the sums in the filter headphone with the plain version.
+func TestSlidingSumsKernels(t *testing.T) {
+	random := rand.New(rand.NewPCG(1, 2))
+	noise := func(n int) []float32 {
+		out := make([]float32, n)
+		for i := range out {
+			out[i] = random.Float32() - 0.5
+		}
+		return out
+	}
+	for _, size := range [][2]int{{1, 1}, {31, 5}, {32, 1}, {100, 33}} {
+		start, factors, samples := noise(size[0]), noise(size[1]), noise(size[0]+size[1]-1)
+		want := slices.Clone(start)
+		addSlidingSumsPlain(want, factors, samples)
+		for name, f := range addSlidingSums.All() {
+			got := slices.Clone(start)
+			if f(got, factors, samples); !slices.Equal(got, want) {
+				t.Errorf("%s: the sums for the sizes %v are different", name, size)
+			}
+		}
+	}
+}
