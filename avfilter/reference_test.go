@@ -773,6 +773,15 @@ func TestAudioReference(t *testing.T) {
 		graphs["pcm_f32le"] = append(graphs["pcm_f32le"], text)
 		graphs["pcm_f64le"] = append(graphs["pcm_f64le"], text)
 	}
+	compareSounds(t, graphs)
+}
+
+// compareSounds compares the samples of audio graphs with FFmpeg.
+//
+// Parameters:
+//   - t: the test.
+//   - graphs: the graphs for each codec. The name of the codec gives the format of the samples.
+func compareSounds(t *testing.T, graphs map[string][]string) {
 	for codec, graphs := range graphs {
 		name := strings.TrimSuffix(strings.TrimPrefix(codec, "pcm_"), "le")
 		format, err := avutil.ParseSampleFormat(map[string]string{"f32": "flt", "f64": "dbl"}[name])
@@ -785,6 +794,56 @@ func TestAudioReference(t *testing.T) {
 			filtertest.Compare(t, text, avfilter.Formats{SampleFormats: avfilter.NewList(format)}, "-c:a", codec)
 		}
 	}
+}
+
+// TestEffectReference compares the audio filters that change samples in place with FFmpeg.
+func TestEffectReference(t *testing.T) {
+	const (
+		noise = "aevalsrc='mod(n*n,777)/777-0.5|random(0)*1.4-0.7':d=0.5"
+		tones = "aevalsrc='sin(n/9)|0.6*sin(n/70)+0.4*random(0)-0.2':d=1.3"
+		off   = ":enable=between(t\\,0.1\\,0.2)"
+	)
+	graphs := map[string][]string{}
+	add := func(codec, source, format string, effects ...string) {
+		for _, effect := range effects {
+			graphs[codec] = append(graphs[codec], source+",aformat="+format+","+effect)
+		}
+	}
+	for format := range strings.FieldsSeq("dbl dblp flt fltp") {
+		add("pcm_f32le", noise, format, "acontrast=70")
+		add("pcm_f64le", noise, format, "aphaser", "crystalizer", "crystalizer=-3:c=0", "crystalizer=i=5:c=0"+off)
+	}
+	for format := range strings.FieldsSeq("s16 s16p s32 s32p") {
+		add("pcm_s32le", noise, format, "aphaser=0.9:3:type=s:speed=1.7:decay=0.8")
+	}
+	add("pcm_s16le", noise, "s16p", "aderivative", "earwax", "aderivative"+strings.Replace(off, ":", "=", 1))
+	add("pcm_s32le", noise, "s32p", "volume=2,aderivative", "dcshift=0.3", "dcshift=-0.4", "dcshift=0.5:0.2", "dcshift=-0.5:0.2")
+	add("pcm_f32le", noise, "fltp", "aderivative", "aintegral", "chorus=0.5:0.9:50|60|40:0.4|0.32|0.3:0.25|0.4|2.3:2|2.3|1.3",
+		"chorus=0.7:0.9:55:0.4:0.25:2", "extrastereo", "extrastereo=-3:0", "extrastereo=1.5"+off, "stereowiden",
+		"stereowiden=7:0.8:0.5:0.6", "stereowiden=delay=3"+off)
+	add("pcm_f64le", noise, "dblp", "aderivative", "aintegral", "aintegral"+strings.Replace(off, ":", "=", 1), "compensationdelay=3:20:5",
+		"compensationdelay=m=1:dry=0.5:wet=0.7:temp=-20"+off, "deesser=0.9:0.8:0.7", "deesser=i=1:m=1:f=1:s=e", "deesser=i=0.5:s=i",
+		"deesser=0.7:0.2:0.1:s=o"+off, "haas", "haas=2:0.5:3:left:1:20:0.3:2:1:33:-0.7:0.5:0", "haas=middle_source=side", "haas=middle_source=1",
+		"crossfeed", "crossfeed=0.7:0.3:0.9:0.7:0.8", "crossfeed=strength=1"+off, "crossfeed=block_size=1050,asetnsamples=1000", "crossfeed=0.7:0.3:0.9:block_size=70,asetnsamples=1000")
+	add("pcm_f32le", tones, "dblp", "tremolo", "tremolo=7.3:0.9", "tremolo=d=1"+off, "vibrato", "vibrato=3:1", "vibrato=0.7:0.3"+off, "flanger",
+		"flanger=5:7:50:90:3:t:70:quadratic", "flanger=30:10:-95:interp=quadratic", "flanger=shape=t:phase=100", "apulsator", "apulsator=2:0.5:triangle:0.7:0.1:0.3:0.6",
+		"apulsator=mode=square:timing=bpm:bpm=230:width=1.7", "apulsator=mode=sawup:timing=ms:ms=170:width=0", "apulsator=mode=sawdown:hz=7",
+		"acrusher", "acrusher=2:0.5:5:0.3:log", "acrusher=bits=3:samples=9:mix=0.8:dc=2:aa=0.9", "acrusher=lfo=1:lforate=7:samples=30:lforange=100",
+		"acrusher=bits=6:mode=log:lfo=1:samples=240:dc=0.5"+off, "acrusher=aa=0")
+	for kind := range strings.FieldsSeq("col emi bsi riaa cd 50fm 75fm 50kf 75kf") {
+		add("pcm_f32le", noise, "dblp", "aemphasis=1.3:0.7:type="+kind, "aemphasis=mode=production:type="+kind)
+	}
+	add("pcm_f64le", noise, "dblp", "aemphasis=type=cd"+off)
+	for mode := range strings.FieldsSeq("lr>lr lr>ms ms>lr lr>ll lr>rr lr>l+r lr>rl ms>ll ms>rr ms>rl lr>l-r") {
+		add("pcm_f64le", noise, "dblp", "stereotools=mode="+mode+":mlev=1.3:slev=0.7:sbal=0.3:mpan=-0.4")
+	}
+	add("pcm_f32le", noise, "dblp", "stereotools=2:0.6:0.3:-0.4:1:1:0:1:sclevel=5")
+	add("pcm_f64le", noise, "dblp", "stereotools", "stereotools=muter=1:phaser=1:base=0.7:delay=11.3",
+		"stereotools=base=-0.5:delay=-7.3:phase=77", "stereotools=balance_in=0.7:bmode_in=power:balance_out=-0.6:bmode_out=amplitude",
+		"stereotools=balance_in=-0.2:bmode_in=power:balance_out=0.6:bmode_out=power"+off)
+	graphs["pcm_f32le"] = append(graphs["pcm_f32le"], "sine=d=1[a];sine=d=0.7:f=90:samples_per_frame=700[b];[a][b]amultiply")
+	graphs["pcm_f32le"] = append(graphs["pcm_f32le"], noise+"[a];"+tones+"[b];[a][b]amultiply", tones+"[a];"+noise+",aformat=fltp[b];[a][b]amultiply")
+	compareSounds(t, graphs)
 }
 
 // TestFieldReference compares the filters for the fields of interlaced pictures. The fields are different pictures, because

@@ -384,7 +384,7 @@ The order of the additions changes the last bits of a floating-point result. The
 
 The option `-cpuflags` has no effect, because the versions of a function give the same results.
 
-For tables, use `internal/libm` and not `math`. The functions of `math` are different from the C library for up to 25% of the values. The functions of `internal/libm` are different for 0.2%. For the exponential of each sample, use `libm.FastExp`. It is faster than `math.Exp` and has almost the same accuracy as the C library.
+For tables, use `internal/libm` and not `math`. The functions of `math` are different from the C library for up to 25% of the values. The functions of `internal/libm` are different for 0.2%. The sine and the cosine use a table and need approximately 20 ns. They use a slower calculation only if the last bit is not certain. For the exponential of each sample, use `libm.FastExp`. It is faster than `math.Exp` and has almost the same accuracy as the C library.
 
 ## Speed
 
@@ -688,10 +688,9 @@ These are the times of some picture filters for one second of 1280x720 video in 
 | `tlut2=c0=abs(x-y)` | 17 | 44 |
 | `bitplanenoise` | 39 | 41 |
 | `geq=lum(X\,Y)*(X+N)/W` | 1189 | 1063 |
+| `geq=128+100*sin(X/20)` | 1270 | 1357 |
 
 The filter `median` has three algorithms. For 25 values or less, it uses a sorting network that operates on full rows. For formats with more than 12 bits, and for 5 rows or less, it moves one histogram along the row. In the other cases, it keeps a histogram for each column, and the time does not depend on the radius. The benchmark `BenchmarkMedian` compares them.
-
-The filter `geq` calculates an expression for each value. If the expression uses the sine, the port is approximately 2.6 times slower than FFmpeg, because its sine gives the same result on all processors.
 
 This table shows the processor time for audio filters. The input is 10 minutes of 48 kHz stereo audio with 16 bits, except for `loudnorm`. The times contain the conversion of the sample format.
 
@@ -712,6 +711,19 @@ This table shows the processor time for audio filters. The input is 10 minutes o
 | `silenceremove` with `detection=peak` | 1069 | 1551 |
 | `silencedetect` | 473 | 498 |
 | `volumedetect` | 202 | 168 |
+| `tremolo` | 340 | 231 |
+| `vibrato` | 521 | 312 |
+| `flanger` | 936 | 595 |
+| `aphaser` | 357 | 239 |
+| `chorus`, two copies | 554 | 541 |
+| `apulsator` | 1241 | 2309 |
+| `acrusher` | 2025 | 2495 |
+| `stereotools` | 483 | 355 |
+| `crossfeed` | 355 | 265 |
+| `earwax` | 630 | 881 |
+| `acontrast` | 1052 | 1393 |
+| `deesser=0.5` | 667 | 766 |
+| `aemphasis` | 543 | 448 |
 | `loudnorm` (1 minute) | 1183 | 1333 |
 
 These are the times for the table that changes HDR video (`bt2020`, `smpte2084`) to `bt709`. The calculation uses 4 cores, and occurs one time for each stream.
@@ -815,6 +827,9 @@ These parts have a different behaviour:
 - The filter `paletteuse` does not have the option `debug_kdtree`. It accepts a palette without opaque colors, which stops FFmpeg with a crash.
 - In the filter `geq`, an expression can use the sums of any plane, such as `lumsum`. In FFmpeg, the sums of a plane that has not had its turn stop the program with a crash.
 - If an expression of the filter `geq` or `lut2` gives a negative value or a value that is too large, the port gives the result of FFmpeg on x86 on all processors. The result of FFmpeg is different on ARM.
+- With the option `block_size`, the filter `crossfeed` does not send an empty frame before the first block. It fills a short last block with silence. FFmpeg uses samples of an older block and sends too many samples.
+- If the timeline disables the filter `crossfeed` with the option `block_size`, the port sends the correct samples for each frame. FFmpeg sends the samples of the next block.
+- The filter `chorus` does not accept negative delays or depths.
 - For formats with more than 8 bits, the filter `hysteresis` clears its full rows for each frame. FFmpeg clears one half of each row, thus its later frames contain a part of the older frames.
 - The filter `blurdetect` finds no edges at the borders of a plane. If the planes have different sizes, FFmpeg uses old values from the previous plane there.
 - For the formats `0rgb` and `rgb0`, and the similar formats, the filter `displace` moves all the colors. FFmpeg moves the first three bytes only.

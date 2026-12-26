@@ -15,6 +15,7 @@ package libm
 import (
 	"math"
 	"math/big"
+	"math/rand/v2"
 	"strconv"
 	"testing"
 )
@@ -58,6 +59,33 @@ func TestNearest(t *testing.T) {
 		}
 		if got, want := Exp(x), nearest(x, 0, 1); got != want {
 			t.Errorf("Exp(%v) = %x, want %x", x, got, want)
+		}
+	}
+}
+
+// TestTableSine compares the fast version of the sine with the slow version. It also tests how often the fast version has a result.
+func TestTableSine(t *testing.T) {
+	random := rand.New(rand.NewPCG(1, 2))
+	for _, size := range []float64{1e-9, 1e-3, 0.1, 0.79, 2, 10, 1e3, 1e6, 1e8} {
+		found, tests := 0, 40000
+		for range tests {
+			x, turns := (random.Float64()*2-1)*size, random.IntN(2)
+			if x == 0 {
+				continue
+			}
+			result, ok := tableSine(x, turns)
+			if !ok {
+				continue
+			}
+			found++
+			a := quadrant(x, turns)
+			if want := a.exact().high; result != want {
+				t.Fatalf("the sine of %v with %d turns is %x, want %x", x, turns, result, want)
+			}
+		}
+		t.Logf("%v: %d of %d results", size, found, tests)
+		if size <= 1e5 && found < tests*8/10 {
+			t.Errorf("the fast version has a result for only %d of %d angles below %v", found, tests, size)
 		}
 	}
 }
