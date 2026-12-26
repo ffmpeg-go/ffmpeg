@@ -908,7 +908,7 @@ func (t *matrixTables) initEmergency(last, depth int, large bool) {
 					if size == 64 {
 						start = float64(t.unquant8[matrixInterY][last][i])
 					}
-					bias := float64((float64(libm.Exp2(position*extraQuantizers/10)*0.003) - 0.003) * start)
+					bias := float64((float64(libm.Pow(2, position*extraQuantizers/10)*0.003) - 0.003) * start)
 					offset = int(min(bias+0.5, float64(most)))
 				}
 				t.emergency[q][category][i] = uint32(offset)

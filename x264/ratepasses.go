@@ -55,7 +55,7 @@ func (e *rateEntry) bits(scale float64) float64 {
 	scale = max(scale, 0.1)
 	// The vectors do not become smaller below the quantizer 12, because the cost of vectors is constant there.
 	return float64((float64(e.texture)+0.1)*libm.Pow(e.scale/scale, 1.1)) +
-		float64(float64(e.vectors)*math.Sqrt(max(e.scale, 1)/max(scale, 1))) + float64(e.other)
+		float64(float64(e.vectors)*libm.Pow(max(e.scale, 1)/max(scale, 1), 0.5)) + float64(e.other)
 }
 
 // smoothLimit limits a scale without a hard limit.

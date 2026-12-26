@@ -96,9 +96,7 @@ func (h *coder[P]) finishTree(f *frame[P], average float32, distance int) {
 		intra := (int(f.intraCosts[i])*int(f.inverseScales[i]) + 128) >> 8
 		if intra != 0 {
 			amount := (int(f.propagated[i])*factor + 128) >> 8
-			fraction, exponent := log2Parts(uint32(intra + amount))
-			intraFraction, intraExponent := log2Parts(uint32(intra))
-			ratio := fraction - intraExponent + (exponent + delta) - intraFraction
+			ratio := log2(uint32(intra+amount)) - log2(uint32(intra)) + delta
 			f.quantizerOffsets[i] = f.offsetsAQ[i] - float32(strength*ratio)
 		}
 	}

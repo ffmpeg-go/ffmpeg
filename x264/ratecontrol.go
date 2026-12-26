@@ -30,8 +30,8 @@ import (
 
 // In this code, a scale is the linear form of a quantizer. An increase of the quantizer by six doubles the scale.
 
-// inverseScaleBase is the inverse of the scale for the quantizer 12.
-var inverseScaleBase = 1 / float32(0.85)
+// scaleBase is the scale for the quantizer 12.
+const scaleBase float32 = 0.85
 
 // toScale converts a quantizer to a scale.
 //
@@ -39,7 +39,7 @@ var inverseScaleBase = 1 / float32(0.85)
 //   - quantizer: the quantizer.
 //   - offset: the difference from the quantizers of the standard.
 func toScale(quantizer float32, offset int) float32 {
-	return libm.Exp232((quantizer-float32(12+offset))*(1.0/6)) * 0.85
+	return scaleBase * libm.Pow32(2, (quantizer-float32(12+offset))/6)
 }
 
 // toQuantizer converts a scale to a quantizer.
@@ -48,7 +48,7 @@ func toScale(quantizer float32, offset int) float32 {
 //   - scale: the scale.
 //   - offset: the difference from the quantizers of the standard.
 func toQuantizer(scale float32, offset int) float32 {
-	return float32(libm.Log232(scale*inverseScaleBase)*6) + float32(12+offset)
+	return float32(6*libm.Log232(scale/scaleBase)) + float32(12+offset)
 }
 
 // predictor estimates the size of data from its cost. It learns from the real sizes.
@@ -90,7 +90,7 @@ func (p *predictor) update(scale, cost, bits float32) {
 	oldFactor, oldOffset := p.factor/p.count, p.offset/p.count
 	size := float32(bits * scale)
 	factor := max((size-oldOffset)/cost, p.least)
-	clipped := clip(factor, float32(oldFactor*(1/float32(part))), float32(oldFactor*part))
+	clipped := clip(factor, oldFactor/part, float32(oldFactor*part))
 	offset := size - float32(clipped*cost)
 	if offset >= 0 {
 		factor = clipped
@@ -366,7 +366,7 @@ func (h *coder[P]) openRateControl() error {
 	r.constants[sliceI] = int(clip(float64(p.Quantizer)-r.offsetI+0.5, 0, float64(most)))
 	r.constants[sliceB] = int(clip(float64(p.Quantizer)+r.offsetB+0.5, 0, float64(most)))
 	h.mb.intraOffset = int(r.offsetI + 0.5)
-	r.step = libm.Exp2(float64(p.QuantizerStep) / 6)
+	r.step = libm.Pow(2, float64(p.QuantizerStep)/6)
 	r.lastScale = float64(toScale(float32(26+offset), offset))
 	r.predictors = make([][3]predictor, pick(h.param.SlicedThreads, h.param.Threads, 0)+1)
 	for kind := range 3 {
@@ -542,7 +542,7 @@ func (h *coder[P]) macroblockQuantizer() int {
 		}
 		change := offsets[h.mb.at]
 		if spec, most := float32(maxQuantizerSpec[P]()), float32(maxQuantizer[P]()); q > spec {
-			change *= (most - q) * (1 / (most - spec))
+			change *= (most - q) / (most - spec)
 		}
 		q += change
 	}

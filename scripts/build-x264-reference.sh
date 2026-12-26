@@ -40,8 +40,9 @@ for attempt in 1 2 3; do
     sleep $((5 * attempt))
 done
 git checkout --quiet "$X264_COMMIT"
-# The assembly code of x264 rounds some values differently.
-./configure --prefix="$work/libraries" --enable-static --enable-pic --disable-cli --disable-asm --disable-opencl --extra-cflags="$FLAGS"
+# The assembly code of x264 rounds some values differently. x264 also uses -ffast-math, with which the compiler changes the
+# order of operations in a different way for each processor. Without this option, all processors give the same stream.
+./configure --prefix="$work/libraries" --enable-static --enable-pic --disable-cli --disable-asm --disable-opencl --extra-cflags="$FLAGS -fno-fast-math"
 # The script of x264 counts the commits to find its version, but there is only one commit here.
 sed -i "s/^#define X264_VERSION .*/#define X264_VERSION \" $X264_VERSION\"/" x264_config.h
 make -j"$(nproc)" install-lib-static

@@ -17,7 +17,7 @@
 
 package x264
 
-import "math"
+import "github.com/avsuite-go/ffmpeg/internal/libm"
 
 // energyOf returns the variance of a block, multiplied by the number of samples.
 //
@@ -160,25 +160,22 @@ func (h *coder[P]) adaptToEnergy(f *frame[P]) {
 	if rate.AQ == AQVariance {
 		strength, middle := rate.AQStrength*1.0397, 14.427+float32(2*extraBits)
 		h.eachEnergy(f, func(at int, energy uint32) {
-			fraction, exponent := log2Parts(max(energy, 1))
-			offsets[at] = strength * (exponent - middle + fraction)
+			offsets[at] = strength * (log2(max(energy, 1)) - middle)
 		})
 		return
 	}
-	root := func(v float32) float32 { return float32(math.Sqrt(float64(v))) }
 	scale := 1 / float32(int(1)<<(2*extraBits))
 	var mean, meanSquare float32
 	h.eachEnergy(f, func(at int, energy uint32) {
-		square := root(root(float32(float32(energy)*scale) + 1))
-		v := root(square)
+		v := libm.Pow32(float32(float32(energy)*scale)+1, 0.125)
 		offsets[at] = v
 		mean += v
-		meanSquare += square
+		meanSquare += float32(v * v)
 	})
 	mean /= float32(h.mb.count)
 	meanSquare /= float32(h.mb.count)
 	strength := rate.AQStrength * mean
-	mean += (14 - meanSquare) * 0.5 / mean
+	mean += 0.5 * (14 - meanSquare) / mean
 	for i, v := range offsets {
 		offsets[i] = float32(strength * (v - mean))
 		if rate.AQ == AQAutoVarianceBiased {
