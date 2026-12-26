@@ -116,6 +116,7 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avformat/ivf` | IVF files with VP8, VP9 or AV1 video |
 | `avformat/caf` | Core Audio Format (CAF) files with PCM, ALAC, FLAC, AMR and other audio |
 | `avformat/avi` | The demuxer for AVI and AMV files: both types of index, OpenDML files, files that are not interleaved, palettes, DV frames and subtitles in the file |
+| `avformat/mxf` | The demuxer for MXF files, the format of professional cameras, television stations and digital cinema: the metadata and the partitions, index tables, OPAtom files, reels and timecodes, HDR metadata, AES3 audio, closed captions (`-eia608_extract 1`), and data with a key that you give with `-cryptokey` |
 | `avformat/asf` | The demuxer and the muxers for ASF files, which are the files of Windows Media (WMV and WMA): metadata, pictures, languages, chapters, the index, and data with a key that you give with `-cryptokey` |
 | `avformat/rm` | The demuxers for RealMedia, RealAudio and IVR files, and the muxer for RealMedia files: slices of video frames, groups of audio frames, streams with several bit rates, metadata and the index |
 | `avformat/dv` | The demuxer for raw DV files, and the separation of DV frames into video and audio for the AVI and MOV demuxers |

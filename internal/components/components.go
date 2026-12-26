@@ -109,6 +109,7 @@ import (
 	_ "github.com/avsuite-go/ffmpeg/avformat/mpegts"
 	_ "github.com/avsuite-go/ffmpeg/avformat/mpjpeg"
 	_ "github.com/avsuite-go/ffmpeg/avformat/musepack"
+	_ "github.com/avsuite-go/ffmpeg/avformat/mxf"
 	_ "github.com/avsuite-go/ffmpeg/avformat/network"
 	_ "github.com/avsuite-go/ffmpeg/avformat/null"
 	_ "github.com/avsuite-go/ffmpeg/avformat/nut"

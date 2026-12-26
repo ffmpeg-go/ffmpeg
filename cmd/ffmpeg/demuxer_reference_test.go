@@ -127,6 +127,30 @@ func TestRealMediaAgainstFFmpeg(t *testing.T) {
 	})
 }
 
+// TestMXFAgainstFFmpeg compares the MXF demuxer with the C version.
+func TestMXFAgainstFFmpeg(t *testing.T) {
+	const studio = "-f lavfi -i testsrc2=s=720x576:r=25:d=0.5 -f lavfi -i sine=440:d=0.4:r=48000 "
+	compareDemuxers(t, []madeFile{
+		{name: "usual.mxf", options: "-map 0 -map 1 -map 1 -c:v mpeg2video -g 9 -bf 2 -c:a:0 pcm_s16le -c:a:1 pcm_s24le -ar 48000 -timecode 01:02:03:04"},
+		{name: "ntsc.mxf", options: "-c:v mpeg2video -r 30000/1001 -c:a pcm_s16le -ar 48000"},
+		{name: "cinema.mxf", options: "-c:v jpeg2000 -an -r 24"},
+		{name: "sound.mxf", options: "-vn -c:a pcm_s16le -ar 48000 -f mxf_opatom"},
+		{name: "tape.mxf", inputs: studio, options: "-vf scale=720:608,noise=alls=30:allf=t -c:v mpeg2video -g 1 -flags +ildct+low_delay -dc 2 -non_linear_quant 1 -intra_vlc 1 -qscale 1 -ps 1 " +
+			"-qmin 1 -qmax 12 -rc_max_vbv_use 1 -rc_min_vbv_use 1 -pix_fmt yuv422p -minrate 30000k -maxrate 30000k -b:v 30000k -bufsize 1200000 " +
+			"-rc_init_occupancy 1200000 -c:a pcm_s16le -ac 2 -f mxf_d10", read: []string{"-ss 0.2"}},
+	})
+	const result = " -map 0 -c copy -f framecrc -"
+	compareAll(t, "../../avformat/mxf/testdata", []comparison{
+		{args: "-i features.mxf" + result},
+		{args: "-eia608_extract 1 -i features.mxf" + result},
+		{args: "-ss 0.2 -i features.mxf" + result},
+		{args: "-ss 0.05 -i clip.mxf" + result},
+		{args: "-i containers.mxf" + result},
+		{args: "-i intra.mxf" + result},
+		{args: "-cryptokey 000102030405060708090a0b0c0d0e0f -i encrypted.mxf" + result},
+	})
+}
+
 // TestDVAgainstFFmpeg compares the DV demuxer with the C version.
 func TestDVAgainstFFmpeg(t *testing.T) {
 	const size = "#dimensions" // The decoder gives the size, and there is no DV decoder yet.
