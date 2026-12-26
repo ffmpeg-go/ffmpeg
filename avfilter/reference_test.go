@@ -1949,3 +1949,15 @@ func TestInterpolateReference(t *testing.T) {
 		filtertest.Compare(t, "testsrc2=d=0.4:s=128x96:r=10,format=yuv420p[a];color=red:d=0.4:s=128x96:r=10,format=yuv420p[b];[a][b]concat,"+text, avfilter.Formats{})
 	}
 }
+
+// TestStabilizeReference compares the filter that removes the movement of the camera with FFmpeg.
+func TestStabilizeReference(t *testing.T) {
+	const source = "testsrc2=d=0.8:s=320x240:r=10,crop=192:160:20+n*7-n*n:20+4*n-mod(n*n\\,11),format="
+	for _, text := range []string{
+		"yuv420p,deshake", "yuv422p,deshake=edge=blank", "yuv444p,deshake=edge=original:search=less", "yuv440p,deshake=edge=clamp:rx=32:ry=20",
+		"yuv410p,deshake=blocksize=32:contrast=40", "yuv411p,deshake=x=17:y=9:w=120:h=100", "yuv420p,deshake=rx=0:ry=5", "yuv420p,rotate=0.02*n,deshake=edge=clamp",
+		"yuv420p,rotate=-0.02*n:bilinear=0,deshake=edge=blank:contrast=20",
+	} {
+		filtertest.Compare(t, source+text, avfilter.Formats{})
+	}
+}
