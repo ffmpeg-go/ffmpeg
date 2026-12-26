@@ -14,8 +14,8 @@ package libm
 
 import "math"
 
-// The methods and the constants in this file are from the files s_tanh.c, s_tanhf.c, s_expm1.c, s_expm1f.c, s_tanf.c, k_tanf.c and s_erff.c in
-// the version 2.39 of the GNU C Library. In the functions for float32, almost all steps are in single precision, and the rounding errors of each step are a part of the
+// The methods and the constants in this file are from the files s_tanh.c, s_tanhf.c, s_expm1.c, s_expm1f.c, s_tanf.c, k_tanf.c, s_erff.c
+// and e_acosf.c in the version 2.39 of the GNU C Library. In the functions for float32, almost all steps are in single precision, and the rounding errors of each step are a part of the
 // result. This is the notice of the files:
 //
 // Copyright (C) 1993 by Sun Microsystems, Inc. All rights reserved.
@@ -258,4 +258,42 @@ func Erf32(x float32) float32 {
 		return -result
 	}
 	return result
+}
+
+// arcTerms and arcDivisor contain the coefficients for the arc cosine.
+var (
+	arcTerms   = [...]float32{1.6666667163e-01, -3.2556581497e-01, 2.0121252537e-01, -4.0055535734e-02, 7.9153501429e-04, 3.4793309169e-05}
+	arcDivisor = [...]float32{1, -2.4033949375, 2.0209457874, -6.8828397989e-01, 7.7038154006e-02}
+)
+
+// Acos32 returns the arc cosine of x with the accuracy of the function acosf in the GNU C Library.
+//
+// Parameters:
+//   - x: the cosine, from -1 to 1.
+func Acos32(x float32) float32 {
+	const pi, halfPi, rest = 3.1415925026, 1.5707962513, 7.5497894159e-08 // The rest is the low part of pi/2.
+	ratio := func(z float32) float32 { return float32(z*horner(arcTerms[:], z)) / horner(arcDivisor[:], z) }
+	switch size := max(x, -x); {
+	case !(size <= 1):
+		return float32(math.NaN())
+	case x == 1:
+		return 0
+	case x == -1:
+		return float32(pi) + 2*float32(rest)
+	case size < 0.5:
+		if size <= 0x1p-57 {
+			return float32(halfPi) + float32(rest)
+		}
+		return halfPi - (x - (rest - float32(x*ratio(float32(x*x)))))
+	case x < 0:
+		z := float32((1 + x) * 0.5)
+		root := float32(math.Sqrt(float64(z)))
+		return pi - float32(2*(root+(float32(ratio(z)*root)-rest)))
+	default:
+		z := float32((1 - x) * 0.5)
+		root := float32(math.Sqrt(float64(z)))
+		high := math.Float32frombits(math.Float32bits(root) &^ 0xfff)
+		low := (z - float32(high*high)) / (root + high)
+		return float32(2 * (high + (float32(ratio(z)*root) + low)))
+	}
 }

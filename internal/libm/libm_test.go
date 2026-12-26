@@ -377,6 +377,7 @@ func TestSinglePrecision(t *testing.T) {
 		{"Exp32", Exp32, 100, 0xc214ff4f},
 		{"Tanh32", Tanh32, math.Inf(1), 0x91cd7e53},
 		{"Tan32", Tan32, 2.3, 0x5b97da9c},
+		{"Acos32", Acos32, 1, 0x9ba422e6},
 		{"Erf32", Erf32, math.Inf(1), 0xbabbd1f2},
 		{"Pow32 base", func(x float32) float32 { return Pow32(x, 0.29) }, math.Inf(1), 0xdaf202cd},
 		{"Pow32 exponent", func(x float32) float32 { return Pow32(1.37, x) }, 300, 0x7a0a3bbf},

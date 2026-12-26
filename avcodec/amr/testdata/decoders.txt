@@ -1,0 +1,4 @@
+amrnb 1 0 0 - 300 = fltp 2691 430560 0 25aa9cd597ddc1ab
+amrnb 2 0 0 - 300 = fltp 1333 213280 25 92abf0ae818d59a5
+amrwb 1 0 0 - 600 = fltp 4207 1346240 0 7b80af08a0f4ee3d
+amrwb 2 0 0 - 600 = fltp 2091 669120 25 8f5f98a7dbac79d7

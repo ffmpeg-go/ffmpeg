@@ -13,6 +13,7 @@
 package audiodsp
 
 import (
+	"fmt"
 	"math"
 	"math/rand/v2"
 	"slices"
@@ -111,15 +112,21 @@ func integers(n int, seed uint64) []int16 {
 	return list
 }
 
-// TestAdapt compares the vector versions of the adaptive filter with the plain version. The numbers can become too large for
-// their types.
-func TestAdapt(t *testing.T) {
-	for _, n := range []int{0, 1, 16, 32, 33, 256, 1280} {
-		samples, steps := integers(n, 1), integers(n+3, 2)
+// testAdapt compares the versions of an adaptive filter with the plain version. The numbers can become too large for their types.
+//
+// Parameters:
+//   - table: the versions.
+//   - convert: changes a random number to a sample.
+func testAdapt[T int16 | int32](t *testing.T, table *kernel.Table[func(weights []int16, samples []T, steps []int16, direction int16) int32], convert func(v int16) T) {
+	for _, n := range []int{0, 1, 8, 16, 32, 33, 256, 1280} {
+		steps, samples := integers(n+3, 2), make([]T, n)
+		for i, v := range integers(n, 1) {
+			samples[i] = convert(v)
+		}
 		for _, direction := range []int16{-1, 0, 1} {
 			want := integers(n, 3)
 			sum := adapt(want, samples, steps, direction)
-			for name, f := range Adapt.All() {
+			for name, f := range table.All() {
 				got := integers(n, 3)
 				if v := f(got, samples, steps, direction); v != sum || !slices.Equal(got, want) {
 					t.Errorf("%s: the filter with %d weights and the direction %d is different", name, n, direction)
@@ -127,6 +134,44 @@ func TestAdapt(t *testing.T) {
 			}
 		}
 	}
+}
+
+// TestAdapt tests the functions for the two types of samples.
+func TestAdapt(t *testing.T) {
+	testAdapt(t, Adapt, func(v int16) int16 { return v })
+	testAdapt(t, Adapt32, func(v int16) int32 { return int32(v) * 66000 })
+}
+
+// testProduct compares the versions of a function with the plain version. The sum can become too large for its type.
+//
+// Parameters:
+//   - table: the versions.
+//   - convert: changes a random number to a coefficient or to a sample.
+func testProduct[T int16 | int32, S int32 | int64](
+	t *testing.T, table *kernel.Table[func(taps, samples []T) S], convert func(v int16) T,
+) {
+	for _, n := range []int{0, 1, 4, 7, 8, 15, 16, 31, 48, 256} {
+		taps, samples := make([]T, n), make([]T, n+3)
+		for i, v := range integers(n, 1) {
+			taps[i] = convert(v)
+		}
+		for i, v := range integers(n+3, 2) {
+			samples[i] = convert(v)
+		}
+		want := product[T, S](taps, samples)
+		for name, f := range table.All() {
+			if got := f(taps, samples); got != want {
+				t.Errorf("%s: the sum of %d products is %d, want %d", name, n, got, want)
+			}
+		}
+	}
+}
+
+// TestProduct tests the functions for all types of samples and sums.
+func TestProduct(t *testing.T) {
+	testProduct(t, Product, func(v int16) int32 { return int32(v) * 66000 })
+	testProduct(t, WideProduct, func(v int16) int32 { return int32(v) * 66000 })
+	testProduct(t, Product16, func(v int16) int16 { return v })
 }
 
 // testMulAddFused compares all versions of a function with the plain version. The versions can round differently.
@@ -251,6 +296,37 @@ func BenchmarkKernels(b *testing.B) {
 		b.Run("adapt/"+name, func(b *testing.B) {
 			for b.Loop() {
 				f(weights, samples, steps, 1)
+			}
+		})
+	}
+	for name, f := range Product16.All() {
+		b.Run("product16/"+name, func(b *testing.B) {
+			for b.Loop() {
+				f(weights, samples)
+			}
+		})
+	}
+	large := make([]int32, len(samples))
+	for name, f := range Product.All() {
+		b.Run("product/"+name, func(b *testing.B) {
+			for b.Loop() {
+				f(large, large)
+			}
+		})
+	}
+	for name, f := range WideProduct.All() {
+		for _, n := range []int{10, 32, 256} {
+			b.Run(fmt.Sprintf("wideproduct/%s/%d", name, n), func(b *testing.B) {
+				for b.Loop() {
+					f(large[:n], large)
+				}
+			})
+		}
+	}
+	for name, f := range Adapt32.All() {
+		b.Run("adapt32/"+name, func(b *testing.B) {
+			for b.Loop() {
+				f(weights, large, steps, 1)
 			}
 		})
 	}
