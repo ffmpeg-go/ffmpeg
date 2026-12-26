@@ -17,7 +17,7 @@
 // MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
 // Lesser General Public License for more details.
 
-// Ported to Go from libavfilter/vf_psnr.c, libavfilter/vf_ssim.c and libavfilter/vf_identity.c in FFmpeg 9.1.
+// Ported to Go from libavfilter/vf_psnr.c, libavfilter/vf_ssim.c, libavfilter/vf_identity.c and libavfilter/vf_corr.c in FFmpeg 9.1.
 
 package picture
 
@@ -52,21 +52,30 @@ func init() {
 	file := map[string]string{"f": "stats_file"}
 	register("psnr", "Calculate the PSNR between two video streams.", []string{"stats_file", "stats_version", "output_max"}, file, newNoiseRatio)
 	register("ssim", "Calculate the SSIM between two video streams.", []string{"stats_file"}, file, newSimilarity)
-	register("identity", "Calculate the Identity between two video streams.", nil, nil,
-		func(c comparison, _ *avutil.Options) (avfilter.Filter, error) {
-			return &meanScore{comparison: c, score: func(a, b []byte, depth int) float64 {
-				if depth > 8 {
-					return float64(countEqual(avutil.View[uint16](a), avutil.View[uint16](b)))
-				}
-				return float64(countEqual(a, b))
-			}}, nil
-		})
+	score := func(formats string, score planeScore) func(c comparison, _ *avutil.Options) (avfilter.Filter, error) {
+		return func(c comparison, _ *avutil.Options) (avfilter.Filter, error) {
+			c.Formats = formats
+			return &meanScore{c, score}, nil
+		}
+	}
+	register("identity", "Calculate the Identity between two video streams.", nil, nil, score(blurFormats, rowScores(func(a, b []byte, depth int) float64 {
+		if depth > 8 {
+			return float64(countEqual(avutil.View[uint16](a), avutil.View[uint16](b)))
+		}
+		return float64(countEqual(a, b))
+	})))
+	differences := rowScores(func(a, b []byte, depth int) float64 { return float64(pixels.SumDifferences(a, b, depth)) })
 	register("msad", "Calculate the MSAD between two video streams.", nil, nil,
-		func(c comparison, _ *avutil.Options) (avfilter.Filter, error) {
-			return &meanScore{comparison: c, scaled: true, score: func(a, b []byte, depth int) float64 {
-				return float64(pixels.SumDifferences(a, b, depth))
-			}}, nil
-		})
+		score(blurFormats, func(a, b pixels.RowSet, depth int, size float64) float64 {
+			return differences(a, b, depth, size) / float64(int(1)<<depth-1)
+		}))
+	register("corr", "Calculate the correlation between two video streams.", nil, nil,
+		score(withoutFormats(blurFormats, "yuv440p10 yuv440p12 yuva422p12 yuva444p12"), func(a, b pixels.RowSet, depth int, size float64) float64 {
+			if depth > 8 {
+				return correlation[uint16](a, b, depth, size)
+			}
+			return correlation[uint8](a, b, depth, size)
+		}))
 }
 
 // comparison is the common part of the filters that compare two videos. The output is the first video, with the result in its metadata.
@@ -192,11 +201,66 @@ func countEqual[T uint8 | uint16](a, b []T) (count int) {
 	return count
 }
 
-// meanScore calculates a score for each value. The result is the mean score.
+// planeScore compares two planes.
+//
+// Parameters:
+//   - a, b: the planes.
+//   - depth: the number of bits in a value.
+//   - size: the number of values in a plane.
+type planeScore func(a, b pixels.RowSet, depth int, size float64) float64
+
+// rowScores returns a function that calculates the mean score of all values.
+//
+// Parameters:
+//   - score: returns the sum of the scores of a row.
+func rowScores(score func(a, b []byte, depth int) float64) planeScore {
+	return func(a, b pixels.RowSet, depth int, size float64) float64 {
+		sum := 0.0
+		for y := range a.Height {
+			sum += score(a.Row(y), b.Row(y), depth)
+		}
+		return sum / size
+	}
+}
+
+// correlation compares the differences from the mean value. The result is 1 if the planes have the same picture, also if the contrast
+// is different. It is -1 if one of the planes is negative.
+//
+// Parameters: refer to [planeScore].
+func correlation[T uint8 | uint16](a, b pixels.RowSet, depth int, size float64) float64 {
+	var sums [2]int
+	for y := range a.Height {
+		rowA, rowB := avutil.View[T](a.Row(y)), avutil.View[T](b.Row(y))
+		rowB = rowB[:len(rowA)]
+		for x, v := range rowA {
+			sums[0] += int(v)
+			sums[1] += int(rowB[x])
+		}
+	}
+	scale := 1 / float32(int(1)<<depth-1)
+	meanA, meanB := float32(float64(scale)*(float64(sums[0])/size)), float32(float64(scale)*(float64(sums[1])/size))
+	var products, squaresA, squaresB float32
+	for y := range a.Height {
+		rowA, rowB := avutil.View[T](a.Row(y)), avutil.View[T](b.Row(y))
+		rowB = rowB[:len(rowA)]
+		for x, v := range rowA {
+			first, second := float32(scale*float32(v))-meanA, float32(scale*float32(rowB[x]))-meanB
+			products += float32(first * second)
+			squaresA += float32(first * first)
+			squaresB += float32(second * second)
+		}
+	}
+	size = math.Sqrt(float64(squaresA) * float64(squaresB))
+	if size <= 0 {
+		return 0
+	}
+	return min(max(float64(products)/size, -1), 1)
+}
+
+// meanScore calculates a score for each plane. The result is the mean score.
 type meanScore struct {
 	comparison
-	score  func(a, b []byte, depth int) float64 // Returns the sum of the scores of a row.
-	scaled bool                                 // Divide the scores by the largest value.
+	score planeScore
 }
 
 // ConfigureOutput implements [avfilter.OutputConfigurer].
@@ -213,14 +277,7 @@ func (m *meanScore) compare(main, second *avutil.Frame) error {
 	values, mean := make([]float64, len(m.planes)), 0.0
 	others := pixels.PlaneRows(second)
 	for i, rows := range pixels.PlaneRows(main) {
-		sum := 0.0
-		for y := range rows.Height {
-			sum += m.score(rows.Row(y), others[i].Row(y), depth)
-		}
-		values[i] = sum / m.sizes[i]
-		if m.scaled {
-			values[i] /= float64(int(1)<<depth - 1)
-		}
+		values[i] = m.score(rows, others[i], depth, m.sizes[i])
 		mean += values[i]
 	}
 	mean /= float64(len(values))
