@@ -255,17 +255,20 @@ func (in *Input) seek(s *Stream, time int64, flags SeekFlags) error {
 		s = in.Streams[i]
 		time = avutil.RescaleTime(time, avutil.Microseconds, s.TimeBase)
 	}
-	in.Flush()
-	if d, ok := in.demuxer.(Seeker); ok && d.Seek(s, time, flags) == nil {
-		return nil
+	// If there is no method, the program continues with the packets that it read before.
+	if d, ok := in.demuxer.(Seeker); ok {
+		if in.Flush(); d.Seek(s, time, flags) == nil {
+			return nil
+		}
 	}
-	in.Flush()
 	if d, ok := in.demuxer.(TimeReader); ok && !in.Format.NoBinarySearch {
+		in.Flush()
 		return in.SeekBinary(d, s, time, flags)
 	}
 	if in.Format.NoGenericSeek || in.Format.NoFile {
 		return errNoPosition
 	}
+	in.Flush()
 	return in.seekGeneric(s, time, flags)
 }
 

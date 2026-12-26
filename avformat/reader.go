@@ -433,10 +433,13 @@ func (r *Reader) UTF16(size int64, order binary.ByteOrder) (text string, used in
 //
 // Parameters:
 //   - p: the packet.
-//   - size: the number of bytes.
+//   - size: the number of bytes. It can come from a damaged file, thus a negative number gives an error.
 //
 // The error is [io.EOF] if there are no more bytes, or if the program read past the end before.
 func (r *Reader) ReadPacket(p *avcodec.Packet, size int) error {
+	if size < 0 {
+		return fmt.Errorf("a packet has %d bytes: %w", size, avutil.ErrInvalidData)
+	}
 	p.Position = r.Tell()
 	usable := size
 	if size > largePacket && r.size >= 0 {

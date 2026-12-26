@@ -14,10 +14,14 @@ package main
 
 import (
 	"cmp"
+	"maps"
+	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
+	"github.com/avsuite-go/ffmpeg/internal/formattest"
 	"github.com/avsuite-go/ffmpeg/internal/reftest"
 )
 
@@ -149,6 +153,31 @@ func TestMXFAgainstFFmpeg(t *testing.T) {
 		{args: "-i intra.mxf" + result},
 		{args: "-cryptokey 000102030405060708090a0b0c0d0e0f -i encrypted.mxf" + result},
 	})
+}
+
+// TestSmallAudioFilesAgainstFFmpeg compares the demuxers for the audio files of games and recorders with the C version.
+func TestSmallAudioFilesAgainstFFmpeg(t *testing.T) {
+	const reference = ".txt"
+	for _, name := range []string{"gameaudio", "recorder"} {
+		input := t.TempDir()
+		var all []comparison
+		files := formattest.Archive(t, "../../../avformat/"+name+"/testdata/files.zip")
+		for _, file := range slices.Sorted(maps.Keys(files)) {
+			// The archive has the results in text files. Both versions must refuse a file if its text starts with an error.
+			if strings.HasSuffix(file, reference) || strings.HasPrefix(string(files[file+reference]), "error") {
+				continue
+			}
+			base := filepath.Base(file)
+			if err := os.WriteFile(filepath.Join(input, base), files[file], 0o600); err != nil {
+				t.Fatal(err)
+			}
+			all = append(all, comparison{args: "-i " + base + " -c copy -f framecrc -"})
+			if base != "two.derf" { // The seek operation uses the bit rate, which the decoder gives, and there is no DERF decoder yet.
+				all = append(all, comparison{args: "-ss 0.1 -i " + base + " -c copy -f framecrc -"})
+			}
+		}
+		compareAll(t, input, all)
+	}
 }
 
 // TestDVAgainstFFmpeg compares the DV demuxer with the C version.
