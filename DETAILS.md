@@ -122,7 +122,7 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avformat/checksum`, `avformat/null` | Muxers for tests: they write checksums, or discard the packets |
 | `avdevice/lavfi` | An input that gets its streams from a filter graph, with the closed captions of the pictures |
 | `avformat/riff` | The codec numbers and the headers that WAV, Matroska, AVI and other formats have in common |
-| `avformat/hls` | HTTP Live Streaming (`.m3u8`), input and output: live and recorded streams, with several qualities, languages and subtitles, and encrypted segments |
+| `avformat/hls` | HTTP Live Streaming (`.m3u8`), input and output: live and recorded streams, with several qualities, languages and subtitles, encrypted segments, and parts for a low delay |
 | `avformat/dash` | MPEG-DASH (`.mpd`), input and output: live and recorded streams in MP4 or WebM segments. The output can also have playlists for HLS players |
 | `avformat/file` | The protocols `file`, `pipe`, `fd`, `md5` and `data` |
 | `avformat/crypto` | The protocol `crypto`, which encrypts or decrypts a different file with AES |
@@ -1107,6 +1107,7 @@ The demuxer `hls` has these parts:
 - `source` joins the segments of one playlist into one stream of bytes. It adds the header segments, removes the ID3 tags, and asks for the next segment before the program needs it.
 - `stream` gives these bytes to the demuxer of the segments. It reads the playlist of a live stream again until the server ends the stream.
 - `demux` reads the playlists that the program selected, and gives the packets in the order of their times.
+- `lowlatency` reads the parts of a segment before the segment is complete. It asks the server for the next part early, and the server answers when the part is ready.
 - `encryption` decrypts the samples of the method SAMPLE-AES. The package `avformat/crypto` decrypts full segments.
 
 One processor core reads more than 400 MB of segments in each second from a local web server.
@@ -1118,6 +1119,22 @@ The muxer `hls` divides a stream into segments. It has these parts:
 - `muxsegment` finds the start of each segment. It gives the packets to a different muxer, which writes to memory. `Output.Nested` makes this muxer. When a segment is complete, one operation writes it.
 - `muxkeys` encrypts the segments.
 - `muxplaylist` writes the playlists, deletes the old segments, and reads the playlist from the last run.
+- `muxparts` divides the segments into parts for a low delay. `muxserver` is the web server for the players.
+
+Low-latency HLS needs a web server that keeps a request until the next part is ready. Usual web servers do not do this. Thus the muxer has a small web server, which sends only the files of the stream:
+
+```
+ffmpeg -re -i in.mp4 -c copy -f hls -hls_time 2 -hls_part_time 0.25 -hls_segment_type fmp4 \
+    -hls_flags delete_segments+independent_segments -hls_server :8080 out/live.m3u8
+```
+
+| Option | Function |
+| --- | --- |
+| `hls_part_time` | The duration of a part. The muxer adjusts it to a full number of frames. Without this option, the muxer writes no parts |
+| `hls_server` | The address of the web server, such as `:8080` or `127.0.0.1:8080`. Without this option, you can send the files to a different web server. Then the players ask for the playlist again after a fixed time |
+| `hls_server_cert`, `hls_server_key` | The files with the certificate and its key for HTTPS. Apple devices need HTTPS for a low delay |
+
+With these options, the player hls.js 1.7.5 in Chromium shows the stream with a delay of 1.0 second. The recommended smallest delay is 3 parts. At the end of the stream, the server waits until the players have the last part, for a maximum of 3 segments.
 
 The demuxer `dash` has these parts:
 
@@ -1217,7 +1234,7 @@ The protocol `udp` receives packets in a separate goroutine and keeps them in a 
 
 ## Parts that are not from FFmpeg
 
-FFmpeg has no demuxer `whep`, which plays a WebRTC stream from a server.
+FFmpeg has no demuxer `whep`, which plays a WebRTC stream from a server. It also has no support for low-latency HLS.
 
 FFmpeg does not have the decoders in this table, or it needs a separate library for them. The port has the code of VLC, and for `hdmv_text_subtitle` also code of libbluray. The parity report does not count them.
 
@@ -1276,6 +1293,7 @@ These parts have a different behaviour:
 - If the other program ends an RTMP stream with a command, the port ends the input without an error. FFmpeg waits for the end of the connection, and then shows an error.
 - An RTMP publisher finds an error of the server at the next write operation. FFmpeg examines the messages of the server after 10 packets.
 - If a playlist has MP3 segments with ID3 tags, the demuxer `hls` uses the time of a tag from the first frame of its segment, and keeps the title. FFmpeg uses the time some frames too early, and discards the title.
+- If a server divides the HLS segments into parts, the demuxer `hls` reads the parts and starts near the end of the stream. FFmpeg ignores the parts. The option `-low_latency 0` gives the function of FFmpeg.
 - The demuxer `dash` uses the field `startNumber` of a `SegmentList` correctly. FFmpeg does not read the first segments of such a list.
 - The demuxer `dash` waits for a segment of a live stream until the server has it. FFmpeg asks for it immediately, and goes to the next segment after an error.
 - The demuxer `dash` calculates relative addresses (`BaseURL`) as a web browser does. FFmpeg puts a slash after an address that does not have one.

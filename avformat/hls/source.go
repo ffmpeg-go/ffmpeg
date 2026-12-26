@@ -93,6 +93,11 @@ func (s *source) openSegment() error {
 		if err := s.openHeader(segment.header); err != nil {
 			return err
 		}
+		if s.current == s.end() || s.firstPart > 0 {
+			s.closeNext()
+			s.openParts(segment)
+			break
+		}
 		if s.next != nil && s.nextNumber == s.current {
 			s.open, s.next = s.next, nil
 			break

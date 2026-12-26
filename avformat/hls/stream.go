@@ -60,6 +60,11 @@ type playlist struct {
 	active     bool // The program reads the playlist.
 	loaded     time.Time
 
+	usedHint  span  // The program has the data of this hint.
+	badHint   span  // The server did not have the data of this hint.
+	firstPart int   // The part at which to start in the current segment.
+	skipped   int64 // The duration of the parts before it, in microseconds.
+
 	current int64 // The number of the segment that the demuxer reads.
 	first   int64 // The number of the first segment that the program read, or -1.
 	highest int64 // The largest number of a segment that the program waited for.
@@ -141,6 +146,9 @@ func (pl *playlist) await() error {
 	if !pl.isNeeded() {
 		return io.EOF
 	}
+	if pl.partTarget > 0 {
+		return pl.awaitWithParts()
+	}
 	interval := pl.interval()
 	for reloads := 0; ; reloads++ {
 		if reloads >= pl.load.reloads {
@@ -154,10 +162,7 @@ func (pl *playlist) await() error {
 			// If there are still no new segments, try again sooner.
 			interval = time.Duration(pl.target) * time.Microsecond / 2
 		}
-		if pl.current < pl.sequence {
-			pl.warn("skipping %d segments ahead, expired from playlists", pl.sequence-pl.current)
-			pl.current = pl.sequence
-		}
+		pl.skipExpired()
 		switch {
 		case pl.current > pl.highest:
 			pl.highest, pl.waits = pl.current, 0
@@ -182,10 +187,24 @@ func (pl *playlist) await() error {
 	}
 }
 
+// skipExpired goes to the first segment of the playlist if the server removed the current one.
+func (pl *playlist) skipExpired() {
+	if pl.current < pl.sequence {
+		pl.warn("skipping %d segments ahead, expired from playlists", pl.sequence-pl.current)
+		pl.current, pl.firstPart = pl.sequence, 0
+	}
+}
+
 // reload reads the playlist again.
-func (pl *playlist) reload() error {
+func (pl *playlist) reload() error { return pl.reloadFrom(pl.address) }
+
+// reloadFrom reads the playlist again.
+//
+// Parameters:
+//   - address: the address of the playlist. It can contain requests for the server.
+func (pl *playlist) reloadFrom(address string) error {
 	started := time.Now()
-	document, err := pl.load.readPlaylist(pl.address, true)
+	document, err := pl.load.readPlaylist(address, true)
 	if err == nil {
 		err = pl.replace(document)
 	} else if errors.Is(err, errMixed) {
@@ -206,6 +225,21 @@ func (pl *playlist) replace(document *document) error {
 	}
 	for i := range document.media.segments {
 		if err := pl.load.check(document.media.segments[i].address, format); err != nil {
+			return err
+		}
+	}
+	if !pl.load.lowLatency || pl.subtitles || document.media.finished {
+		document.media.delivery = delivery{}
+	}
+	if s := document.media.incomplete; s != nil {
+		for i := range s.parts {
+			if err := pl.load.check(s.parts[i].address, format); err != nil {
+				return err
+			}
+		}
+	}
+	if hint := document.media.hint; hint != nil {
+		if err := pl.load.check(hint.address, format); err != nil {
 			return err
 		}
 	}
@@ -400,7 +434,7 @@ func (pl *playlist) addStreams() {
 		pl.addToPrograms(s)
 		pl.copyParameters(s, from)
 		if pl.demuxer.firstTime != avutil.NoTimestamp {
-			s.Start = avutil.RescaleTime(pl.demuxer.firstTime, avutil.Microseconds, s.TimeBase)
+			s.Start = avutil.RescaleTime(pl.demuxer.firstTime+pl.startDistance, avutil.Microseconds, s.TimeBase)
 		}
 		if from.ID == timedID3 {
 			if pl.timedID3 < 0 {
@@ -600,10 +634,15 @@ func (pl *playlist) findOffset() {
 		time = p.DTS
 	}
 	time = avutil.RescaleTime(time, pl.timeBase(), avutil.Microseconds)
-	time = avutil.AddSaturated(time, -pl.duration(pl.first-pl.sequence))
+	before := pl.duration(pl.first-pl.sequence) + pl.skipped
+	time = avutil.AddSaturated(time, -before)
 	changed := false
 	if d.firstTime == avutil.NoTimestamp {
 		d.firstTime, d.firstPlaylist, changed = time, pl, true
+		if pl.partTarget > 0 && pl.load.liveEdge {
+			// In FFmpeg, a live stream starts at the first segment of the list. Then the option -t gives a file that is too short.
+			d.startDistance = before
+		}
 	} else if earlier := avutil.AddSaturated(d.firstTime, -time); d.firstPlaylist == pl && earlier > 0 && earlier <= pl.target {
 		// A different stream in the segment starts before the stream with the first packet.
 		d.firstTime, changed = time, true
@@ -618,7 +657,7 @@ func (pl *playlist) findOffset() {
 	}
 	if changed {
 		for _, s := range d.out.Streams {
-			s.Start = avutil.RescaleTime(d.firstTime, avutil.Microseconds, s.TimeBase)
+			s.Start = avutil.RescaleTime(d.firstTime+d.startDistance, avutil.Microseconds, s.TimeBase)
 		}
 	}
 }

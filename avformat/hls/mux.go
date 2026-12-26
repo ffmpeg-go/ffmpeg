@@ -94,6 +94,7 @@ const usualInit = "init.mp4"
 // muxOptions has the options of the muxer. The times are in microseconds.
 type muxOptions struct {
 	publish.Site
+	partOptions
 	flags         muxFlags
 	kind          m3u8.Kind
 	start         int64 // The number of the first segment.
@@ -147,6 +148,7 @@ func (h *muxOptions) read(o *avutil.Options) {
 	h.flags = avutil.Flags(o, "hls_flags", 0, muxFlagNames)
 	h.kind = avutil.Choice(o, "hls_playlist_type", m3u8.Live, map[string]m3u8.Kind{"event": m3u8.Event, "vod": m3u8.Fixed})
 	h.keys.read(o)
+	h.partOptions.read(o)
 	h.variants, h.captions = o.String("var_stream_map", ""), o.String("cc_stream_map", "")
 	h.masterName, h.masterRate = o.String("master_pl_name", ""), o.Int("master_pl_publish_rate", 0, 0, math.MaxUint32)
 }
@@ -166,10 +168,11 @@ type muxer struct {
 	out           *avformat.Output
 	feeds         []*feed
 	captionGroups []captions
-	routes        []route // One entry for each stream of the output.
-	present       int64   // The present duration of a segment in microseconds.
-	version       int     // The version of the playlists.
-	key           key     // The key that the program made.
+	routes        []route       // One entry for each stream of the output.
+	site          *playerServer // The web server for the players, or nil.
+	present       int64         // The present duration of a segment in microseconds.
+	version       int           // The version of the playlists.
+	key           key           // The key that the program made.
 
 	hasDefault bool // The map of the variants tells which one is the default.
 	hasVideo   bool // The map of the variants has video streams.
@@ -205,6 +208,9 @@ func newMuxer(out *avformat.Output, options *avutil.Options) (avformat.Muxer, er
 	if m.mp4 && m.limit > 0 {
 		return nil, errors.New("the option hls_segment_size is not possible with MP4 segments")
 	}
+	if err := m.checkParts(); err != nil {
+		return nil, err
+	}
 	m.selectStart()
 	if m.has(splitByTime) && m.has(independent) {
 		m.flags &^= independent // A segment can start without a key frame.
@@ -221,7 +227,36 @@ func newMuxer(out *avformat.Output, options *avutil.Options) (avformat.Muxer, er
 	for _, r := range m.feeds {
 		m.findCodecs(r)
 	}
+	if m.server != "" {
+		var err error
+		target := time.Duration(m.largestDuration(1)) * time.Second
+		if m.site, err = startSite(out.Access.Context, &m.partOptions, out.Address, target); err != nil {
+			return nil, err
+		}
+	}
 	return m, nil
+}
+
+// Write writes a full file. Then the web server can send it.
+//
+// Parameters: refer to [publish.Site.Write].
+func (m *muxer) Write(address string, safe bool, parts ...[]byte) error {
+	err := m.Site.Write(address, safe, parts...)
+	if err == nil && m.site != nil {
+		m.site.add(address)
+	}
+	return err
+}
+
+// remove deletes a file.
+//
+// Parameters:
+//   - address: the address of the file.
+func (m *muxer) remove(address string) error {
+	if m.site != nil {
+		m.site.remove(address)
+	}
+	return m.Site.Delete(address)
 }
 
 // selectStart calculates the number of the first segment from the date, if the user wants this.
@@ -288,6 +323,12 @@ func (m *muxer) WriteTrailer() error {
 	var err error
 	for _, r := range m.feeds {
 		err = errors.Join(err, r.finish())
+	}
+	if m.site != nil {
+		err = errors.Join(err, m.site.Close())
+		for _, r := range m.feeds {
+			err = errors.Join(err, r.deleteParts(0))
+		}
 	}
 	return errors.Join(err, m.Site.Close())
 }

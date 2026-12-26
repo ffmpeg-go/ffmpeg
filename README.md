@@ -18,7 +18,7 @@ The project is at an early stage. The `ffmpeg` command converts WAV, FLAC, MP3, 
 The program also sends and receives live streams:
 
 - It streams to and from media servers with RTMP, such as the servers of large video sites. It also writes FLV files.
-- It plays and makes HLS streams (`.m3u8`), live or recorded, as most television and video websites send them.
+- It plays and makes HLS streams (`.m3u8`), live or recorded, as most television and video websites send them. With low-latency HLS, viewers in a web browser are approximately one second behind.
 - It plays and makes MPEG-DASH streams (`.mpd`), live or recorded, as web players use them.
 - It plays network cameras and media servers with RTSP, and it sends live streams to such servers.
 - It sends and receives RTP streams for one receiver or for a group of receivers, with encryption if you want it. It also finds the streams that other programs announce on the network.

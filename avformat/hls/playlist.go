@@ -68,6 +68,7 @@ type segment struct {
 	span
 	duration int64 // In microseconds.
 	header   *span // The part with the header of the format, or nil.
+	parts    []part
 }
 
 // continues tells if a segment directly follows a different one in the same file. Then one request can read both.
@@ -83,7 +84,12 @@ func (s *segment) continues(before *segment) bool {
 //
 // Parameters:
 //   - a, b: the parts.
-func sameSpan(a, b *span) bool { return a == b || a != nil && b != nil && *a == *b }
+func sameSpan(a, b *span) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	return a.place() == b.place() && (a.method == unencrypted && b.method == unencrypted || a.protection == b.protection)
+}
 
 // growth tells how a playlist can change.
 type growth int
@@ -97,6 +103,7 @@ const (
 // media is the contents of a media playlist, which lists segments.
 type media struct {
 	growth
+	delivery
 	finished bool  // The server adds no more segments.
 	target   int64 // The largest duration of a segment, in microseconds.
 	sequence int64 // The number of the first segment.
@@ -117,12 +124,15 @@ func (m *media) duration(count int64) (sum int64) {
 // end returns the number of the segment after the last one.
 func (m *media) end() int64 { return m.sequence + int64(len(m.segments)) }
 
-// at returns the segment with a number, or nil.
+// at returns the segment with a number, or nil. It can be the incomplete segment at the end.
 //
 // Parameters:
 //   - number: the number.
 func (m *media) at(number int64) *segment {
-	if number < m.sequence || number >= m.end() {
+	if number == m.end() {
+		return m.incomplete
+	}
+	if number < m.sequence || number > m.end() {
 		return nil
 	}
 	return &m.segments[number-m.sequence]
@@ -181,6 +191,7 @@ type parser struct {
 	offset   int64
 	size     int64
 	finished bool
+	parts    []part // The parts of the next segment.
 }
 
 // parse reads a playlist.
@@ -221,6 +232,7 @@ func parse(text, base string, isMedia bool, warn func(string)) (*document, error
 	}
 	if p.media != nil {
 		p.media.finished = p.finished
+		p.endDelivery()
 	}
 	return &p.document, nil
 }
@@ -286,6 +298,8 @@ func (p *parser) tag(name, value string) error {
 		p.duration = new(int64(duration))
 	case "EXT-X-BYTERANGE":
 		return p.readRange(value, &p.offset, &p.size)
+	default:
+		return p.readDelivery(name, value)
 	}
 	return nil
 }
@@ -414,7 +428,8 @@ func (p *parser) address(text string) {
 	if p.duration == nil {
 		return
 	}
-	s := segment{span: span{address: address, size: p.size, protection: p.protect()}, duration: *p.duration, header: p.header}
+	s := segment{span: span{address: address, size: p.size, protection: p.protect()}, duration: *p.duration, header: p.header, parts: p.parts}
+	p.parts = nil
 	if s.duration < second/1000 {
 		p.warn(fmt.Sprintf("Cannot get correct #EXTINF value of segment %s, set to default value to 1ms.", address))
 		s.duration = second / 1000

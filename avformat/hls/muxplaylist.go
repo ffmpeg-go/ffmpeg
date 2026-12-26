@@ -45,6 +45,7 @@ type entry struct {
 	m3u8.Range
 	date    float64 // The date from the playlist of the last run of the program in seconds since 1970, or zero.
 	key, iv string
+	parts   []piece // The files with the parts of the segment.
 }
 
 // add adds the present segment to the playlist, and removes the oldest one if there are too many.
@@ -65,6 +66,7 @@ func (r *feed) add(duration float64, size int64) error {
 	}
 	e := &entry{address: r.file, duration: duration, discontinuity: r.discontinuity, Range: m3u8.Range{Size: size, Position: r.position}}
 	r.discontinuity = false
+	r.moveParts(e)
 	if r.subtitles > 0 {
 		e.subtitle = r.subtitleFile
 	}
@@ -113,7 +115,7 @@ func (r *feed) deleteOld() error {
 				if address == "" {
 					continue
 				}
-				if err := r.m.Delete(address); err != nil {
+				if err := r.m.remove(address); err != nil {
 					return r.m.Tolerate(err)
 				}
 			}
@@ -149,11 +151,11 @@ func (m *muxer) shownName(address string) string {
 	return m.base + address
 }
 
-// publish writes the playlists.
+// publishSegments writes the playlist with the segments, and the one with the subtitles.
 //
 // Parameters:
 //   - last: the stream is complete.
-func (r *feed) publish(last bool) error {
+func (r *feed) publishSegments(last bool) error {
 	m := r.m
 	m.version = m.playlistVersion()
 	header := m3u8.Header{
@@ -168,6 +170,9 @@ func (r *feed) publish(last bool) error {
 			header.Target = int(math.RoundToEven(e.duration))
 		}
 	}
+	if m.partLength > 0 {
+		header.Target = m.largestDuration(header.Target)
+	}
 	safe := m.has(temporaryFiles) || m.kind != m3u8.Fixed
 	if err := m.Write(r.playlist, safe, r.playlistText(header, last)); err != nil {
 		return err
@@ -178,6 +183,26 @@ func (r *feed) publish(last bool) error {
 		}
 	}
 	r.written = true
+	if m.site != nil {
+		p := progress{number: header.Sequence + int64(len(r.segments)), parts: len(r.list), ended: last}
+		if next := r.nextPart(); next != "" {
+			p.next, _ = m.site.name(next)
+		}
+		m.site.update(r.playlist, p)
+	}
+	const spare = 2 // A player with an old playlist can still read the parts of these segments.
+	return r.deleteParts(len(r.segments) - r.firstWithParts(header.Target) + spare)
+}
+
+// publish writes the playlists after a complete segment.
+//
+// Parameters:
+//   - last: the stream is complete.
+func (r *feed) publish(last bool) error {
+	m := r.m
+	if err := r.publishSegments(last); err != nil {
+		return err
+	}
 	if m.master == "" {
 		return nil
 	}
@@ -196,6 +221,11 @@ func (r *feed) playlistText(header m3u8.Header, last bool) []byte {
 	m := r.m
 	w := &m3u8.Writer{}
 	w.Header(header)
+	firstWithParts := len(r.segments)
+	if r.length > 0 {
+		firstWithParts = r.firstWithParts(header.Target)
+		w.Delivery(r.partSeconds(), m.site != nil)
+	}
 	if m.has(discontinueStart) && header.Sequence == m.start {
 		w.Discontinuity()
 	}
@@ -204,7 +234,7 @@ func (r *feed) playlistText(header m3u8.Header, last bool) []byte {
 	}
 	date := r.date
 	var before *entry
-	for _, e := range r.segments {
+	for i, e := range r.segments {
 		if m.keys.given() && (before == nil || before.key != e.key || !strings.EqualFold(before.iv, e.iv)) {
 			w.Key(e.key, e.iv)
 		}
@@ -228,7 +258,13 @@ func (r *feed) playlistText(header m3u8.Header, last bool) []byte {
 			s.Date = m3u8.Date(date)
 			date += e.duration
 		}
+		if i >= firstWithParts {
+			m.writeParts(w, e.parts)
+		}
 		w.Segment(s)
+	}
+	if !last {
+		r.writeIncomplete(w)
 	}
 	if last && !m.has(omitEnd) {
 		w.End()

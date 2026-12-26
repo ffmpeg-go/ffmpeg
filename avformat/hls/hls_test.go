@@ -236,10 +236,10 @@ three.mp4
 		return s
 	}
 	if want := (&media{growth: event, finished: true, target: 10_000_000, sequence: 7, segments: []segment{
-		{part("one.mp4", 500, 1000, unencrypted, 7), 9_500_000, header},
-		{part("one.mp4", 1500, 2000, unencrypted, 8), 1000, header},
-		{part("two.mp4", 0, -1, encryptedFile, 9), 3_000_000, header},
-		{part("three.mp4", 0, -1, encryptedFrames, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16), 3_000_000, header},
+		{part("one.mp4", 500, 1000, unencrypted, 7), 9_500_000, header, nil},
+		{part("one.mp4", 1500, 2000, unencrypted, 8), 1000, header, nil},
+		{part("two.mp4", 0, -1, encryptedFile, 9), 3_000_000, header, nil},
+		{part("three.mp4", 0, -1, encryptedFrames, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16), 3_000_000, header, nil},
 	}}); !reflect.DeepEqual(list.media, want) {
 		t.Errorf("got the media playlist %+v\nwant %+v", list.media, want)
 	}

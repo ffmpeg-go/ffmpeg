@@ -78,6 +78,10 @@ func (pl *playlist) startSegment() int64 {
 		// know the times without a download of the segments.
 		return pl.number
 	}
+	if pl.partTarget > 0 && pl.load.liveEdge {
+		pl.startNearEnd(0)
+		return pl.current
+	}
 	count := int64(len(pl.segments))
 	if pl.start != nil && pl.load.preferStart {
 		from, length := *pl.start, pl.duration(count)
@@ -143,7 +147,7 @@ func (d *demuxer) Seek(s *avformat.Stream, to int64, flags avformat.SeekFlags) e
 	d.out.ForgetClock()
 	for _, pl := range d.playlists {
 		pl.packet.Release()
-		pl.waiting, pl.first = false, -1
+		pl.waiting, pl.first, pl.skipped = false, -1, 0
 		if pl.source.restart(); pl.subtitles {
 			pl.closeSubtitles()
 		} else if pl.in != nil {
@@ -164,7 +168,7 @@ func (d *demuxer) Seek(s *avformat.Stream, to int64, flags avformat.SeekFlags) e
 			pl.seekStream = -1
 			pl.seekFlags |= avformat.SeekAny
 		}
-		pl.highest = pl.current
+		pl.highest, pl.firstPart = pl.current, 0
 	}
 	d.time = to
 	return nil

@@ -269,6 +269,40 @@ func Date(seconds float64) *time.Time {
 	return &date
 }
 
+// Delivery writes how the server publishes the parts of the segments.
+//
+// Parameters:
+//   - target: the largest duration of a part in seconds.
+//   - blocks: true if the server can wait for a new part before it sends the playlist.
+func (w *Writer) Delivery(target float64, blocks bool) {
+	const parts = 3 // The recommended distance of the player from the end.
+	w.print("#EXT-X-SERVER-CONTROL:")
+	if blocks {
+		w.print("CAN-BLOCK-RELOAD=YES,")
+	}
+	w.print("PART-HOLD-BACK=%.6f\n#EXT-X-PART-INF:PART-TARGET=%.6f\n", parts*target, target)
+}
+
+// Part writes a part of the next segment.
+//
+// Parameters:
+//   - address: the address.
+//   - duration: the duration in seconds.
+//   - independent: true if the part has a key frame.
+func (w *Writer) Part(address string, duration float64, independent bool) {
+	w.print("#EXT-X-PART:DURATION=%.6f,URI=\"%s\"", duration, address)
+	if independent {
+		w.print(",INDEPENDENT=YES")
+	}
+	w.print("\n")
+}
+
+// Hint writes the address of the next part. A player can ask for it before it exists.
+//
+// Parameters:
+//   - address: the address.
+func (w *Writer) Hint(address string) { w.print("#EXT-X-PRELOAD-HINT:TYPE=PART,URI=\"%s\"\n", address) }
+
 // Prefetch writes the address of a segment that is not complete yet. A player can start to read it.
 //
 // Parameters:

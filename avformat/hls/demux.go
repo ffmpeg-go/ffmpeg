@@ -77,6 +77,8 @@ func accepts(name, contentType string) bool {
 // options has the options of the demuxer.
 type options struct {
 	liveStart         int  // The number of the first segment of a live stream. A negative value counts from the end.
+	lowLatency        bool // Read the parts of a segment before the segment is complete.
+	liveEdge          bool // Start as near to the end of a stream with parts as the server permits.
 	preferStart       bool // The start in the playlist has priority over liveStart.
 	extensions        string
 	segmentExtensions string
@@ -96,6 +98,8 @@ type options struct {
 //   - o: the options.
 func (h *options) read(o *avutil.Options) {
 	h.liveStart, h.preferStart = o.Int("live_start_index", -3, math.MinInt32, math.MaxInt32), o.Bool("prefer_x_start", false)
+	h.lowLatency = o.Bool("low_latency", true)
+	h.liveEdge = o.String("live_start_index", "") == ""
 	h.extensions = o.String("allowed_extensions", usualExtensions)
 	h.segmentExtensions = o.String("allowed_segment_extensions", segmentExtensions)
 	h.picky = o.Bool("extension_picky", true)
@@ -126,7 +130,8 @@ type demuxer struct {
 	time          int64 // The time of the last packet in microseconds, or avutil.NoTimestamp.
 	firstTime     int64 // The time at the start of the first playlist in microseconds, or avutil.NoTimestamp.
 	firstPlaylist *playlist
-	firstLocked   bool // A seek operation used the first time. Thus it must not change.
+	startDistance int64 // The time from firstTime to the first packet in microseconds, if the program started at the end of a stream with parts.
+	firstLocked   bool  // A seek operation used the first time. Thus it must not change.
 }
 
 // open reads the playlists and the start of the first segments.
@@ -259,12 +264,13 @@ func (d *demuxer) openPlaylists() error {
 		pl.current = pl.startSegment()
 		highest = max(highest, pl.current)
 	}
+	d.alignParts()
 	for _, pl := range d.playlists {
 		if len(pl.segments) == 0 {
 			continue
 		}
 		// The server can add a segment to one playlist before the others. All streams must start at the same time.
-		if !pl.finished && pl.current == highest-1 && highest < pl.end() {
+		if !pl.finished && pl.partTarget == 0 && pl.current == highest-1 && highest < pl.end() {
 			pl.current = highest
 		}
 		pl.active = true
@@ -274,6 +280,22 @@ func (d *demuxer) openPlaylists() error {
 	}
 	d.updateNoHeader()
 	return nil
+}
+
+// alignParts lets all playlists with parts start at approximately the same time. A part of a video playlist must have a key frame, but each
+// part of a sound is a possible start.
+func (d *demuxer) alignParts() {
+	if !d.load.liveEdge {
+		return
+	}
+	longest := int64(0)
+	for range 2 {
+		for _, pl := range d.playlists {
+			if pl.partTarget > 0 && len(pl.segments) > 0 {
+				longest = max(longest, pl.startNearEnd(longest))
+			}
+		}
+	}
 }
 
 // updateDuration sets the duration of the stream if the first playlist has all segments from the start.
@@ -297,7 +319,8 @@ func (d *demuxer) selectPlaylists() {
 		needed := pl.isNeeded()
 		switch {
 		case needed && !pl.active:
-			pl.active, pl.current, pl.first = true, pl.startSegment(), -1
+			pl.active, pl.first, pl.skipped = true, -1, 0
+			pl.current = pl.startSegment()
 			if d.time != avutil.NoTimestamp {
 				pl.seek, pl.seekFlags, pl.seekStream = d.time, avformat.SeekAny, -1
 				if pl.offset != avutil.NoTimestamp {

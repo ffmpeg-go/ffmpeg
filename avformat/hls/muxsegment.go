@@ -88,6 +88,7 @@ type feed struct {
 	written       bool // The playlist exists.
 
 	key key
+	pieces
 }
 
 // newFeed makes a variant.
@@ -141,6 +142,9 @@ func (r *feed) openInner() error {
 		name = "mp4"
 		options["fflags"] = "-autobsf"
 		options["movflags"] += "+frag_custom+dash+delay_moov"
+		if m.partLength > 0 {
+			options["movflags"] += "+skip_sidx" // The index supposes that a fragment starts with its earliest frame.
+		}
 	} else {
 		for _, period := range []string{"sdt_period", "pat_period"} {
 			if options[period] == "" {
@@ -312,15 +316,19 @@ func (r *feed) write(p *avcodec.Packet, stream int) error {
 		return r.subtitle.WritePacket(p)
 	}
 	if r.isEnd(p, s) {
-		// The muxer for the fragments then knows the exact duration of the last frame.
-		if m, ok := r.inner.Muxer().(interface{ SetFragmentEnd(*avcodec.Packet) }); ok && r.isReference(s) {
-			m.SetFragmentEnd(p)
+		if r.isReference(s) {
+			r.endFragment(p)
 		}
 		if err := r.cut(float64(p.PTS-r.cutTime) * s.TimeBase.Float()); err != nil {
 			return err
 		}
 		r.cutTime = p.PTS
+	} else if err := r.divide(p, s); err != nil {
+		if err := r.m.Tolerate(err); err != nil {
+			return err
+		}
 	}
+	r.measurePart(p, s)
 	r.packets++
 	err := r.inner.WritePacket(p)
 	if r.m.IgnoreErrors {
@@ -393,6 +401,9 @@ func (r *feed) measure(p *avcodec.Packet, s *avformat.Stream) {
 func (r *feed) cut(duration float64) error {
 	m := r.m
 	if err := r.flushHeader(); err != nil {
+		return r.m.Tolerate(err)
+	}
+	if err := r.storePart(r.partEnd); err != nil {
 		return r.m.Tolerate(err)
 	}
 	size := r.inner.Writer.Tell() - r.position
@@ -512,6 +523,9 @@ func (r *feed) finish() error {
 	err := r.flushHeader()
 	duration := r.duration + r.frame
 	size := int64(0)
+	if err == nil {
+		err = r.storePart(r.partEnd)
+	}
 	if err == nil {
 		size, err = r.store(duration)
 	}
