@@ -1212,6 +1212,51 @@ func TestRemapReference(t *testing.T) {
 	}
 }
 
+// TestDenoiseReference compares the filters that remove noise or mix frames, and the filter that changes the inks, with FFmpeg.
+func TestDenoiseReference(t *testing.T) {
+	noise := "noise=alls=20:allf=t,"
+	for _, text := range []string{
+		"rgb24,selectivecolor=reds=0.5 -0.2 0.3 0.1:blacks=0 0 0.4 -0.5:whites=-1 1 0 0.2", "bgra,selectivecolor=relative:cyans=0.5 0.5:neutrals=-0.3 0.2 1 0.7:yellows=1:greens=0 -1",
+		"rgb48,selectivecolor=blues=-1 -1 -1 -1:magentas=0.2 0.4 0.6 0.8:whites=0.3:blacks=0.1:neutrals=0.2", "0rgb,selectivecolor=1:0.3:0.2:-0.1:enable=gt(t\\,0.2)",
+		"yuv420p," + noise + "atadenoise", "yuv444p10," + noise + "atadenoise=0.1:0.3:0.05:0.2:s=5:p=5", "gbrap," + noise + "atadenoise=s=7:a=s:p=15:0a=0.2:0b=1",
+		"yuv422p12," + noise + "atadenoise=0s=1:1s=0.5:2s=4:0a=0.3:0b=2:s=9", "gray," + noise + "atadenoise=0s=2:a=s:0b=0.5:0a=0.1:enable=lt(t\\,0.3)", "yuv420p,trim=end_frame=3,atadenoise",
+		"gray16," + noise + "atadenoise=a=s:0a=0.2:0b=3:s=13", "yuv411p,trim=end_frame=1,atadenoise=s=6",
+		"yuv420p," + noise + "trim=end_frame=1,nlmeans=3:r=7", "gbrp," + noise + "trim=end_frame=1,nlmeans=10:p=1:r=5:pc=5:rc=3", "yuv410p," + noise + "trim=end_frame=1,nlmeans=30:r=9:p=9:rc=41",
+		"yuv420p,bilateral", "yuv444p10,bilateral=20:0.1:7", "gbrap16,bilateral=3:0.4:planes=9", "yuva422p,bilateral=200:1:15", "gray9,bilateral=0.5:0.01",
+		"yuv420p,framerate", "yuv420p10,framerate=30", "yuv444p,framerate=24000/1001:interp_start=0:interp_end=255:scene=100", "yuv422p12,framerate=7:flags=0", "yuv420p,framerate=60:scene=0.5",
+		"yuv411p,trim=end_frame=1,framerate=60", "yuv440p,setpts=N*N/20/TB,framerate=33:scene=30", "yuv420p,select=lt(n\\,4)+gt(n\\,7),framerate=50:scene=50",
+	} {
+		filtertest.Compare(t, "testsrc2=d=0.5:s=112x80:r=20,format="+text, avfilter.Formats{})
+	}
+}
+
+// TestPatternSourceReference compares the sources that draw patterns and fractals with FFmpeg.
+func TestPatternSourceReference(t *testing.T) {
+	directory := t.TempDir()
+	cells, row := filepath.Join(directory, "cells"), filepath.Join(directory, "row")
+	for name, text := range map[string]string{cells: " @\n  @\n@@@\n", row: "@ @@  @"} {
+		if err := os.WriteFile(name, []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, text := range []string{
+		"life=seed=1", "life=s=71x33:seed=5:mold=10:r=60:ratio=0.3:death_color=#C83232:life_color=#00ff00", "life=s=40x30:seed=7:stitch=0:rule=S23/B36:mold=3:mold_color=blue", "life=s=9x5:seed=2:rule=6152:life_color=red",
+		"life=f=" + cells + ":s=20x18", "life=" + cells + ":mold=20",
+		"cellauto=seed=3", "cellauto=s=77x40:seed=9:rule=30:stitch=0:start_full=0:scroll=0", "cellauto=p=@@ @ @:s=50x20:rule=18:full=0", "cellauto=p=@  @ @@@:scroll=0", "cellauto=" + row + ":rule=90:s=33x9",
+		"sierpinski=seed=1", "sierpinski=s=99x77:seed=4:jump=3", "sierpinski=s=99x77:seed=4:jump=5:type=triangle",
+		"gradients=seed=1:c0=red:c1=blue:s=160x120", "gradients=seed=2:c0=red:c1=blue@0.3:c2=white:c3=0x102030:n=4:s=99x55:t=radial:speed=0.3,format=rgba64", "gradients=seed=3:c0=red:c1=blue:t=circular:s=99x55:d=0.2",
+		"gradients=c0=yellow:c1=blue:c2=green:n=3:t=spiral:s=99x55:x0=30:y0=20:x1=70:y1=50,format=gbrapf32", "gradients=seed=5:c0=yellow:c1=blue:t=square:s=99x55:speed=1,format=gbrapf32",
+	} {
+		filtertest.Compare(t, text+",trim=end_frame=12", avfilter.Formats{})
+	}
+	for _, text := range []string{
+		"", ":outer=iteration_count:inner=black", ":outer=white:inner=period:end_scale=0.0001:end_pts=5", ":outer=outz:inner=convergence:start_x=-0.5:start_y=0", ":morphamp=0.2:maxiter=200:bailout=3",
+		":start_scale=0.01:end_scale=0.00001:end_pts=10:maxiter=1000", ":maxiter=5",
+	} {
+		filtertest.Compare(t, "mandelbrot=s=120x90"+text+",trim=end_frame=5", avfilter.Formats{})
+	}
+}
+
 // TestEquationReference compares the filters that change each pixel with an expression or with a table.
 func TestEquationReference(t *testing.T) {
 	for _, text := range []string{
