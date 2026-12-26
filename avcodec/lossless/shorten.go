@@ -26,6 +26,7 @@ import (
 	"github.com/avsuite-go/ffmpeg/avcodec"
 	"github.com/avsuite-go/ffmpeg/avutil"
 	"github.com/avsuite-go/ffmpeg/internal/audiodec"
+	"github.com/avsuite-go/ffmpeg/internal/audiodsp"
 	"github.com/avsuite-go/ffmpeg/internal/bitio"
 )
 
@@ -496,7 +497,7 @@ func (d *shorten) predict(samples, taps []int32, mean int32) {
 		samples[i] -= mean
 	}
 	for i := d.history; i < len(samples); i++ {
-		samples[i] += (offset + product(taps, samples[i-len(taps):])) >> shortenCoefficient
+		samples[i] += (offset + audiodsp.Product(taps, samples[i-len(taps):])) >> shortenCoefficient
 	}
 	if mean != 0 {
 		block := samples[d.history:]

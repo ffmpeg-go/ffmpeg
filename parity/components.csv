@@ -452,7 +452,7 @@ decoder,r10k,core,yes,todo,,libavcodec/r210dec.c,
 decoder,r210,core,yes,todo,,libavcodec/r210dec.c,
 decoder,ra_144,core,yes,done,avcodec/ra144,libavcodec/ra144dec.c libavcodec/ra144.c libavcodec/celp_filters.c,audiodsp
 decoder,ra_288,core,yes,done,avcodec/g728,libavcodec/ra288.c libavcodec/celp_filters.c,
-decoder,ralf,core,yes,todo,,libavcodec/ralf.c,golomb
+decoder,ralf,core,yes,done,avcodec/ralf,libavcodec/ralf.c,golomb
 decoder,rasc,core,yes,todo,,libavcodec/rasc.c,inflate_wrapper
 decoder,rawvideo,core,yes,in_progress,avcodec/rawvideo,libavcodec/rawdec.c,bswapdsp
 decoder,realtext,core,yes,todo,,libavcodec/realtextdec.c libavcodec/ass.c,

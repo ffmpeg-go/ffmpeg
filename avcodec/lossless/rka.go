@@ -25,6 +25,7 @@ import (
 	"github.com/avsuite-go/ffmpeg/avcodec"
 	"github.com/avsuite-go/ffmpeg/avutil"
 	"github.com/avsuite-go/ffmpeg/internal/audiodec"
+	"github.com/avsuite-go/ffmpeg/internal/audiodsp"
 	"github.com/avsuite-go/ffmpeg/internal/bitio"
 )
 
@@ -302,7 +303,7 @@ func (d *rka) readBlock(c *rkaChannel, start, size int) bool {
 				return false
 			}
 			last = v
-			prediction := (32 + product(taps, c.differences[i-len(taps):])) >> 6
+			prediction := (32 + audiodsp.Product(taps, c.differences[i-len(taps):])) >> 6
 			before := c.samples[i-1]
 			if c.quality == 0 {
 				difference := prediction + v

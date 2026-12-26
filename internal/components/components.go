@@ -82,6 +82,7 @@ import (
 	_ "github.com/avsuite-go/ffmpeg/avcodec/qcelp"
 	_ "github.com/avsuite-go/ffmpeg/avcodec/qdesign"
 	_ "github.com/avsuite-go/ffmpeg/avcodec/ra144"
+	_ "github.com/avsuite-go/ffmpeg/avcodec/ralf"
 	_ "github.com/avsuite-go/ffmpeg/avcodec/rawvideo"
 	_ "github.com/avsuite-go/ffmpeg/avcodec/sbc"
 	_ "github.com/avsuite-go/ffmpeg/avcodec/simpleaudio"

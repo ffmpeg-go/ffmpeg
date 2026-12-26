@@ -40,3 +40,20 @@ func adapt[T int16 | int32](weights []int16, samples []T, steps []int16, directi
 	}
 	return sum
 }
+
+// Product returns the sum of the products of coefficients and samples. The linear predictors of lossless codecs use it.
+//
+// Parameters:
+//   - taps: the coefficients.
+//   - samples: the samples. There can be more samples than coefficients.
+func Product(taps, samples []int32) (sum int32) {
+	for len(taps) >= 4 && len(samples) >= 4 {
+		sum += taps[0]*samples[0] + taps[1]*samples[1] + taps[2]*samples[2] + taps[3]*samples[3]
+		taps, samples = taps[4:], samples[4:]
+	}
+	samples = samples[:len(taps)]
+	for i, tap := range taps {
+		sum += tap * samples[i]
+	}
+	return sum
+}
