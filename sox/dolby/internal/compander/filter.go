@@ -76,13 +76,41 @@ func Warp(frequency, rate float64) float64 {
 	return x * (15 - square) / (15 - float64(6*square))
 }
 
-// Notch is a filter that decreases the level near one frequency.
-type Notch struct {
+// Biquad is a filter with two poles and two zeros.
+type Biquad struct {
 	b0, b1, b2, a1, a2 float64
 	first, second      float64
 }
 
-// NewNotch returns a filter that has the same gain as an analog filter at the frequency 0 and at two frequencies near the notch.
+// NewLowPass returns a filter that decreases the level of the frequencies above the cutoff by 12 dB per octave.
+//
+// Parameters:
+//   - cutoff: the frequency as a result of [Warp].
+//   - quality: the gain at the cutoff.
+func NewLowPass(cutoff, quality float64) *Biquad {
+	b := newPoles(cutoff, quality)
+	b.b0 = float64((1 + b.a1 + b.a2) / 4)
+	b.b1, b.b2 = float64(2*b.b0), b.b0
+	return b
+}
+
+// NewHighPass returns a filter that decreases the level of the frequencies below the cutoff by 12 dB per octave. The parameters are
+// the same as those of [NewLowPass].
+func NewHighPass(cutoff, quality float64) *Biquad {
+	b := newPoles(cutoff, quality)
+	b.b0 = float64((1 - b.a1 + b.a2) / 4)
+	b.b1, b.b2 = float64(-2*b.b0), b.b0
+	return b
+}
+
+// newPoles returns a filter that has only its poles. The parameters are the same as those of [NewLowPass].
+func newPoles(cutoff, quality float64) *Biquad {
+	square, damping := float64(cutoff*cutoff), cutoff/quality
+	scale := 1 / (1 + damping + square)
+	return &Biquad{a1: float64(2 * (square - 1) * scale), a2: float64((1 - damping + square) * scale)}
+}
+
+// NewNotch returns a filter that decreases the level near one frequency. It has the same gain as an analog filter at the frequency 0 and at two frequencies near the notch.
 // The usual conversion to a digital filter would change the gain too much, because the notch is near half of the sample rate.
 //
 // Refer to M. Vicanek, "Matched Second Order Digital Filters", 2016.
@@ -91,7 +119,7 @@ type Notch struct {
 //   - frequency: the frequency of the notch in Hz.
 //   - zeros, poles: the damping of the zeros and of the poles. The gain at the frequency is zeros/poles.
 //   - rate: the sample rate.
-func NewNotch(frequency, zeros, poles, rate float64) *Notch {
+func NewNotch(frequency, zeros, poles, rate float64) *Biquad {
 	gain := func(f float64) float64 {
 		u := f / frequency
 		u = float64(u * u)
@@ -99,7 +127,7 @@ func NewNotch(frequency, zeros, poles, rate float64) *Notch {
 		return (rest + float64(4*zeros*zeros*u)) / (rest + float64(4*poles*poles*u))
 	}
 	angle := 2 * math.Pi * frequency / rate
-	n := &Notch{a2: libm.Exp(-2 * poles * angle)}
+	n := &Biquad{a2: libm.Exp(-2 * poles * angle)}
 	n.a1 = float64(-2 * libm.Exp(-poles*angle) * libm.Cos(math.Sqrt(1-float64(poles*poles))*angle))
 
 	even, odd := 1+n.a1+n.a2, 1-n.a1+n.a2
@@ -127,12 +155,35 @@ func NewNotch(frequency, zeros, poles, rate float64) *Notch {
 }
 
 // Ahead implements [Linear].
-func (n *Notch) Ahead() (gain, rest float64) { return n.b0, n.first }
+func (b *Biquad) Ahead() (gain, rest float64) { return b.b0, b.first }
 
 // Next implements [Linear].
-func (n *Notch) Next(in float64) float64 {
-	out := float64(n.b0*in) + n.first
-	n.first = float64(n.b1*in) - float64(n.a1*out) + n.second
-	n.second = float64(n.b2*in) - float64(n.a2*out)
+func (b *Biquad) Next(in float64) float64 {
+	out := float64(b.b0*in) + b.first
+	b.first = float64(b.b1*in) - float64(b.a1*out) + b.second
+	b.second = float64(b.b2*in) - float64(b.a2*out)
+	return out
+}
+
+// Remainder is a filter for the part of the sound that some other filters do not let through.
+type Remainder []Linear
+
+// Ahead implements [Linear].
+func (r Remainder) Ahead() (gain, rest float64) {
+	gain = 1
+	for _, filter := range r {
+		g, s := filter.Ahead()
+		gain -= g
+		rest -= s
+	}
+	return gain, rest
+}
+
+// Next implements [Linear].
+func (r Remainder) Next(in float64) float64 {
+	out := in
+	for _, filter := range r {
+		out -= filter.Next(in)
+	}
 	return out
 }
