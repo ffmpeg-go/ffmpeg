@@ -130,3 +130,17 @@ func BenchmarkNeighborKernels(b *testing.B) {
 		})
 	}
 }
+
+// TestGrainKernels compares the versions with vectors of all modes of the filter removegrain with the plain version.
+func TestGrainKernels(t *testing.T) {
+	for mode := 1; mode <= 24; mode++ {
+		sameRows(t, grainRow, func(f func([]uint16, *[3][]uint16, int), rows [][]uint16, limit int) []uint16 {
+			if limit > 255 || len(rows[0]) < 3 {
+				return nil
+			}
+			dst := make([]uint16, len(rows[0])-3)
+			f(dst, (*[3][]uint16)(rows), mode)
+			return dst
+		})
+	}
+}

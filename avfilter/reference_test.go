@@ -1388,7 +1388,7 @@ func TestEdgeReference(t *testing.T) {
 // TestDetectionReference compares the filters that find or remove frames with a property, and their messages, with FFmpeg.
 func TestDetectionReference(t *testing.T) {
 	const source = "testsrc2=d=1:s=99x71:r=24,"
-	ignored := regexp.MustCompile(`(?m)^.*(Telecine pattern.*|(Neither|TFF):     0 (Top|BFF):     0 (Bottom|Progressive):     0( Undetermined:     0)?)\n`) // The command makes a second graph.
+	ignored := regexp.MustCompile(`(?m)^.*(Telecine pattern.*|SITI Summary:\nTotal frames: 0|(Neither|TFF):     0 (Top|BFF):     0 (Bottom|Progressive):     0( Undetermined:     0)?)\n`) // The command makes a second graph.
 	for _, text := range []string{
 		source + "format=yuv420p,decimate", source + "format=yuv444p10,decimate=3:blockx=16:blocky=8:chroma=0",
 		source + "format=yuv420p,fps=30,decimate", source + "format=yuv420p,fps=30,decimate=mixed=1",
@@ -1404,6 +1404,8 @@ func TestDetectionReference(t *testing.T) {
 		"format=yuv420p,trim=end_frame=3,deflicker=9:am", "format=yuv420p,bitplanenoise", "format=gbrp10,bitplanenoise=5", "format=gray,bitplanenoise=16",
 		"format=yuv420p,signalstats", "format=yuv422p10,signalstats=tout+vrep+brng", "format=yuv444p16,signalstats=brng:brng", "format=yuv411p,noise=alls=30:allf=t,signalstats=stat=tout",
 		"format=yuv420p,blurdetect", "format=gbrap,blurdetect=0.4:0.1:20:50:32:24:planes=7", "format=yuv444p,avgblur=2,blurdetect=block_width=16:block_height=16:planes=7",
+		"format=yuv420p,siti", "format=yuv422p10,siti=1", "format=yuvj420p,siti=print_summary=1", "format=yuv420p,setrange=full,siti",
+		"format=yuv420p,blockdetect", "format=gbrap,blockdetect=2:40:15", "format=yuv444p,pixelize=w=9:h=9,blockdetect=planes=7", "format=yuv410p,blockdetect=planes=7",
 	} {
 		filtertest.CompareMessages(t, source+text+",metadata=print", ignored)
 	}
@@ -1425,6 +1427,17 @@ func TestProbeReference(t *testing.T) {
 		"gbrp,oscilloscope=sc=0:c=5", "gbrp12,oscilloscope=t=1:s=0.5", "gray,oscilloscope=c=1:tw=0.3", "yuv410p,oscilloscope=c=2:th=0.1",
 	} {
 		filtertest.Compare(t, "testsrc2=s=900x620:d=0.2,format="+graph, avfilter.Formats{})
+	}
+}
+
+// TestRemoveGrainReference compares all modes of the filter removegrain.
+func TestRemoveGrainReference(t *testing.T) {
+	source := "testsrc2=s=130x99:d=0.12,noise=alls=40:allf=t+u:all_seed=5,format="
+	for mode := 1; mode <= 24; mode++ {
+		filtertest.Compare(t, fmt.Sprintf("%syuv420p,removegrain=m0=%d", source, mode), avfilter.Formats{})
+	}
+	for _, graph := range []string{"yuva444p,removegrain=2:0:7:22", "gbrp,removegrain=1:13", "gray,removegrain=16:14", "yuv422p,removegrain=0:0:23:0"} {
+		filtertest.Compare(t, source+graph, avfilter.Formats{})
 	}
 }
 
