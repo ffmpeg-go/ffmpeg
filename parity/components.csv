@@ -947,7 +947,7 @@ demuxer,cine,core,yes,todo,,libavformat/cinedec.c,
 demuxer,codec2,core,yes,todo,,libavformat/codec2.c libavformat/pcm.c,
 demuxer,codec2raw,core,yes,todo,,libavformat/codec2.c libavformat/pcm.c,
 demuxer,concat,core,yes,todo,,libavformat/concatdec.c,
-demuxer,dash,wrappers,no,todo,,libavformat/dash.c libavformat/dashdec.c,libxml2
+demuxer,dash,core,yes,done,avformat/dash,libavformat/dash.c libavformat/dashdec.c,
 demuxer,data,core,yes,done,avformat/elementary,libavformat/rawdec.c,
 demuxer,daud,core,yes,todo,,libavformat/dauddec.c,
 demuxer,dcstr,core,yes,todo,,libavformat/dcstr.c,

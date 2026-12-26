@@ -175,8 +175,8 @@ func (pl *playlist) await() error {
 			return io.EOF
 		}
 		select {
-		case <-pl.load.access.Context.Done():
-			return pl.load.access.Context.Err()
+		case <-pl.load.Access.Context.Done():
+			return pl.load.Access.Context.Err()
 		case <-time.After(time.Until(pl.loaded.Add(interval))):
 		}
 	}
@@ -267,7 +267,7 @@ func (pl *playlist) openSegments() error {
 		}
 	} else {
 		if format, _ = avformat.DetectFormat(name, "", avformat.UsualProbeSize, pl.source.peek, pl.out.Warn); format == nil {
-			return cmp.Or(pl.load.access.Context.Err(), fmt.Errorf("the first segment %s: %w: %w", name, errUnknownFormat, avutil.ErrInvalidData))
+			return cmp.Or(pl.load.Access.Context.Err(), fmt.Errorf("the first segment %s: %w: %w", name, errUnknownFormat, avutil.ErrInvalidData))
 		}
 		for i := range pl.segments {
 			if err := pl.load.check(pl.segments[i].address, format); err != nil {
@@ -304,7 +304,7 @@ func (pl *playlist) openSegments() error {
 func (pl *playlist) openInput(resource avformat.Resource, format *avformat.DemuxerDescriptor, options map[string]string, headerOnly bool) error {
 	hints := map[string]string{"analyzeduration": "4000000"}
 	for _, name := range []string{"analyzeduration", "probesize", "fflags"} {
-		if value, given := pl.load.access.Options[name]; given {
+		if value, given := pl.load.Access.Options[name]; given {
 			hints[name] = value
 		}
 	}
@@ -313,7 +313,7 @@ func (pl *playlist) openInput(resource avformat.Resource, format *avformat.Demux
 		name = s.address
 	}
 	in, err := avformat.NewInput(resource, name, avformat.InputOptions{
-		Context: pl.load.access.Context, Format: format, Private: options, Hints: hints, Warn: pl.out.Warn,
+		Context: pl.load.Access.Context, Format: format, Private: options, Hints: hints, Warn: pl.out.Warn,
 		HeaderOnly: headerOnly, Contained: true, Prepare: pl.applyTag,
 	})
 	if err != nil {
@@ -549,7 +549,7 @@ func (pl *playlist) fill() error {
 			if pl.failure = nil; err != io.EOF {
 				pl.failure = err
 			}
-			return pl.load.access.Context.Err() // The other playlists can continue.
+			return pl.load.Access.Context.Err() // The other playlists can continue.
 		}
 		if pl.clock == tagClock && pl.packet.Stream == 0 {
 			pl.setTagTimes() // The other streams are pictures.

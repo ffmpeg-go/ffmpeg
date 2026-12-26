@@ -16,7 +16,8 @@
 
 // Ported to Go from libavformat/dashenc.c in FFmpeg 9.1.
 
-// Package dash writes streams in the format MPEG-DASH: a manifest and many small files with the media.
+// Package dash reads and writes streams for MPEG-DASH (Dynamic Adaptive Streaming over HTTP). A manifest describes the segments of all
+// streams.
 package dash
 
 import (

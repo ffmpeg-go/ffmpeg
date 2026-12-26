@@ -31,6 +31,7 @@ import (
 	"github.com/ffmpeg-go/ffmpeg/avcodec"
 	"github.com/ffmpeg-go/ffmpeg/avformat"
 	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/ffmpeg-go/ffmpeg/internal/fetch"
 )
 
 func init() {
@@ -136,7 +137,7 @@ func open(in *avformat.Input, o *avutil.Options) (avformat.Demuxer, error) {
 	settings.read(o)
 	d := &demuxer{out: in, load: newLoader(in, settings), time: avutil.NoTimestamp, firstTime: avutil.NoTimestamp}
 	started := time.Now()
-	document, err := d.load.parsePlaylist(readerOf{in.Reader}, in.Address, in.Reader.Resource(), false)
+	document, err := d.load.parsePlaylist(fetch.Rest{Reader: in.Reader}, in.Address, in.Reader.Resource(), false)
 	if err != nil {
 		return nil, err
 	}
@@ -151,21 +152,6 @@ func open(in *avformat.Input, o *avutil.Options) (avformat.Demuxer, error) {
 		return nil, err
 	}
 	return d, nil
-}
-
-// readerOf reads the rest of a file.
-type readerOf struct{ *avformat.Reader }
-
-// Read implements [io.Reader].
-func (r readerOf) Read(p []byte) (int, error) {
-	n := r.Reader.Read(p)
-	if n > 0 || len(p) == 0 {
-		return n, nil
-	}
-	if err := r.Err(); err != nil {
-		return 0, err
-	}
-	return 0, io.EOF
 }
 
 // playlist returns the playlist with an address. Different variants and renditions can have the same playlist.
@@ -199,10 +185,7 @@ func (d *demuxer) addPlaylists(file *document, started time.Time) {
 		d.variants = append(d.variants, &quality{v, []*playlist{d.playlist(v.address)}})
 	}
 	if file.media != nil {
-		address := d.out.Address
-		if located, ok := d.out.Reader.Resource().(avformat.LocatedResource); ok {
-			address = located.Location()
-		}
+		address := fetch.Location(d.out.Reader.Resource(), d.out.Address)
 		pl := d.playlist(address)
 		pl.media, pl.loaded, pl.start = *file.media, started, file.start
 		d.variants = append(d.variants, &quality{variant{address: address}, []*playlist{pl}})
@@ -417,5 +400,5 @@ func (d *demuxer) Close() error {
 	for _, pl := range d.playlists {
 		pl.close()
 	}
-	return d.load.shared.Close()
+	return d.load.Close()
 }

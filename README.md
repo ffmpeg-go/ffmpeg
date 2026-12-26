@@ -23,7 +23,7 @@ It converts between SRT, WebVTT and ASS subtitles, also inside MKV files.
 It converts the closed captions of American television (NTSC line 21 and digital captions) and teletext to subtitles.
 It streams to and from media servers with RTMP, such as the servers of large video sites.
 It plays and makes HLS streams (`.m3u8`), live or recorded, as most television and video websites send them.
-It makes MPEG-DASH streams (`.mpd`) for web players.
+It plays and makes MPEG-DASH streams (`.mpd`), live or recorded, as web players use them.
 It also sends and receives live streams over TCP, UDP and encrypted (TLS) connections, and it reads and writes files on web servers.
 It can change the sample rate, the channels, the picture size and the colors, and it can apply filters.
 The `ffprobe` command shows information about these files.

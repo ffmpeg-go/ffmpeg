@@ -109,7 +109,7 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avdevice/lavfi` | An input that gets its streams from a filter graph, with the closed captions of the pictures |
 | `avformat/riff` | The codec numbers and the headers that WAV, Matroska, AVI and other formats have in common |
 | `avformat/hls` | HTTP Live Streaming (`.m3u8`), input and output: live and recorded streams, with several qualities, languages and subtitles, and encrypted segments |
-| `avformat/dash` | MPEG-DASH (`.mpd`), output: live and recorded streams in MP4 or WebM segments, with optional playlists for HLS players |
+| `avformat/dash` | MPEG-DASH (`.mpd`), input and output: live and recorded streams in MP4 or WebM segments. The output can also have playlists for HLS players |
 | `avformat/file` | The protocols `file`, `pipe`, `fd`, `md5` and `data` |
 | `avformat/crypto` | The protocol `crypto`, which encrypts or decrypts a different file with AES |
 | `avformat/network` | The protocols `tcp`, `udp`, `unix`, `tls` and `httpproxy` |
@@ -1044,7 +1044,7 @@ A demuxer that opens many files from one server puts a `http.Shared` in the fiel
 The demuxer `hls` has these parts:
 
 - `playlist` reads the text of a playlist. It does not open files, and thus a test or a fuzzer can call it directly.
-- `loader` opens the files, and makes sure that a playlist from the network cannot read the files of the computer.
+- `loader` opens the files. The package `internal/fetch` makes sure that a playlist from the network cannot read the files of the computer.
 - `source` joins the segments of one playlist into one stream of bytes. It adds the header segments, removes the ID3 tags, and asks for the next segment before the program needs it.
 - `stream` gives these bytes to the demuxer of the segments. It reads the playlist of a live stream again until the server ends the stream.
 - `demux` reads the playlists that the program selected, and gives the packets in the order of their times.
@@ -1059,6 +1059,15 @@ The muxer `hls` divides a stream into segments. It has these parts:
 - `muxsegment` finds the start of each segment. It gives the packets to a different muxer, which writes to memory. `Output.Nested` makes this muxer. When a segment is complete, one operation writes it.
 - `muxkeys` encrypts the segments.
 - `muxplaylist` writes the playlists, deletes the old segments, and reads the playlist from the last run.
+
+The demuxer `dash` has these parts:
+
+- `presentation` reads the text of a manifest. It does not open files.
+- `track` calculates the number, the time and the address of each segment of one representation.
+- `component` waits for a segment, downloads it, and gives it to a new demuxer together with the header.
+- `demux` selects the representation with the lowest time. For a live stream, it reads the manifest again when the program needs a segment that is not in the manifest.
+
+One processor core reads more than 3000 MB of DASH segments in each second from a disk. It reads 20 MB of manifests in each second.
 
 The muxer `dash` also divides a stream into segments, but each stream has its own files. It has these parts:
 
@@ -1137,6 +1146,10 @@ These parts have a different behaviour:
 - If the other program ends an RTMP stream with a command, the port ends the input without an error. FFmpeg waits for the end of the connection, and then shows an error.
 - An RTMP publisher finds an error of the server at the next write operation. FFmpeg examines the messages of the server after 10 packets.
 - If a playlist has MP3 segments with ID3 tags, the demuxer `hls` uses the time of a tag from the first frame of its segment, and keeps the title. FFmpeg uses the time some frames too early, and discards the title.
+- The demuxer `dash` uses the field `startNumber` of a `SegmentList` correctly. FFmpeg does not read the first segments of such a list.
+- The demuxer `dash` waits for a segment of a live stream until the server has it. FFmpeg asks for it immediately, and goes to the next segment after an error.
+- The demuxer `dash` calculates relative addresses (`BaseURL`) as a web browser does. FFmpeg puts a slash after an address that does not have one.
+- If the program cannot read one representation of a manifest, the demuxer `dash` continues with the others. FFmpeg stops with an error.
 - The muxer `hls` keeps the flags of `mpegts_flags` in the option `hls_segment_options`. FFmpeg uses them only before the first segment.
 - For an encrypted single file, the muxer `hls` does not write the file with the extension `.tmp`, which FFmpeg does not delete.
 - If a server rejects a file, the muxers `hls` and `dash` try it again one time, and then stop with an error. FFmpeg does this only for persistent connections. The option `ignore_io_errors` continues the stream.

@@ -31,6 +31,7 @@ import (
 	"github.com/ffmpeg-go/ffmpeg/avutil"
 	"github.com/ffmpeg-go/ffmpeg/internal/attributes"
 	"github.com/ffmpeg-go/ffmpeg/internal/cscan"
+	"github.com/ffmpeg-go/ffmpeg/internal/fetch"
 )
 
 // encryption is the method that protects a segment.
@@ -55,6 +56,11 @@ type span struct {
 	offset  int64
 	size    int64 // It is -1 for a full file.
 	protection
+}
+
+// place returns the position of the data.
+func (s *span) place() fetch.Span {
+	return fetch.Span{Address: s.address, Offset: s.offset, Size: s.size}
 }
 
 // segment is a part of the media.

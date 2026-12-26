@@ -26,17 +26,18 @@ import (
 	"github.com/ffmpeg-go/ffmpeg/avformat"
 	"github.com/ffmpeg-go/ffmpeg/avformat/id3"
 	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/ffmpeg-go/ffmpeg/internal/fetch"
 )
 
 // source gives the segments of a playlist to the demuxer of their format, as one file without an end.
 type source struct {
 	avformat.NotSeekable
 	*playlist
-	pending []byte // The data that comes before the data of the open segment.
-	open    *part  // The segment that the demuxer reads, or nil.
+	pending []byte      // The data that comes before the data of the open segment.
+	open    *fetch.Part // The segment that the demuxer reads, or nil.
 
 	// The program asks for the next segment before it needs the data. Thus the data can arrive during the present segment.
-	next       *part
+	next       *fetch.Part
 	nextNumber int64
 
 	header *span // The header that the demuxer has. The demuxer gets a new header only after a change.
@@ -77,14 +78,7 @@ func (s *source) Write([]byte) (int, error) { return 0, avutil.ErrUnsupported }
 // Parameters:
 //   - size: the number of bytes.
 func (s *source) peek(size int) []byte {
-	data := make([]byte, 0, size)
-	for len(data) < size {
-		n, err := s.Read(data[len(data):size])
-		data = data[:len(data)+n]
-		if err != nil {
-			break
-		}
-	}
+	data := fetch.Peek(s, size)
 	s.pending = append(data, s.pending...)
 	return data
 }
@@ -109,7 +103,7 @@ func (s *source) openSegment() error {
 			break
 		}
 		s.open = nil
-		if stopped := s.load.access.Context.Err(); stopped != nil {
+		if stopped := s.load.Access.Context.Err(); stopped != nil {
 			return stopped
 		}
 		s.warn("Failed to open segment %d of playlist %d: %v", s.current, s.index, err)
@@ -145,7 +139,7 @@ func (s *source) requestEnd(number int64) int64 {
 // prepareNext asks a web server for the segment after the current one.
 func (s *source) prepareNext() {
 	next := s.at(s.current + 1)
-	if !s.load.ahead || next == nil || next.method != unencrypted || !isWeb(next.address) || next.continues(s.at(s.current)) {
+	if !s.load.ahead || next == nil || next.method != unencrypted || !fetch.IsWeb(next.address) || next.continues(s.at(s.current)) {
 		return
 	}
 	var err error
@@ -166,16 +160,12 @@ func (s *source) endSegment(err error) {
 	}
 	before, next := s.at(s.current), s.at(s.current+1)
 	s.goTo(s.current + 1)
-	if err == io.EOF && before != nil && next != nil && next.continues(before) && next.offset+next.size <= s.open.end {
-		s.open.left = next.size
+	if err == io.EOF && before != nil && next != nil && next.continues(before) && s.open.Continue(next.place()) {
 		return
 	}
 	s.open.Close()
 	s.open = nil
 }
-
-// maxHeader is the largest size of the header for the segments.
-const maxHeader = 1 << 20
 
 // openHeader puts the header for the next segments before their data, if it is new.
 //
@@ -192,8 +182,7 @@ func (s *source) openHeader(header *span) error {
 	if err != nil {
 		return fmt.Errorf("the header for the segments of playlist %d: %w", s.index, err)
 	}
-	defer file.Close()
-	data, err := io.ReadAll(io.LimitReader(file, maxHeader))
+	data, err := fetch.ReadHeader(file)
 	if err != nil {
 		return err
 	}
