@@ -62,6 +62,8 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avcodec/h2645` | The parts of the syntax that H.264, HEVC and VVC have in common: the units of a packet, the messages, and the usability information |
 | `avcodec/nal`, `avcodec/mpeg4audio` | The parts of these streams that the containers need: units with start codes (H.264, HEVC, VVC), and the configuration of AAC |
 | `avcodec/h264` | The decoder for H.264 also has the profiles with 10 bits, 4:2:2 and 4:4:4, and fields. [The H.264 decoder](#the-h264-decoder) describes its parts. The parser, the syntax of the headers and the filters are in the same package |
+| `avcodec/hevc` | The decoder for HEVC with 8, 10 and 12 bits, and the formats 4:0:0, 4:2:0, 4:2:2 and 4:4:4. [The HEVC decoder](#the-hevc-decoder) describes its parts. The parser, the syntax of the headers and the filters are in the same package |
+| `avcodec/cabac` | The arithmetic decoder of HEVC |
 | `avcodec/vp9` | The decoder for VP9 with all profiles: 8, 10 and 12 bits, and the formats 4:2:0, 4:2:2, 4:4:0, 4:4:4 and RGB. [The VP9 decoder](#the-vp9-decoder) describes its parts |
 | `avcodec/blocks` | The operations on blocks of pixels that many video codecs have in common: the transform with 8x8 coefficients, and the movement of blocks by half and quarter pixels |
 | `avcodec/mpegenc` | The encoders for MPEG-1, MPEG-2 and MPEG-4 video. [The MPEG video encoders](#the-mpeg-video-encoders) describes their parts |
@@ -319,6 +321,21 @@ The type `decoder` divides a packet into units and controls the pictures. The ty
 | `repair.go` | Connects the decoder to `avcodec/conceal` |
 
 `kernels.go` has the table of the functions with vector code. The decoder uses one core.
+
+### The HEVC decoder
+
+The type `decoder` divides a packet into units and controls the pictures. The type `worker` decodes one picture, and the type `tree` decodes its coding tree blocks. These are the steps:
+
+| File | Function |
+| --- | --- |
+| `decoder.go`, `settings.go` | Read the units, start the pictures, and put the frames in the order of the output |
+| `slice.go`, `references.go`, `layout.go` | Prepare the parameters of a slice, its reference pictures, and the positions of the blocks and tiles |
+| `worker.go` | Decodes the slices of a picture, and starts the filters when a row of blocks is complete |
+| `tree.go`, `residual.go`, `motion.go` | Read the modes, the coefficients and the vectors of a block |
+| `kernels.go`, `intra.go`, `inter.go`, `transform.go` | Make the samples. The type `samplePainter` is generic, with one version for 8 bits and one for more bits |
+| `filter.go` | Filters the edges of the blocks, and adds the sample offsets |
+
+The files `*_simd_amd64.go` have the vector code. The option `threads` sets the number of pictures that the decoder decodes at the same time. A picture waits for the necessary rows of its reference pictures. The number of threads does not change the output.
 
 ### The VP9 decoder
 
@@ -895,6 +912,16 @@ This table shows the same times for VP9, on one core of a 2.3 GHz Intel Xeon.
 
 The vector code calculates the samples between two samples approximately 30 times faster than the plain code. It filters the edges of the blocks 5 to 8 times faster, and calculates the 32x32 transform 5 times faster.
 
+This table shows the same times for HEVC. The videos are conformance streams, and the values are the median time of 3 runs.
+
+| Video | C version, assembly code | C version, C code | Port, vector code | Port, plain Go |
+| --- | ---: | ---: | ---: | ---: |
+| 60 frames of 2560x1600, 8 bits, 4:2:0 | 1248 | 2383 | 2964 | 8603 |
+| 17 frames of 2560x1600, 10 bits, 4:2:2 | 1003 | 1747 | 1952 | 4746 |
+| 30 frames of 832x480, 8 bits, 4:2:0 | 425 | 532 | 658 | 1260 |
+
+With four threads, the port decodes the first video in 1007 ms. The vector code calculates the samples between two samples 10 to 25 times faster than the plain code, and calculates the transforms 4 to 10 times faster.
+
 This table shows the time to encode 50 frames of 1280x720 video with 5 Mbit/s, on one core of a 2.1 GHz Intel Xeon. The values are the median time of 3 runs, in milliseconds.
 
 | Encoder and options | C version, assembly code | C version, C code | Port, vector code | Port, plain Go |
@@ -995,6 +1022,14 @@ These parts have a different behaviour:
 - If a VP9 stream has coefficients that are too large for the format, the assembly code and the C code of FFmpeg give different samples. The port agrees with the C code (`-cpuflags 0`).
 - If a VP9 block uses a reference with a size that is not permitted, FFmpeg adds its coefficients to a subsequent block. The port removes them.
 - The VP9 decoder does not export the quantizers (`-export_side_data venc_params`).
+- The HEVC decoder does not add film grain to the pictures, and does not export the messages for film grain, HDR10+, HDR Vivid and Dolby Vision.
+- The HEVC decoder ignores the layers above the base layer, such as a second view or an alpha layer. FFmpeg also decodes an alpha layer.
+- For HEVC with 12 bits and a quantizer of 50 or 51, FFmpeg loses coefficients, because two tables are too short. The port uses the correct values.
+- If an HEVC stream has blocks without a loss, the last filter of FFmpeg also changes some of their chroma samples in the formats 4:2:0 and 4:2:2. The port keeps the samples.
+- FFmpeg ignores `high_precision_offsets_enabled_flag` of HEVC, which changes the brightness offsets for more than 8 bits. The port obeys it.
+- These parts of the HEVC decoder agree with the specification, and not with FFmpeg: the direction of the differences between the samples of a residual, the largest number of a chroma quantizer offset, the filter between two slices with different flags, and streams that have tiles and also start the arithmetic decoding again at each row.
+- As in FFmpeg, the HEVC decoder does not support the extended precision, the aligned bypass decoding and the tools for screen content.
+- If an HEVC stream has coefficients that are too large, the assembly code and the C code of FFmpeg give different samples. The port agrees with the C code (`-cpuflags 0`).
 - The MPEG video encoders agree with the C code of FFmpeg (`-cpuflags 0`). The assembly code of FFmpeg rounds the transforms and the quantizers differently.
 - With more than one slice, FFmpeg gives a different result each time for some options of the MPEG video encoders: `-last_pred`, `-quantizer_noise_shaping 2` with `-trellis` and B-pictures, and in some conditions `-mbd rd` with interlaced motion. The port always gives the result of one thread for these options.
 - If an interlaced MPEG-2 picture has an odd number of macroblock rows, FFmpeg encodes the memory after the picture for the rows that are not visible. The port repeats the last rows.
