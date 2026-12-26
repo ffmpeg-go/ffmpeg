@@ -13,7 +13,7 @@
 // Package picturetest compares the decoders of pictures and of simple video formats with the C version of FFmpeg.
 //
 // The test files are in a ZIP archive, because they are small and there are many of them. The first part of the name of a file
-// is the codec. A file is one packet, but a file with the extension "nut", "avi" or "apng" contains many packets.
+// is the codec. A file is one packet, but a file with the extension "nut", "flv", "avi" or "apng" contains many packets.
 package picturetest
 
 import (
@@ -30,7 +30,8 @@ import (
 	"testing"
 
 	"github.com/avsuite-go/ffmpeg/avcodec"
-	_ "github.com/avsuite-go/ffmpeg/avformat/nut" // Files with more than one packet have this format.
+	_ "github.com/avsuite-go/ffmpeg/avformat/flv"
+	_ "github.com/avsuite-go/ffmpeg/avformat/nut" // Almost all files with more than one packet have this format.
 	"github.com/avsuite-go/ffmpeg/avutil"
 	"github.com/avsuite-go/ffmpeg/internal/codectest"
 	"github.com/avsuite-go/ffmpeg/internal/formattest"
@@ -72,9 +73,9 @@ func Load(tb testing.TB, archive string) map[string][]byte {
 //   - file: the contents of the file.
 func NewStream(tb testing.TB, name string, file []byte) Stream {
 	tb.Helper()
-	switch path.Ext(name) {
-	case ".nut":
-		in, packets := formattest.Read(tb, "nut", file, nil)
+	switch extension := path.Ext(name); extension {
+	case ".nut", ".flv":
+		in, packets := formattest.Read(tb, extension[1:], file, nil)
 		s := Stream{Parameters: in.Streams[0].Parameters}
 		for _, p := range packets {
 			s.Packets = append(s.Packets, *p)
@@ -111,7 +112,8 @@ func splitAVI(tb testing.TB, codec avcodec.ID, file []byte) Stream {
 		switch tag {
 		case "strf":
 			s.Parameters.Width = int(binary.LittleEndian.Uint32(data[4:]))
-			s.Parameters.Height = int(binary.LittleEndian.Uint32(data[8:]))
+			height := int(int32(binary.LittleEndian.Uint32(data[8:])))
+			s.Parameters.Height = max(height, -height) // The number is negative if the codec has no tag.
 			s.Parameters.BitsPerCodedSample = int(binary.LittleEndian.Uint16(data[14:]))
 			s.Parameters.Tag = binary.LittleEndian.Uint32(data[16:])
 			s.Parameters.Extradata = data[bitmapInfo:size]
@@ -240,7 +242,10 @@ func Check(t *testing.T, archive, list string) {
 			if got := NewStream(t, name, file).Summary(t); got != want {
 				t.Errorf("got  %s\nwant %s", got, want)
 			}
-			t.Run("reference", func(t *testing.T) { compare(t, name, file) })
+			t.Run("reference", func(t *testing.T) {
+				t.Parallel()
+				compare(t, name, file)
+			})
 		})
 	}
 	for name, file := range files {
@@ -259,9 +264,13 @@ func compare(t *testing.T, name string, file []byte) {
 	if err := os.WriteFile(input, file, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	var arguments []string
-	if ext := path.Ext(name); ext != ".nut" && ext != ".avi" && ext != ".apng" {
-		arguments = []string{"-f", "image2", "-pattern_type", "none", "-c:v", path.Dir(name)}
+	arguments := []string{"-cpuflags", "0"} // Some transforms have a different result with the assembly for x86.
+	switch path.Ext(name) {
+	case ".nut", ".flv", ".apng":
+	case ".avi":
+		arguments = append(arguments, "-c:v", path.Dir(name)) // The container has no tag for some codecs.
+	default:
+		arguments = append(arguments, "-f", "image2", "-pattern_type", "none", "-c:v", path.Dir(name))
 	}
 	arguments = append(arguments, "-i", input, "-fps_mode", "passthrough", "-f", "rawvideo", "-")
 	want := reftest.FFmpeg(t, arguments...)

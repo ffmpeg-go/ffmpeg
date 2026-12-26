@@ -97,6 +97,29 @@ func (d *Dict) Merge(other *Dict) {
 // TagName connects the name of a tag in one file format with its general name.
 type TagName struct{ Native, Generic string }
 
+// AddAll adds the entries of another dictionary and keeps all entries of this one. Thus two entries can have the same key, but
+// not also the same value.
+//
+// Parameters:
+//   - other: the source of the entries.
+func (d *Dict) AddAll(other *Dict) {
+	for _, t := range other.entries {
+		d.entries = addTag(d.entries, t)
+	}
+}
+
+// addTag adds an entry to a list that does not contain it.
+//
+// Parameters:
+//   - entries: the list.
+//   - t: the entry.
+func addTag(entries []tag, t tag) []tag {
+	if slices.ContainsFunc(entries, func(e tag) bool { return strings.EqualFold(e.key, t.key) && e.value == t.value }) {
+		return entries
+	}
+	return append(entries, t)
+}
+
 // ToGeneric changes the keys from the names of a file format to the general names.
 //
 // Parameters:
@@ -127,9 +150,7 @@ func (d *Dict) rename(names []TagName, direction func(TagName) (from, to string)
 				break
 			}
 		}
-		if !slices.ContainsFunc(renamed, func(r tag) bool { return strings.EqualFold(r.key, t.key) && r.value == t.value }) {
-			renamed = append(renamed, t)
-		}
+		renamed = addTag(renamed, t)
 	}
 	d.entries = renamed
 }

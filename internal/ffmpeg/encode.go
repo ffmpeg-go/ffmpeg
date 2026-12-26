@@ -66,7 +66,7 @@ func (f *outputFile) fixFrameSize(stream int) {
 //   - graph: the output of a complex filter graph, or nil.
 func newEncodedStream(base streamBase, codec string, input *inputStream, graph *graphOutput) (*encodedStream, error) {
 	kind := base.target.Type
-	descriptor, err := findEncoder(codec, base.file.format, kind)
+	descriptor, err := findEncoder(codec, base.file.format, kind, base.file.options.path)
 	if err != nil {
 		return nil, err
 	}
@@ -118,9 +118,10 @@ func (s *streamBase) setEncoderTag(d *avcodec.EncoderDescriptor) {
 //   - name: the name of the encoder or of the codec, or empty for the usual codec of the file format.
 //   - format: the file format.
 //   - kind: the type of the stream.
-func findEncoder(name string, format *avformat.MuxerDescriptor, kind avcodec.MediaType) (*avcodec.EncoderDescriptor, error) {
+//   - address: the address of the output.
+func findEncoder(name string, format *avformat.MuxerDescriptor, kind avcodec.MediaType, address string) (*avcodec.EncoderDescriptor, error) {
 	if name == "" {
-		usual := format.UsualCodec(kind)
+		usual := format.UsualCodecFor(kind, address)
 		if usual == "" {
 			return nil, fmt.Errorf("Automatic encoder selection failed. Format %s has no usual codec for %s streams", format.Name, kind)
 		}

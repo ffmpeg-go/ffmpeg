@@ -37,7 +37,7 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `make bench` | Run the benchmarks |
 | `make parity` | Check the parity ledger and show the report |
 
-`make test-reference` builds the C version on the first run. This took 4 minutes on 4 processor cores. It needs a C compiler, `nasm`, and the zlib and bzip2 development files.
+`make test-reference` builds the C version on the first run. This took 4 minutes on 4 processor cores. It needs a C compiler, `nasm`, and the zlib and bzip2 development files. The script makes two small corrections in the C source. They make the results on ARM the same as those on x86 for incorrect or very small video. The comments in `scripts/build-reference.sh` explain them.
 
 ## Packages
 
@@ -72,7 +72,7 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avcodec/wavesynth` | The decoder `ffwavesynth`, which makes sounds from a description. FFmpeg uses it for its tests |
 | `avcodec/vorbis` | The encoder, the decoder and the parser for Vorbis |
 | `avcodec/opus` | The encoder, the decoder and the parser for Opus, and the filter that changes the gain. The encoder uses only CELT. The files with `silk` contain the method for voices, and the files with `celt` the method for music. The type `celtFrame` contains the parts of CELT that a decoder and an encoder have in common |
-| `avcodec/vp3`, `avcodec/vpx`, `avcodec/dirac` | The parsers and the headers of these codecs, which the containers need. `avcodec/vpx` also has the syntax of all headers for `avcodec/cbs`, and the bitstream filters for VP9 |
+| `avcodec/vpx`, `avcodec/dirac` | The parsers and the headers of these codecs, which the containers need. `avcodec/vpx` also has the arithmetic decoder of VP5 to VP9, the syntax of all headers for `avcodec/cbs`, and the bitstream filters for VP9 |
 | `avcodec/cbs` | The reader and the writer for coded headers, and the bitstream filters `trace_headers` and `filter_units`, which use them |
 | `avcodec/av1` | The syntax of all AV1 headers for `avcodec/cbs`, the parser, and the bitstream filters `av1_metadata`, `av1_frame_merge` and `av1_frame_split` |
 | `avcodec/reorder` | The bitstream filter `dts2pts`, which calculates the presentation times from the order of the pictures. `avcodec/h264` and `avcodec/hevc` find this order |
@@ -82,17 +82,29 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avcodec/h264` | The decoder for H.264 also has the profiles with 10 bits, 4:2:2 and 4:4:4, and fields. [The H.264 decoder](#the-h264-decoder) describes its parts. The parser, the syntax of the headers and the filters are in the same package |
 | `avcodec/hevc` | The decoder for HEVC with 8, 10 and 12 bits, and the formats 4:0:0, 4:2:0, 4:2:2 and 4:4:4. [The HEVC decoder](#the-hevc-decoder) describes its parts. The parser, the syntax of the headers and the filters are in the same package |
 | `avcodec/cabac` | The arithmetic decoder of HEVC |
+| `avcodec/vp3` | The decoders for VP3, VP4 and Theora, and the parser for these codecs and VP6 |
+| `avcodec/vp6` | The decoders for VP5 and VP6, also with an alpha channel. The interface `version` contains the steps that are different for each format |
+| `avcodec/vp8` | The decoders for VP7 and VP8. The interface `version` contains the steps that are different for each format |
 | `avcodec/vp9` | The decoder for VP9 with all profiles: 8, 10 and 12 bits, and the formats 4:2:0, 4:2:2, 4:4:0, 4:4:4 and RGB. [The VP9 decoder](#the-vp9-decoder) describes its parts |
 | `avcodec/dav1d` | The decoder `libdav1d` for AV1 with all profiles: 8, 10 and 12 bits, and the formats 4:0:0, 4:2:0, 4:2:2, 4:4:4 and RGB. It is a port of dav1d, the library that FFmpeg uses for AV1. [The AV1 decoder](#the-av1-decoder) describes its parts |
-| `avcodec/blocks` | The operations on blocks of pixels that many video codecs have in common: the transform with 8x8 coefficients, and the movement of blocks by half and quarter pixels |
+| `avcodec/blocks` | The operations on blocks of pixels that many video codecs have in common: the transform with 8x8 coefficients, the inverse transforms for 10 and 12 bits, the movement of blocks by half and quarter pixels, and the interpolation with six pixels. It also has the transforms and the filters of WMV 8, the transforms of ProRes, and the transform for two fields of DV |
 | `avcodec/mpegenc` | The encoders for MPEG-1, MPEG-2 and MPEG-4 video, and for the formats with the same structure: H.261, H.263, Flash video, RealVideo 1 and 2, the MPEG-4 versions of Microsoft, WMV 1 and 2, motion JPEG, AMV and SpeedHQ. [The MPEG video encoders](#the-mpeg-video-encoders) describes their parts |
+| `avcodec/mpegdec` | The decoders for MPEG-4 part 2 and for the formats with the same structure: H.261, H.263, Flash video, RealVideo 1 and 2, the MPEG-4 versions of Microsoft, and WMV 7 and 8. The interface `format` has the steps that are different for each format |
+| `avcodec/intrax8` | The decoder for the J-pictures of WMV 8 and 9. These are intra pictures with a prediction from the adjacent pixels |
+| `avcodec/vc1` | The decoders for VC-1 and WMV 9, and for the two versions of Windows Media Image, which move and mix pictures. It also has the parser for VC-1. The type `header` has the properties of a picture, and the type `decoder` embeds it. If a picture is damaged, `avcodec/conceal` makes the macroblocks that are absent |
+| `avcodec/mpegtables` | The tables that the encoders and the decoders of the MPEG video family have in common: the variable-length codes, the matrices and the orders of the coefficients |
 | `avcodec/conceal` | The repair of pictures that have damaged or lost macroblocks. A decoder gives its data through the interface `conceal.Codec` |
 | `avcodec/sei` | The messages in a video stream that become side data of frames, such as captions, HDR data and stereo 3D |
 | `avcodec/h264`, `avcodec/hevc`, `avcodec/vvc`, `avcodec/mpegvideo`, `avcodec/mpeg4video`, `avcodec/h263`, `avcodec/h261`, `avcodec/mjpeg` | The parsers of these video codecs. If the port has no decoder for a codec, the parser also finds the properties of a stream (size, pixel format, colors, frame rate). `avcodec/h264`, `avcodec/hevc`, `avcodec/vvc` and `avcodec/mpegvideo` also have the syntax of all headers for `avcodec/cbs`, and the bitstream filters `h264_metadata`, `hevc_metadata`, `vvc_metadata` and `mpeg2_metadata`. Other bitstream filters in these packages are `h264_redundant_pps`, `imxdump`, `mpeg4_unpack_bframes`, `mjpeg2jpeg`, `mjpegadump`, `jpegapp` and `media100_to_mjpegb` |
-| `avcodec/mjpeg` | Also has the encoder for lossless JPEG, and the headers and the Huffman codes that all JPEG encoders use |
+| `avcodec/mjpeg` | Also has the decoders for JPEG, JPEG-LS, Motion JPEG B, Media 100, AMV, SP5X, THP, SMV and MxPEG. They have one decoder in common, and each format only adds the parts that are different. The encoder for lossless JPEG, and the headers and the Huffman codes that all JPEG encoders use, are also here |
 | `avcodec/apv`, `avcodec/lcevc` | The syntax of all headers of APV and of the LCEVC enhancement for `avcodec/cbs`, the parsers, and the bitstream filters `apv_metadata` and `lcevc_metadata`. `avcodec/lcevc` also has the merger that adds the LCEVC data to the packets of the base stream |
 | `avcodec/evc` | The headers of EVC, the parser, and the bitstream filter `evc_frame_merge` |
-| `avcodec/prores`, `avcodec/hap`, `avcodec/dv` | The bitstream filters `prores_metadata`, `hapqa_extract` and `dv_error_marker`. The package `avcodec/dv` also has the properties of all DV formats, and the decoder and the parser for the sound. The decoders for the pictures are not in the port yet |
+| `avcodec/prores`, `avcodec/hap`, `avcodec/dv` | The bitstream filters `prores_metadata`, `hapqa_extract` and `dv_error_marker`. The package `avcodec/dv` also has the properties of all DV formats and the decoder for DV and DVCPRO video, and the decoder and the parser for the sound. The package `avcodec/prores` also has the decoders for ProRes and ProRes RAW. The decoder for Hap is not in the port yet |
+| `avcodec/dnxhd` | The decoder for DNxHD and DNxHR |
+| `avcodec/ffv1` | The decoder for FFV1. The slices of a frame decode at the same time |
+| `avcodec/huffyuv`, `avcodec/utvideo`, `avcodec/magicyuv` | The decoders for these lossless codecs. `avcodec/huffyuv` also has the FFmpeg variant and HuffYUV MT |
+| `avcodec/losslessvideo` | The parts that these three packages have in common: the predictions of a row, and tables that find some Huffman codes with one access to memory |
+| `avcodec/rangecoder` | The range coder of FFV1 |
 | `avcodec/smpte436` | Ancillary data in the form of SMPTE 436M, and the bitstream filters `eia608_to_smpte436m` and `smpte436m_to_eia608` for closed captions |
 | `avcodec/dvbsub` | The parser for DVB subtitles |
 | `avcodec/captions` | The decoders for closed captions (CEA-608 and CEA-708), teletext and emergency alerts (SCTE 18) |
@@ -106,40 +118,89 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avcodec/still` | The decoders for BMP, PCX, QOI, SGI, Sun Raster, Targa, WBMP, XBM and XWD pictures |
 | `avcodec/pnm` | The decoders for PBM, PGM, PGMYUV, PPM, PAM, PFM and PHM pictures |
 | `avcodec/png`, `avcodec/gif` | The decoders for PNG and APNG, and for GIF |
+| `avcodec/jpegls` | The prediction and the codes of JPEG-LS. `avcodec/mjpeg` reads the pictures |
 | `avcodec/msrle` | The decoders for Microsoft RLE and Autodesk RLE. BMP pictures also use it |
+| `avcodec/cinepak`, `avcodec/msvideo1` | The decoders for Cinepak and Microsoft Video 1 |
+| `avcodec/quicktime` | The decoders for the simple QuickTime codecs: Animation, Graphics, Video (RPZA) and Planar RGB (8BPS) |
+| `avcodec/screen` | The decoders for the simple codecs of programs that record a screen: DOSBox (ZMBV), Camtasia (TSCC), CamStudio, Flash Screen Video 1 and 2, Rsupport, Screenpresso, Mandsoft, Screen Recorder Gold and WinCAM |
+| `avcodec/capture` | The decoders for simple lossless codecs of programs that record games or edit video: Fraps, Dxtory, LCL (MSZH and ZLIB), ZeroCodec, VBLE, LOCO, YLC, MidiVid Archive and SheerVideo |
+| `avcodec/canopus` | The codecs of Canopus and Grass Valley: HQ and HQA (8 bits), HQX (12 bits, with parallel slices), and the lossless codec. The lists of codes are short texts, and the decoder calculates the quantizers. |
+| `avcodec/indeo` | The codecs of Intel: Indeo 2, 3, 4 and 5. Indeo 4 and 5 have the same structure, and thus one part decodes the bands, tiles and macroblocks of the two. Each codec adds its headers and the sequence of its buffers. |
+| `avcodec/svq1` | The decoder for Sorenson Video 1, the codec of early QuickTime films. It decodes vectors from the codebooks of the codec and adds them to the prediction |
+| `avcodec/svq3` | The decoder for Sorenson Video 3, the codec of later QuickTime films. It is almost the same as an early draft of H.264, and thus it uses the predictions of `avcodec/intra` |
 | `avcodec/exif` | The EXIF metadata of pictures: it reads and writes the directories, and finds the rotation of a picture |
+| `avcodec/pictureparse` | The parsers that find the pictures in a stream of BMP, DPX, CRI, GIF, HDR, JPEG 2000, JPEG XL, PNG, PNM, QOI, RW2, WebP, XBM or XWD files, one after the other |
 | `avcodec/xiph` | The three headers of Vorbis and Theora in the global header of a stream |
 | `avcodec/wrapped` | A codec that sends a frame through the packet functions without a copy |
 | `avformat` | The interfaces for demuxers, muxers and protocols, the work that all formats have in common, and buffered input and output |
 | `avformat/wav`, `avformat/flac`, `avformat/mp3`, `avformat/ac3`, `avformat/dts`, `avformat/aac`, `avformat/pcm`, `avformat/rawvideo` | The file formats |
-| `avformat/textsub` | The demuxers and the muxers for ASS, SRT and WebVTT files, and the demuxers for PJS, SubViewer 1, VPlayer, Spruce STL, EBU STL, TTML and USF files |
-| `avformat/rawaudio` | Files that contain only ADX, G.722, G.726, MLP or TrueHD packets |
+| `avformat/textsub` | The demuxers and the muxers for ASS, SRT, WebVTT and TTML files, and the demuxers for PJS, SubViewer 1, VPlayer, Spruce STL, EBU STL and USF files |
+| `avformat/rawaudio` | Files that contain only the packets of one codec: AC-4, ADX, aptX, aptX HD, Codec 2, DFPWM, G.722, G.723.1, G.726, G.728, G.729 (also BIT files), GSM, iLBC, LC3, MLP, SBC or TrueHD |
+| `avformat/gameaudio` | The audio files of game consoles and computer games: the PlayStation (ADS, MSF, MTAF, SVAG, SVS, VAG, VPK, XVAG), the GameCube, the Wii, the Dreamcast and other consoles (3DO STR, ADP, AFC, AST, DCSTR, FSB, GENH, MCA, RedSpark, RSD, SDNS), computers (ALP, APC, APM, Argonaut ASF, BRP and CVG, BOA, DERF, FWSE, KVAG, WADY, Westwood AUD, XA), and libraries that many games use (ACE, AIX, Bink Audio, HCA, MUSX). There are muxers for ALP, APM, Argonaut ASF and CVG, AST, KVAG and Westwood AUD |
+| `avformat/oma` | The demuxer and the muxer for the files of portable players and MiniDisc recorders of Sony (OMA, AA3). The demuxer also decrypts files if it knows the key |
+| `avformat/recorder` | The files of recorders, telephones, samplers and studio programs: ACT, D-Cinema audio, Ensoniq PARIS, Macintosh HCOM, NIST SPHERE, PVF, Psion WVE, QCP, Lego RSO, MIDI sample dumps (SDS, SDX), SoX and Yamaha SMAF ring tones. There are muxers for D-Cinema audio, RSO, SMAF and SoX |
+| `avformat/rareaudio` | Rare audio formats. Lossless audio: OSQ, Shorten, RK Audio, Bonk, Waveform Archiver and APAC. Lossy audio: TwinVQ (VQF), QOA and Audible audio books. Games: Microsoft xWMA, Interplay ACM, CRI AAX, Nintendo BRSTM, BFSTM and BCSTM, Konami XMD, Square Enix SCD, Funcom ISS and Pro Pinball. Speech and studio: dictation machines (DSS), NSP, AVR, WSD, Limitless Audio Format and SMPTE 337M |
+| `avformat/oldvideo` | Old and rare video formats. Computer games: Bink, Smacker, id RoQ and CIN, Interplay C93, Wing Commander III, Sierra VMD and SOL, Electronic Arts, 4X, Delphine, Westwood VQA, LucasArts SMUSH, Bethesda VID, DXA and others. Consoles: PlayStation STR, Sega FILM and SGA, Xbox XMV, GameCube THP, Playdate and Nintendo MOFLEX. Computers and programs: Autodesk FLIC, Amiga IFF, ANIM and CDXL, Deluxe Paint ANM, Microsoft Paint, Adobe Filmstrip, Silicon Graphics movies, RPL and SMJPEG. Internet, television and cameras: NSV, Vivo, Vividas, NuppelVideo, DHAV, MxPEG, Magic Lantern MLV, REDCODE R3D, SER and Phantom CINE. Television receivers and studios: TiVo, TechnoTrend PVA and Leitch LXF. Security cameras: HXVS, IFV, MVR, NC and SDR2. Discs: CD+G graphics and CRI USM. The package also reads DSDIFF audio, which has the structure of IFF. There are muxers for RoQ, FILM, SMJPEG, Filmstrip and Playdate |
+| `avformat/aiff`, `avformat/au`, `avformat/voc`, `avformat/ircam` | Files with PCM and simple compressed audio. The package `avformat/wav` also has the Wave64 format |
+| `avformat/amr`, `avformat/aea` | Speech from mobile telephones, and ATRAC1 audio from MiniDisc |
+| `avformat/ape`, `avformat/wavpack`, `avformat/tta`, `avformat/tak`, `avformat/dsf` | Files of the lossless formats Monkey's Audio, WavPack, True Audio and TAK, and DSD audio |
+| `avformat/musepack` | Musepack files of the versions 7 and 8 |
 | `avformat/apetag` | The APE tags at the end of audio files |
 | `avformat/ogg` | Ogg files with Vorbis, Opus, FLAC, Speex, Theora, VP8, Dirac and OGM streams |
-| `avformat/matroska` | Matroska and WebM files, WebM files in chunks, and the manifests of WebM DASH |
+| `avformat/matroska` | Matroska and WebM files, WebM files in chunks, and the manifests of WebM DASH. There is also a muxer for lists of times (`mkvtimestamp_v2`) |
 | `avformat/mov` | The demuxer and the muxers for MP4 and QuickTime files: the atoms, the tables of samples, fragments, edit lists, chapters, timecodes, and encryption. The muxers also write 3GP, PSP, iPod, F4V, Smooth Streaming and AVIF files. The demuxer also reads HEIF pictures. The names of the files for the muxers start with `mux` |
 | `avformat/iamf`, `avutil/iamf` | Immersive audio (IAMF): the demuxer and the muxer, and the description of the audio elements and the mixes. The MP4 demuxer and muxer use the same reader and writer |
-| `avformat/mpegps` | The demuxer for MPEG program streams: MPG files, DVDs, HD DVDs, DVD-Audio, and files of games and cameras |
+| `avformat/mpegps` | The demuxer for MPEG program streams: MPG files, DVDs, HD DVDs, DVD-Audio, and files of games and cameras. The muxers for MPG, VOB, VCD, SVCD and DVD files |
 | `avformat/mpegts` | MPEG transport streams (`.ts`, `.m2ts`) with their programs and tables |
-| `avformat/elementary` | Files that contain only one video stream, such as `.h264`, `.hevc`, `.m4v`, `.mjpeg`, `.obu`, `.evc` and `.apv`, and files with DVB subtitles or teletext. It also reads VC-1, Dirac, DNxHD, AVS and JPEG 2000 video, but a packet is a complete picture only if the parser of the codec is in the port. The file `headers.go` has the formats with a header before each picture |
+| `avformat/elementary` | Files that contain only one video stream, such as `.h264`, `.hevc`, `.m4v`, `.mjpeg`, `.obu`, `.evc` and `.apv`, and files with DVB subtitles or teletext. It also reads VC-1, Dirac, DNxHD, AVS and JPEG 2000 video, but a packet is a complete picture only if the parser of the codec is in the port. The files `headers.go` and `tests.go` have the formats with a header, such as VC-1 test files |
+| `avformat/textscreen` | The demuxers for the text screens of old computers: ANSI art (TTY), Artworx (ADF), BIN, iCEDraw (IDF) and XBIN, with their fonts, palettes and SAUCE data. The muxer `iterm2` shows pictures in a terminal |
+| `avformat/sbg` | The demuxer for the scripts of SBaGen, a program that makes binaural beats. The demuxer changes a script into a list of sine waves and noise for the decoder `wavesynth` |
+| `avformat/fits`, `avcodec/fits` | The demuxer and the muxer for FITS files, the pictures of telescopes, and the reader for the header of a picture |
+| `avformat/astc` | The demuxers and the muxers for pictures with ASTC compression: ASTC files and KTX files |
+| `avformat/mpf` | The demuxer and the muxer for JPEG files with several pictures (MPF), such as MPO files with a view for each eye, and pictures with a gain map (Ultra HDR) |
 | `avformat/yuv4mpeg` | YUV4MPEG files (`.y4m`), which contain raw video with a short text header |
 | `avformat/spdif` | IEC 61937 streams for S/PDIF and HDMI cables, with AC-3, E-AC-3, DTS, AAC, MPEG audio or TrueHD. The demuxer for WAV files uses it for files whose samples are such a stream |
 | `avformat/ivf` | IVF files with VP8, VP9 or AV1 video |
 | `avformat/caf` | Core Audio Format (CAF) files with PCM, ALAC, FLAC, AMR and other audio |
-| `avformat/avi` | The demuxer for AVI and AMV files: both types of index, OpenDML files, files that are not interleaved, palettes, DV frames and subtitles in the file |
-| `avformat/dv` | The demuxer for raw DV files, and the separation of DV frames into video and audio for the AVI and MOV demuxers |
-| `avformat/flv` | The demuxer for FLV files, live FLV streams and KUX files, with the additions of enhanced RTMP: more codecs, several tracks and HDR colors |
+| `avformat/avi` | The demuxer for AVI and AMV files: both types of index, OpenDML files, files that are not interleaved, palettes, DV frames and subtitles in the file. The muxer for AVI files, also with the OpenDML index for large files, and the muxer for AMV files |
+| `avformat/wtv` | The demuxer and the muxer for WTV files, the television recordings of Windows Media Center. The file contains a small file system with the packets, the index, the metadata and a picture |
+| `avformat/gxf` | The demuxer and the muxer for GXF files, the format of the video servers of television studios. The demuxer uses the index of the file for fast seek operations |
+| `avformat/swf` | The demuxer and the 2 muxers for SWF files of the Flash Player, with video, sound, JPEG pictures and bitmaps. The demuxer also reads compressed files |
+| `avformat/mxf` | The demuxer and the 3 muxers for MXF files, the format of professional cameras, television stations and digital cinema: the metadata and the partitions, index tables, OPAtom files, reels and timecodes, HDR metadata, AES3 audio, closed captions (`-eia608_extract 1`), and data with a key that you give with `-cryptokey`. The muxers write usual files (`mxf`), files for one stream (`mxf_opatom`) and D-10 files (`mxf_d10`), with MPEG-2, H.264, AVC-Intra, DV, DNxHD, ProRes, JPEG 2000 or FFV1 video, audio, captions, a timecode and an index |
+| `avformat/asf` | The demuxer and the muxers for ASF files, which are the files of Windows Media (WMV and WMA): metadata, pictures, languages, chapters, the index, and data with a key that you give with `-cryptokey` |
+| `avformat/rm` | The demuxers for RealMedia, RealAudio and IVR files, and the muxer for RealMedia files: slices of video frames, groups of audio frames, streams with several bit rates, metadata and the index |
+| `avformat/dv` | The demuxer and the muxer for raw DV files, and the separation of DV frames into video and audio for the AVI and MOV demuxers |
+| `avformat/image2` | Pictures: a sequence of files with a number in their names, the files that agree with a pattern, and many pictures in one file or pipe. The file `formats.go` finds the format of a picture from its first bytes |
+| `avformat/concat` | A script with a list of files, which the program reads as one file: parts of files, durations, options, metadata, and one chapter for each file (`-chapter_per_file 1`) |
+| `avformat/ffmetadata` | Text files with the metadata and the chapters of a media file |
+| `avformat/gif`, `avformat/apng`, `avformat/webp`, `avformat/jpegxl` | Animated pictures. The package `avformat/jpegxl` has only a demuxer |
+| `avformat/ico`, `avformat/mpjpeg` | Icons of Windows, and JPEG pictures in the parts of an HTTP answer, as cameras in a network send them |
+| `avformat/flv` | The demuxer and the muxer for FLV files, and the demuxers for live FLV streams and KUX files, with the additions of enhanced RTMP: more codecs, several tracks and HDR colors |
 | `avformat/nut` | NUT files, with their index, synchronization points and chapters. The versions that are not final can also contain side data |
 | `avformat/isom` | The parts that MP4 and Matroska have in common: the codes of the codecs, the configuration records of H.264, HEVC, VVC, EVC, LCEVC, AV1, VP9, APV and Dolby Vision, the palettes of QuickTime, the channels, the languages, and the descriptors of MPEG-4 |
 | `avformat/raw` | A demuxer for files that contain only the packets of one codec. The parser of the codec finds the packets |
 | `avformat/vorbiscomment` | The metadata of FLAC and Ogg files |
 | `avformat/id3`, `avformat/flacpicture`, `avformat/replaygain`, `avformat/language` | ID3 tags, the pictures of FLAC and Ogg files, the replay gain, and the codes of languages |
 | `avformat/cover` | The part that muxers for audio files with pictures have in common |
-| `avformat/checksum`, `avformat/null` | Muxers for tests: they write checksums, or discard the packets |
+| `avformat/checksum`, `avformat/null` | Muxers for tests: they write checksums, or discard the packets. The muxer `uncodedframecrc` gets frames from the function `Output.WriteFrame`, not packets |
 | `avdevice/lavfi` | An input that gets its streams from a filter graph, with the closed captions of the pictures |
 | `avformat/riff` | The codec numbers and the headers that WAV, Matroska, AVI and other formats have in common |
-| `avformat/file` | The protocols `file`, `pipe`, `fd` and `md5` |
-| `avformat/network` | The protocols `tcp`, `udp`, `unix`, `tls` and `httpproxy` |
+| `avformat/hls` | HTTP Live Streaming (`.m3u8`), input and output: live and recorded streams, with several qualities, languages and subtitles, encrypted segments, and parts for a low delay |
+| `avformat/dash` | MPEG-DASH (`.mpd`), input and output: live and recorded streams in MP4 or WebM segments. The output can also have playlists for HLS players |
+| `avformat/segment` | The muxers `segment` and `stream_segment`, which divide an output into files of one format, with a list of the files |
+| `avformat/hds`, `avformat/smoothstreaming` | The muxers for HTTP Dynamic Streaming (Flash Player) and Smooth Streaming (Microsoft). They write one file for each fragment, and a manifest |
+| `avformat/tee`, `avformat/fifo` | The muxer `tee`, which sends the packets to some outputs, and the muxer `fifo`, which writes in the background and can start an output again after an error |
+| `avformat/file` | The protocols `file`, `pipe`, `fd`, `md5` and `data` |
+| `avformat/crypto` | The protocol `crypto`, which encrypts or decrypts a different file with AES |
+| `avformat/network` | The protocols `tcp`, `udp`, `unix`, `tls`, `dtls`, `httpproxy` and `rtp`, and the error correction `prompeg` |
+| `avformat/http` | The protocols `http`, `https` and `icecast`: files on web servers, uploads, internet radio, and a server for one client |
+| `avformat/rtmp` | The protocols `rtmp`, `rtmps`, `rtmpt`, `rtmpts`, `rtmpe` and `rtmpte`: live streams to and from media servers, and a server for one client |
+| `avformat/srt` | The protocol `srt` (secure reliable transport): live streams and files over connections that lose packets, with encryption |
+| `avformat/rist` | The protocol `rist` (reliable internet stream transport): live streams with RTP over connections that lose packets, with encryption |
+| `avformat/rtp` | RTP: the muxers `rtp` and `rtp_mpegts`, the conversion of media packets to RTP packets and back, the reports about the quality of the connection, the text that describes a session (SDP), and the protocol `srtp` with encryption |
+| `avformat/rtsp` | The demuxers `rtsp`, `sdp`, `rtp` and `sap`, and the muxers `rtsp` and `sap`: network cameras, media servers, and the announcements of streams in a network |
+| `avformat/webrtc` | WebRTC: the muxer `whip`, which publishes a stream on a server, and the demuxer `whep`, which plays a stream from a server |
+| `avformat/moq` | Media over QUIC: the muxer and the demuxer `moq`, which publish and play live streams with the protocol `moqt` |
 | `swresample` | Conversion of the sample format, the sample rate and the channels, with dither |
 | `swscale` | Conversion of the size, the pixel format and the colors of pictures |
 | `avfilter` | The filter graph: its description, the selection of formats, and the links between the filters |
@@ -164,6 +225,7 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `internal/audiodec` | The base of the audio decoders: it makes the frames, divides the packets and registers the codecs |
 | `internal/dsd` | Conversion of DSD to PCM |
 | `internal/audiodsp` | The windows and the functions for groups of samples that several audio codecs use |
+| `internal/audiofile` | The base of the demuxers and the muxers for audio files with one stream. A demuxer gives a function that reads the header, and the base makes the stream, the packets and the times. A muxer gives functions that write the header and the end |
 | `internal/lfg` | The random numbers of FFmpeg, which the decoders use as noise |
 | `internal/elbg` | The search for the best small set of vectors, for a list of colors or for the codebook of an encoder |
 | `internal/lpc` | Linear prediction: the search for the coefficients that predict the next sample |
@@ -171,10 +233,13 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `internal/window` | The window functions for transforms and filters |
 | `internal/libm` | Sine, cosine, exponential and Bessel functions that give the same result on all processors |
 | `internal/cscan` | Reads numbers and words from text by the rules of the C function `sscanf`. Subtitle files with errors thus give the same result as in FFmpeg |
+| `internal/jpegxl` | The headers of JPEG XL pictures and of their frames, with the entropy decoder that the ICC profile and the table of contents need. The demuxer and the parser use them |
 | `internal/charset` | Conversion of the text in broadcast tables and in subtitles to UTF-8. It uses the package `golang.org/x/text`, because the standard library does not have these tables of characters |
 | `internal/textformat` | The output formats of `ffprobe`: default, compact, CSV, flat, INI, JSON and XML |
+| `internal/amf` | The format AMF0, which has the metadata of FLV files and the commands of RTMP |
 | `internal/httpauth` | The passwords for HTTP and RTSP servers, with the methods Basic and Digest |
 | `internal/nettest` | The parts that the tests of the network protocols have in common |
+| `internal/rtsptest` | An RTSP server for tests. It sends the media over UDP, TCP, multicast or HTTP, and can have a password |
 | `internal/cmdutil` | The parts that the commands have in common, such as stream specifiers and messages |
 | `internal/components` | Imports all components, so that a command has them |
 | `internal/ffmpeg` | The code of the `ffmpeg` command. [The command](#the-command) describes its parts |
@@ -184,7 +249,7 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `internal/picturetest` | Functions that compare the decoders of pictures with FFmpeg. The pictures are in a ZIP archive |
 | `internal/filtertest` | Functions that compare a filter graph with FFmpeg |
 | `internal/testmedia` | Sounds and files for tests |
-| `internal/formattest` | Tests that all containers have in common: write and read again, damaged files, random files and benchmarks |
+| `internal/formattest` | Tests that all containers have in common: write and read again, archives with many small files, damaged files, random files and benchmarks |
 | `internal/subtest` | Small subtitle files for tests |
 | `internal/fate` | The programs that FFmpeg's test suite runs in addition to the commands |
 | `internal/mpegtest` | MPEG audio for tests |
@@ -435,7 +500,7 @@ The type `decoder` divides a packet into frames, reads the headers and keeps the
 | --- | --- |
 | `decoder.go`, `header.go` | Read the headers, select the probabilities and give the frames to the user |
 | `work.go` | Divides the frame into columns of tiles, and starts the loop filter when a row is complete |
-| `rangecoder.go`, `probability.go` | The arithmetic decoder, and the changes to the probabilities after a frame |
+| `probability.go` | The changes to the probabilities after a frame |
 | `block.go`, `motion.go`, `coefficients.go` | Read the modes, the vectors and the coefficients of a block |
 | `picture.go`, `intra.go`, `inter.go`, `transform.go` | Make the samples. The type `samplePainter` is generic, with one version for 8 bits and one for more bits |
 | `loopfilter.go` | Finds the edges of the transform blocks and filters them |
@@ -1285,7 +1350,7 @@ This table shows the same times for the related formats, on one core of a 2.8 GH
 | `ljpeg` | 976 | 976 | 817 | 818 |
 | `speedhq -q:v 4` | 253 | 488 | 484 | 766 |
 
-The inverse transform of `wmv2` has no vector code. With more than one core, `mjpeg` is approximately 2 times faster.
+The value for `wmv2` is from before its inverse transform had vector code. With more than one core, `mjpeg` is approximately 2 times faster.
 
 The benchmark `BenchmarkKernels` measures each function that has vector code.
 
@@ -1349,8 +1414,189 @@ A resource can also implement these interfaces:
 |---|---|
 | `PacketResource` | The writer fills one packet of the network, and then sends it |
 | `ShortSeeker` | The reader reads and discards data for a short distance, because a new request takes more time |
+| `TimeSeeker` | The server goes to a time, and then continues to send the stream |
+| `TypedResource` | The content type from the server helps to find the format |
+| `LocatedResource` | The server gives a different address for the file. The addresses in the file start from it |
+| `TaggedResource` | The metadata of a station, such as the title of the song, goes to the metadata of the input |
 
 A protocol can use a different protocol as its transport. For example, `tls` calls `network.Dial` with a `tcp` address or an `httpproxy` address. All connections use the type `network.Stream`, which adds the context and the time limits to a `net.Conn`.
+
+The protocol `http` has these parts:
+
+- `session` sends a request. It follows redirects, gives the password, keeps the cookies, and tries again after an error.
+- `download` reads a file. It uses ranges for seek operations, and continues at the same position after the connection stops.
+- `upload` and `server` send data whose size is not known before its end.
+
+It uses `net/http` only to read the messages, because FFmpeg keeps one connection and controls when to use it again. The type `Poster` sends the requests of other protocols.
+
+A demuxer that opens many files from one server puts a `http.Shared` in the field `Shared` of its `Access`. The files then use the same cookies, and each complete file gives its connection to the next file.
+
+The demuxer `hls` has these parts:
+
+- `playlist` reads the text of a playlist. It does not open files, and thus a test or a fuzzer can call it directly.
+- `loader` opens the files. The package `internal/fetch` makes sure that a playlist from the network cannot read the files of the computer.
+- `source` joins the segments of one playlist into one stream of bytes. It adds the header segments, removes the ID3 tags, and asks for the next segment before the program needs it.
+- `stream` gives these bytes to the demuxer of the segments. It reads the playlist of a live stream again until the server ends the stream.
+- `demux` reads the playlists that the program selected, and gives the packets in the order of their times.
+- `lowlatency` reads the parts of a segment before the segment is complete. It asks the server for the next part early, and the server answers when the part is ready.
+- `encryption` decrypts the samples of the method SAMPLE-AES. The package `avformat/crypto` decrypts full segments.
+
+One processor core reads more than 400 MB of segments in each second from a local web server.
+
+The muxer `hls` divides a stream into segments. It has these parts:
+
+- `mux` has the options, and gives each packet to the variant that contains its stream.
+- `muxvariants` reads the option `var_stream_map`, which divides the streams into variants. `muxnames` makes the names of their files.
+- `muxsegment` finds the start of each segment. It gives the packets to a different muxer, which writes to memory. `Output.Nested` makes this muxer. When a segment is complete, one operation writes it.
+- `muxkeys` encrypts the segments.
+- `muxplaylist` writes the playlists, deletes the old segments, and reads the playlist from the last run.
+- `muxparts` divides the segments into parts for a low delay. `muxserver` is the web server for the players.
+
+Low-latency HLS needs a web server that keeps a request until the next part is ready. Usual web servers do not do this. Thus the muxer has a small web server, which sends only the files of the stream:
+
+```
+ffmpeg -re -i in.mp4 -c copy -f hls -hls_time 2 -hls_part_time 0.25 -hls_segment_type fmp4 \
+    -hls_flags delete_segments+independent_segments -hls_server :8080 out/live.m3u8
+```
+
+| Option | Function |
+| --- | --- |
+| `hls_part_time` | The duration of a part. The muxer adjusts it to a full number of frames. Without this option, the muxer writes no parts |
+| `hls_server` | The address of the web server, such as `:8080` or `127.0.0.1:8080`. Without this option, you can send the files to a different web server. Then the players ask for the playlist again after a fixed time |
+| `hls_server_cert`, `hls_server_key` | The files with the certificate and its key for HTTPS. Apple devices need HTTPS for a low delay |
+
+With these options, the player hls.js 1.7.5 in Chromium shows the stream with a delay of 1.0 second. The recommended smallest delay is 3 parts. At the end of the stream, the server waits until the players have the last part, for a maximum of 3 segments.
+
+The demuxer `dash` has these parts:
+
+- `presentation` reads the text of a manifest. It does not open files.
+- `track` calculates the number, the time and the address of each segment of one representation.
+- `component` waits for a segment, downloads it, and gives it to a new demuxer together with the header.
+- `demux` selects the representation with the lowest time. For a live stream, it reads the manifest again when the program needs a segment that is not in the manifest.
+
+One processor core reads more than 3000 MB of DASH segments in each second from a disk. It reads 20 MB of manifests in each second.
+
+The muxer `dash` also divides a stream into segments, but each stream has its own files. It has these parts:
+
+- `mux` has the options. When a video stream has a key frame, it completes the segments of the audio streams too.
+- `muxgroups` reads the option `adaptation_sets`. An adaptation set contains the streams from which a player can select one.
+- `muxsegment` writes the segments of one stream. In the streaming mode, it sends each fragment immediately.
+- `muxmanifest` writes the manifest. `muxplaylist` writes the playlists for HLS players.
+- `template` makes the names of the files from the templates of the manifest.
+
+One processor core writes approximately 1000 MB of DASH segments in each second.
+
+The package `internal/publish` writes and deletes the files, on the disk or on a web server. The package `internal/m3u8` writes the text of the playlists. The two muxers use both packages.
+
+One processor core writes approximately 700 MB of segments in each second, or 350 MB with encryption.
+
+The muxers `segment`, `tee`, `fifo`, `hds` and `smoothstreaming` contain a different muxer. These functions are for all of them:
+
+- `Output.Mirror` makes an inner output with the same streams, and `Output.OpenNested` opens its file. `Forward` sends a packet to it.
+- `CheckNested` lets the inner muxer select the bitstream filters.
+- `publish.Fragmenter` has the options, the times and the deletion of the fragments for `hds` and `smoothstreaming`.
+
+The muxer `fifo` has its own goroutine, which gets the packets from a channel. If an operation is not successful, it opens the output again and continues with the same packet.
+
+The muxer `smoothstreaming` gives the MP4 muxer a virtual file. This muxer goes back to write the times of new fragments into old fragments. The virtual file puts these bytes into the correct files.
+
+The protocols for RTMP give the reader an FLV file, and they accept an FLV file from the writer. The package `avformat/rtmp` has these parts:
+
+- `message` divides messages into chunks, and joins the chunks of the other program.
+- `handshake` starts a connection. `crypt` adds the encryption of RTMPE, and `tunnel` sends the data as HTTP requests for RTMPT.
+- `session` does what the messages tell. The files `client` and `server` have the commands of the two types of program, and `login` has the passwords.
+- `player` makes the FLV file from the messages, and `publisher` makes the messages from the FLV file. When the program publishes, a goroutine also reads the messages of the server. Thus the program finds immediately that the server ended the stream.
+
+At the end of a stream, the program sends the commands that end the stream. It then closes its direction of the connection, and waits up to 1 second for the other program. Thus the server receives all data.
+
+A message of 50 000 bytes takes approximately 0.04 ms in the two directions together, with chunks of 128 bytes.
+
+The package `avformat/rtp` divides media packets into RTP packets, and joins them again. It has these parts:
+
+- `mux` writes the RTP packets of one stream, and a report about each 5 seconds. The files whose names start with `pack` have one type for each group of codecs. `payloads` has the numbers of the formats.
+- `receive` puts the packets in the correct order, and gives them to the type for their format. These types are in the files whose names start with `unpack`. `assembly` joins the parts of a frame.
+- `receiveclock` calculates the times of the media packets. It also writes the reports for the sender: how many packets are missing, and if the decoder needs a key frame.
+- `describe` writes the text that a receiver needs to understand the stream (SDP). `srtp` encrypts and decrypts packets.
+
+One processor core sends or receives more than 2000 MB of H.264 in RTP packets in each second, without the time of the network.
+
+The package `avformat/rtsp` has these parts:
+
+- `message` reads and writes the messages. `sdp` reads the text of a session. They do not open connections, and thus a fuzzer can call them directly.
+- `control` is the connection for the commands. A goroutine reads the messages, because media packets can be between them. A timer sends a command before the server stops an idle session.
+- `client` has the commands that the demuxer and the muxer have in common. It selects a transport. `tunnel` sends the commands and the media as HTTP requests, for networks that permit only HTTP.
+- `session` receives the packets of all streams, and gives each packet to the receiver of its stream. The demuxers `rtsp`, `sdp`, `rtp` and `sap` use it.
+- `play` is the demuxer `rtsp`. If no packet arrives over UDP, it starts again with TCP. `listen` lets one client send a stream to this program.
+- `mux` publishes a stream on a server. `sap` and `sapmux` find and announce streams.
+
+The package `avformat/webrtc` has these parts:
+
+- `description` makes the text that describes the streams of this program (the offer of SDP), and reads the answer of the server.
+- `stun` reads and writes the messages that find a route between two computers.
+- `link` is the connection. One UDP socket transports the messages of STUN, the handshake of DTLS and the encrypted media packets. The handshake makes the keys for the media.
+- `webrtc` sends the offer to the server with HTTP, and deletes the session at the end. The muxer and the demuxer have it in common.
+- `whip` is the muxer from FFmpeg. It sends a packet again if the server asks for it.
+- `whep` is the demuxer. It gives the decrypted packets to the package `avformat/rtsp`, which puts them in order and asks for missing packets.
+
+The muxer accepts H.264 without B-frames, and Opus with 48000 Hz and 2 channels. The demuxer receives H.264, H.265, VP8, VP9, AV1, Opus, G.722 and G.711. The first packet of each stream selects the format, because some servers put a different format in the answer. The decryption of a packet takes approximately 1.2 µs, which is sufficient for more than 5 Gbit/s.
+
+This command publishes a stream, and the next command plays it:
+
+```
+ffmpeg -re -i in.mkv -c copy -f whip http://localhost:8889/live/whip
+ffmpeg -i whep://localhost:8889/live/whep -c copy out.mkv
+```
+
+An address with `wheps://` uses HTTPS. For an address with `http://` or `https://`, use the option `-f whep`. The option `authorization` has the password (the bearer token) of the server.
+
+The package `avformat/moq` is a new program from the current drafts of the IETF, because these specifications are not complete: draft 23 of the transport (MOQT), draft 02 of the catalog (MSF) and draft 05 of the media format (LOC). The two sides must have the same version. The packages quic-go and webtransport-go give the connection. The package has these parts:
+
+- `wire`, `message` and `object` have the numbers, the control messages and the media streams.
+- `connection` opens a connection with QUIC or with WebTransport. `session` exchanges the first messages, and starts a goroutine for each stream.
+- `receive` puts the frames in the correct order. Each group of pictures arrives in its own stream, thus a lost packet delays only one group. The option `max_delay` is the longest wait for a missing frame.
+- `catalog` is the list of the tracks as JSON. `format` changes the media packets into the form of LOC and back.
+- `demux` is the demuxer, and `mux` is the muxer.
+
+These commands publish a stream and play it:
+
+```
+ffmpeg -re -i in.mkv -c copy -f moq moqt://localhost:4443/live
+ffmpeg -i moqt://localhost:4443/live -c copy out.mkv
+```
+
+The part after `#` in the address selects a different catalog, such as `moqt://localhost/live#msf:customer-room--catalog`. The options have these functions:
+
+| Option | Function |
+|---|---|
+| `transport` | `quic` (usual), or `webtransport` for servers that support only web browsers |
+| `listen` | The program is the server, and waits for one client. It needs `cert_file` and `key_file` |
+| `authorization` | The token for the server, such as `Bearer 1234`. A user and a password in the address also make a token |
+| `flow` | For the muxer: `publish` sends the tracks to the server (usual). `announce` tells the server which tracks exist, and the server asks for them |
+| `mapping` | For the muxer: `group` sends all frames from a key frame to the next one in one stream (usual). `frame` sends each frame in its own stream |
+| `live` | For the muxer: tells the players if the stream is live |
+| `timeout` | The longest time without data from the other side, in microseconds |
+
+The server MediaMTX needs `mapping=frame`, because it reads only one frame from each stream. The package supports H.264, H.265, AV1, VP8, VP9, AAC, Opus, FLAC, Vorbis, MP3, AC-3, E-AC-3, G.711 and PCM. It does not support tracks with fragmented MP4 (CMSF), and it does not send older frames to a player that starts late. Such a player starts with the next group. A session on one computer transports approximately 600 MB in each second.
+
+The package `avformat/srt` is a new program from the specification of SRT, because FFmpeg uses the library libsrt. It has these parts:
+
+- `packet` has the headers and the numbers of the packets. `greeting` has the messages before the connection is open. `keys` has the encryption.
+- `handshake` starts a connection in the modes `caller`, `listener` and `rendezvous`.
+- `sender` keeps the packets until the receiver has them. `congestion` controls its speed: a constant limit for live streams, and a search for the best speed for files.
+- `receiver` puts the packets in the correct order, and gives each packet to the reader at its time. The delay is the option `latency`.
+- `connection` has one goroutine that receives packets, and one goroutine for the work that depends on the time.
+
+One connection on one computer transports more than 60 MB in each second. The usual limit of SRT is 125 MB in each second (`maxbw`).
+
+The package `avformat/rist` is a new program from the specifications VSF TR-06-1 (simple profile) and VSF TR-06-2 (main profile), because FFmpeg uses the library librist. It has these parts:
+
+- `packet` has the packets of RTP and the messages of RTCP.
+- `tunnel` puts these packets in UDP packets. Each profile has its own type. The type for the main profile also encrypts the packets.
+- `sender` keeps the packets for the time in which a receiver can ask for them, and limits the speed (option `bandwidth`).
+- `receiver` puts the packets in the correct order, asks for missing packets, and gives each packet to the reader at its time (option `buffer`).
+- `link` has the parts that are the same for an input and an output: the other programs, the regular reports, and the time of a round trip.
+
+An address with `@` waits for a different program (`rist://@:5000`). An address without it connects to a different program (`rist://host:5000`). One connection on one computer transports more than 100 MB in each second.
 
 The first interrupt (Ctrl-C) ends the context of the inputs. The command then writes the end of the output files and closes the connections. The second interrupt stops the program immediately.
 
@@ -1358,7 +1604,9 @@ The protocol `udp` receives packets in a separate goroutine and keeps them in a 
 
 ## Parts that are not from FFmpeg
 
-FFmpeg does not have these decoders, or it needs a separate library for them. The port has the code of VLC, and for `hdmv_text_subtitle` also code of libbluray. The parity report does not count them.
+FFmpeg has no demuxer `whep`, which plays a WebRTC stream from a server. It also has no support for low-latency HLS and for Media over QUIC.
+
+FFmpeg does not have the decoders in this table, or it needs a separate library for them. The port has the code of VLC, and for `hdmv_text_subtitle` also code of libbluray. The parity report does not count them.
 
 | Decoder | Data | Input |
 | --- | --- | --- |
@@ -1403,10 +1651,49 @@ These parts give an error:
 
 - The protocol `udplite`, because the Go library does not support it.
 - A TCP server for more than one client (`listen=2`).
+- RTP packets with the formats of QuickTime (`X-QT`) and of Windows Media, and the transport RDT of RealNetworks servers.
+- The flag `custom_io` of the demuxer `sdp`.
 
 These parts have a different behaviour:
 
 - The protocol `tls` uses the Go library for encryption, and always verifies the server as a default. The option `verify=0` disables this.
+- At the end of an upload, the protocol `http` waits up to 5 seconds for the answer of the server, and reports an error status. FFmpeg does not examine the answer.
+- If a web server does not give the size of a file, the end of the connection is the end of the file. FFmpeg also shows an error.
+- The protocol `http` does not have the corrections for the servers AkamaiGHost and MediaGateway, which gave incorrect file sizes.
+- If the other program ends an RTMP stream with a command, the port ends the input without an error. FFmpeg waits for the end of the connection, and then shows an error.
+- An RTMP publisher finds an error of the server at the next write operation. FFmpeg examines the messages of the server after 10 packets.
+- If a playlist has MP3 segments with ID3 tags, the demuxer `hls` uses the time of a tag from the first frame of its segment, and keeps the title. FFmpeg uses the time some frames too early, and discards the title.
+- If a server divides the HLS segments into parts, the demuxer `hls` reads the parts and starts near the end of the stream. FFmpeg ignores the parts. The option `-low_latency 0` gives the function of FFmpeg.
+- The demuxer `dash` uses the field `startNumber` of a `SegmentList` correctly. FFmpeg does not read the first segments of such a list.
+- The demuxer `dash` waits for a segment of a live stream until the server has it. FFmpeg asks for it immediately, and goes to the next segment after an error.
+- The demuxer `dash` calculates relative addresses (`BaseURL`) as a web browser does. FFmpeg puts a slash after an address that does not have one.
+- If the program cannot read one representation of a manifest, the demuxer `dash` continues with the others. FFmpeg stops with an error.
+- The muxer `hls` keeps the flags of `mpegts_flags` in the option `hls_segment_options`. FFmpeg uses them only before the first segment.
+- For an encrypted single file, the muxer `hls` does not write the file with the extension `.tmp`, which FFmpeg does not delete.
+- If a server rejects a file, the muxers `hls` and `dash` try it again one time, and then stop with an error. FFmpeg does this only for persistent connections. The option `ignore_io_errors` continues the stream.
+- The protocol `rtmpt` always sends all data that waits in one request. Thus the option `rtmp_flush_interval` has no effect. At the end, it sends the last packets, which FFmpeg discards.
+- The protocol `rtmpe` finds the key of the server also if the server puts it in the other half of the handshake.
+- At the end of a live stream, the protocol `srt` waits until the receiver has all data. FFmpeg closes the connection immediately, and the receiver loses the last packets.
+- After the other program closes an SRT connection, the input ends without an error. FFmpeg shows an error.
+- The protocol `srt` has the option `localaddr` for the mode `rendezvous`. FFmpeg uses the address of the other computer for the local socket, and thus this mode operates only on one computer.
+- The modes of libsrt for groups of connections and for packet filters are not available. FFmpeg does not have options for them.
+- At the end of a stream, the protocol `rist` waits until the receivers have all data, and then sends the message BYE of RTCP. The input ends when it gets this message. FFmpeg loses the last packets, and its input never ends.
+- An output with the protocol `rist` waits for a receiver before it sends data. If the address has a host, the longest wait is the option `session-timeout`. FFmpeg does not wait, and loses the start.
+- The protocol `rist` sends all data slower than the option `bandwidth`. In FFmpeg, this option has an effect only on packets that it sends again.
+- The option `secret` of the protocol `rist` without the option `encryption` gives an error. FFmpeg ignores it, and sends the data without encryption.
+- The protocol `rist` does not have the login with a name (`username`), and does not change the delay automatically. If `buffer-min` and `buffer-max` are different, the delay is the mean value.
+- The muxer `whip` describes the packets that it sends again. FFmpeg does not describe them, and Chrome rejects its description.
+- If the server does not support a separate format for repeated packets, the muxer `whip` sends the same encrypted packet again.
+- The muxer `whip` compares the certificate of the server with its description, and stops if they are different.
+- At the end of a stream, the RTP muxers send the last sound packets, which FFmpeg discards.
+- An RTP receiver asks for all missing packets, a maximum of 20 times in each second. FFmpeg asks for the first 17, a maximum of 5 times.
+- The RTP receiver for VP9 uses RFC 9628. FFmpeg uses an old draft, and cannot receive VP9 from Chrome.
+- An RTP receiver ignores packets that arrive two times. FFmpeg uses them, and the picture can be damaged.
+- An RTP receiver knows MPEG audio and MPEG video also with a dynamic format number, and it sets the key frames of Theora, VP9 and VC-2.
+- With `-rtsp_flags listen`, the demuxer `rtsp` does not need the option `listen_timeout`. FFmpeg stops with an error without it.
+- After a seek operation, the demuxer `rtsp` discards the packets from the old position that are still in the network.
+- The FLV muxer gives an error for PCM and ADPCM sound with more than two channels. FFmpeg stops with a failed assertion.
+- With the options `no_metadata` and `add_keyframe_index` together, the FLV muxer writes no index. FFmpeg writes a damaged file.
 - With the option `bitrate`, the protocol `udp` waits in the write operation. FFmpeg uses a separate thread and a queue.
 - With `-re`, the command waits in the goroutine that also reads the other inputs. FFmpeg waits in the thread of the file.
 - FFmpeg shows USF subtitles in a Matroska file as a stream without a known codec.
@@ -1418,6 +1705,7 @@ These parts have a different behaviour:
 - With `-stream_loop`, FFmpeg cannot go to the start of a text subtitle file, and stops with an error. The port reads the file again.
 - The command does not show the chapters and the ID3 tags of a WAV file.
 - The command does not find the size of a PNG picture in an audio file, because the decoder for this format is not in the port yet. FLAC files contain the size. For MP3 files, copy only the audio (`-map 0:a`).
+- For a picture file whose decoder is not in the port yet, the command does not find the size and the pixel format. You can copy such pictures (`-c copy`) to other files with the muxers `image2`, `image2pipe`, `gif` and `apng`. The muxers `ico` and `webp` need the size.
 - H.264 streams with flexible macroblock order, which FFmpeg cannot decode, can have a different number of delayed frames (`has_b_frames`).
 - The H.264 decoder does not add film grain to the pictures. It does not export the parameters of the grain, the quantizers (`-export_side_data venc_params`) or the motion vectors.
 - The H.264 decoder ignores the messages for HDR10+ and HDR Vivid, and the messages about the use of energy.
@@ -1425,6 +1713,13 @@ These parts have a different behaviour:
 - FFmpeg uses incorrect sizes when it repairs a damaged H.264 picture with more than 8 bits, or with the formats 4:2:2 and 4:4:4. The port repairs all formats correctly.
 - If an H.264 slice is damaged, the assembly code and the C code of FFmpeg can give different samples, because coefficients stay in the memory. The port agrees with the assembly code or with the C code, but not always with the two. If a damaged slice overlaps the next one, FFmpeg filters some edges two times. The port filters them one time.
 - If a damaged H.264 slice is too short, FFmpeg can read the bytes after it. The port reads zeros.
+- If a VP5 or VP6 frame ends too early, the port shows the macroblock at the end without its coefficients. FFmpeg shows noise there. If there is no frame to repair the damage, FFmpeg also ignores the next frame, and the port does not.
+- If a VP6 stream with an alpha channel has fields, FFmpeg puts the fields of the alpha channel in incorrect rows.
+- If a VP3, VP4 or Theora frame has an error, the next frame uses the last correct frame. FFmpeg uses the memory of the damaged frame.
+- If more than 8191 blocks end together in a VP3 or Theora frame, a counter of FFmpeg can overflow, and the picture has errors. The port does not have this problem.
+- If a VP3, VP4, VP5, VP6, VP8 or Theora stream has coefficients that are too large for the format, the vector code of the port, the assembly code of FFmpeg and the C code of FFmpeg can give different samples.
+- If a VP8 or VP7 packet ends too early, the missing part of the frame is green in the port. FFmpeg shows the contents of an older frame there.
+- In some VP7 streams, a frame changes the brightness of the previous frame. FFmpeg can also change the previous frame after the user gets it. The port does not.
 - If a VP9 stream has coefficients that are too large for the format, the assembly code and the C code of FFmpeg give different samples. The port agrees with the C code (`-cpuflags 0`).
 - If a VP9 block uses a reference with a size that is not permitted, FFmpeg adds its coefficients to a subsequent block. The port removes them.
 - The VP9 decoder does not export the quantizers (`-export_side_data venc_params`).

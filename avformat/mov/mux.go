@@ -895,17 +895,8 @@ func (m *muxer) mixTracks() {
 
 // readCreationTime reads the creation time from the metadata.
 func (m *muxer) readCreationTime() {
-	const key = "creation_time"
-	text, found := m.out.Metadata.Get(key)
-	if !found {
-		return
-	}
-	date, err := avutil.ParseDate(text)
-	if err != nil {
-		m.warn("Failed to parse %s %s", key, text)
-		return
-	}
-	if seconds := date.Unix(); seconds != 0 {
+	date, found := m.out.CreationTime()
+	if seconds := date.Unix(); found && seconds != 0 {
 		m.time = uint64(seconds + epoch)
 	}
 }

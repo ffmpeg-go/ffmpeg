@@ -1,0 +1,13 @@
+prores/alpha16.nut yuva444p12le 66x40 1 5e0585a5 0
+prores/alpha8.nut yuva444p12le 66x40 1 74ecb617 0
+prores/bottom.nut yuv422p10le 66x68 2 af264753 0
+prores/hq.nut yuv422p10le 98x52 2 94b80377 0
+prores/lt.nut yuv422p10le 98x52 2 820faf90 0
+prores/noise.nut yuv444p12le 130x40 2 9677201a 0
+prores/proxy.nut yuv422p10le 98x52 2 0c11234f 0
+prores/standard.nut yuv422p10le 98x52 2 be4232a2 0
+prores/top.nut yuv422p10le 66x68 2 af264753 0
+prores_raw/tiles0.avi bayer_rggb16le 154x60 2 f9dae076 0
+prores_raw/tiles1.avi bayer_rggb16le 102x8 2 76607e01 0
+prores_raw/tiles5.avi bayer_rggb16le 62x52 2 adee5848 0
+prores_raw/tiles6.avi bayer_rggb16le 46x8 2 173f731d 0

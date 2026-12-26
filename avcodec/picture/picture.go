@@ -34,6 +34,12 @@ type Reader interface {
 	base() *Base
 }
 
+// Follower is a [Reader] that can have more than one picture in a packet. It sets the duration of all pictures.
+type Follower interface {
+	// NextPicture returns the next picture of the last packet, or nil. The method sets the time.
+	NextPicture() *avutil.Frame
+}
+
 // Base is the common part of the decoders.
 type Base struct {
 	// Stream has the properties of the frames. A decoder changes them when it reads a header.
@@ -77,16 +83,50 @@ func (b *Base) SetSize(width, height int) error {
 // NewFrame returns a frame with the properties of the stream. All its bytes are zero. If the codec has only independent
 // pictures, the frame has the properties of such a picture.
 func (b *Base) NewFrame() (*avutil.Frame, error) {
-	s := &b.Stream
-	f := &avutil.Frame{
-		PixelFormat: s.PixelFormat, Width: s.Width, Height: s.Height, SampleAspect: s.SampleAspect, Color: s.Color,
+	return b.newFrame(b.Stream.Width, b.Stream.Height, 0, b.Stream.Height)
+}
+
+// NewBlockFrame is [Base.NewFrame] for a codec that divides the picture into blocks. Each plane has sufficient space after its
+// last row and column for blocks that are only partially visible.
+//
+// Parameters:
+//   - width, height: the size of the frame, which can be larger than the size in the stream.
+func (b *Base) NewBlockFrame(width, height int) (*avutil.Frame, error) {
+	largest := 32 // Two fields with the largest blocks.
+	if b.Stream.PixelFormat.Descriptor().ChromaShiftY == 2 {
+		largest = 64 // The blocks have the same size in all planes.
 	}
+	return b.newFrame(width, height, (width+alignment-1)&^(alignment-1), (height+largest-1)/largest*largest)
+}
+
+// newSmallBlockFrame is [Base.NewBlockFrame] for blocks with four rows and columns, and with the size in the stream. There is
+// also a row for the end of a block that is partially to the right of the last column.
+func (b *Base) newSmallBlockFrame() (*avutil.Frame, error) {
+	width, height := b.Stream.Width, b.Stream.Height
+	return b.newFrame(width, height, 0, (height+BlockSize-1)/BlockSize*BlockSize+1)
+}
+
+// alignment is the alignment of a row of a plane in bytes. FFmpeg examines the size of the picture after it adds the padding
+// of the rows.
+const alignment = 64
+
+// newFrame returns a frame.
+//
+// Parameters:
+//   - width, height: the size.
+//   - columns, rows: the size of the memory. If columns is zero, the memory has the smallest number of columns that FFmpeg uses.
+//     Damaged pictures of some codecs show this number.
+func (b *Base) newFrame(width, height, columns, rows int) (*avutil.Frame, error) {
+	s := &b.Stream
+	if err := avutil.CheckImageSize((width+alignment-1)&^(alignment-1), height); err != nil {
+		return nil, err
+	}
+	if columns == 0 {
+		columns = alignedWidth(s.PixelFormat, width)
+	}
+	f := &avutil.Frame{PixelFormat: s.PixelFormat, Width: columns, Height: rows, SampleAspect: s.SampleAspect, Color: s.Color}
 	if b.intra {
 		f.Key, f.Picture = true, avutil.PictureI
-	}
-	const alignment = 64 // FFmpeg examines the size of the picture after it adds the padding of the rows.
-	if err := avutil.CheckImageSize((s.Width+alignment-1)&-alignment, s.Height); err != nil {
-		return nil, err
 	}
 	if err := f.AllocateImage(); err != nil {
 		return nil, err
@@ -94,12 +134,63 @@ func (b *Base) NewFrame() (*avutil.Frame, error) {
 	for _, plane := range f.Data {
 		clear(plane)
 	}
+	f.Width, f.Height = width, height
 	return f, nil
+}
+
+// alignedWidth returns the first number of columns, in the sequence that FFmpeg uses, for which each row of the memory has the
+// correct alignment.
+//
+// Parameters:
+//   - format: the pixel format.
+//   - width: the number of visible columns.
+func alignedWidth(format avutil.PixelFormat, width int) int {
+	for {
+		sizes, err := avutil.ImageLinesizes(format, width)
+		if err != nil {
+			return width
+		}
+		all := 0
+		for _, size := range sizes {
+			all |= size
+		}
+		if all%alignment == 0 {
+			return width
+		}
+		width += width & -width
+	}
+}
+
+// NewFlipped returns the visible part of a frame with the opposite sequence of rows. Some codecs start a picture with the lowest row.
+//
+// Parameters:
+//   - f: the frame. The size of the visible part is that in the stream.
+//   - left, top: the position of the visible part, after the change of the sequence.
+func (b *Base) NewFlipped(f *avutil.Frame, left, top int) (*avutil.Frame, error) {
+	out, err := b.NewFrame()
+	if err != nil {
+		return nil, err
+	}
+	out.Key, out.Picture, out.Interlaced = f.Key, f.Picture, f.Interlaced
+	descriptor := out.PixelFormat.Descriptor()
+	for plane := range descriptor.Planes() {
+		first, column := descriptor.PlaneHeight(plane, f.Height)-1-top, left
+		if plane == 1 || plane == 2 {
+			first, column = descriptor.PlaneHeight(plane, f.Height)-1-top>>descriptor.ChromaShiftY, left>>descriptor.ChromaShiftX
+		}
+		for y := range descriptor.PlaneHeight(plane, out.Height) {
+			copy(Row(out, plane, y), Row(f, plane, first-y)[column:])
+		}
+	}
+	return out, nil
 }
 
 // Kept is the common part of the decoders in which a packet changes the previous picture. It keeps this picture.
 type Kept struct {
 	Base
+	// Blocks is true if the pictures must have space for blocks that are only partially visible.
+	Blocks bool
+
 	frame *avutil.Frame
 }
 
@@ -109,15 +200,31 @@ func NewKept(stream *avcodec.Parameters) Kept { return Kept{Base: NewBase(stream
 // Previous returns the previous picture, which the decoder can change. If there is none with the current size and format, the
 // result is an empty picture. The object keeps the frame, thus the caller must not release it.
 func (k *Kept) Previous() (*avutil.Frame, error) {
-	s := &k.Stream
-	if f := k.frame; f != nil && f.Width == s.Width && f.Height == s.Height && f.PixelFormat == s.PixelFormat {
-		return f, f.MakeWritable()
+	s, old := &k.Stream, k.frame
+	same := old != nil && old.Width == s.Width && old.Height == s.Height && old.PixelFormat == s.PixelFormat
+	if same && old.Writable() {
+		return old, nil
+	}
+	var f *avutil.Frame
+	var err error
+	if k.Blocks {
+		f, err = k.newSmallBlockFrame()
+	} else {
+		f, err = k.NewFrame()
+	}
+	if same && err == nil {
+		f.CopyProperties(old)
+		for i, plane := range f.Data {
+			copy(plane, old.Data[i])
+		}
 	}
 	k.Close()
-	f, err := k.NewFrame()
 	k.frame = f
 	return f, err
 }
+
+// IsEmpty tells if there is no previous picture.
+func (k *Kept) IsEmpty() bool { return k.frame == nil }
 
 // Show returns the current picture for the user.
 func (k *Kept) Show() (*avutil.Frame, error) { return k.frame.Share(), nil }
@@ -145,12 +252,28 @@ func (d decoder) Decode(packet *avcodec.Packet, emit func(*avutil.Frame) error) 
 	if err != nil || f == nil {
 		return err
 	}
-	defer f.Release()
+	defer func() { f.Release() }()
 	if packet.Discard {
 		return nil
 	}
-	f.PTS, f.Duration = d.base().times.Guess(packet.PTS, packet.DTS), packet.Duration
-	return emit(f)
+	f.PTS = d.base().times.Guess(packet.PTS, packet.DTS)
+	follower, isFollower := d.Reader.(Follower)
+	if !isFollower {
+		f.Duration = packet.Duration
+	}
+	if err := emit(f); err != nil {
+		return err
+	}
+	if isFollower {
+		for next := follower.NextPicture(); next != nil; next = follower.NextPicture() {
+			f.Release()
+			f = next
+			if err := emit(f); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 // Close implements [avcodec.Closer].
@@ -276,4 +399,46 @@ func Repeat(dst, pixel []byte) {
 func UpdatePalette(palette *[256]uint32, packet *avcodec.Packet) bool {
 	side := packet.SideData.Get(avcodec.SidePalette)
 	return len(side) == 4*len(palette) && copy(palette[:], avutil.View[uint32](side)) > 0
+}
+
+// PlanarFormat returns the planar pixel format for a color model with separate luma and chroma. The result is
+// [avutil.PixelNone] if there is no such format.
+//
+// Parameters:
+//   - depth: the number of bits of a value.
+//   - shiftX, shiftY: the base-2 logarithms of the chroma subsampling.
+//   - alpha: true if the format has an alpha plane.
+func PlanarFormat(depth, shiftX, shiftY int, alpha bool) avutil.PixelFormat {
+	return findPlanar(depth, shiftX, shiftY, alpha, false)
+}
+
+// PlanarRGBFormat is [PlanarFormat] for red, green and blue.
+//
+// Parameters:
+//   - depth: the number of bits of a value.
+//   - alpha: true if the format has an alpha plane.
+func PlanarRGBFormat(depth int, alpha bool) avutil.PixelFormat {
+	return findPlanar(depth, 0, 0, alpha, true)
+}
+
+// findPlanar finds a format in which each component has its own plane.
+//
+// Parameters:
+//   - depth, shiftX, shiftY, alpha: refer to [PlanarFormat].
+//   - isRGB: true for red, green and blue.
+func findPlanar(depth, shiftX, shiftY int, alpha, isRGB bool) avutil.PixelFormat {
+	components := 3
+	if alpha {
+		components = 4
+	}
+	for _, f := range avutil.PixelFormats() {
+		d := f.Descriptor()
+		first := d.Component[0]
+		if d.IsYUV() != isRGB && (!isRGB || d.Flags&avutil.PixelRGB != 0) && !d.ForcedFullRange() && d.Components == components &&
+			d.Planes() == components && first.Depth == depth && first.Shift == 0 &&
+			d.Flags&(avutil.PixelBigEndian|avutil.PixelFloat) == 0 && d.ChromaShiftX == shiftX && d.ChromaShiftY == shiftY {
+			return f
+		}
+	}
+	return avutil.PixelNone
 }

@@ -162,11 +162,11 @@ func (h *header) samples() int {
 	return h.FrameSamples
 }
 
-// isIntact examines the checksum at the end of a block.
+// IsIntact examines the checksum at the end of a frame or of a block with metadata.
 //
 // Parameters:
 //   - block: the block with its checksum.
-func isIntact(block []byte) bool {
+func IsIntact(block []byte) bool {
 	size := len(block) - checksumSize
 	if size < 1 {
 		return false

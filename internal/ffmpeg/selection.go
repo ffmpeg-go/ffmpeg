@@ -107,7 +107,7 @@ func (f *outputFile) selectAutomatically(kinds map[avcodec.MediaType]bool) error
 	if s := f.firstSubtitles(); s != nil && kinds[avcodec.Subtitle] {
 		selected = append(selected, s)
 	}
-	if codec := f.format.UsualCodec(avcodec.Data); codec != "" && kinds[avcodec.Data] {
+	if codec := f.format.UsualCodecFor(avcodec.Data, f.out.Address); codec != "" && kinds[avcodec.Data] {
 		for s := range f.conversion.inputStreams(avcodec.Data) {
 			if s.ID == codec {
 				selected = append(selected, s)
@@ -145,7 +145,7 @@ func (c *conversion) inputStreams(kind avcodec.MediaType) iter.Seq[*inputStream]
 //   - kind: the type.
 func (f *outputFile) bestStream(kind avcodec.MediaType) *inputStream {
 	const forDefault, forPackets = 5_000_000, 100_000_000
-	if f.format.UsualCodec(kind) == "" {
+	if f.format.UsualCodecFor(kind, f.out.Address) == "" {
 		return nil
 	}
 	// score returns the quality of a stream, with and without the value for the default stream.
@@ -200,7 +200,7 @@ func (f *outputFile) firstSubtitles() *inputStream {
 			codec, selected = given.text, selected || given.specifier.IsKind(avcodec.Subtitle)
 		}
 	}
-	usual := f.format.UsualCodec(avcodec.Subtitle)
+	usual := f.format.UsualCodecFor(avcodec.Subtitle, f.out.Address)
 	if usual == "" && !selected {
 		return nil
 	}
@@ -210,7 +210,7 @@ func (f *outputFile) firstSubtitles() *inputStream {
 		if !selected && from&to&kinds == 0 && from != 0 && to != 0 {
 			continue
 		}
-		if _, err := findEncoder(codec, f.format, avcodec.Subtitle); err != nil && codec != "copy" && !selected {
+		if _, err := findEncoder(codec, f.format, avcodec.Subtitle, f.options.path); err != nil && codec != "copy" && !selected {
 			f.out.Warn(fmt.Sprintf("ignoring the subtitles in stream #%d:%d: %v; use -c:s copy to copy them", s.file.index, s.index, err))
 			return nil
 		}

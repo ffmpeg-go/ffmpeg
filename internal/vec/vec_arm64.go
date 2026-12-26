@@ -604,6 +604,11 @@ func (x Int8x16) AddSaturated(y Int8x16) Int8x16 {
 	return Int8x16{x.v.AddSaturated(y.v)}
 }
 
+// ExtendToInt16 is the method of the vectors for amd64.
+func (x Int8x16) ExtendToInt16() Int16x16 {
+	return Int16x16{x.v.ExtendLo8ToInt16(), x.v.HiToLo().ExtendLo8ToInt16()}
+}
+
 // Store is the method of the vectors for amd64.
 func (x Int8x16) Store(s []int8) {
 	x.v.Store(s)
@@ -667,6 +672,11 @@ func (x Int16x8) DotProductPairs(y Int16x8) Int32x4 {
 // ExtendToInt32 is the method of the vectors for amd64.
 func (x Int16x8) ExtendToInt32() Int32x8 {
 	return Int32x8{x.v.ExtendLo4ToInt32(), x.v.HiToLo().ExtendLo4ToInt32()}
+}
+
+// Greater is the method of the vectors for amd64.
+func (x Int16x8) Greater(y Int16x8) Mask16x8 {
+	return Mask16x8{x.v.Greater(y.v)}
 }
 
 // GreaterEqual is the method of the vectors for amd64.
@@ -950,6 +960,11 @@ func (x Mask32x4) ToBits() uint8 {
 // ToInt32x4 is the method of the vectors for amd64.
 func (x Mask32x4) ToInt32x4() Int32x4 {
 	return Int32x4{x.v.ToInt32x4()}
+}
+
+// Add is the method of the vectors for amd64.
+func (x Uint8x16) Add(y Uint8x16) Uint8x16 {
+	return Uint8x16{x.v.Add(y.v)}
 }
 
 // AddSaturated is the method of the vectors for amd64.
@@ -2317,6 +2332,11 @@ func (x Uint8x32) Average(y Uint8x32) Uint8x32 {
 // BitsToInt8 is the method of the vectors for amd64.
 func (x Uint8x32) BitsToInt8() Int8x32 {
 	return Int8x32{x.lo.BitsToInt8(), x.hi.BitsToInt8()}
+}
+
+// ConcatShiftBytesRightGrouped is the method of the vectors for amd64.
+func (x Uint8x32) ConcatShiftBytesRightGrouped(y Uint8x32, shift uint64) Uint8x32 {
+	return Uint8x32{x.lo.ConcatShiftBytesRight(y.lo, shift), x.hi.ConcatShiftBytesRight(y.hi, shift)}
 }
 
 // DotProductPairsSaturated multiplies the elements, adds the products of adjacent elements and limits the sums.

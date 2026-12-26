@@ -112,8 +112,8 @@ func convert(text string, kind byte, set string, value any) (size int) {
 		}
 		return size
 	case 'f':
-		size := decimalSize(text)
-		if size == 0 {
+		size, complete := decimalSize(text)
+		if !complete || size == 0 {
 			return 0
 		}
 		switch v := value.(type) { // The errors tell only that the number is too large.
@@ -220,11 +220,13 @@ func digit(c byte) int64 {
 }
 
 // decimalSize returns the number of bytes of a number with a decimal point at the start of text. It is zero if there is no
-// number, or if the exponent has no digits.
+// number.
 //
 // Parameters:
 //   - text: the text.
-func decimalSize(text string) int {
+//
+// The result complete is false if the number has an exponent without digits. The size does not include such an exponent.
+func decimalSize(text string) (size int, complete bool) {
 	i, digits := 0, 0
 	if i < len(text) && (text[i] == '-' || text[i] == '+') {
 		i++
@@ -242,18 +244,19 @@ func decimalSize(text string) int {
 		digits += skip()
 	}
 	if digits == 0 {
-		return 0
+		return 0, true
 	}
+	size = i
 	if i < len(text) && text[i]|0x20 == 'e' {
 		i++
 		if i < len(text) && (text[i] == '-' || text[i] == '+') {
 			i++
 		}
 		if skip() == 0 {
-			return 0
+			return size, false
 		}
 	}
-	return i
+	return i, true
 }
 
 // isSpace tells if a character is white space.
@@ -282,6 +285,15 @@ func Number(text string) int {
 	return int(int32(value))
 }
 
+// Float reads the number at the start of text, as the C function atof. The result is zero if there is no number.
+//
+// Parameters:
+//   - text: the text.
+func Float(text string) float64 {
+	value, _ := Decimal(text)
+	return value
+}
+
 // Cut returns the integer at the start of text and the text after it, as the C function strtol.
 //
 // Parameters:
@@ -295,4 +307,17 @@ func Cut(text string) (value int64, rest string, found bool) {
 		return 0, text, false
 	}
 	return value, trimmed[size:], true
+}
+
+// Decimal returns the number with a decimal point at the start of text, as the C function strtod.
+//
+// Parameters:
+//   - text: the text.
+//
+// The result found is false if there is no number.
+func Decimal(text string) (value float64, found bool) {
+	text = trimSpace(text)
+	size, _ := decimalSize(text)
+	value, _ = strconv.ParseFloat(text[:size], 64) // A number that is too large becomes infinity.
+	return value, size > 0
 }

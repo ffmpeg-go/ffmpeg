@@ -1,0 +1,2 @@
+msvideo1/pal8.avi pal8 50x34 4 f2298faa 0
+msvideo1/rgb555.nut rgb555le 52x36 3 29393f01 0

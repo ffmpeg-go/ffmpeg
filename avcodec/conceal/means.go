@@ -21,26 +21,30 @@ package conceal
 // the four directions.
 //
 // Parameters:
-//   - p: the plane.
-//   - smooth: also change the correct mean values, to make the picture smooth.
-func (r *repairer[P]) guessMeans(p *Plane[P], smooth bool) {
+//   - plane: the number of the plane.
+func (r *repairer[P]) guessMeans(plane int) {
+	p := &r.picture.Planes[plane]
 	width, height := r.width*p.Columns, r.height*p.Rows
 	at := func(x, y int) int { return x/p.Columns + y/p.Rows*r.width }
 	isLost := make([]bool, width*height)
 	// The mean values have three more bits than the samples.
 	means := make([]int32, width*height)
-	lost := 0
+	codec, isPartCodec := r.codec.(PartCodec)
+	needsPaint := false
 	for y := range height {
 		for x := range width {
 			mb := at(x, y)
-			means[y*width+x] = p.mean(x, y)
-			if r.isDamaged(mb) && r.codec.IsIntra(mb) {
-				isLost[y*width+x] = true
-				lost++
+			i, isIntra := y*width+x, r.codec.IsIntra(mb)
+			if isPartCodec && r.Partitioned && isIntra {
+				means[i] = codec.Mean(plane, i)
+			} else {
+				means[i] = p.mean(x, y)
 			}
+			isLost[i] = isIntra && r.isDamaged(mb, Means)
+			needsPaint = needsPaint || isIntra && r.isDamaged(mb, Texture)
 		}
 	}
-	if lost == 0 {
+	if !needsPaint {
 		return
 	}
 
@@ -60,7 +64,7 @@ func (r *repairer[P]) guessMeans(p *Plane[P], smooth bool) {
 			means[i] = int32((sums[i] + weights[i]/2) / weights[i])
 		}
 	}
-	if smooth {
+	if plane == 0 {
 		for y := 1; y < height-1; y++ {
 			sharpen(means, y*width, 1, width)
 		}
@@ -70,7 +74,7 @@ func (r *repairer[P]) guessMeans(p *Plane[P], smooth bool) {
 	}
 	for y := range height {
 		for x := range width {
-			if i := y*width + x; isLost[i] {
+			if i, mb := y*width+x, at(x, y); r.codec.IsIntra(mb) && r.isDamaged(mb, Texture) {
 				p.fill(x, y, P(min(max(int(means[i]), 0), r.picture.Most*blockSize)/blockSize))
 			}
 		}
@@ -165,7 +169,7 @@ func (r *repairer[P]) smooth(p *Plane[P], below bool) {
 	describe := func(x, y int) (isDamaged, intra bool, v Vector) {
 		mb := x/p.Columns + y/p.Rows*r.width
 		v, _ = r.codec.Motion(mb, x%p.Columns+y%p.Rows*2)
-		return r.isDamaged(mb), r.codec.IsIntra(mb), v
+		return r.isDamaged(mb, Everything), r.codec.IsIntra(mb), v
 	}
 	for y := range rows - down {
 		for x := range columns - right {

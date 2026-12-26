@@ -31,6 +31,7 @@ import (
 
 	"github.com/avsuite-go/ffmpeg/avcodec"
 	"github.com/avsuite-go/ffmpeg/avcodec/h263"
+	"github.com/avsuite-go/ffmpeg/avcodec/mpegtables"
 	"github.com/avsuite-go/ffmpeg/avutil"
 	"github.com/avsuite-go/ffmpeg/internal/bitio"
 )
@@ -66,26 +67,26 @@ const h263EscapeLength = 22
 // These are the tables with the codes. H.263 does not have a different table for intra blocks.
 var (
 	h263Codes, advancedCodes, flashCodes runCodes
-	advancedWrongRuns                    [2]lengthTable // The values of wrongRuns. Refer to [lengthTable] for the index.
+	advancedWrongRuns                    [2]lengthTable // The values of mpegtables.WrongRuns. Refer to [lengthTable] for the index.
 )
 
 // makeH263Codes calculates the tables with the codes for the coefficients.
 var makeH263Codes = sync.OnceFunc(func() {
 	makeH263Tables()
-	h263Codes.fillPlain(&interRunCodes, &interRuns, &interLevels, h263Escape)
-	flashCodes.fillPlain(&interRunCodes, &interRuns, &interLevels, flashEscape)
-	advancedCodes.fillPlain(&advancedRunCodes, &advancedRuns, &advancedLevels, h263Escape)
+	h263Codes.fillPlain(&mpegtables.InterRunCodes, &mpegtables.InterRuns, &mpegtables.InterLevels, h263Escape)
+	flashCodes.fillPlain(&mpegtables.InterRunCodes, &mpegtables.InterRuns, &mpegtables.InterLevels, flashEscape)
+	advancedCodes.fillPlain(&mpegtables.AdvancedRunCodes, &mpegtables.AdvancedRuns, &mpegtables.AdvancedLevels, h263Escape)
 	for last := range advancedWrongRuns {
 		for i := range advancedWrongRuns[last] {
 			advancedWrongRuns[last][i] = uint8(i/(2*maxLevel) + 1)
 		}
 	}
-	for i, wrong := range wrongRuns {
-		last, index := 0, int(advancedRuns[i])*2*maxLevel+maxLevel
+	for i, wrong := range mpegtables.WrongRuns {
+		last, index := 0, int(mpegtables.AdvancedRuns[i])*2*maxLevel+maxLevel
 		if i >= firstLastCode {
 			last = 1
 		}
-		level := int(advancedLevels[i])
+		level := int(mpegtables.AdvancedLevels[i])
 		advancedWrongRuns[last][index+level], advancedWrongRuns[last][index-level] = wrong, wrong
 	}
 })
@@ -98,16 +99,16 @@ const firstLastCode = 58
 // Parameters:
 //   - codes, runs, levels: refer to [runCodes.fill].
 //   - escape: makes the escape codes.
-func (t *runCodes) fillPlain(codes *[h263CodeCount]code, runs, levels *[h263CodeCount]uint8, escape escapeFunc) {
+func (t *runCodes) fillPlain(codes *[mpegtables.H263CodeCount]mpegtables.Code, runs, levels *[mpegtables.H263CodeCount]uint8, escape escapeFunc) {
 	t.fillEscapes(escape)
 	for i, c := range codes {
 		last, index, level := 0, int(runs[i])*2*maxLevel+maxLevel, int(levels[i])
 		if i >= firstLastCode {
 			last = 1
 		}
-		value := uint32(c.bits) << 1 // The last bit is the sign.
+		value := uint32(c.Bits) << 1 // The last bit is the sign.
 		t.bits[last][index+level], t.bits[last][index-level] = value, value|1
-		t.lengths[last][index+level], t.lengths[last][index-level] = c.length+1, c.length+1
+		t.lengths[last][index+level], t.lengths[last][index-level] = c.Length+1, c.Length+1
 	}
 }
 
@@ -149,7 +150,7 @@ func newH263Properties(f format) properties {
 	p := properties{
 		format: f, family: familyH263, lowDelay: true, progressive: true,
 		lumaMeanScales: &mpeg12MeanScales[0], chromaMeanScales: &mpeg12MeanScales[0],
-		vectorCosts: &h263VectorCosts, smallestRange: 16, scan: newScan(zigzagOrder), unquantize: unquantizeH263,
+		vectorCosts: &h263VectorCosts, smallestRange: 16, scan: newScan(mpegtables.ZigzagOrder), unquantize: unquantizeH263,
 		lengths: codeLengths{intra: h263Codes.runLengths(), inter: h263Codes.runLengths(), escape: h263EscapeLength},
 		tables:  quantizerTables{minLevel: -127, maxLevel: 127},
 	}
@@ -391,8 +392,8 @@ func (*h263Video) writeInterWith(s *slice, v point, selectCodes func(n int) *run
 	if s.change != 0 {
 		kind += typeChange
 	}
-	interTypeCodes[kind].write(w)
-	lumaPatternCodes[luma].write(w)
+	mpegtables.InterTypeCodes[kind].Write(w)
+	mpegtables.LumaPatternCodes[luma].Write(w)
 	if s.change != 0 {
 		w.Bits(2, changeCodes[s.change+2])
 	}
@@ -459,22 +460,22 @@ func (h *h263Video) writeIntra(s *slice) {
 //   - pattern: refer to [slice.codedBlocks].
 func (*h263Video) writeIntraType(s *slice, pattern int) {
 	w := &s.bits[0]
-	kind, codes := pattern&3, intraTypeCodes[:]
+	kind, codes := pattern&3, mpegtables.IntraTypeCodes[:]
 	switch {
 	case s.kind != avutil.PictureI:
 		w.Flag(false)
-		codes = interTypeCodes[typeIntra:]
+		codes = mpegtables.InterTypeCodes[typeIntra:]
 		if s.change != 0 {
 			kind += typeChange
 		}
 	case s.change != 0:
 		kind += 4
 	}
-	codes[kind].write(w)
+	codes[kind].Write(w)
 	if s.advancedIntra {
 		w.Flag(false) // There is no prediction of the coefficients.
 	}
-	lumaPatternCodes[pattern>>2].write(w)
+	mpegtables.LumaPatternCodes[pattern>>2].Write(w)
 	if s.change != 0 {
 		w.Bits(2, changeCodes[s.change+2])
 	}
@@ -532,7 +533,7 @@ func newH263Plus(frames *avcodec.Parameters, o *avutil.Options) (avcodec.Encoder
 	e.unrestricted = e.unlimitedVectors || e.overlapsMotion || e.options.flags.Has(avcodec.FlagLoopFilter)
 	if e.options.flags.Has(avcodec.FlagAdvancedIntra) {
 		e.useAdvancedIntra()
-		e.chromaScales = &modifiedChromaScales
+		e.chromaScales = &mpegtables.ModifiedChromaScales
 		e.tables.minLevel, e.tables.maxLevel = -2047, 2047
 	}
 	if err := checkH263Size(frames); err != nil {
@@ -552,7 +553,7 @@ func newH263Plus(frames *avcodec.Parameters, o *avutil.Options) (avcodec.Encoder
 // useAdvancedIntra selects the advanced intra mode. In this mode, the mean values have a prediction and a different scale.
 func (p *properties) useAdvancedIntra() {
 	p.advancedIntra, p.hasPrediction = true, true
-	p.lumaMeanScales, p.chromaMeanScales = &doubledScales, &doubledScales
+	p.lumaMeanScales, p.chromaMeanScales = &mpegtables.DoubledScales, &mpegtables.DoubledScales
 	p.lengths.intra = advancedCodes.runLengths()
 }
 
@@ -854,7 +855,7 @@ func newReal2(frames *avcodec.Parameters, o *avutil.Options) (avcodec.Encoder, e
 	e := &encoder{options: readOptions(o), remake: newReal2}
 	e.properties = newH263Properties(&real2{h263Video{codes: &h263Codes}})
 	e.useAdvancedIntra()
-	e.chromaScales, e.filtersEdges = &modifiedChromaScales, true
+	e.chromaScales, e.filtersEdges = &mpegtables.ModifiedChromaScales, true
 	if err := checkMultiple(frames, 4); err != nil {
 		return nil, err
 	}
@@ -876,7 +877,7 @@ func (*real2) writePictureHeader(s *slice) error {
 	e.advancedIntra = s.kind == avutil.PictureI
 	scales := &mpeg12MeanScales[0]
 	if e.advancedIntra {
-		scales = &doubledScales
+		scales = &mpegtables.DoubledScales
 	}
 	e.lumaMeanScales, e.chromaMeanScales = scales, scales
 	return nil

@@ -19,6 +19,7 @@ package avcodec
 
 import (
 	"fmt"
+	"slices"
 
 	"github.com/avsuite-go/ffmpeg/avutil"
 )
@@ -119,6 +120,9 @@ type framer struct {
 //   - base: the time base of the frames and the packets.
 //   - options: the options of the encoder.
 func OpenEncoder(d *EncoderDescriptor, frames *Parameters, base avutil.Rational, options *avutil.Options) (Encoder, error) {
+	if err := d.checkAudio(frames); err != nil {
+		return nil, err
+	}
 	if d.Type == Audio && frames.BitsPerRawSample == 0 {
 		complete := *frames
 		if complete.BitsPerRawSample = d.ID.BitsPerSample(); complete.BitsPerRawSample == 0 {
@@ -148,6 +152,27 @@ func OpenEncoder(d *EncoderDescriptor, frames *Parameters, base avutil.Rational,
 		return &framer{Encoder: e, size: size, pad: !d.SmallLastFrame, base: base}, nil
 	}
 	return e, nil
+}
+
+// checkAudio examines if the encoder accepts the sample rate and the channels. A layout without loudspeakers must only have the
+// correct number of channels.
+//
+// Parameters:
+//   - frames: the format of the frames.
+func (d *EncoderDescriptor) checkAudio(frames *Parameters) error {
+	if d.Type != Audio {
+		return nil
+	}
+	accepts := func(l avutil.ChannelLayout) bool {
+		return l == frames.Layout || !frames.Layout.Known() && l.Channels == frames.Layout.Channels
+	}
+	switch {
+	case len(d.SampleRates) > 0 && !slices.Contains(d.SampleRates, frames.SampleRate):
+		return fmt.Errorf("the encoder %q does not support the sample rate %d", d.Name, frames.SampleRate)
+	case len(d.Layouts) > 0 && !slices.ContainsFunc(d.Layouts, accepts):
+		return fmt.Errorf("the encoder %q does not support the channel layout %v", d.Name, frames.Layout)
+	}
+	return nil
 }
 
 // unit returns the time base for the encoder.
@@ -331,6 +356,11 @@ func OpenDecoder(d *DecoderDescriptor, stream *Parameters, base avutil.Rational,
 	var recoding recoding
 	if d.Type == Subtitle {
 		recoding = readRecoding(options)
+	}
+	if d.Type == Video {
+		parameters := *stream
+		parameters.TimeBase = base
+		stream = &parameters
 	}
 	decoder, err := d.New(stream, options)
 	if optionErr := options.Err(); optionErr != nil {

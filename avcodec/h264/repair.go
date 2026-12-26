@@ -19,6 +19,7 @@ package h264
 
 import (
 	"github.com/avsuite-go/ffmpeg/avcodec/conceal"
+	"github.com/avsuite-go/ffmpeg/avcodec/intra"
 	"github.com/avsuite-go/ffmpeg/avutil"
 )
 
@@ -134,7 +135,7 @@ func (d *decoder) repair() {
 //   - r: the data of the picture.
 //   - previous: the previous picture, or nil.
 //   - hasNext: the slice uses a subsequent picture.
-func repairSamples[P sample](d *decoder, r *repairer, previous *picture, hasNext bool) {
+func repairSamples[P intra.Sample](d *decoder, r *repairer, previous *picture, hasNext bool) {
 	p := d.current
 	damaged := conceal.Picture[P]{
 		Most: 1<<p.depth - 1, HasNext: hasNext,

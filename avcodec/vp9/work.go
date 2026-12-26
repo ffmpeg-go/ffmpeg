@@ -212,7 +212,7 @@ func (t *tile) decodeRow(row int) {
 	t.coder = t.coders[index]
 	t.startRow()
 	for column := t.start; column < t.end; column += 8 {
-		if t.coder.isExhausted() {
+		if t.coder.IsExhausted() {
 			t.exhausted = row/8*t.squareColumns + column/8
 			return
 		}

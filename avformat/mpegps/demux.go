@@ -14,7 +14,7 @@
 
 // Ported to Go from libavformat/mpeg.c in FFmpeg 9.1.
 
-// Package mpegps reads MPEG program streams. MPG and VOB files have this format.
+// Package mpegps reads and writes MPEG program streams. MPG and VOB files have this format.
 package mpegps
 
 import (

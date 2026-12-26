@@ -17,7 +17,10 @@
 
 package h264
 
-import "github.com/avsuite-go/ffmpeg/internal/bitio"
+import (
+	"github.com/avsuite-go/ffmpeg/avcodec/intra"
+	"github.com/avsuite-go/ffmpeg/internal/bitio"
+)
 
 // painter makes the samples of the macroblocks. There is one type for each size of a sample.
 type painter interface {
@@ -39,7 +42,7 @@ func newPainter(depth uint8) painter {
 }
 
 // samplePainter is the implementation of [painter].
-type samplePainter[P sample] struct {
+type samplePainter[P intra.Sample] struct {
 	depth uint
 	most  int32 // The largest value of a sample.
 	kernels[P]
@@ -116,7 +119,7 @@ func (p *samplePainter[P]) paint(s *slice) {
 		p.move(s, t, planes, &place)
 	case isSmall:
 		for plane := 1; plane < 3; plane++ {
-			predictChroma(s.chromaMode, planes[plane], place.at[plane], place.strides[plane], place.height, p.most)
+			intra.PredictChroma(s.chromaMode, planes[plane], place.at[plane], place.strides[plane], place.height, p.most)
 		}
 	}
 	for plane := range lumaPlanes {
@@ -181,9 +184,9 @@ func (s *slice) isRaw() bool { return s.qp == 0 && s.sps.TransformBypass }
 //
 // Parameters:
 //   - edge: the output.
-//   - pix, at, stride: refer to [fillBlock].
+//   - pix, at, stride: refer to [intra.Fill].
 //   - vertical: the samples are above the block. If not, they are at the left side.
-func edgeOf[P sample](edge []P, pix []P, at, stride int, vertical bool) {
+func edgeOf[P intra.Sample](edge []P, pix []P, at, stride int, vertical bool) {
 	if vertical {
 		copy(edge, pix[at-stride:])
 		return
@@ -200,7 +203,7 @@ func edgeOf[P sample](edge []P, pix []P, at, stride int, vertical bool) {
 //   - s: the slice.
 //   - t: the type of the macroblock.
 //   - plane: the number of the plane.
-//   - pix, at, stride: refer to [fillBlock].
+//   - pix, at, stride: refer to [intra.Fill].
 func (p *samplePainter[P]) paintBlocks(s *slice, t blockType, plane int, pix []P, at, stride int) {
 	middle := P((p.most + 1) >> 1)
 	step := 1
@@ -214,7 +217,7 @@ func (p *samplePainter[P]) paintBlocks(s *slice, t blockType, plane int, pix []P
 		if step == 4 {
 			right = s.hasTopRight<<i&0x4000 != 0
 		}
-		if vertical := mode == predictVertical; s.addsAlong(vertical, mode == predictHorizontal) {
+		if vertical := mode == intra.Vertical; s.addsAlong(vertical, mode == intra.Horizontal) {
 			var edge [8]P
 			if step == 1 {
 				edgeOf(edge[:4], pix, start, stride, vertical)
@@ -224,10 +227,10 @@ func (p *samplePainter[P]) paintBlocks(s *slice, t blockType, plane int, pix []P
 			if s.x264Build >= 0 && s.x264Build < 151 {
 				edgeOf(edge[:], pix, start, stride, vertical)
 			} else {
-				e := smoothEdges(mode, pix, start, stride, corner, right)
+				e := intra.SmoothEdges(mode, pix, start, stride, corner, right)
 				for j := range edge {
-					if edge[j] = e.line[7-j]; vertical {
-						edge[j] = e.line[9+j]
+					if edge[j] = e.Line[7-j]; vertical {
+						edge[j] = e.Line[9+j]
 					}
 				}
 			}
@@ -235,9 +238,9 @@ func (p *samplePainter[P]) paintBlocks(s *slice, t blockType, plane int, pix []P
 			continue
 		}
 		if step == 1 {
-			predict4x4(mode, pix, start, stride, right, middle)
+			intra.Predict4x4(mode, pix, start, stride, right, middle)
 		} else {
-			predict8x8(mode, pix, start, stride, corner, right, middle)
+			intra.Predict8x8(mode, pix, start, stride, corner, right, middle)
 		}
 		p.addBlock(s, t, 16*plane+i, pix[start:], stride)
 	}
@@ -279,7 +282,7 @@ func (p *samplePainter[P]) addBlock(s *slice, t blockType, index int, pix []P, s
 //   - s: the slice.
 //   - t: the type of the macroblock.
 //   - plane: the number of the plane.
-//   - pix, at, stride: refer to [fillBlock].
+//   - pix, at, stride: refer to [intra.Fill].
 func (p *samplePainter[P]) addLuma(s *slice, t blockType, plane int, pix []P, at, stride int) {
 	step := 1
 	if t.has(typeLarge) {
@@ -317,9 +320,9 @@ func (p *samplePainter[P]) addFirst(s *slice, index int, count uint8, pix []P, s
 //   - s: the slice.
 //   - first: the number of the first block.
 //   - count: the number of the blocks.
-//   - pix, at, stride: refer to [fillBlock].
+//   - pix, at, stride: refer to [intra.Fill].
 //   - vertical: the prediction has the vertical direction.
-func alongWhole[P sample](s *slice, first, count int, pix []P, at, stride int, vertical bool) {
+func alongWhole[P intra.Sample](s *slice, first, count int, pix []P, at, stride int, vertical bool) {
 	for i := range count {
 		start := at + blockOffsets[i][1]*stride + blockOffsets[i][0]
 		var edge [4]P
@@ -333,9 +336,9 @@ func alongWhole[P sample](s *slice, first, count int, pix []P, at, stride int, v
 // Parameters:
 //   - s: the slice.
 //   - plane: the number of the plane.
-//   - pix, at, stride: refer to [fillBlock].
+//   - pix, at, stride: refer to [intra.Fill].
 func (p *samplePainter[P]) paintWhole(s *slice, plane int, pix []P, at, stride int) {
-	predict16x16(s.lumaMode, pix, at, stride, p.most)
+	intra.Predict16x16(s.lumaMode, pix, at, stride, p.most)
 	blocks := (*[256]int32)(s.residue[256*plane:])
 	if s.cache.counts[cacheIndex[lumaMeans+plane]] != 0 {
 		if s.isRaw() {
@@ -350,7 +353,7 @@ func (p *samplePainter[P]) paintWhole(s *slice, plane int, pix []P, at, stride i
 			spreadLumaMeans[P](blocks, &s.means[plane], s.quantizers.small[plane][qp][0])
 		}
 	}
-	if vertical := s.lumaMode == wholeVertical; s.addsAlong(vertical, s.lumaMode == wholeHorizontal) {
+	if vertical := s.lumaMode == intra.WholeVertical; s.addsAlong(vertical, s.lumaMode == intra.WholeHorizontal) {
 		alongWhole(s, 16*plane, 16, pix, at, stride, vertical)
 		return
 	}
@@ -384,8 +387,8 @@ func (p *samplePainter[P]) addChroma(s *slice, t blockType, planes *[3][]P, plac
 				spreadChromaMeans[P](blocks, scales[qp][0])
 			}
 		}
-		if vertical := s.chromaMode == wholeVertical; t.has(typeIntra) &&
-			s.addsAlong(vertical, s.chromaMode == wholeHorizontal) {
+		if vertical := s.chromaMode == intra.WholeVertical; t.has(typeIntra) &&
+			s.addsAlong(vertical, s.chromaMode == intra.WholeHorizontal) {
 			for y := 0; y < place.height; y += 8 {
 				alongWhole(s, 16*plane+y/2, 4, pix, at+y*stride, stride, vertical)
 			}
@@ -520,7 +523,7 @@ func (p *samplePainter[P]) movePart(s *slice, part part, planes *[3][]P, place *
 func (p *samplePainter[P]) fetch(s *slice, part *part, plane, list, number int, dst block[P], width, height int) {
 	r := &s.references[list][number]
 	if r.picture == nil {
-		fillBlock(dst.pix, 0, dst.stride, width, height, P((p.most+1)>>1))
+		intra.Fill(dst.pix, 0, dst.stride, width, height, P((p.most+1)>>1))
 		return
 	}
 	src := block[P]{samplesOf[P](r.picture)[plane], r.picture.strides[plane]}
@@ -614,4 +617,30 @@ func (p *samplePainter[P]) fetchLuma(dst, plane block[P], x, y, width, height, p
 		p.halfVertical(half, src.next(2+nextX, 0), width, height, p.most)
 		p.mean(dst, half, width, height)
 	}
+}
+
+// addAlong makes a block without loss: each sample is the sample before it, in the direction of the prediction, plus a
+// difference from the stream.
+//
+// Parameters:
+//   - pix, at, stride: refer to [intra.Fill].
+//   - n: the size of the block: 4 or 8.
+//   - block: the differences. The function sets them to zero.
+//   - edge: the samples before the block.
+//   - vertical: true for the vertical direction, and false for the horizontal one.
+func addAlong[P intra.Sample](pix []P, at, stride, n int, block []int32, edge []P, vertical bool) {
+	block = block[:n*n]
+	for y := range n {
+		row := pix[at+y*stride : at+y*stride+n]
+		for x := range row {
+			if vertical {
+				edge[x] += P(block[y*n+x])
+				row[x] = edge[x]
+			} else {
+				edge[y] += P(block[y*n+x])
+				row[x] = edge[y]
+			}
+		}
+	}
+	clear(block)
 }

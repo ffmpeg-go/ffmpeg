@@ -190,7 +190,7 @@ func (s optionSet) codecFlags() avcodec.Flags {
 var defineOptions = sync.OnceFunc(func() {
 	define(forCommand, valueNone, strings.Join(shown, " "))
 	define(forCommand, valueNone, "y n hide_banner stdin stats copyts start_at_zero auto_conversion_filters xerror copy_unknown ignore_unknown")
-	define(forCommand, valueText, "v filter_complex filter_threads stats_period init_hw_device filter_hw_device vaapi_device qsv_device")
+	define(forCommand, valueText, "v filter_complex filter_threads stats_period init_hw_device filter_hw_device vaapi_device qsv_device sdp_file")
 	// All versions of a hot function give the same results, thus these flags have no effect.
 	define(forCommand, valueText, "cpuflags")
 	define(forCommand, valueInteger, "filter_complex_threads")
@@ -485,14 +485,36 @@ func (f *fileOptions) protocolOptions(d *avformat.MuxerDescriptor) map[string]st
 	return selected
 }
 
-// checkPrivate returns an error if a private option is not for one of the components of the file.
-func (f *fileOptions) checkPrivate() error {
+// checkPrivate examines the private options that no component of an output file used. As in FFmpeg, an option of a different
+// file format has no effect. An option of a different encoder gives a warning. All other options are errors.
+//
+// Parameters:
+//   - warn: gets the warnings.
+func (f *fileOptions) checkPrivate(warn func(string)) error {
 	for _, name := range slices.Sorted(maps.Keys(f.private)) {
-		if !f.usedPrivate[name] {
+		if f.usedPrivate[name] || isFormatOption(name) {
+			continue
+		}
+		codecName, _, _ := strings.Cut(name, ":")
+		if !isEncoderOption(codecName) {
 			return fmt.Errorf("option %s not found", name)
 		}
+		warn(fmt.Sprintf("the codec option %s has not been used for any stream", name))
 	}
 	return nil
+}
+
+// isEncoderOption tells if an encoder has a private option.
+//
+// Parameters:
+//   - name: the name of the option.
+func isEncoderOption(name string) bool {
+	for d := range avcodec.Encoders() {
+		if slices.Contains(d.Options, name) {
+			return true
+		}
+	}
+	return false
 }
 
 // addOther stores an option that is not in the list of options.

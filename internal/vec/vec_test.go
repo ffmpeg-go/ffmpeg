@@ -136,6 +136,16 @@ func testBytes(t *testing.T, in *inputs) {
 	var half [16]uint8
 	a.GetLo().PermuteOrZero(b.GetLo().BitsToInt8()).StoreArray(&half)
 	compare(t, "PermuteOrZero", half[:], permute)
+	a.ConcatShiftBytesRightGrouped(b, 5).StoreArray(&bytes)
+	compare(t, "ConcatShiftBytesRightGrouped", bytes[:], func(i int) uint8 {
+		if i&15 < 11 {
+			return in.moreBytes[i+5]
+		}
+		return in.bytes[i-11]
+	})
+	var words [16]int16
+	a.GetLo().BitsToInt8().ExtendToInt16().StoreArray(&words)
+	compare(t, "ExtendToInt16", words[:], func(i int) int16 { return int16(int8(in.bytes[i])) })
 
 	var sums [4]uint64
 	a.SumOf8AbsDiff(b).StoreArray(&sums)
@@ -145,9 +155,9 @@ func testBytes(t *testing.T, in *inputs) {
 		}
 		return sum
 	})
-	var words [16]int16
-	a.DotProductPairsSaturated(b.BitsToInt8()).StoreArray(&words)
-	compare(t, "DotProductPairsSaturated", words[:], func(i int) int16 {
+	var extended [16]int16
+	a.DotProductPairsSaturated(b.BitsToInt8()).StoreArray(&extended)
+	compare(t, "DotProductPairsSaturated", extended[:], func(i int) int16 {
 		product := func(i int) int32 { return int32(in.bytes[i]) * int32(int8(in.moreBytes[i])) }
 		return int16(limit(product(2*i)+product(2*i+1), math.MinInt16, math.MaxInt16))
 	})

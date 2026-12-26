@@ -26,6 +26,7 @@ import (
 	"github.com/avsuite-go/ffmpeg/avcodec"
 	"github.com/avsuite-go/ffmpeg/avformat"
 	_ "github.com/avsuite-go/ffmpeg/avformat/textsub"
+	"github.com/avsuite-go/ffmpeg/avutil"
 	"github.com/avsuite-go/ffmpeg/internal/formattest"
 	"github.com/avsuite-go/ffmpeg/internal/subtest"
 	"github.com/avsuite-go/ffmpeg/internal/testmedia"
@@ -86,8 +87,8 @@ func TestUTF16(t *testing.T) {
 // TestMuxers writes the packets of a file to a file of the same format, and reads it again.
 func TestMuxers(t *testing.T) {
 	for name, format := range subtest.All() {
-		if _, err := avformat.MuxerByName(format); err != nil {
-			continue
+		if _, err := avformat.MuxerByName(format); err != nil || format == "ttml" {
+			continue // The demuxer for TTML divides a document into packets, but the muxer needs the full document.
 		}
 		in, packets := formattest.Read(t, format, subtest.Load(t, name), nil)
 		again, copies := formattest.Read(t, format, formattest.Write(t, format, formattest.Copy(in, packets, nil)), nil)
@@ -150,5 +151,27 @@ func BenchmarkDemuxers(b *testing.B) {
 		b.Run(name, func(b *testing.B) {
 			formattest.BenchmarkRead(b, subtest.All()[name], bytes.Repeat(data, 100<<10/len(data)))
 		})
+	}
+}
+
+// TestWriteTTML writes a document with paragraphs. The expected file is from FFmpeg.
+func TestWriteTTML(t *testing.T) {
+	want := string(formattest.Load(t, "paragraphs.ttml"))
+	attributes, rest, _ := strings.Cut(strings.SplitN(want, "<tt\n", 2)[1], "  xml:lang")
+	head := rest[strings.Index(rest, "  <head>"):strings.Index(rest, "  <body>")]
+	got := formattest.Write(t, "ttml", formattest.File{
+		Setup: func(out *avformat.Output) {
+			s := out.AddStream(avcodec.Parameters{
+				Type: avcodec.Subtitle, ID: "ttml", Extradata: []byte("lavc-ttmlenc" + attributes + "\x00" + head + "\x00"),
+			}, avutil.Rational{Num: 1, Den: 1000})
+			s.Metadata.Set("language", `e<&>"'n`)
+		},
+		Packets: []avcodec.Packet{
+			{Data: []byte(`<span region="Default">Hi a &amp; b &lt; c<br/>line two</span>`), PTS: 500, DTS: 500, Duration: 1200},
+			{Data: []byte(`<span region="Default">"Second"</span>`), PTS: 3723004, DTS: 3723004, Duration: 2096},
+		},
+	})
+	if string(got) != want {
+		t.Errorf("got:\n%s\nwant:\n%s", got, want)
 	}
 }
