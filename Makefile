@@ -1,6 +1,10 @@
 # GOEXPERIMENT=simd enables Go's vector package. Without it, the port uses plain Go code.
 export GOEXPERIMENT ?= simd
 export CGO_ENABLED ?= 0
+# "make ASM=1" adds the assembly code.
+ifeq ($(ASM),1)
+export GOFLAGS += -tags=ffasm
+endif
 
 MODULES   := $(shell go list -m -f '{{.Dir}}/...')
 REFERENCE := $(CURDIR)/.reference
@@ -34,7 +38,7 @@ reference:
 sox-reference:
 	scripts/build-sox-reference.sh $(SOX)
 
-# Update the parity report after a change to parity/components.csv.
+# Check parity/components.csv and show the parity report.
 parity:
-	go run ./tools/cmd/parity summary
 	go run ./tools/cmd/parity check
+	go run ./tools/cmd/parity summary

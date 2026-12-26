@@ -398,8 +398,10 @@ type VideoSupport struct {
 	FrameRates   []avutil.Rational
 	RateLimit    int // The largest numerator and denominator of the frame rate.
 	Ranges       []avutil.ColorRange
-	Location     avutil.ChromaLocation
-	Location422  avutil.ChromaLocation // The location for the pixel format yuv422p, if it is different.
+	// UnofficialRanges replaces the field Ranges if the option strict permits formats that are not standard. It can be empty.
+	UnofficialRanges []avutil.ColorRange
+	Location         avutil.ChromaLocation
+	Location422      avutil.ChromaLocation // The location for the pixel format yuv422p, if it is different.
 }
 
 // EncoderDescriptor describes an encoder.

@@ -18,7 +18,7 @@
 
 // Ported to Go from libavcodec/hevc/ps.c, hevc/parse.c and hevc/hevcdec.c in FFmpeg 9.1.
 
-// Package hevc reads the headers of HEVC (H.265) video.
+// Package hevc decodes HEVC (H.265) video, and reads and writes its headers.
 package hevc
 
 import (
@@ -49,6 +49,7 @@ const (
 	unitSPS              = 33
 	unitPPS              = 34
 	unitDelimiter        = 35
+	unitEndOfSequence    = 36
 	unitEndOfBitstream   = 37
 	unitFiller           = 38
 	unitMessages         = 39
@@ -65,6 +66,9 @@ const (
 	mostPictures        = 16
 	mostShortReferences = 64
 )
+
+// profileRangeExtensions is the first profile that permits the extensions of the parameter sets.
+const profileRangeExtensions = 4
 
 // These are the types of layers in the extension of a video parameter set.
 const (
@@ -166,19 +170,26 @@ type SPS struct {
 	Rate         Rate
 }
 
-// Size returns the size of the picture that a decoder supplies.
+// window returns the part of the picture that a decoder supplies.
 //
 // Parameters:
 //   - recommended: true to apply also the additional window for the display.
-func (s *SPS) Size(recommended bool) (width, height int) {
-	w := s.Visible
-	if recommended {
-		if both := w.add(s.Recommended); both.Left+both.Right < s.Width && both.Top+both.Bottom < s.Height {
-			w = both
-		} else {
-			w = Window{}
-		}
+func (s *SPS) window(recommended bool) Window {
+	if !recommended {
+		return s.Visible
 	}
+	if w := s.Visible.add(s.Recommended); w.Left+w.Right < s.Width && w.Top+w.Bottom < s.Height {
+		return w
+	}
+	return Window{}
+}
+
+// Size returns the size of the picture that a decoder supplies.
+//
+// Parameters:
+//   - recommended: refer to [SPS.window].
+func (s *SPS) Size(recommended bool) (width, height int) {
+	w := s.window(recommended)
 	return s.Width - w.Left - w.Right, s.Height - w.Top - w.Bottom
 }
 

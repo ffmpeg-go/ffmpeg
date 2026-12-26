@@ -1,0 +1,48 @@
+# Write the parity report to the branch "parity-report" when the ledger changes on main.
+# The report is not in main, because each pull request would change it and conflict with the others.
+name: Parity report
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - parity/components.csv
+      - tools/cmd/parity/**
+      - tools/internal/ledger/**
+      - .github/workflows/parity.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+# Only the newest ledger is necessary.
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: true
+
+jobs:
+  publish:
+    name: Publish the report
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+      - uses: ./.github/actions/setup
+        with:
+          level: simd
+      - name: Write the report
+        run: |
+          go run ./tools/cmd/parity summary > "$RUNNER_TEMP/README.md"
+          cat "$RUNNER_TEMP/README.md" >> "$GITHUB_STEP_SUMMARY"
+      - name: Push the report
+        run: |
+          source=$(git rev-parse --short HEAD)
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # The branch has one commit with one file, and no history in common with main.
+          # These commands do not change the working tree, because the last steps of the job need its files.
+          blob=$(git hash-object -w "$RUNNER_TEMP/README.md")
+          tree=$(printf '100644 blob %s\tREADME.md\n' "$blob" | git mktree)
+          commit=$(git commit-tree "$tree" -m "Report the parity at $source")
+          git push --force origin "$commit:refs/heads/parity-report"

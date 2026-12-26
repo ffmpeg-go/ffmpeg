@@ -27,6 +27,7 @@ func init() {
 	MulAdd.Add("avx2", mulAddAVX2, supported)
 	Multiply.Add("avx2", multiplyAVX2, supported)
 	Butterfly.Add("avx2", butterflyAVX2, supported)
+	Adapt.Add("avx2", adaptAVX2, supported)
 }
 
 // reversed is the order of the elements that turns a vector around.
@@ -150,4 +151,27 @@ func mulAdd64FMA3(dst, src []float64, factor float64) {
 		s.MulAdd(f, d).StorePart(dst)
 	}
 	archsimd.ClearAVXUpperBits()
+}
+
+// adaptAVX2 is the AVX2 version of [Adapt].
+//
+// Parameters: refer to Adapt.
+func adaptAVX2(weights, samples, steps []int16, direction int16) int32 {
+	samples, steps = samples[:len(weights)], steps[:len(weights)]
+	factor := archsimd.BroadcastInt16x16(direction)
+	var sums archsimd.Int32x8
+	i := 0
+	for ; i+16 <= len(weights); i += 16 {
+		w := archsimd.LoadInt16x16(weights[i:])
+		sums = sums.Add(w.DotProductPairs(archsimd.LoadInt16x16(samples[i:])))
+		w.Add(archsimd.LoadInt16x16(steps[i:]).Mul(factor)).Store(weights[i:])
+	}
+	var parts [8]int32
+	sums.StoreArray(&parts)
+	archsimd.ClearAVXUpperBits()
+	sum := adapt(weights[i:], samples[i:], steps[i:], direction)
+	for _, v := range parts {
+		sum += v
+	}
+	return sum
 }

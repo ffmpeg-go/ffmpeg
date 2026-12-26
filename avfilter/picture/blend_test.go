@@ -128,6 +128,38 @@ func TestSpanFilters(t *testing.T) {
 	}
 }
 
+// westonFilter is the complex filter of w3fdif.
+var westonFilter = weston{near: 17236, far: -852, high: [3]int32{5570, -3801, 1016}}
+
+// TestWestonRows compares all versions of the function with the plain version.
+func TestWestonRows(t *testing.T) {
+	for _, width := range []int{1, 15, 16, 17, 500} {
+		for _, limit := range []int{255, vectorLimit} {
+			r, want := randomRows(width, limit), make([]uint16, width)
+			westonRowPlain(want, r, westonFilter)
+			for name, f := range westonRows.All() {
+				got := make([]uint16, width)
+				if f(got, r, westonFilter); !slices.Equal(got, want) {
+					t.Errorf("%s: the row with %d values and the limit %d is different", name, width, limit)
+				}
+			}
+		}
+	}
+}
+
+// BenchmarkWestonRows measures all versions of the function.
+func BenchmarkWestonRows(b *testing.B) {
+	r, dst := randomRows(1920, 255), make([]uint16, 1920)
+	for name, f := range westonRows.All() {
+		b.Run(name, func(b *testing.B) {
+			b.SetBytes(int64(len(dst)))
+			for b.Loop() {
+				f(dst, r, westonFilter)
+			}
+		})
+	}
+}
+
 // BenchmarkSpanFilters measures all versions of the filters.
 func BenchmarkSpanFilters(b *testing.B) {
 	r, dst := randomRows(1920, 255), make([]uint16, 1920)

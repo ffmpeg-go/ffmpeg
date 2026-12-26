@@ -23,6 +23,7 @@ import (
 	"testing"
 
 	"github.com/ffmpeg-go/ffmpeg/avcodec"
+	"github.com/ffmpeg-go/ffmpeg/avcodec/nal"
 	"github.com/ffmpeg-go/ffmpeg/avutil"
 	"github.com/ffmpeg-go/ffmpeg/internal/reftest"
 )
@@ -148,6 +149,45 @@ func CheckDiscard(tb testing.TB, id avcodec.ID, data []byte) {
 	})
 	if failed != 0 {
 		tb.Errorf("%d packets failed", failed)
+	}
+}
+
+// CheckRecord decodes a stream with the size before each unit and the parameter sets in a record. MP4 files have this form. The frames
+// must be the same as those of the stream with start codes.
+//
+// Parameters:
+//   - tb: the test.
+//   - id: the codec.
+//   - data: the stream with start codes.
+//   - record: the record.
+func CheckRecord(tb testing.TB, id avcodec.ID, data, record []byte) {
+	tb.Helper()
+	descriptor, err := avcodec.FindDecoder(id)
+	if err != nil {
+		tb.Fatal(err)
+	}
+	decoder, err := descriptor.New(&avcodec.Parameters{ID: id, Extradata: record}, avutil.NewOptions(nil))
+	if err != nil {
+		tb.Fatal(err)
+	}
+	defer avcodec.Close(decoder)
+	var got, want []byte
+	add := func(to *[]byte) func(f *avutil.Frame) error {
+		return func(f *avutil.Frame) error {
+			*to = AppendImage(*to, f)
+			return nil
+		}
+	}
+	for _, p := range Parse(tb, id, data, len(data)) {
+		if err := decoder.Decode(&avcodec.Packet{Data: nal.AppendWithSizes(nil, p)}, add(&got)); err != nil {
+			tb.Fatal(err)
+		}
+	}
+	if err := decoder.Decode(nil, add(&got)); err != nil {
+		tb.Fatal(err)
+	}
+	if DecodeVideo(tb, id, data, add(&want)); !bytes.Equal(got, want) || len(got) == 0 {
+		tb.Error("the frames are different")
 	}
 }
 

@@ -25,6 +25,7 @@ import (
 	"math"
 
 	"github.com/ffmpeg-go/ffmpeg/avcodec"
+	"github.com/ffmpeg-go/ffmpeg/avcodec/blocks"
 	"github.com/ffmpeg-go/ffmpeg/avutil"
 	"github.com/ffmpeg-go/ffmpeg/internal/bitio"
 	"github.com/ffmpeg-go/ffmpeg/internal/libm"
@@ -50,7 +51,8 @@ type pipeline struct {
 	ignoresLimit                       bool // The quantizer can be larger than the limit of the user.
 	totalBits                          int64
 	frameBits, stuffingBits            int
-	delayPosition                      int // The position of the delay of the buffer in the header.
+	macroblockInfo                     []byte // The positions of macroblocks in the packet. Refer to [h263Video.startMacroblock].
+	delayPosition                      int    // The position of the delay of the buffer in the header.
 	totalErrors                        [3]int64
 	output                             []byte
 	statisticsLine                     string
@@ -174,11 +176,15 @@ func (e *encoder) copyPixels(p *picture, frame *avutil.Frame) {
 	for i := range p.source {
 		width, height := e.width, e.height
 		if i > 0 {
-			width, height = (width+1)/2, (height+int(e.chromaShift))>>e.chromaShift
+			width, height = (width+int(e.chromaColumnShift))>>e.chromaColumnShift, (height+int(e.chromaShift))>>e.chromaShift
 		}
 		dst := &p.source[i]
 		for y := range height {
-			copy(dst.at(0, y)[:width], frame.Data[i][y*frame.Linesize[i]:])
+			row := y
+			if e.upsideDown {
+				row = height - 1 - y
+			}
+			copy(dst.at(0, y)[:width], frame.Data[i][row*frame.Linesize[i]:])
 		}
 		dst.extend(width, height)
 	}
@@ -466,7 +472,7 @@ func shrink(dst *avutil.Frame, src *[3]plane, scale uint) {
 //   - p: the picture.
 func (e *encoder) canSkip(p *picture) bool {
 	exponent := absolute(e.options.skipExponent)
-	compare := e.compareSkip.difference[size8]
+	compare := e.compareSkip.difference[blocks.Size8]
 	score := int64(0)
 	for i := range p.source {
 		a, b := &p.source[i], &e.next.planes[i]
@@ -567,14 +573,18 @@ func (e *encoder) encodeCurrent(emit func(*avcodec.Packet) error) error {
 	w := &first.bits[0]
 	e.frameBits = w.Len()
 	stuffing := e.rates.updateBuffer(e.frameBits)
-	e.stuffingBits = 8 * stuffing
-	if stuffing > 0 {
-		e.format.writeStuffing(w, stuffing)
-		e.frameBits = w.Len()
+	if stuffing > 0 && !e.format.writeStuffing(w, stuffing) {
+		e.warn("vbv buffer overflow")
+		stuffing = 0
 	}
+	e.stuffingBits, e.frameBits = 8*stuffing, w.Len()
 	e.output = w.Bytes()
 
 	p := &avcodec.Packet{PTS: e.current.pts, DTS: e.current.pts, Duration: e.current.duration, Key: e.kind == avutil.PictureI}
+	if e.macroblockInfo != nil {
+		p.SideData.Set(avcodec.SideH263Macroblocks, e.macroblockInfo)
+		e.macroblockInfo = nil
+	}
 	p.SideData.Set(avcodec.SideQualityStats, makeQualityStats(e.current.quality, first.errors[:errorCount], e.kind))
 	e.setBufferDelay(p)
 	e.totalBits += int64(e.frameBits)
@@ -649,7 +659,7 @@ func (e *encoder) prepareRetry() {
 //   - p: gets the value as side data.
 func (e *encoder) setBufferDelay(p *avcodec.Packet) {
 	o := &e.options.rates
-	if e.h263 || o.largest == 0 || o.smallest != o.largest || 90000*int64(o.buffer-1) > o.largest*0xFFFF {
+	if e.family != familyMPEG || o.largest == 0 || o.smallest != o.largest || 90000*int64(o.buffer-1) > o.largest*0xFFFF {
 		return
 	}
 	size := e.frameBits - 8*(e.delayPosition-1)
@@ -726,7 +736,7 @@ func (e *encoder) estimateScale(isEstimate bool) error {
 func (e *encoder) encodePicture() error {
 	e.format.startPicture(e)
 	if e.kind == avutil.PictureI {
-		e.noRounding = false
+		e.noRounding = e.startsRoundingDown
 	} else if e.kind != avutil.PictureB && e.alternatesRounding {
 		e.noRounding = !e.noRounding
 	}
@@ -753,7 +763,9 @@ func (e *encoder) encodePicture() error {
 	}
 
 	e.findVectors()
-	e.selectCodes()
+	if !e.unlimitedVectors {
+		e.selectCodes()
+	}
 	if err := e.estimateScale(false); err != nil {
 		return err
 	}
@@ -764,6 +776,9 @@ func (e *encoder) encodePicture() error {
 		e.groupPosition = 0
 	}
 
+	if err := e.format.prepareQuantizer(e); err != nil {
+		return err
+	}
 	first := e.slices[0]
 	for _, s := range e.slices {
 		for i := range s.bits {
@@ -775,11 +790,15 @@ func (e *encoder) encodePicture() error {
 		return err
 	}
 	e.headerBits = first.bits[0].Len()
-	e.run((*slice).encode)
+	if e.filtersEdges || e.overlapsMotion {
+		e.runInOrder((*slice).encode) // The slices read and change data of the slices near them.
+	} else {
+		e.run((*slice).encode)
+	}
 	for _, s := range e.slices[1:] {
 		first.merge(s)
 	}
-	return nil
+	return e.format.endPicture(e)
 }
 
 // merge adds the output and the statistics of a different slice.
@@ -805,9 +824,9 @@ func (s *slice) merge(other *slice) {
 // findVectors finds the vectors and the types of all macroblocks. It changes a P-picture after a change of the scene to an
 // I-picture.
 func (e *encoder) findVectors() {
-	mode := movePut
+	mode := blocks.Put
 	if e.noRounding {
-		mode = movePutNoRound
+		mode = blocks.PutNoRound
 	}
 	for i, s := range e.slices {
 		s.intra = false // For the methods that compare the coefficients.
@@ -846,6 +865,7 @@ func (e *encoder) findVectors() {
 	}
 	if sceneChange > e.options.sceneThreshold && e.kind == avutil.PictureP {
 		e.kind = avutil.PictureI
+		e.noRounding = e.noRounding || e.startsRoundingDown
 		e.fillIntra()
 	}
 }
@@ -869,7 +889,7 @@ func (e *encoder) fillIntra() {
 
 // measureVariances measures the noise of the macroblocks of the slice.
 func (s *slice) measureVariances() {
-	for y := s.startY; y < s.endY; y++ {
+	for y := s.startY; y < s.endY; y += s.rowStep {
 		s.mbY = y
 		for x := range s.mbWidth {
 			s.setPosition(x)

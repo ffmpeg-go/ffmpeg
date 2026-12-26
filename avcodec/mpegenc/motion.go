@@ -18,6 +18,10 @@
 
 package mpegenc
 
+import (
+	"github.com/ffmpeg-go/ffmpeg/avcodec/blocks"
+)
+
 import "github.com/ffmpeg-go/ffmpeg/avutil"
 
 // vectorType tells how many vectors a macroblock has.
@@ -76,8 +80,8 @@ type fieldMove struct {
 // Parameters:
 //   - direction: 0 for the previous picture and 1 for the next picture.
 //   - reference: the planes of the reference picture.
-//   - mode: refer to [moveMode].
-func (s *slice) compensate(direction int, reference *[3]plane, mode moveMode) {
+//   - mode: refer to [blocks.Mode].
+func (s *slice) compensate(direction int, reference *[3]plane, mode blocks.Mode) {
 	vectors := &s.mv[direction]
 	switch s.vectorType {
 	case motion16x16:
@@ -97,7 +101,7 @@ func (s *slice) compensate(direction int, reference *[3]plane, mode moveMode) {
 //   - reference, mode: refer to [slice.compensate].
 //   - v: the vector.
 //   - field: the fields to use.
-func (s *slice) compensateBlock(reference *[3]plane, mode moveMode, v point, field fieldMove) {
+func (s *slice) compensateBlock(reference *[3]plane, mode blocks.Mode, v point, field fieldMove) {
 	height := 16 >> field.shift
 	mask := 1<<s.vectorShift - 1
 	x, y := 16*s.mbX+v.x>>s.vectorShift, s.mbY*height+v.y>>s.vectorShift
@@ -107,12 +111,12 @@ func (s *slice) compensateBlock(reference *[3]plane, mode moveMode, v point, fie
 	part := point{v.x & mask, v.y & mask}
 	switch {
 	case !s.quarter:
-		halfPels[mode][size16][part.x+2*part.y].Best(dst, src, stride, height)
+		blocks.HalfPels[mode][blocks.Size16][part.x+2*part.y].Best(dst, src, stride, height)
 	case field.shift == 0:
-		s.quarterFilter.move(mode, dst, src, stride, 16, part.x+4*part.y)
+		s.quarterFilter.Move(mode, dst, src, stride, 16, part.x+4*part.y)
 	default:
-		s.quarterFilter.move(mode, dst, src, stride, 8, part.x+4*part.y)
-		s.quarterFilter.move(mode, dst[8:], src[8:], stride, 8, part.x+4*part.y)
+		s.quarterFilter.Move(mode, dst, src, stride, 8, part.x+4*part.y)
+		s.quarterFilter.Move(mode, dst[8:], src[8:], stride, 8, part.x+4*part.y)
 	}
 	if s.options.gray {
 		return
@@ -123,7 +127,7 @@ func (s *slice) compensateBlock(reference *[3]plane, mode moveMode, v point, fie
 	stride = s.chromaStride << field.shift
 	for i := 1; i < 3; i++ {
 		src := s.fetch(&reference[i], 8*s.mbX+chroma.x>>1, (s.mbY*chromaHeight+chroma.y>>1)<<field.shift, 9, (chromaHeight+1)<<field.shift)
-		halfPels[mode][size8][chroma.x&1+chroma.y&1*2].Best(
+		blocks.HalfPels[mode][blocks.Size8][chroma.x&1+chroma.y&1*2].Best(
 			s.output.pixels(i, field.target*s.chromaStride), src[field.source*s.chromaStride:], stride, chromaHeight)
 	}
 }
@@ -136,12 +140,14 @@ func (s *slice) compensateBlock(reference *[3]plane, mode moveMode, v point, fie
 func (s *slice) chromaVector(v point, isField bool) point {
 	round := func(v int) int { return v>>1 | v&1 }
 	switch {
-	case s.h263 && s.quarter && isField:
+	case s.family == familyH263 && s.quarter && isField:
 		return point{round(v.x / 2), round(v.y >> 1)}
-	case s.h263 && s.quarter:
+	case s.family == familyH263 && s.quarter:
 		return point{round(v.x / 2), round(v.y / 2)}
-	case s.h263:
+	case s.family == familyH263:
 		return point{round(v.x), round(v.y)}
+	case s.family == familyH261:
+		return v.scaleDown(4).scale(2) // The chroma moves only by full pixels.
 	case s.chromaShift == 0:
 		return point{v.x / 2, v.y}
 	}
@@ -153,7 +159,7 @@ func (s *slice) chromaVector(v point, isField bool) point {
 // Parameters:
 //   - reference, mode: refer to [slice.compensate].
 //   - vectors: the vectors.
-func (s *slice) compensateParts(reference *[3]plane, mode moveMode, vectors *[4]point) {
+func (s *slice) compensateParts(reference *[3]plane, mode blocks.Mode, vectors *[4]point) {
 	mask := 1<<s.vectorShift - 1
 	sum := point{}
 	for i, v := range vectors {
@@ -162,13 +168,22 @@ func (s *slice) compensateParts(reference *[3]plane, mode moveMode, vectors *[4]
 		src := s.fetch(&reference[0], at.x, at.y, 9, 9)
 		dst := s.output.pixels(0, 8*(i&1)+8*(i>>1)*s.stride)
 		if s.quarter {
-			s.quarterFilter.move(mode, dst, src, s.stride, 8, part.x+4*part.y)
+			s.quarterFilter.Move(mode, dst, src, s.stride, 8, part.x+4*part.y)
 			sum = sum.add(v.halve())
 		} else {
-			halfPels[mode][size8][part.x+2*part.y].Best(dst, src, s.stride, 8)
+			blocks.HalfPels[mode][blocks.Size8][part.x+2*part.y].Best(dst, src, s.stride, 8)
 			sum = sum.add(v)
 		}
 	}
+	s.compensateChroma(reference, mode, sum)
+}
+
+// compensateChroma predicts the chroma of a macroblock with four vectors.
+//
+// Parameters:
+//   - reference, mode: refer to [slice.compensate].
+//   - sum: the sum of the vectors.
+func (s *slice) compensateChroma(reference *[3]plane, mode blocks.Mode, sum point) {
 	if s.options.gray {
 		return
 	}
@@ -176,7 +191,7 @@ func (s *slice) compensateParts(reference *[3]plane, mode moveMode, vectors *[4]
 	at, part := s.limitPosition(point{8 * s.mbX, 8 * s.mbY}.add(chroma.shift(1)), point{chroma.x & 1, chroma.y & 1}, 8)
 	for i := 1; i < 3; i++ {
 		src := s.fetch(&reference[i], at.x, at.y, 9, 9)
-		halfPels[mode][size8][part.x+2*part.y].Best(s.output.pixels(i, 0), src, s.chromaStride, 8)
+		blocks.HalfPels[mode][blocks.Size8][part.x+2*part.y].Best(s.output.pixels(i, 0), src, s.chromaStride, 8)
 	}
 }
 
@@ -200,16 +215,23 @@ func (s *slice) limitPosition(at, part point, size int) (point, point) {
 
 // predict calculates the prediction of the current macroblock from one or two reference pictures.
 func (s *slice) predict() {
-	mode := movePut
+	mode := blocks.Put
 	if s.noRounding && s.kind != avutil.PictureB {
-		mode = movePutNoRound
+		mode = blocks.PutNoRound
+	}
+	if s.overlapsMotion {
+		s.overlapBlocks(mode)
+		return
 	}
 	if s.directions&moveForward != 0 {
 		s.compensate(0, &s.previous.planes, mode)
-		mode = moveAverage
+		mode = blocks.Average
 	}
 	if s.directions&moveBackward != 0 {
 		s.compensate(1, &s.next.planes, mode)
+	}
+	if s.changePrediction != nil {
+		s.changePrediction(s)
 	}
 }
 
@@ -267,7 +289,11 @@ func (s *slice) setPlaces(interlaced bool) {
 	}
 	offset, stride = step(s.chromaStride, 8, interlaced && s.chromaShift == 0)
 	for i := 4; i < s.blockCount; i++ {
-		s.places[i] = blockPlace{plane: 1 + i&1, offset: offset * ((i - 4) >> 1), stride: stride}
+		part := (i - 4) >> 1 // The number of the block in its plane.
+		s.places[i] = blockPlace{plane: 1 + i&1, offset: offset * part, stride: stride}
+		if s.chromaColumnShift == 0 {
+			s.places[i].offset = offset*(part>>1) + 8*(part&1)
+		}
 	}
 }
 
@@ -289,12 +315,12 @@ func (s *slice) reconstruct() {
 		dst, b := s.output.pixels(place.plane, place.offset), &s.coefficients[i]
 		if s.intra {
 			s.unquantize.intra(s, b, i, qscale)
-			inverseTransform.Best(b)
-			writePixels(dst, place.stride, b)
+			s.inverse.Best(b)
+			blocks.Write.Best(dst, place.stride, b)
 		} else if s.lastIndex[i] >= 0 {
 			s.unquantize.inter(s, b, i, qscale)
-			inverseTransform.Best(b)
-			addBlock.Best(dst, place.stride, b)
+			s.inverse.Best(b)
+			blocks.Add.Best(dst, place.stride, b)
 		}
 	}
 }

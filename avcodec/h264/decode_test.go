@@ -13,7 +13,6 @@
 package h264_test
 
 import (
-	"bytes"
 	_ "embed"
 	"fmt"
 	"os"
@@ -21,7 +20,6 @@ import (
 	"testing"
 
 	"github.com/ffmpeg-go/ffmpeg/avcodec"
-	"github.com/ffmpeg-go/ffmpeg/avcodec/nal"
 	"github.com/ffmpeg-go/ffmpeg/avformat/isom"
 	"github.com/ffmpeg-go/ffmpeg/avutil"
 	"github.com/ffmpeg-go/ffmpeg/internal/codectest"
@@ -81,32 +79,7 @@ func TestDecodeRecord(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	descriptor, err := avcodec.FindDecoder(avcodec.H264)
-	if err != nil {
-		t.Fatal(err)
-	}
-	decoder, err := descriptor.New(&avcodec.Parameters{ID: avcodec.H264, Extradata: record}, avutil.NewOptions(nil))
-	if err != nil {
-		t.Fatal(err)
-	}
-	var got, want []byte
-	add := func(to *[]byte) func(f *avutil.Frame) error {
-		return func(f *avutil.Frame) error {
-			*to = codectest.AppendImage(*to, f)
-			return nil
-		}
-	}
-	for _, p := range codectest.Parse(t, avcodec.H264, stream, len(stream)) {
-		if err := decoder.Decode(&avcodec.Packet{Data: nal.AppendWithSizes(nil, p)}, add(&got)); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if err := decoder.Decode(nil, add(&got)); err != nil {
-		t.Fatal(err)
-	}
-	if codectest.DecodeVideo(t, avcodec.H264, stream, add(&want)); !bytes.Equal(got, want) || len(got) == 0 {
-		t.Error("the frames are different")
-	}
+	codectest.CheckRecord(t, avcodec.H264, stream, record)
 }
 
 // TestDiscard makes sure that the decoder obeys the property Discard.

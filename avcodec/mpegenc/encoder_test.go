@@ -46,6 +46,38 @@ var encoderTests = []struct {
 	{"mpeg4", "yuv420p", "-bf 2 -flags +mv4+aic+ildct+ilme -b 2000000", 0x0017408e},
 	{"mpeg4", "yuv420p", "-bf 1 -data_partitioning 1 -ps 200 -flags +aic+mv4 -mpeg_quant 1", 0x023903dd},
 	{"mpeg4", "yuv420p", "-cmp rd -subcmp bit -mbcmp nsse -lumi_mask 0.2 -noise_reduction 100", 0xdfa37180},
+	{"h261", "yuv420p", "", 0x8d18ea78},
+	{"h261", "yuv420p", "-flags +loop -mbd rd -trellis 1 -b 400000", 0xe663380a},
+	{"h263", "yuv420p", "-ps 300", 0xb66bf674},
+	{"h263", "yuv420p", "-obmc 1 -flags +mv4 -q 6", 0x10a5d30a},
+	{"h263p", "yuv420p", "-umv 1 -aiv 1 -flags +aic+loop+mv4 -mbd rd -trellis 1", 0x9effc6ae},
+	{"h263p", "yuv420p", "-structured_slices 1 -ps 200 -slices 3", 0x12ebbd4e},
+	{"flv", "yuv420p", "-flags +mv4 -b 1000000", 0x528b948e},
+	{"rv10", "yuv420p", "", 0x9daf57b5},
+	{"rv20", "yuv420p", "-flags +loop -b 500000", 0x3ae11ba4},
+	{"msmpeg4v2", "yuv420p", "", 0xeabf9fe8},
+	{"msmpeg4", "yuv420p", "-trellis 1 -mbd bits", 0x880d28d8},
+	{"wmv1", "yuv420p", "-flags +loop -cmp satd", 0xa03d48e3},
+	{"wmv2", "yuv420p", "-mbd rd -b 1000000", 0xce54d3a3},
+	{"mjpeg", "yuvj420p", "", 0x63cb909b},
+	{"mjpeg", "yuvj422p", "-huffman default -trellis 1 -q 3", 0x5c856ab2},
+	{"mjpeg", "yuvj444p", "-trellis 1 -intra_dc_precision 2", 0x757f8a12},
+	{"mjpeg", "yuvj420p", "-slices 4 -b 2000000", 0x55d368f8},
+	{"amv", "yuvj420p", "-trellis 1", 0x8028d16a},
+	{"speedhq", "yuv420p", "", 0x2b686a23},
+	{"speedhq", "yuv422p", "-trellis 1 -q 4", 0x216891ef},
+	{"speedhq", "yuv444p", "-noise_reduction 300", 0x5626a009},
+}
+
+// testSize returns the size of the test pictures for an encoder. H.261 and H.263 have only a small number of sizes.
+//
+// Parameters:
+//   - name: the name of the encoder.
+func testSize(name string) (width, height int) {
+	if name == "h261" || name == "h263" {
+		return 176, 144
+	}
+	return 160, 96
 }
 
 // testVideo returns raw frames. A picture with some noise moves, and a square moves in a different direction.
@@ -171,7 +203,8 @@ func TestEncode(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			frames := testVideo(format, 160, 96, testFrames)
+			width, height := testSize(test.name)
+			frames := testVideo(format, width, height, testFrames)
 			packets := encodeVideo(t, test.name, test.options+" -threads 1", frames)
 			got := joinPackets(packets)
 			if checksum := crc32.ChecksumIEEE(got); checksum != test.checksum {
@@ -184,7 +217,7 @@ func TestEncode(t *testing.T) {
 				return
 			}
 			input := filepath.Join(t.TempDir(), "in.yuv")
-			size, err := avutil.ImageSize(format, 160, 96)
+			size, err := avutil.ImageSize(format, width, height)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -197,8 +230,8 @@ func TestEncode(t *testing.T) {
 			if err := os.WriteFile(input, raw, 0o600); err != nil {
 				t.Fatal(err)
 			}
-			args := strings.Fields(fmt.Sprintf("-cpuflags 0 -f rawvideo -s 160x96 -r 25 -pix_fmt %s -i %s -c:v %s -threads 1 %s -map 0 -f data -",
-				test.format, input, test.name, strings.ReplaceAll(test.options, "-b ", "-b:v ")))
+			args := strings.Fields(fmt.Sprintf("-cpuflags 0 -f rawvideo -s %dx%d -r 25 -pix_fmt %s -i %s -c:v %s -threads 1 %s -map 0 -f data -",
+				width, height, test.format, input, test.name, strings.NewReplacer("-b ", "-b:v ", "-q ", "-q:v ").Replace(test.options)))
 			if want := reftest.FFmpeg(t, args...); !bytes.Equal(got, want) {
 				t.Errorf("got %d bytes with the checksum %#08x, but FFmpeg gives %d bytes with the checksum %#08x",
 					len(got), crc32.ChecksumIEEE(got), len(want), crc32.ChecksumIEEE(want))
@@ -218,6 +251,25 @@ func TestThreads(t *testing.T) {
 				first = stream
 			} else if !bytes.Equal(stream, first) {
 				t.Errorf("%s: the stream is different with %s threads", name, threads)
+			}
+		}
+	}
+}
+
+// TestJoinedSlices examines that the number of threads does not change the pictures of the formats that join the slices.
+func TestJoinedSlices(t *testing.T) {
+	for _, test := range []struct {
+		name, options string
+		format        avutil.PixelFormat
+	}{
+		{"mjpeg", "-trellis 1", avutil.PixelFormatYUVJ444P}, {"mjpeg", "-huffman default -noise_reduction 100", avutil.PixelFormatYUVJ422P},
+		{"amv", "-b 1000000", avutil.PixelFormatYUVJ420P}, {"speedhq", "", avutil.PixelFormatYUV420P},
+	} {
+		frames := testVideo(test.format, 160, 96, testFrames)
+		want := joinPackets(encodeVideo(t, test.name, test.options+" -threads 1", frames))
+		for _, threads := range []string{"2", "5", "40"} {
+			if got := joinPackets(encodeVideo(t, test.name, test.options+" -threads "+threads, frames)); !bytes.Equal(got, want) {
+				t.Errorf("%s %s: the stream is different with %s threads", test.name, test.options, threads)
 			}
 		}
 	}
@@ -265,6 +317,14 @@ func TestBadOptions(t *testing.T) {
 		{"mpeg4", "-b 3000 -maxrate 2000", "bitrate above max bitrate"},
 		{"mpeg4", "-flags +pass2", ""},
 		{"mpeg4", "-mbd bogus", "mbd"},
+		{"h261", "", "The specified picture size of 64x48 is not valid"},
+		{"h263", "", "The specified picture size of 64x48 is not valid"},
+		{"flv", "-bf 1", "B-frames not supported"},
+		{"wmv2", "-slices 2", "Multiple slices are not supported"},
+		{"mjpeg", "", "Non full-range YUV is non-standard"},
+		{"mjpeg", "-strict -1 -mpv_flags +qp_rd -mbd rd", "QP RD is no longer compatible"},
+		{"mjpeg", "-strict -1 -intra_matrix 1,2", "a matrix must have 64 values"},
+		{"speedhq", "-mpv_flags +qp_rd -mbd rd", "QP RD is not compatible"},
 	} {
 		e, err := openVideo(test.name, test.options, "", frame)
 		if err == nil {
@@ -278,9 +338,19 @@ func TestBadOptions(t *testing.T) {
 
 // BenchmarkEncode measures the time for one frame of 640x352 pixels with one thread.
 func BenchmarkEncode(b *testing.B) {
-	frames := testVideo(avutil.PixelFormatYUV420P, 640, 352, 10)
-	for _, name := range []string{"mpeg1video", "mpeg2video", "mpeg4"} {
-		for _, options := range []string{"-b 2000000", "-b 2000000 -bf 2", "-b 2000000 -bf 2 -mbd rd -trellis 1"} {
+	format := avutil.PixelFormatYUV420P
+	common := []string{"-b 2000000", "-b 2000000 -bf 2", "-b 2000000 -bf 2 -mbd rd -trellis 1"}
+	noB := []string{"-b 2000000", "-b 2000000 -mbd rd -trellis 1"}
+	intra := []string{"-strict -1 -b 8000000", "-strict -1 -b 8000000 -trellis 1"}
+	for _, test := range []struct {
+		name string
+		list []string
+	}{
+		{"mpeg1video", common}, {"mpeg2video", common}, {"mpeg4", common}, {"h263p", noB}, {"flv", noB}, {"msmpeg4", noB}, {"wmv2", noB},
+		{"mjpeg", intra}, {"speedhq", intra},
+	} {
+		name, frames := test.name, testVideo(format, 640, 352, 10)
+		for _, options := range test.list {
 			b.Run(name+" "+options, func(b *testing.B) {
 				e, err := openVideo(name, options+" -threads 1", "", frames[0])
 				if err != nil {

@@ -20,6 +20,7 @@ import (
 	"encoding/binary"
 	"encoding/hex"
 	"maps"
+	"slices"
 	"testing"
 
 	"github.com/ffmpeg-go/ffmpeg/avcodec"
@@ -227,14 +228,19 @@ func repair(data []byte) {
 	}
 }
 
+// section returns a packet with a section. Use the function [repair] to set the checksum.
+//
+// Parameters:
+//   - pid: the number of the packet.
+//   - table: the number of the table.
+//   - body: the contents after the header.
+func section(pid uint16, table byte, body []byte) []byte {
+	p := append([]byte{0x47, 0x40 | byte(pid>>8), byte(pid), 0x10, 0, table, 0xB0, byte(len(body) + 9), 0, 1, 0xC1, 0, 0}, body...)
+	return append(p, bytes.Repeat([]byte{0xFF}, 188-len(p))...)
+}
+
 // TestGroups reads tables with descriptors that connect two streams.
 func TestGroups(t *testing.T) {
-	// section returns a packet with a section.
-	section := func(pid uint16, table byte, body []byte) []byte {
-		p := append([]byte{0x47, 0x40 | byte(pid>>8), byte(pid), 0x10, 0, table, 0xB0, byte(len(body) + 9), 0, 1, 0xC1, 0, 0}, body...)
-		p = append(p, bytes.Repeat([]byte{0xFF}, 188-len(p))...)
-		return p
-	}
 	for _, c := range []struct{ program, streams, want string }{
 		{ // The streams 0x100 and 0x101 have the LCEVC number 9.
 			"", "\x1B\xE1\x00\xF0\x05\x3F\x03\x18\x01\x09" + "\x36\xE1\x01\xF0\x04\x3F\x02\x17\x09",
@@ -257,6 +263,32 @@ func TestGroups(t *testing.T) {
 		if got := formattest.DescribeGroups(in); got != c.want {
 			t.Errorf("got\n%swant\n%s", got, c.want)
 		}
+	}
+}
+
+// TestCableTables reads the subtitles and the alerts of American television. FFmpeg does not support them.
+func TestCableTables(t *testing.T) {
+	const registration = "\x05\x04GA94"
+	table := append([]byte{0xFF, 0xFF, 0xF0, byte(len(registration))}, registration+"\x82\xE1\x01\xF0\x00"...)
+	// The subtitle has the time 0x00015F90, which is one second. The fields of the header are a part of the message.
+	subtitle := section(0x101, 0xC6, []byte("\x00\x01\x5F\x90\x10\x10\x00\x00"))
+	copy(subtitle[8:], "\x00eng\x80")
+	alert := func(priority byte) []byte {
+		body := "\x00\x00\x01EAS\x03TOR\x02No\x1E\x00\x00\x00\x00\x00\x1E\x00" + string(priority) + "\x00\x00\x00\x00\x00\x00\x00\x00" +
+			"\x00\x0D\x01eng\x01\x00\x00\x05Storm"
+		return section(0x1FFB, 0xD8, []byte(body))
+	}
+	file := slices.Concat(section(0, 0, []byte{0, 1, 0xFF, 0}), section(0x1F00, 2, table), subtitle, alert(3), alert(11), alert(11))
+	repair(file)
+	in, packets := formattest.Read(t, "mpegts", file, nil)
+	if len(in.Streams) != 2 || in.Streams[0].ID != "scte_27" || in.Streams[1].ID != "scte_18" || len(packets) != 2 {
+		t.Fatalf("got %d streams and %d packets", len(in.Streams), len(packets))
+	}
+	if p := packets[0]; p.PTS != 90000 || p.Data[0] != 0xC6 {
+		t.Errorf("the subtitle is at %d", p.PTS)
+	}
+	if p := packets[1]; p.Duration != 30*90000 || !bytes.HasSuffix(p.Data, []byte("Storm")) {
+		t.Errorf("the alert has the duration %d and the data %q", p.Duration, p.Data)
 	}
 }
 

@@ -31,11 +31,14 @@ import (
 )
 
 func init() {
+	// longest gives the duration to read for the stream information. FFmpeg uses it only for one of the two formats.
+	longest := map[string]int64{"mpegts": 7_000_000}
 	register := func(name, longName string, probe func([]byte) int, options []string,
 		open func(*avformat.Input, *avutil.Options) (avformat.Demuxer, error)) {
 		avformat.RegisterDemuxer(&avformat.DemuxerDescriptor{
 			Descriptor: avformat.Descriptor{Name: name, LongName: longName, Options: options},
-			Probe:      probe, ShowCodes: true, Discontinuous: true, PreferCodecRate: true, TimesAtEnd: name == "mpegts", Open: open,
+			Probe:      probe, ShowCodes: true, Discontinuous: true, PreferCodecRate: true, TimesAtEnd: name == "mpegts",
+			AnalyzeLonger: longest[name], Open: open,
 		})
 	}
 	register("mpegts", "MPEG-TS (MPEG-2 Transport Stream)", probe, []string{
@@ -325,6 +328,7 @@ func open(in *avformat.Input, options *avutil.Options) (avformat.Demuxer, error)
 	d.addSections(pidSDT, d.readServices)
 	d.addSections(pidPAT, d.readPrograms)
 	d.addSections(pidEIT, d.readGuide)
+	d.addSections(pidCable, d.readAlert)
 	if err := d.read(limit / int64(d.size)); err != nil && err != io.EOF && err != avformat.ErrAgain {
 		return nil, err
 	}

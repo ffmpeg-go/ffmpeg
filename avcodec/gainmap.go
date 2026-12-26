@@ -19,6 +19,7 @@ package avcodec
 import (
 	"encoding/binary"
 	"errors"
+	"fmt"
 
 	"github.com/ffmpeg-go/ffmpeg/avutil"
 )
@@ -128,6 +129,42 @@ func ParseGainMap(data []byte) (g GainMap, err error) {
 	return g, g.Validate()
 }
 
+// isSingle tells if all colors have the same gain.
+func (g *GainMap) isSingle() bool {
+	return g.ChannelCount == 1 || g.Channels[1] == g.Channels[0] && g.Channels[2] == g.Channels[0]
+}
+
+// XMP returns the parameters as an XMP packet for Ultra HDR. It returns false if XMP cannot describe the gain map.
+func (g *GainMap) XMP() (packet string, ok bool) {
+	base, alternate := g.BaseRoom.float(), g.AlternateRoom.float()
+	if g.Validate() != nil || !g.isSingle() || g.BaseColors == 0 || base == alternate {
+		return "", false
+	}
+	c := &g.Channels[0]
+	smallOffset, largeOffset, name := c.BaseOffset.float(), c.AlternateOffset.float(), "False"
+	if base > alternate { // The base picture is for the brighter display.
+		base, alternate, smallOffset, largeOffset, name = alternate, base, largeOffset, smallOffset, "True"
+	}
+	return fmt.Sprintf(gainMapPacket, c.Min.float(), c.Max.float(), c.Gamma.float(), smallOffset, largeOffset, base, alternate, name), true
+}
+
+// gainMapPacket is the format of the XMP packet.
+const gainMapPacket = `<x:xmpmeta xmlns:x="adobe:ns:meta/" x:xmptk="XMP Core 5.5.0">
+  <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+    <rdf:Description rdf:about=""
+     xmlns:hdrgm="http://ns.adobe.com/hdr-gain-map/1.0/"
+     hdrgm:Version="1.0"
+     hdrgm:GainMapMin="%.6g"
+     hdrgm:GainMapMax="%.6g"
+     hdrgm:Gamma="%.6g"
+     hdrgm:OffsetSDR="%.6g"
+     hdrgm:OffsetHDR="%.6g"
+     hdrgm:HDRCapacityMin="%.6g"
+     hdrgm:HDRCapacityMax="%.6g"
+     hdrgm:BaseRenditionIsHDR="%s"/>
+  </rdf:RDF>
+</x:xmpmeta>`
+
 // Append adds the binary data of ISO 21496-1 to a buffer. It returns an error if the parameters are not correct.
 //
 // Parameters:
@@ -138,7 +175,7 @@ func (g *GainMap) Append(data []byte) ([]byte, error) {
 	}
 	written := *g
 	var flags byte
-	if g.Channels[1] == g.Channels[0] && g.Channels[2] == g.Channels[0] {
+	if g.isSingle() {
 		written.ChannelCount = 1
 	}
 	if written.ChannelCount == 3 {

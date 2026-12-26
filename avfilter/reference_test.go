@@ -21,18 +21,23 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
 
 	"github.com/ffmpeg-go/ffmpeg/avfilter"
 	_ "github.com/ffmpeg-go/ffmpeg/avfilter/flow"
+	_ "github.com/ffmpeg-go/ffmpeg/avfilter/movie"
 	_ "github.com/ffmpeg-go/ffmpeg/avfilter/picture"
 	_ "github.com/ffmpeg-go/ffmpeg/avfilter/sound"
 	_ "github.com/ffmpeg-go/ffmpeg/avfilter/source"
+	_ "github.com/ffmpeg-go/ffmpeg/avformat/file"
+	_ "github.com/ffmpeg-go/ffmpeg/avformat/rawvideo"
 	"github.com/ffmpeg-go/ffmpeg/avutil"
 	"github.com/ffmpeg-go/ffmpeg/internal/filtertest"
 	"github.com/ffmpeg-go/ffmpeg/internal/reftest"
+	"github.com/ffmpeg-go/ffmpeg/internal/window"
 )
 
 // compareSamples runs an audio graph with the two versions and compares the 64-bit samples. It permits a small difference.
@@ -639,6 +644,87 @@ func TestInformationReference(t *testing.T) {
 	}
 }
 
+// TestPrecisionReference compares the audio filters that have a version for single and for double precision with FFmpeg.
+func TestPrecisionReference(t *testing.T) {
+	noise := "aevalsrc='(mod(n*n,777)/777-0.5)*mod(t*7,1)|random(0)-0.5':d=0.5,"
+	inexact := []string{"asoftclip", "afreqshift", "dialoguenhance"}
+	for _, text := range []string{
+		"adenorm", "adenorm=-100:ac", "adenorm=-90:square", "adenorm=-90:pulse:enable='gt(t,0.2)'",
+		"asubcut", "asubcut=100:5:0.5", "asupercut", "asupercut=21000:3:enable='lt(t,0.2)'", "asuperpass", "asuperpass=3000:7:5:0.7",
+		"asuperstop", "asuperstop=3000:20:0.7:1.2", "atilt", "atilt=9000:-0.7:300:9:2", "atilt=slope=0.4:order=2",
+		"asoftclip", "asoftclip=tanh:0.5:0.7:0.8", "asoftclip=atan:0.4", "asoftclip=cubic:0.3", "asoftclip=exp:0.5", "asoftclip=alg:0.3",
+		"asoftclip=quintic:0.4", "asoftclip=sin:0.3", "asoftclip=erf:0.6", "asoftclip=hard:0.3:oversample=4", "asoftclip=tanh:0.2:oversample=3",
+		"afreqshift=-300", "afreqshift=77.7:0.5:5", "aphaseshift=0.3", "aphaseshift=-0.7:0.9:3",
+		"adynamicequalizer=0.1", "adynamicequalizer=0.01:900:2:3000:2:5:50:3:1:20:cutabove:lowpass:lowshelf",
+		"adynamicequalizer=0.1:900:2:3000:2:5:50:3:1:20:boostbelow:highpass:highshelf", "adynamicequalizer=0.03:mode=boostabove:dftype=peak:ratio=2",
+		"adynamicequalizer=mode=listen", "adynamicequalizer=0.03:auto=disabled:ratio=2", "adynamicequalizer=0.03:auto=on:ratio=2",
+		"adynamicequalizer=0.03:auto=adaptive:ratio=2:mode=cutabove:enable='gt(t,0.1)'",
+		"dialoguenhance", "dialoguenhance=0.3:3:9:enable='gt(t,0.2)'",
+		"speechnorm", "speechnorm=e=5:r=0.01", "speechnorm=e=9:c=3:t=0.2:f=0.1:r=0.05:h=FR", "speechnorm=e=9:t=0.2:i=1:m=0.1",
+		"speechnorm=e=9:c=3:t=0.2:f=0.1:r=0.05:l=1", "speechnorm=l=1:e=5:enable='gt(t,0.1)'", "speechnorm=l=1:h=FL:e=20:r=0.3",
+	} {
+		name, _, _ := strings.Cut(text, "=")
+		// On ARM, the C library uses fused operations for tanh, tan and erf. Thus the last bits can be different.
+		if runtime.GOARCH == "arm64" && (name == "asoftclip" || name == "adynamicequalizer") {
+			compareSamples(t, noise+"aformat=fltp,"+text, 0x1p-18)
+			compareSamples(t, noise+"aformat=dblp,"+text, 0x1p-40)
+			continue
+		}
+		filtertest.Compare(t, noise+"aformat=fltp,"+text, avfilter.Formats{}, "-cpuflags", "0", "-c", "pcm_f32le")
+		// With double precision, the last bit of the functions in the C library can be different.
+		format, codec := "", "pcm_f64le"
+		if slices.Contains(inexact, name) {
+			format, codec = ",aformat=flt", "pcm_f32le"
+		}
+		filtertest.Compare(t, noise+"aformat=dblp,"+text+format, avfilter.Formats{}, "-cpuflags", "0", "-c", codec)
+	}
+	long := "aevalsrc='(mod(n*n,777)/777-0.5)*mod(t,1)':s=8000:d=4,"
+	compareSamples(t, long+"adynamicequalizer=auto=adaptive:ratio=5:precision=float:mode=cutabove", 0x1p-18)
+	for _, text := range []string{
+		"asubboost", "asubboost=0.7:0.8:5:0.3:0.6:300:0.9:7:FL:enable='gt(t,0.1)'",
+		"aexciter", "aexciter=1.2:0.8:3:2:-4:3000:12000", "aexciter=listen=1:blend=5", "aexciter=enable='gt(t,0.1)'",
+		"adecorrelate=seed=7", "adecorrelate=2:99:enable='gt(t,0.1)'", "adynamicsmooth", "adynamicsmooth=9:500:enable='gt(t,0.1)'",
+	} {
+		filtertest.Compare(t, noise+text, avfilter.Formats{}, "-c", "pcm_f64le")
+	}
+	filtertest.Compare(t, noise+"virtualbass,aformat=flt", avfilter.Formats{}, "-c", "pcm_f32le")
+	filtertest.Compare(t, noise+"virtualbass=400:1,aformat=flt", avfilter.Formats{}, "-c", "pcm_f32le")
+}
+
+// TestPairReference compares the audio filters that compare two sounds with FFmpeg.
+func TestPairReference(t *testing.T) {
+	first, second := "aevalsrc='random(0)-0.5|mod(n,70)/99':d=0.3", "aevalsrc='random(0)/2-0.2+mod(n,99)/999|mod(n+9,70)/80':d=0.4:n=700"
+	for _, text := range []string{
+		"anlms", "anlms=50:0.3:0.5:0.001:n", "anlms=16:out_mode=e:enable='gt(t,0.1)'", "anlms=5:out_mode=i", "anlms=5:out_mode=d",
+		"anlmf=100:0.1", "anlmf=40:0.5:out_mode=n:precision=float", "arls", "arls=32:0.999:1:e", "arls=16:precision=float:out_mode=n",
+	} {
+		codec := "pcm_f64le"
+		if strings.HasPrefix(text, "anlms") || strings.Contains(text, "float") {
+			codec = "pcm_f32le"
+		}
+		filtertest.Compare(t, first+"[a];"+second+"[b];[a][b]"+text, avfilter.Formats{}, "-cpuflags", "0", "-c", codec)
+	}
+	for _, text := range []string{"asdr", "apsnr", "asisdr"} {
+		for _, format := range []string{"fltp", "dblp"} {
+			filtertest.CompareMessages(t, fmt.Sprintf("%s,aformat=%s[a];%s[b];[a][b]%s", first, format, second, text), nil)
+		}
+	}
+	for _, text := range []string{"drmeter", "aformat=fltp,drmeter=0.01", "drmeter=0.1"} {
+		filtertest.CompareMessages(t, "aevalsrc='(random(0)-0.5)*mod(t,1)|mod(n,70)/99/(2+t)':d=9,"+text, nil)
+	}
+}
+
+// TestCoefficientReference compares the sources hilbert and afdelaysrc with FFmpeg.
+func TestCoefficientReference(t *testing.T) {
+	graphs := []string{"hilbert=48000:99:10", "hilbert", "afdelaysrc", "afdelaysrc=3.7", "afdelaysrc=99.3:8000:77:500:mono", "afdelaysrc=8:t=20"}
+	for name := range window.Names {
+		graphs = append(graphs, "hilbert=t=201:w="+name)
+	}
+	for _, text := range graphs {
+		filtertest.Compare(t, text, avfilter.Formats{}, "-c", "pcm_f32le")
+	}
+}
+
 // TestAudioReference compares the audio filters and sources with FFmpeg.
 func TestAudioReference(t *testing.T) {
 	noise := "aevalsrc='mod(n*n,777)/777-0.5|random(0)-0.5':d=0.5"
@@ -1139,6 +1225,40 @@ func TestMeasureReference(t *testing.T) {
 	}
 }
 
+// TestLineDataReference compares the filters that read data from the lines of the picture. The file has lines with captions and
+// noise.
+func TestLineDataReference(t *testing.T) {
+	const width, height = 720, 32
+	random := rand.New(rand.NewPCG(1, 2))
+	picture := make([]byte, 0, 2*width*height)
+	for y := range 2 * height {
+		// Each line has a clock with seven periods, a start code with three bits, and 16 bits of data.
+		bits := uint32(random.Uint32())<<3 | 1<<2
+		noise := 2*(y%8) + 1
+		for x := range width {
+			value := 16.0
+			switch bit := (float64(x) - 15) / 26.8; {
+			case bit >= 0 && bit < 7:
+				value += 92 * (1 - math.Cos(2*math.Pi*bit))
+			case bit >= 7 && bit < 26 && bits>>int(bit-7)&1 != 0:
+				value = 200
+			}
+			picture = append(picture, byte(value+float64(random.IntN(noise))))
+		}
+	}
+	name := filepath.Join(t.TempDir(), "lines")
+	if err := os.WriteFile(name, picture, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	messages := regexp.MustCompile(`(?m)^.* Estimating duration from bitrate.*\n`) // FFmpeg shows the name of the demuxer.
+	source := fmt.Sprintf("movie=%s:f=rawvideo:format_opts='pixel_format=gray\\:video_size=%dx%d'", name, width, height)
+	for _, text := range []string{
+		"readeia608", "readeia608=chp=1:lp=0", "readeia608=2:90:0.5", "format=yuv420p10,readeia608=spw=0.1", "readvitc", "readvitc=-1:0.3:0.31",
+	} {
+		filtertest.CompareMessages(t, source+","+text+",metadata=print", messages)
+	}
+}
+
 // TestReportReference compares the files that the filters write.
 func TestReportReference(t *testing.T) {
 	directory := t.TempDir()
@@ -1589,7 +1709,8 @@ func TestSmallPictures(t *testing.T) {
 	for _, size := range []string{"1x1", "2x1", "1x9", "7x2", "9x9"} {
 		for _, format := range []string{"yuv420p", "gray16", "gbrpf32"} {
 			for _, filter := range []string{"deblock", "deblock=weak", "yaepblur=r=9", "guided=radius=9", "split,varblur", "greyedge", "greyedge=2:0:3", "photosensitivity",
-				"tiltandshift", "detelecine", "split=3,colormap=patch_size=1x1", "split[a][b];[b]format=gray16,split[c][d];[a][c][d]remap"} {
+				"tiltandshift", "detelecine", "split=3,colormap=patch_size=1x1", "split[a][b];[b]format=gray16,split[c][d];[a][c][d]remap", "tile=1x4,w3fdif", "tile=1x4,estdif",
+				"xbr=2", "hqx=4", "elbg", "split,multiply", "split,corr", "tile=3x3,vmafmotion", "colordetect"} {
 				text := fmt.Sprintf("testsrc=d=0.3:r=10:s=%s,format=%s,%s", size, format, filter)
 				graph, sink, err := filtertest.NewGraph(text, avfilter.Formats{})
 				if err != nil {
@@ -1608,5 +1729,98 @@ func TestSmallPictures(t *testing.T) {
 				graph.Close()
 			}
 		}
+	}
+}
+
+// TestDeinterlaceReference compares the filters w3fdif and estdif.
+func TestDeinterlaceReference(t *testing.T) {
+	const video = "testsrc2=d=0.6:s=70x56:r=10,format="
+	var graphs []string
+	for _, format := range []string{"yuv420p", "yuv410p", "gray", "gbrap", "yuv422p10", "yuva444p12", "yuv420p14", "gray16"} {
+		for _, filter := range []string{
+			"w3fdif", "w3fdif=simple", "w3fdif=complex:frame:bff", "w3fdif=mode=frame:deint=interlaced",
+			"estdif", "estdif=frame:bff", "estdif=rslope=4:redge=3:interp=2p", "estdif=rslope=15:redge=0:ecost=0:interp=6p:mcost=3", "estdif=rslope=2:dcost=0:ecost=1:mcost=0",
+		} {
+			graphs = append(graphs, video+format+",noise=alls=9:all_seed=4,separatefields,weave=bottom,"+filter)
+		}
+	}
+	for _, filter := range []string{"w3fdif", "estdif"} {
+		graphs = append(graphs, video+"yuv420p,"+filter+"=enable='between(n,2,4)'", video+"yuv420p,setfield=bff,"+filter,
+			video+"yuv420p,"+filter+"=deint=interlaced", "testsrc2=d=0.1:s=16x4:r=10,"+filter, "testsrc2=d=0.4:s=1x9:r=10,format=yuv444p,"+filter)
+	}
+	for _, text := range graphs {
+		filtertest.Compare(t, text, avfilter.Formats{})
+	}
+}
+
+// TestEnlargeReference compares the filters epx, xbr and hqx.
+func TestEnlargeReference(t *testing.T) {
+	for _, video := range []string{"testsrc2=d=0.3:s=80x60:r=10", "testsrc=d=0.1:s=320x240:r=10,noise=alls=30:all_seed=7", "mandelbrot=s=99x77:r=5,trim=end_frame=1", "testsrc2=d=0.1:s=1x3:r=10"} {
+		for _, filter := range []string{"epx", "xbr", "hqx"} {
+			for n := 2; n <= 4; n++ {
+				if n < 4 || filter != "epx" {
+					filtertest.Compare(t, fmt.Sprintf("%s,format=rgba,colorchannelmixer=ab=0.7,%s=%d", video, filter, n), avfilter.Formats{})
+				}
+			}
+		}
+	}
+}
+
+// TestColorScoreReference compares filters that measure the properties of a video, and filters with two inputs or a small number of colors.
+func TestColorScoreReference(t *testing.T) {
+	const video = "testsrc2=d=0.6:s=70x56:r=10,format="
+	const noise = ",noise=alls=30:all_seed=7:allf=t"
+	const pair = ",split[a][b];[b]noise=alls=40:all_seed=3[c];[a][c]"
+	var graphs []string
+	for _, format := range []string{"yuv420p", "gray", "gbrap", "yuv422p10", "gray16", "yuva444p16"} {
+		graphs = append(graphs, video+format+pair+"corr")
+	}
+	for _, format := range []string{"gbrpf32", "gbrapf32"} {
+		graphs = append(graphs, video+format+",split[a][b];[b]hflip[c];[a][c]multiply", video+format+",split[a][b];[b]hflip[c];[a][c]multiply=scale=3:offset=-0.3:planes=5")
+	}
+	for _, format := range []string{"rgba", "abgr", "rgb24"} {
+		for _, options := range []string{"seed=1", "l=16:seed=2", "l=5:n=9:seed=3", "l=1:seed=4", "l=3000:n=2:seed=5", "l=20:seed=6:use_alpha=1", "pal8=1:l=40:seed=7:use_alpha=1,format=bgra", "pal8=1:seed=9:use_alpha=1", "pal8=1:seed=8:n=3"} {
+			if format != "rgb24" || !strings.Contains(options, "use_alpha") {
+				graphs = append(graphs, video+format+",geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':a='mod(X*7,256)'"+noise+",elbg="+options)
+			}
+		}
+	}
+	for _, text := range graphs {
+		filtertest.Compare(t, text, avfilter.Formats{})
+	}
+	first := regexp.MustCompile(`(?s)^.*?Stream mapping`)
+	for _, format := range []string{"yuv420p", "gray", "gbrap", "yuv422p10", "yuva444p16"} {
+		filtertest.CompareMessages(t, video+format+pair+"corr,metadata=print", first)
+	}
+	for _, format := range []string{"yuv420p", "gray", "nv12", "yuv422p10", "p010"} {
+		for _, size := range []string{"", ",crop=16:4", ",crop=4:10"} {
+			filtertest.CompareMessages(t, video+format+noise+size+",vmafmotion,metadata=print", first)
+		}
+	}
+	for _, format := range []string{"yuv420p", "yuvj420p", "gbrp", "yuva420p", "yuva444p10", "gbrap", "gbrap12", "nv12"} {
+		for _, source := range []string{"testsrc2=d=0.3:s=70x56:r=10:alpha=128,format=", "color=0x202020@0.5:d=0.3:s=70x56:r=10,format=", "color=0xF0F0F0@0.5:d=0.3:s=70x56:r=10,premultiply=inplace=1,format=", "color=white@0.99:d=0.3:s=70x56:r=10,format="} {
+			filtertest.CompareMessages(t, source+format+",colordetect", first)
+		}
+	}
+}
+
+// TestTimeMapReference compares the filters dejudder, fsync and addroi.
+func TestTimeMapReference(t *testing.T) {
+	const video = "testsrc2=d=2:s=64x48:r=24,"
+	lines := filepath.Join(t.TempDir(), "map")
+	if err := os.WriteFile(lines, []byte("0 0 1/25\n0 1 1/25\n\n3 2 1/25\n4 3 1/25\n4 5 1/25\n9 6 1/25\n30 7 1/25\n30 8 1/25\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, text := range []string{
+		video + "telecine=pattern=2332,dejudder", video + "telecine=pattern=32,dejudder=5", video + "setpts=PTS*4+mod(N\\,3),dejudder=3", video + "setpts='mod(N,20)*2+mod(N,4)',dejudder=2",
+		video + "fsync=" + lines, video + "trim=end_frame=20,fsync=f=" + lines, video + "trim=start_frame=4,fsync=" + lines,
+	} {
+		filtertest.Compare(t, text, avfilter.Formats{})
+	}
+	first := regexp.MustCompile(`(?s)^.*?Stream mapping|\[Parsed_showinfo_\d+\] \n`)
+	for _, text := range []string{
+		"addroi=3:4:20:30,showinfo", "addroi=iw/2:0:iw/2:ih/3:0.25,addroi=w=5:h=5:qoffset=-1/3,showinfo", "addroi=w=9:h=9,addroi=x=1:w=2:h=2:clear=1,sidedata=select:REGIONS_OF_INTEREST,showinfo", "setpts='if(gte(N,1),N*2-9*gte(N,5),0)',dejudder=2,showinfo",
+	} {
+		filtertest.CompareMessages(t, "testsrc2=d=1:s=64x48:r=10,"+text, first)
 	}
 }
