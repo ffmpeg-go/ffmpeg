@@ -93,7 +93,7 @@ type inputFile struct {
 	loopBase    avutil.Rational
 	first, last instant // The limits of the times of the packets.
 	shift       int64   // The value that corrects the sudden changes of the times, in microseconds.
-	lastTime    int64   // The last decoding time in microseconds, or avutil.NoTimestamp.
+	lastTime    int64   // The last decoding time in microseconds. Before the first packet, it is zero as in FFmpeg.
 	finished    bool
 }
 
@@ -126,7 +126,6 @@ func (c *conversion) openInput(o *fileOptions) error {
 	f := &inputFile{
 		conversion: c, index: len(c.inputs), options: o, start: o.time("ss", avutil.NoTimestamp),
 		loops: int(o.integer("stream_loop", 0)), loopBase: avutil.Rational{Num: 1, Den: 1}, first: noInstant, last: noInstant,
-		lastTime: avutil.NoTimestamp,
 	}
 	var err error
 	if f.recording, err = o.length(c.warner(o)); err != nil {
@@ -658,7 +657,7 @@ func (s *inputStream) fixDiscontinuity(p *avcodec.Packet) {
 	if expected == avutil.NoTimestamp {
 		expected = f.lastTime
 	}
-	if !correct || expected == avutil.NoTimestamp {
+	if !correct {
 		return
 	}
 	change := time - expected

@@ -19,6 +19,8 @@
 package avcodec
 
 import (
+	"bytes"
+	"encoding/binary"
 	"iter"
 	"math"
 	"slices"
@@ -103,6 +105,8 @@ type Parser struct {
 	Complete   bool // Each call has one full frame. The parser reads only the headers.
 	Once       bool // The parser is only for the first frame.
 	CodecTimes bool // The stream has its own times.
+
+	TimeBase avutil.Rational // The unit of the times of the packets, if it is known.
 
 	// These fields describe the last frame.
 	PTS, DTS   int64 // The times of the packet that contains the start of the frame, or avutil.NoTimestamp.
@@ -307,10 +311,99 @@ func (c *Combiner) Combine(next int, data []byte) (frame []byte, complete bool) 
 	// The last bytes in the buffer belong to the next frame.
 	size := max(len(c.buffer)+next, 0)
 	c.carry = append(c.carry, c.buffer[size:]...)
-	for _, b := range c.carry[max(len(c.carry)-8, 0):] {
+	for _, b := range c.carry[max(len(c.carry)-4, 0):] {
 		c.State = c.State<<8 | uint32(b)
-		c.State64 = c.State64<<8 | uint64(b)
 	}
+	c.examine(c.carry)
 	c.returnedCopy = true
 	return c.buffer[:size], true
 }
+
+// Split returns the next full frame, for a [FrameParser] that needs no information from the headers. It has the same results
+// as [FrameParser].Parse.
+//
+// Parameters:
+//   - p: the parser.
+//   - data: the bytes. They are empty at the end of the stream.
+//   - findEnd: the function that returns the position of the end of the frame, or [NotFound]. Its parameter is data.
+func (c *Combiner) Split(p *Parser, data []byte, findEnd func(data []byte) int) (frame []byte, used int) {
+	if p.Complete {
+		return data, len(data)
+	}
+	next := findEnd(data)
+	frame, complete := c.Combine(next, data)
+	if !complete {
+		return nil, len(data)
+	}
+	return frame, next
+}
+
+// Codes finds the start codes (0, 0, 1) in data, and also those that start in the data of the calls before this one. The
+// results are the position of the last byte that the caller needs, and the 8 bytes that end there. They are also in
+// State64. The caller stops the loop when it finds the end of a frame.
+//
+// Parameters:
+//   - data: the bytes after those of the last call.
+//   - extra: the number of bytes after the start code that the caller needs. It is 5 or less.
+func (c *Combiner) Codes(data []byte, extra int) iter.Seq2[int, uint64] {
+	const codeSize = 3
+	return func(yield func(int, uint64) bool) {
+		before := codeSize + extra - 1 // The distance from the start of a code to the last necessary byte.
+		done := 0                      // The number of bytes that are in the state.
+		for i := 0; i < len(data); i++ {
+			if i >= before {
+				// The rest of the codes are fully in data.
+				start := bytes.Index(data[i-before:], []byte{0, 0, 1})
+				if start < 0 || i+start >= len(data) {
+					break
+				}
+				i += start
+			}
+			c.examine(data[done : i+1])
+			done = i + 1
+			if c.State64>>(8*extra)&0xFFFFFF == 1 && !yield(i, c.State64) {
+				return
+			}
+		}
+		c.examine(data[done:])
+	}
+}
+
+// NextCode finds the next start code (0, 0, 1 and one more byte). It is for a parser that must also examine the bytes between
+// two start codes. If that is not necessary, use [Combiner.Codes].
+//
+// Parameters:
+//   - data: the bytes.
+//   - state: the 4 bytes before data.
+//
+// The results are the position after the start code and the 4 bytes before that position. If there is no start code, the
+// position is the end of data.
+func NextCode(data []byte, state uint32) (position int, newState uint32) {
+	for i := range min(3, len(data)) {
+		found := state<<8 == 0x100
+		if state = state<<8 | uint32(data[i]); found {
+			return i + 1, state
+		}
+	}
+	if len(data) <= 3 {
+		return len(data), state
+	}
+	position = len(data)
+	if start := bytes.Index(data[:len(data)-1], []byte{0, 0, 1}); start >= 0 {
+		position = start + 4
+	}
+	return position, binary.BigEndian.Uint32(data[position-4:])
+}
+
+// examine adds bytes to State64.
+//
+// Parameters:
+//   - data: the bytes. Only the last 8 bytes are important.
+func (c *Combiner) examine(data []byte) {
+	for _, b := range data[max(len(data)-8, 0):] {
+		c.State64 = c.State64<<8 | uint64(b)
+	}
+}
+
+// Carried returns the bytes at the start of the next frame that came before its limit was known.
+func (c *Combiner) Carried() []byte { return c.carry }

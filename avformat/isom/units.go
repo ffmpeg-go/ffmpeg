@@ -24,7 +24,6 @@ import (
 
 	"github.com/ffmpeg-go/ffmpeg/avcodec/nal"
 	"github.com/ffmpeg-go/ffmpeg/avutil"
-	"github.com/ffmpeg-go/ffmpeg/internal/bitio"
 )
 
 // unitHeader is the size of the header of a unit in HEVC and VVC.
@@ -89,15 +88,4 @@ func unitsWithHeader(data []byte) iter.Seq[[]byte] {
 //   - codec: the name of the codec.
 func configurationError(codec string) error {
 	return fmt.Errorf("the %s configuration is not correct: %w", codec, avutil.ErrInvalidData)
-}
-
-// skipCodes skips Exp-Golomb codes. Signed codes and unsigned codes have the same size.
-//
-// Parameters:
-//   - r: the data.
-//   - count: the number of codes.
-func skipCodes(r *bitio.Reader, count int) {
-	for range count {
-		r.UE()
-	}
 }
