@@ -20,8 +20,8 @@ package x264
 import (
 	"encoding/binary"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec/nal"
-	"github.com/ffmpeg-go/ffmpeg/internal/bitio"
+	"github.com/avsuite-go/ffmpeg/avcodec/nal"
+	"github.com/avsuite-go/ffmpeg/internal/bitio"
 )
 
 // UnitType is the type of a unit in the stream (NAL unit).

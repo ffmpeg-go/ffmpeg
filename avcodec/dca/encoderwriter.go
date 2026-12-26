@@ -16,7 +16,7 @@
 
 package dca
 
-import "github.com/ffmpeg-go/ffmpeg/internal/bitio"
+import "github.com/avsuite-go/ffmpeg/internal/bitio"
 
 // field is a number in a stream.
 type field struct {

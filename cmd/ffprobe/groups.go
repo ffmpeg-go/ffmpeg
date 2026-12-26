@@ -20,10 +20,10 @@ package main
 import (
 	"fmt"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec"
-	"github.com/ffmpeg-go/ffmpeg/avformat"
-	"github.com/ffmpeg-go/ffmpeg/avutil/iamf"
-	"github.com/ffmpeg-go/ffmpeg/internal/textformat"
+	"github.com/avsuite-go/ffmpeg/avcodec"
+	"github.com/avsuite-go/ffmpeg/avformat"
+	"github.com/avsuite-go/ffmpeg/avutil/iamf"
+	"github.com/avsuite-go/ffmpeg/internal/textformat"
 )
 
 // showGroups writes the section for the groups of streams.

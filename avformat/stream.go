@@ -20,8 +20,8 @@ import (
 	"math"
 	"slices"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec"
-	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/avcodec"
+	"github.com/avsuite-go/ffmpeg/avutil"
 )
 
 // Disposition is a set of properties that tell a player how to use a stream.

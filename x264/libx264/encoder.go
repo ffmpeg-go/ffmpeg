@@ -28,10 +28,10 @@ import (
 	"strings"
 	"sync/atomic"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec"
-	"github.com/ffmpeg-go/ffmpeg/avutil"
-	"github.com/ffmpeg-go/ffmpeg/internal/libm"
-	"github.com/ffmpeg-go/ffmpeg/x264"
+	"github.com/avsuite-go/ffmpeg/avcodec"
+	"github.com/avsuite-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/internal/libm"
+	"github.com/avsuite-go/ffmpeg/x264"
 )
 
 // lambdaScale is the Lagrange factor for the quantizer 1.

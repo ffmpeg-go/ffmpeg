@@ -20,7 +20,7 @@ package x264
 import (
 	"math"
 
-	"github.com/ffmpeg-go/ffmpeg/internal/libm"
+	"github.com/avsuite-go/ffmpeg/internal/libm"
 )
 
 // rateEntry has the statistics of a picture from the first pass, and its plan for the second pass.

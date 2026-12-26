@@ -23,8 +23,8 @@ import (
 	"net"
 	"time"
 
-	"github.com/ffmpeg-go/ffmpeg/avformat"
-	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/avformat"
+	"github.com/avsuite-go/ffmpeg/avutil"
 )
 
 // Stream is a connection that a context can interrupt, and that has a time limit for each operation. It is a

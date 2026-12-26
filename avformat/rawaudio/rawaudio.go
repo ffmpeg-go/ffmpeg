@@ -23,12 +23,12 @@ import (
 	"fmt"
 	"math"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec"
-	"github.com/ffmpeg-go/ffmpeg/avcodec/adx"
-	"github.com/ffmpeg-go/ffmpeg/avcodec/g722"
-	"github.com/ffmpeg-go/ffmpeg/avformat"
-	"github.com/ffmpeg-go/ffmpeg/avformat/raw"
-	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/avcodec"
+	"github.com/avsuite-go/ffmpeg/avcodec/adx"
+	"github.com/avsuite-go/ffmpeg/avcodec/g722"
+	"github.com/avsuite-go/ffmpeg/avformat"
+	"github.com/avsuite-go/ffmpeg/avformat/raw"
+	"github.com/avsuite-go/ffmpeg/avutil"
 )
 
 func init() {

@@ -25,7 +25,7 @@ package opus
 import (
 	"math"
 
-	"github.com/ffmpeg-go/ffmpeg/internal/libm"
+	"github.com/avsuite-go/ffmpeg/internal/libm"
 )
 
 const epsilon = 0x1p-23 // The difference between 1 and the next number with 32 bits.

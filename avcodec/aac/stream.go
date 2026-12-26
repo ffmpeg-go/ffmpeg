@@ -23,8 +23,8 @@ import (
 	"fmt"
 	"math"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec/mpeg4audio"
-	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/avcodec/mpeg4audio"
+	"github.com/avsuite-go/ffmpeg/avutil"
 )
 
 const (

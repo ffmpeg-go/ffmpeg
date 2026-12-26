@@ -21,7 +21,7 @@ import (
 	"encoding/binary"
 	"slices"
 
-	"github.com/ffmpeg-go/ffmpeg/internal/bitio"
+	"github.com/avsuite-go/ffmpeg/internal/bitio"
 )
 
 // APVRecord collects the formats of all frames in an APV stream for the box apvC.

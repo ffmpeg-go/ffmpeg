@@ -21,7 +21,7 @@ import (
 	"encoding/binary"
 	"slices"
 
-	"github.com/ffmpeg-go/ffmpeg/avformat"
+	"github.com/avsuite-go/ffmpeg/avformat"
 )
 
 // These are the start codes of the AVS standards. The codes before the first one are slices.

@@ -13,6 +13,6 @@
 // Command ffmpeg converts media files. It has the components of the core module only, thus its licence is the LGPL.
 package main
 
-import "github.com/ffmpeg-go/ffmpeg/internal/ffmpeg"
+import "github.com/avsuite-go/ffmpeg/internal/ffmpeg"
 
 func main() { ffmpeg.Main() }

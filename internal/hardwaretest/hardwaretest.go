@@ -22,9 +22,9 @@ import (
 	"fmt"
 	"sync/atomic"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec"
-	"github.com/ffmpeg-go/ffmpeg/avfilter"
-	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/avcodec"
+	"github.com/avsuite-go/ffmpeg/avfilter"
+	"github.com/avsuite-go/ffmpeg/avutil"
 )
 
 // MemoryFormat and MirrorFormat are the pixel formats of the frames in the two types of devices.

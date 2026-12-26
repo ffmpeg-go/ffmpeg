@@ -38,9 +38,9 @@ import (
 
 // references has the packages that tests import to run a C program, and the names of their outputs.
 var references = []struct{ output, path string }{
-	{"reference", "github.com/ffmpeg-go/ffmpeg/internal/reftest"},
-	{"sox_reference", "github.com/ffmpeg-go/ffmpeg/sox/internal/soxtest"},
-	{"x264_reference", "github.com/ffmpeg-go/ffmpeg/x264/internal/x264test"},
+	{"reference", "github.com/avsuite-go/ffmpeg/internal/reftest"},
+	{"sox_reference", "github.com/avsuite-go/ffmpeg/sox/internal/soxtest"},
+	{"x264_reference", "github.com/avsuite-go/ffmpeg/x264/internal/x264test"},
 }
 
 // goPackage is the part of the "go list" output that this program uses.

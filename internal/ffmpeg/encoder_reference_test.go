@@ -20,7 +20,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/ffmpeg-go/ffmpeg/internal/reftest"
+	"github.com/avsuite-go/ffmpeg/internal/reftest"
 )
 
 // encoderOptions has the options for each video encoder in [TestVideoEncodersAgainstFFmpeg]. The name "mpeg2video mpeg4" is for

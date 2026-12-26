@@ -23,7 +23,7 @@ import (
 	"iter"
 	"math/bits"
 
-	"github.com/ffmpeg-go/ffmpeg/internal/bitio"
+	"github.com/avsuite-go/ffmpeg/internal/bitio"
 )
 
 // startCode is the shortest marker before a NAL unit.

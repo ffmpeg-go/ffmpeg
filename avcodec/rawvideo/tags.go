@@ -20,7 +20,7 @@ package rawvideo
 import (
 	"encoding/binary"
 
-	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/avutil"
 )
 
 // Tag returns the code of a pixel format in files with raw video, or zero if it has no code.

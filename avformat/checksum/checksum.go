@@ -23,11 +23,11 @@ import (
 	stdhash "hash"
 	"hash/adler32"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec"
-	"github.com/ffmpeg-go/ffmpeg/avformat"
-	"github.com/ffmpeg-go/ffmpeg/avutil"
-	avadler32 "github.com/ffmpeg-go/ffmpeg/avutil/adler32"
-	"github.com/ffmpeg-go/ffmpeg/avutil/hash"
+	"github.com/avsuite-go/ffmpeg/avcodec"
+	"github.com/avsuite-go/ffmpeg/avformat"
+	"github.com/avsuite-go/ffmpeg/avutil"
+	avadler32 "github.com/avsuite-go/ffmpeg/avutil/adler32"
+	"github.com/avsuite-go/ffmpeg/avutil/hash"
 )
 
 // softwareName is the name of the program in the header. It has the same contents as in FFmpeg, because the port must

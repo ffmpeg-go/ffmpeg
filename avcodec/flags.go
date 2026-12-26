@@ -17,7 +17,7 @@
 
 package avcodec
 
-import "github.com/ffmpeg-go/ffmpeg/avutil"
+import "github.com/avsuite-go/ffmpeg/avutil"
 
 // Flags has the bits of the option "flags". All codecs accept all names. A codec ignores the bits that it does not use.
 type Flags int

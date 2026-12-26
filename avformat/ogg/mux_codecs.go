@@ -21,12 +21,12 @@ import (
 	"bytes"
 	"encoding/binary"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec"
-	"github.com/ffmpeg-go/ffmpeg/avcodec/flac"
-	"github.com/ffmpeg-go/ffmpeg/avcodec/vorbis"
-	"github.com/ffmpeg-go/ffmpeg/avcodec/vp3"
-	"github.com/ffmpeg-go/ffmpeg/avcodec/xiph"
-	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/avcodec"
+	"github.com/avsuite-go/ffmpeg/avcodec/flac"
+	"github.com/avsuite-go/ffmpeg/avcodec/vorbis"
+	"github.com/avsuite-go/ffmpeg/avcodec/vp3"
+	"github.com/avsuite-go/ffmpeg/avcodec/xiph"
+	"github.com/avsuite-go/ffmpeg/avutil"
 )
 
 // granules calculates the time that a page has in the file. The meaning of this number depends on the codec.

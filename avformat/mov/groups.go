@@ -21,8 +21,8 @@ package mov
 import (
 	"slices"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec"
-	"github.com/ffmpeg-go/ffmpeg/avformat"
+	"github.com/avsuite-go/ffmpeg/avcodec"
+	"github.com/avsuite-go/ffmpeg/avformat"
 )
 
 // addGroups makes the groups of streams from the references between the tracks.

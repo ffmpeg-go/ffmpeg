@@ -18,7 +18,7 @@ import (
 	"encoding/hex"
 	"testing"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec/nal"
+	"github.com/avsuite-go/ffmpeg/avcodec/nal"
 )
 
 // unit returns the payload of a NAL unit without its header.

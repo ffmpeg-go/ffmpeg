@@ -22,16 +22,16 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec"
-	"github.com/ffmpeg-go/ffmpeg/avcodec/ass"
-	_ "github.com/ffmpeg-go/ffmpeg/avcodec/captions"
-	_ "github.com/ffmpeg-go/ffmpeg/avcodec/textsub"
-	_ "github.com/ffmpeg-go/ffmpeg/avcodec/timedtext"
-	"github.com/ffmpeg-go/ffmpeg/avformat"
-	_ "github.com/ffmpeg-go/ffmpeg/avformat/textsub"
-	"github.com/ffmpeg-go/ffmpeg/avutil"
-	"github.com/ffmpeg-go/ffmpeg/internal/formattest"
-	"github.com/ffmpeg-go/ffmpeg/internal/subtest"
+	"github.com/avsuite-go/ffmpeg/avcodec"
+	"github.com/avsuite-go/ffmpeg/avcodec/ass"
+	_ "github.com/avsuite-go/ffmpeg/avcodec/captions"
+	_ "github.com/avsuite-go/ffmpeg/avcodec/textsub"
+	_ "github.com/avsuite-go/ffmpeg/avcodec/timedtext"
+	"github.com/avsuite-go/ffmpeg/avformat"
+	_ "github.com/avsuite-go/ffmpeg/avformat/textsub"
+	"github.com/avsuite-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/internal/formattest"
+	"github.com/avsuite-go/ffmpeg/internal/subtest"
 )
 
 // decode returns the frames of all packets, and the header with the styles.

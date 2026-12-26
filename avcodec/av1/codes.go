@@ -20,7 +20,7 @@ import (
 	"math"
 	"math/bits"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec/cbs"
+	"github.com/avsuite-go/ffmpeg/avcodec/cbs"
 )
 
 // uvlc codes a number with a variable size: zeros, a one, and the same number of bits as there were zeros.

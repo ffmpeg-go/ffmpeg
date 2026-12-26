@@ -16,7 +16,7 @@
 
 package dca
 
-import "github.com/ffmpeg-go/ffmpeg/internal/bitio"
+import "github.com/avsuite-go/ffmpeg/internal/bitio"
 
 // pairDecoder reads the chunks of a pair of channels.
 type pairDecoder struct {

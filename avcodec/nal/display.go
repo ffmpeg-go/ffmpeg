@@ -19,8 +19,8 @@ package nal
 import (
 	"slices"
 
-	"github.com/ffmpeg-go/ffmpeg/avutil"
-	"github.com/ffmpeg-go/ffmpeg/internal/bitio"
+	"github.com/avsuite-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/internal/bitio"
 )
 
 // Display is the first part of the usability information (VUI) in a sequence parameter set. H.264 and HEVC have it in common.

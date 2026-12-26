@@ -22,7 +22,7 @@ package x264
 import (
 	"simd/archsimd"
 
-	"github.com/ffmpeg-go/ffmpeg/internal/pixels"
+	"github.com/avsuite-go/ffmpeg/internal/pixels"
 )
 
 func init() { byteKernels.Add("avx2", vectorKernels(plainKernels[uint8]()), archsimd.X86.AVX2()) }

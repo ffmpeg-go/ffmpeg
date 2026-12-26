@@ -23,7 +23,7 @@ import (
 	"fmt"
 	"iter"
 
-	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/avutil"
 )
 
 // SampleCoding tells how the samples of an ancillary packet are stored.

@@ -22,7 +22,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec"
+	"github.com/avsuite-go/ffmpeg/avcodec"
 )
 
 // setStereo returns the stereoscopic properties of a track. It adds them if they do not exist.

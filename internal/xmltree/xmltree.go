@@ -25,7 +25,7 @@ import (
 	"strings"
 	"unicode/utf16"
 
-	"github.com/ffmpeg-go/ffmpeg/internal/charset"
+	"github.com/avsuite-go/ffmpeg/internal/charset"
 )
 
 // mostLevels is the largest number of elements that can be inside each other.

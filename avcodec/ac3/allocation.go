@@ -21,7 +21,7 @@ package ac3
 import (
 	"fmt"
 
-	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/avutil"
 )
 
 // The decoder and the encoder use the exponents to calculate how many bits each mantissa has. The calculation has three

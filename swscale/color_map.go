@@ -21,7 +21,7 @@ import (
 	"math"
 	"sync"
 
-	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/avutil"
 )
 
 // These values change the appearance of the output.

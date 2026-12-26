@@ -22,7 +22,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/ffmpeg-go/ffmpeg/internal/testmedia"
+	"github.com/avsuite-go/ffmpeg/internal/testmedia"
 )
 
 // envCommand makes the test program operate as the ffmpeg command.

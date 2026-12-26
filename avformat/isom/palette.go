@@ -22,8 +22,8 @@ package isom
 import (
 	"encoding/binary"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec"
-	"github.com/ffmpeg-go/ffmpeg/avformat"
+	"github.com/avsuite-go/ffmpeg/avcodec"
+	"github.com/avsuite-go/ffmpeg/avformat"
 )
 
 // Palette contains the colors of a video in the format of the side data [avcodec.SidePalette]: alpha, red, green, and blue

@@ -18,8 +18,8 @@
 package h264
 
 import (
-	"github.com/ffmpeg-go/ffmpeg/internal/bitio"
-	"github.com/ffmpeg-go/ffmpeg/internal/h264tables"
+	"github.com/avsuite-go/ffmpeg/internal/bitio"
+	"github.com/avsuite-go/ffmpeg/internal/h264tables"
 )
 
 // slice has the state of the decoder in a slice. The type is the hub of the package: the parts of the decoder add their

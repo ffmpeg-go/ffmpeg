@@ -20,9 +20,9 @@
 package aac
 
 import (
-	"github.com/ffmpeg-go/ffmpeg/avutil/tx"
-	"github.com/ffmpeg-go/ffmpeg/internal/bitio"
-	"github.com/ffmpeg-go/ffmpeg/internal/softfloat"
+	"github.com/avsuite-go/ffmpeg/avutil/tx"
+	"github.com/avsuite-go/ffmpeg/internal/bitio"
+	"github.com/avsuite-go/ffmpeg/internal/softfloat"
 )
 
 // replicator makes the high frequencies of an element from its low frequencies, and doubles the sample rate.

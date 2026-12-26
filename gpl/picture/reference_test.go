@@ -16,12 +16,12 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/ffmpeg-go/ffmpeg/avfilter"
-	_ "github.com/ffmpeg-go/ffmpeg/avfilter/flow"
-	_ "github.com/ffmpeg-go/ffmpeg/avfilter/picture"
-	_ "github.com/ffmpeg-go/ffmpeg/avfilter/source"
-	_ "github.com/ffmpeg-go/ffmpeg/gpl/picture"
-	"github.com/ffmpeg-go/ffmpeg/internal/filtertest"
+	"github.com/avsuite-go/ffmpeg/avfilter"
+	_ "github.com/avsuite-go/ffmpeg/avfilter/flow"
+	_ "github.com/avsuite-go/ffmpeg/avfilter/picture"
+	_ "github.com/avsuite-go/ffmpeg/avfilter/source"
+	_ "github.com/avsuite-go/ffmpeg/gpl/picture"
+	"github.com/avsuite-go/ffmpeg/internal/filtertest"
 )
 
 // source is the start of most graphs in the tests. A pixel format must follow it.

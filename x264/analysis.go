@@ -20,7 +20,7 @@ package x264
 import (
 	"math"
 
-	"github.com/ffmpeg-go/ffmpeg/internal/libm"
+	"github.com/avsuite-go/ffmpeg/internal/libm"
 )
 
 // listAnalysis has the results of the searches for one list.

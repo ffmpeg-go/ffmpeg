@@ -24,8 +24,8 @@ import (
 	"math"
 	"slices"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec/mpegaudio"
-	"github.com/ffmpeg-go/ffmpeg/internal/libm"
+	"github.com/avsuite-go/ffmpeg/avcodec/mpegaudio"
+	"github.com/avsuite-go/ffmpeg/internal/libm"
 )
 
 // granule contains one channel of a granule. A granule is one half of a frame with a high sample rate, or a full frame with a

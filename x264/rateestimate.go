@@ -20,7 +20,7 @@ package x264
 import (
 	"math"
 
-	"github.com/ffmpeg-go/ffmpeg/internal/libm"
+	"github.com/avsuite-go/ffmpeg/internal/libm"
 )
 
 // estimateScale returns the scale for the quantizer of the current picture.

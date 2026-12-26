@@ -24,12 +24,12 @@ import (
 	"testing/synctest"
 	"time"
 
-	"github.com/ffmpeg-go/ffmpeg/avfilter"
-	_ "github.com/ffmpeg-go/ffmpeg/avfilter/flow"
-	_ "github.com/ffmpeg-go/ffmpeg/avfilter/sound"
-	_ "github.com/ffmpeg-go/ffmpeg/avfilter/source"
-	"github.com/ffmpeg-go/ffmpeg/avutil"
-	"github.com/ffmpeg-go/ffmpeg/internal/filtertest"
+	"github.com/avsuite-go/ffmpeg/avfilter"
+	_ "github.com/avsuite-go/ffmpeg/avfilter/flow"
+	_ "github.com/avsuite-go/ffmpeg/avfilter/sound"
+	_ "github.com/avsuite-go/ffmpeg/avfilter/source"
+	"github.com/avsuite-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/internal/filtertest"
 )
 
 // read runs a graph and gives each frame to a function.

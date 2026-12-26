@@ -18,8 +18,8 @@ import (
 	"io"
 	"testing"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec"
-	"github.com/ffmpeg-go/ffmpeg/internal/testmedia"
+	"github.com/avsuite-go/ffmpeg/avcodec"
+	"github.com/avsuite-go/ffmpeg/internal/testmedia"
 )
 
 // TestReader goes to many positions in files and pipes, and compares the bytes with the contents of the file.

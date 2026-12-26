@@ -12,7 +12,7 @@
 
 package pixels
 
-import "github.com/ffmpeg-go/ffmpeg/avutil"
+import "github.com/avsuite-go/ffmpeg/avutil"
 
 // RowSet is a number of rows in a plane. They can be all rows, or the rows of one field.
 type RowSet struct {

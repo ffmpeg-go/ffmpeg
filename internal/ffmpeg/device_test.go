@@ -21,7 +21,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/ffmpeg-go/ffmpeg/internal/hardwaretest"
+	"github.com/avsuite-go/ffmpeg/internal/hardwaretest"
 )
 
 // deviceTest is a conversion that uses a device.

@@ -23,8 +23,8 @@ import (
 	"strings"
 	"unicode/utf16"
 
-	"github.com/ffmpeg-go/ffmpeg/avformat"
-	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/avformat"
+	"github.com/avsuite-go/ffmpeg/avutil"
 )
 
 // These are the names of the frames that contain only a text, for all versions, for version 4 and for version 3.

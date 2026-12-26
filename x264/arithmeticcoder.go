@@ -20,7 +20,7 @@ package x264
 import (
 	"math/bits"
 
-	"github.com/ffmpeg-go/ffmpeg/internal/h264tables"
+	"github.com/avsuite-go/ffmpeg/internal/h264tables"
 )
 
 // contextCount has the number of contexts that a stream without the format 4:4:4 uses.

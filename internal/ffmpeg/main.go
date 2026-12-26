@@ -27,9 +27,9 @@ import (
 	"strings"
 	"syscall"
 
-	"github.com/ffmpeg-go/ffmpeg/avformat"
-	"github.com/ffmpeg-go/ffmpeg/internal/cmdutil"
-	_ "github.com/ffmpeg-go/ffmpeg/internal/components"
+	"github.com/avsuite-go/ffmpeg/avformat"
+	"github.com/avsuite-go/ffmpeg/internal/cmdutil"
+	_ "github.com/avsuite-go/ffmpeg/internal/components"
 )
 
 // Main runs the command with the arguments of the process, and stops the process.

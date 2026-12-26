@@ -18,7 +18,7 @@ import (
 	"math"
 	"testing"
 
-	"github.com/ffmpeg-go/ffmpeg/sox/dolby/internal/compander"
+	"github.com/avsuite-go/ffmpeg/sox/dolby/internal/compander"
 )
 
 // TestLimiter does the test of a compressor in the manual of the Dolby 361, page 12.5, with the voltages of page 12.8.

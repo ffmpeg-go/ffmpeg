@@ -22,7 +22,7 @@ import (
 	"os"
 	"strings"
 
-	"github.com/ffmpeg-go/ffmpeg/internal/libm"
+	"github.com/avsuite-go/ffmpeg/internal/libm"
 )
 
 // mostDecibels is the result for two equal pictures.

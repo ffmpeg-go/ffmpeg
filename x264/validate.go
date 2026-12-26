@@ -22,7 +22,7 @@ import (
 	"math"
 	"runtime"
 
-	"github.com/ffmpeg-go/ffmpeg/internal/libm"
+	"github.com/avsuite-go/ffmpeg/internal/libm"
 )
 
 // logf sends a message to the program.

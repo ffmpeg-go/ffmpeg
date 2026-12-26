@@ -17,7 +17,7 @@
 
 package x264
 
-import "github.com/ffmpeg-go/ffmpeg/internal/kernel"
+import "github.com/avsuite-go/ffmpeg/internal/kernel"
 
 // kernels has the functions that use most of the time. Some processors have faster versions of them.
 type kernels[P sample] struct {
