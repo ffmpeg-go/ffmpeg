@@ -27,7 +27,6 @@ import (
 	"github.com/avsuite-go/ffmpeg/internal/kernel"
 	"github.com/avsuite-go/ffmpeg/internal/libm"
 	"github.com/avsuite-go/ffmpeg/internal/stillimage"
-	"github.com/avsuite-go/ffmpeg/swscale"
 )
 
 // tonePlane describes one plane of the picture. The rows of RGB have three values for each column.
@@ -385,16 +384,7 @@ func (p *tonePlot) makeAxis() (*avutil.Frame, error) {
 	if p.context.Outputs[0].PixelFormat == avutil.PixelFormatRGB24 {
 		format = avutil.PixelFormatRGBA
 	}
-	axis := &avutil.Frame{PixelFormat: format, Width: p.width, Height: p.axis}
-	if err := axis.AllocateImage(); err != nil {
-		return nil, err
-	}
-	source.Color = avutil.Color{}
-	if err := swscale.New(swscale.DefaultOptions()).Scale(axis, source); err != nil {
-		axis.Release()
-		return nil, err
-	}
-	return axis, nil
+	return stillimage.Scale(source, format, p.width, p.axis)
 }
 
 // colorFunctions has the functions for the expression of the font color.

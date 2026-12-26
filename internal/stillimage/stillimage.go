@@ -25,6 +25,7 @@ import (
 	"github.com/avsuite-go/ffmpeg/avcodec"
 	"github.com/avsuite-go/ffmpeg/avformat"
 	"github.com/avsuite-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/swscale"
 )
 
 // Load returns the first picture of a file. The program must have the demuxer and the decoder for the file.
@@ -95,4 +96,23 @@ func load(name string) (picture *avutil.Frame, err error) {
 		return nil, errors.New("the file has no picture")
 	}
 	return picture, nil
+}
+
+// Scale returns a picture with a different size and pixel format. It ignores the color properties of the source.
+//
+// Parameters:
+//   - source: the picture. It does not change, but it loses its color properties.
+//   - format: the new pixel format.
+//   - width, height: the new size.
+func Scale(source *avutil.Frame, format avutil.PixelFormat, width, height int) (*avutil.Frame, error) {
+	scaled := &avutil.Frame{PixelFormat: format, Width: width, Height: height}
+	if err := scaled.AllocateImage(); err != nil {
+		return nil, err
+	}
+	source.Color = avutil.Color{}
+	if err := swscale.New(swscale.DefaultOptions()).Scale(scaled, source); err != nil {
+		scaled.Release()
+		return nil, err
+	}
+	return scaled, nil
 }

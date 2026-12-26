@@ -26,6 +26,7 @@ import (
 	"strings"
 	"testing"
 
+	_ "github.com/avsuite-go/ffmpeg/avcodec/png"
 	"github.com/avsuite-go/ffmpeg/avfilter"
 	_ "github.com/avsuite-go/ffmpeg/avfilter/flow"
 	_ "github.com/avsuite-go/ffmpeg/avfilter/movie"
@@ -34,6 +35,7 @@ import (
 	_ "github.com/avsuite-go/ffmpeg/avfilter/source"
 	_ "github.com/avsuite-go/ffmpeg/avfilter/visual"
 	_ "github.com/avsuite-go/ffmpeg/avformat/file"
+	_ "github.com/avsuite-go/ffmpeg/avformat/matroska"
 	_ "github.com/avsuite-go/ffmpeg/avformat/rawvideo"
 	"github.com/avsuite-go/ffmpeg/avutil"
 	"github.com/avsuite-go/ffmpeg/internal/filtertest"
@@ -2110,5 +2112,88 @@ func TestPhaseReference(t *testing.T) {
 	const sound = "aevalsrc='sin(n/9)|if(lt(mod(t,3),1),sin(n/9),if(lt(mod(t,3),2),-sin(n/9),random(0)))':d=5.5:s=8000,"
 	for _, options := range []string{"", ":d=0.3", ":t=0.9:a=91:d=0.01"} {
 		filtertest.CompareMessages(t, sound+"aphasemeter=video=0:phasing=1"+options+",ametadata=print", nil)
+	}
+}
+
+// TestFeedbackReference compares the filter feedback with FFmpeg.
+func TestFeedbackReference(t *testing.T) {
+	for _, options := range []string{
+		"x=20:y=10:w=80:h=60[a][b];[b]negate[c]", "x=21:y=11:w=81:h=61[a][b];[b]hflip,edgedetect,format=yuv420p[c]",
+		"x=250:y=200[a][b];[b]gblur=2[c]", "w=900:h=20:x=9[a][b];[b]drawbox=t=4[c]",
+	} {
+		for _, format := range []string{"yuv420p", "yuva444p", "gbrp"} {
+			if format != "yuv420p" && strings.Contains(options, "edgedetect") {
+				continue
+			}
+			filtertest.Compare(t, "testsrc2=d=0.4:s=160x120,format="+format+"[in];[in][c]feedback="+options+";[a]null", avfilter.Formats{})
+		}
+	}
+}
+
+// TestAlphaModeReference compares the conversion between the alpha modes with FFmpeg.
+func TestAlphaModeReference(t *testing.T) {
+	const source = "testsrc2=d=0.2:s=160x120,format=yuva444p,colorchannelmixer=aa=0.6,"
+	for _, filters := range []string{
+		"setparams=alpha_mode=straight,premultiply_dynamic,format=alpha_modes=premultiplied",
+		"setparams=alpha_mode=premultiplied,premultiply_dynamic,format=alpha_modes=straight",
+		"format=gbrap10,setparams=alpha_mode=premultiplied,premultiply_dynamic=planes=3,format=alpha_modes=straight",
+		"setparams=alpha_mode=straight,format=alpha_modes=premultiplied", "premultiply_dynamic",
+	} {
+		filtertest.Compare(t, source+filters, avfilter.Formats{})
+	}
+}
+
+// TestCurveDiagramReference compares the filters drawgraph and adrawgraph with FFmpeg.
+func TestCurveDiagramReference(t *testing.T) {
+	const pictures = "testsrc2=d=3:s=160x120,signalstats,drawgraph=m1=lavfi.signalstats.YAVG:m2=lavfi.signalstats.UAVG:max=255:min=0:" +
+		"m3=lavfi.signalstats.HUEMED:s=50x100"
+	const sound = "aevalsrc='sin(n/9)*mod(t*3,1)|sin(n/7)*random(0)':d=3,asetnsamples=1000,astats=metadata=1:reset=1," +
+		"adrawgraph=m1=lavfi.astats.1.RMS_level:m2=lavfi.astats.2.RMS_level:min=-50:max=0:s=64x100:fg1='if(gt(VAL,-20),0xff00ffff,0xffff0000)'"
+	for _, mode := range []string{"bar", "dot", "line"} {
+		for _, slide := range []string{"frame", "replace", "scroll", "rscroll", "picture"} {
+			for _, graph := range []string{pictures, sound} {
+				// FFmpeg continues to draw in the pictures that it sent. The filter hflip copies them before that.
+				filtertest.Compare(t, graph+":mode="+mode+":slide="+slide+",hflip", avfilter.Formats{})
+			}
+		}
+	}
+	filtertest.Compare(t, pictures+":m1=x:m4=lavfi.signalstats.YMIN:s=90x100:r=10:bg=red@0.4,format=rgba,hflip", avfilter.Formats{})
+}
+
+// TestGraphMonitorReference compares the filters graphmonitor and agraphmonitor with FFmpeg. It ignores the rows for the end of the
+// graph, because the two programs have different filters there. It also ignores the first picture, because FFmpeg calculates
+// the differences to the last time from memory without a value.
+func TestGraphMonitorReference(t *testing.T) {
+	const pictures, sound = "testsrc2=d=0.5:s=160x120,", "sine=d=0.5,"
+	for _, test := range []struct {
+		graph  string
+		height int // The height of the rows for the filters before the monitor.
+	}{
+		{pictures + "graphmonitor", 26},
+		{pictures + "split[a][b];[a]negate,setpts=PTS+0.1/TB[c];[c][b]overlay=enable='gt(t,0.2)',graphmonitor=f=all:s=1900x400", 194},
+		{pictures + "tpad=start=3,split[a][b];[b]trim=end=0.1[c];[a][c]vstack=shortest=0,graphmonitor=m=compact:o=0.5", 60},
+		{pictures + "fps=50,graphmonitor=f=all:m=nozero+nodisabled:s=1900x400:r=10", 62},
+		{pictures + "tpad=stop=5,graphmonitor=f=eof+queue:m=noeof", 26}, {sound + "volume=0.5,agraphmonitor=f=all:s=1600x300", 62},
+		{sound + "aformat=s16p:r=8000,agraphmonitor=f=sample_count_in+frame_count_in+rate+size+format+timebase:r=12", 62},
+	} {
+		filtertest.Compare(t, fmt.Sprintf("%s,crop=iw:%d:0:0,select='gt(n,0)'", test.graph, test.height), avfilter.Formats{})
+	}
+}
+
+// TestLogoReference compares the filters that read a picture from a file with FFmpeg. FFmpeg reads only picture files. The port
+// reads the same data from a Matroska file.
+func TestLogoReference(t *testing.T) {
+	directory := t.TempDir()
+	for _, size := range []string{"160x120", "161x121"} {
+		name := filepath.Join(directory, "mask"+size)
+		reftest.FFmpeg(t, "-f", "lavfi", "-i", "color=s="+size+",format=gray,geq='255*(lt(hypot(X-60,Y-50),25)+between(X,100,170)*between(Y,5,16)+gt(X+Y,265))'",
+			"-frames:v", "1", name+".png")
+		reftest.FFmpeg(t, "-i", name+".png", "-c", "copy", name+".mkv")
+		for _, filter := range []string{"testsrc=d=0.2:s=" + size + ",format=yuv420p,removelogo=", "sine=d=0.2,showcqt=s=320x180:axisfile="} {
+			want := filtertest.Reference(t, filter+name+".png", "-cpuflags", "0")
+			if got := filtertest.Run(t, filter+name+".mkv", avfilter.Formats{}); got != want || got == "" {
+				t.Errorf("%s%s: got\n%swant\n%s", filter, size, got, want)
+			}
+		}
 	}
 }
