@@ -217,8 +217,13 @@ func (h *RawPPS) codeExtensions(c *cbs.Coder, s *rawSets) {
 	c.Flag("pps_3d_extension_flag", &h.ThreeDExtensionFlag)
 	c.Flag("pps_scc_extension_flag", &h.SCCExtensionFlag)
 	c.U(4, "pps_extension_4bits", &h.Extension4bits)
+	if s.forDecoder && s.activeSPS.ProfileTierLevel.ProfileIDC < profileRangeExtensions {
+		// Old streams have other data here.
+		h.RangeExtensionFlag, h.MultilayerExtensionFlag, h.ThreeDExtensionFlag, h.SCCExtensionFlag = false, false, false, false
+		h.Extension4bits = 1
+	}
 	if h.RangeExtensionFlag {
-		h.RangeExtension.code(c, s.activeSPS, h.TransformSkipEnabledFlag)
+		h.RangeExtension.code(c, s, h.TransformSkipEnabledFlag)
 	}
 	if h.MultilayerExtensionFlag {
 		h.MultilayerExtension.code(c, s.activeVPS)
@@ -250,11 +255,16 @@ type RawPPSRangeExtension struct {
 //
 // Parameters:
 //   - c: the coder.
-//   - sps: the sequence parameter set.
+//   - s: the parameter sets.
 //   - hasTransformSkip: true if some blocks can have no transform.
-func (h *RawPPSRangeExtension) code(c *cbs.Coder, sps *RawSPS, hasTransformSkip bool) {
+func (h *RawPPSRangeExtension) code(c *cbs.Coder, s *rawSets, hasTransformSkip bool) {
+	sps := s.activeSPS
 	if hasTransformSkip {
-		c.UE("log2_max_transform_skip_block_size_minus2", &h.Log2MaxTransformSkipBlockSizeMinus2, 0, 3)
+		most := 3
+		if s.forDecoder {
+			most = 31
+		}
+		c.UE("log2_max_transform_skip_block_size_minus2", &h.Log2MaxTransformSkipBlockSizeMinus2, 0, most)
 	}
 	c.Flag("cross_component_prediction_enabled_flag", &h.CrossComponentPredictionEnabledFlag)
 	c.Flag("chroma_qp_offset_list_enabled_flag", &h.ChromaQPOffsetListEnabledFlag)

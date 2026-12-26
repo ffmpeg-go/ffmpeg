@@ -82,6 +82,9 @@ type Messages struct {
 	ambient     *avcodec.AmbientViewing
 	mastering   *avcodec.MasteringDisplay
 	light       *avcodec.ContentLight
+
+	// These messages are newer than the start of the current sequence.
+	newMastering, newLight bool
 }
 
 // Reset removes the information that is only for one picture.
@@ -89,6 +92,18 @@ func (m *Messages) Reset() {
 	last := m.packing
 	last.present = false
 	*m = Messages{H264: m.H264, packing: last, transfer: m.transfer}
+}
+
+// StartSequence removes the information that is not valid after the start of a new sequence. HEVC decoders call it in place of
+// [Messages.Reset].
+func (m *Messages) StartSequence() {
+	if !m.newMastering {
+		m.mastering = nil
+	}
+	if !m.newLight {
+		m.light = nil
+	}
+	m.newMastering, m.newLight = false, false
 }
 
 // Transfer returns the function from light to values that replaces the one of the parameter set. If there is none, the
@@ -124,11 +139,12 @@ func (m *Messages) Add(kind int, data []byte) {
 		m.orientation = readOrientation(&r)
 	case typeMastering:
 		if len(data) >= 24 {
-			m.mastering = readMastering(data)
+			m.mastering, m.newMastering = readMastering(data), true
 		}
 	case typeContentLight:
 		if len(data) >= 4 {
 			m.light = &avcodec.ContentLight{Max: uint32(be.Uint16(data)), MaxAverage: uint32(be.Uint16(data[2:]))}
+			m.newLight = true
 		}
 	case typeTransfer:
 		if len(data) >= 1 {
@@ -327,18 +343,7 @@ func (m *Messages) Attach(f *avutil.Frame) {
 	if len(m.captions) > 0 {
 		add(avcodec.FrameCaptions{Data: string(m.captions)})
 	}
-	for _, data := range m.userData {
-		add(avcodec.FrameUserData{Data: data})
-	}
-	if m.ambient != nil {
-		add(avcodec.FrameAmbientViewing{AmbientViewing: *m.ambient})
-	}
-	if m.mastering != nil {
-		add(avcodec.FrameMasteringDisplay{MasteringDisplay: *m.mastering})
-	}
-	if m.light != nil {
-		add(avcodec.FrameContentLight{ContentLight: *m.light})
-	}
+	f.SideData = m.AttachGlobal(f.SideData)
 	if m.format != nil {
 		add(avcodec.FrameActiveFormat{Format: *m.format})
 	}
@@ -346,7 +351,28 @@ func (m *Messages) Attach(f *avutil.Frame) {
 		add(avcodec.FrameEnhancement{Data: string(m.enhancement)})
 	}
 	// The subsequent field of the same frame must not add these messages again.
-	m.captions, m.userData, m.format, m.enhancement = nil, nil, nil, nil
+	m.captions, m.format, m.enhancement = nil, nil, nil
+}
+
+// AttachGlobal adds the information that can also be valid for all frames, if it comes from the extradata of the stream.
+//
+// Parameters:
+//   - list: the information about a frame or about all frames. The result is the new list.
+func (m *Messages) AttachGlobal(list avutil.FrameDataList) avutil.FrameDataList {
+	for _, data := range m.userData {
+		list = append(list, avcodec.FrameUserData{Data: data})
+	}
+	m.userData = nil
+	if m.ambient != nil {
+		list = avutil.SetFrameData(list, avcodec.FrameAmbientViewing{AmbientViewing: *m.ambient})
+	}
+	if m.mastering != nil {
+		list = avutil.SetFrameData(list, avcodec.FrameMasteringDisplay{MasteringDisplay: *m.mastering})
+	}
+	if m.light != nil {
+		list = avutil.SetFrameData(list, avcodec.FrameContentLight{ContentLight: *m.light})
+	}
+	return list
 }
 
 // StereoMode returns the value for the metadata "stereo_mode" of a frame, or an empty text.

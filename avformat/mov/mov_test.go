@@ -195,6 +195,33 @@ func TestDescription(t *testing.T) {
 	}
 }
 
+// TestCassette reads a track with DV frames that contain the sound.
+func TestCassette(t *testing.T) {
+	const size = 120000
+	frame := zeros(size)
+	copy(frame, "\x1F\x07\x00\x3F")
+	for segment := 0; segment < size; segment += 12000 {
+		copy(frame[segment+6*80+3*16*80+3:], "\x50\x14\x00\x00\x00") // 48 kHz with 16 bits.
+	}
+	track := func(number uint32) []byte {
+		samples := atom("stbl",
+			atom("stsd", uint32(0), uint32(1), atom("dvca", zeros(6), uint16(1), zeros(8), uint16(2), uint16(16), zeros(4), uint32(48000)<<16)),
+			atom("stts", uint32(0), uint32(1), uint32(2), uint32(1001)),
+			atom("stsc", uint32(0), uint32(1), uint32(1), uint32(2), uint32(1)),
+			atom("stsz", uint32(0), uint32(size), uint32(2)),
+			atom("stco", uint32(0), uint32(1), uint32(8)))
+		return atom("trak",
+			atom("tkhd", uint32(3), uint32(0), uint32(0), number, uint32(0), uint32(66), zeros(16), matrix, uint32(0), uint32(0)),
+			atom("mdia", atom("mdhd", uint32(0), uint32(0), uint32(0), uint32(30000), uint32(2002), uint32(0)),
+				atom("hdlr", uint32(0), "mhlr", "soun", zeros(13)), atom("minf", samples)))
+	}
+	header := atom("mvhd", uint32(0), uint32(0), uint32(0), uint32(1000), uint32(66), one, uint16(0x100), zeros(10), matrix, zeros(24), uint32(2))
+	in, packets := formattest.Read(t, "", slices.Concat(atom("mdat", frame, frame), atom("moov", header, track(1))), nil)
+	if len(in.Streams) != 1 || in.Streams[0].ID != "pcm_s16le" || len(packets) != 2 || len(packets[1].Data) != 1600*4 || packets[1].DTS != 1001 {
+		t.Errorf("the streams are %+v and the packets are %+v", in.Streams, packets)
+	}
+}
+
 // TestEdits reads a file with an edit list. The first part is empty, and the second part starts at the third frame.
 func TestEdits(t *testing.T) {
 	edits := atom("edts", atom("elst", uint32(0), uint32(2), uint32(100), int32(-1), one, uint32(80), int32(80), one))

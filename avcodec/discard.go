@@ -36,14 +36,17 @@ const (
 	DiscardAll           Discard = 48
 )
 
-// ReadDiscard reads an option of a decoder that tells which pictures the user does not need.
+// discardNames has the names of the values.
+var discardNames = map[string]int{
+	"none": int(DiscardNone), "default": int(DiscardDefault), "noref": int(DiscardUnreferenced),
+	"bidir": int(DiscardBidirectional), "nointra": int(DiscardNonIntra), "nokey": int(DiscardNonKey), "all": int(DiscardAll),
+}
+
+// ReadDiscard reads an option that has a value of [Discard].
 //
 // Parameters:
 //   - o: the options.
-//   - name: the name of the option, such as "skip_frame".
+//   - name: the name of the option.
 func ReadDiscard(o *avutil.Options, name string) Discard {
-	return Discard(o.NamedInt(name, int(DiscardDefault), math.MinInt32, math.MaxInt32, map[string]int{
-		"none": int(DiscardNone), "default": int(DiscardDefault), "noref": int(DiscardUnreferenced), "bidir": int(DiscardBidirectional),
-		"nointra": int(DiscardNonIntra), "nokey": int(DiscardNonKey), "all": int(DiscardAll),
-	}))
+	return Discard(o.NamedInt(name, int(DiscardDefault), math.MinInt32, math.MaxInt32, discardNames))
 }
