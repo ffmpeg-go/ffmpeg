@@ -437,6 +437,54 @@ func AppendChannels(dst []byte, stream *avcodec.Parameters) ([]byte, bool) {
 	return dst, true
 }
 
+// maskLayouts lists the layouts of Core Audio for [AppendLayoutMask]. The order of the channels in the file is not
+// important here.
+var maskLayouts = parseLayouts(`
+100 mono
+101 stereo
+131 3.0(back)
+132 quad
+132 quad(side)
+113 3.0
+115 4.0
+117 5.0
+117 5.0(side)
+121 5.1
+121 5.1(side)
+128 7.1
+126 7.1(wide)
+130 5.1+downmix
+133 2.1
+134 3.0(back)+LFE
+135 quad+LFE
+135 quad(side)+LFE
+136 3.1
+137 4.1
+`)
+
+// AppendLayoutMask adds the contents of a chan chunk to a slice. It has only the information that a mask can have. CAF and
+// AIFF files use this form.
+//
+// Parameters:
+//   - dst: the function appends the contents to this slice.
+//   - mask: the mask of the layout.
+func AppendLayoutMask(dst []byte, mask uint64) []byte {
+	for _, l := range maskLayouts {
+		known := uint64(0)
+		for _, c := range l.channels {
+			known |= 1 << c
+		}
+		if known == mask {
+			count := uint32(len(l.channels))
+			if l.number == 135 {
+				count = 4 // FFmpeg writes this number, but the layout has 5 channels.
+			}
+			return appendBig32(dst, l.number<<16|count, 0, 0)
+		}
+	}
+	return appendBig32(dst, layoutBitmap, uint32(mask), 0)
+}
+
 // appendBig32 adds big-endian numbers to a slice.
 //
 // Parameters:

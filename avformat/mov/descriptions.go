@@ -246,40 +246,6 @@ func (d *demuxer) readVideoDescription(t *track, start int64) {
 	}
 }
 
-// pcmFormat returns the codec for uncompressed audio.
-//
-// Parameters:
-//   - bits: the number of bits in each sample.
-//   - flags: 1 is for floating point, 2 is for the big-endian byte order, and 4 is for numbers with a sign.
-func pcmFormat(bits, flags int) avcodec.ID {
-	const isFloat, isBig, isSigned = 1, 2, 4
-	order := "le"
-	if flags&isBig != 0 {
-		order = "be"
-	}
-	if flags&isFloat != 0 {
-		switch bits {
-		case 32:
-			return avcodec.ID("pcm_f32" + order)
-		case 64:
-			return avcodec.ID("pcm_f64" + order)
-		}
-		return avcodec.None
-	}
-	kind, sizes := "u", []string{"8", "16", "24", "32"}
-	if flags&isSigned != 0 {
-		kind, sizes = "s", append(sizes, "", "", "", "64")
-	}
-	size := (bits + 7) >> 3
-	if bits <= 0 || bits > 64 || size > len(sizes) || sizes[size-1] == "" {
-		return avcodec.None
-	}
-	if size == 1 {
-		order = ""
-	}
-	return avcodec.ID("pcm_" + kind + sizes[size-1] + order)
-}
-
 // readAudioDescription reads the part of a sample description for audio.
 //
 // Parameters:
@@ -320,7 +286,7 @@ func (d *demuxer) readAudioDescription(t *track) error {
 			flags := int(r.Big32())
 			t.bytesPerFrame, t.samplesPerFrame = r.Big32(), r.Big32()
 			if tagText(s.Tag) == "lpcm" {
-				s.ID = pcmFormat(s.BitsPerCodedSample, flags)
+				s.ID = isom.PCMFormat(s.BitsPerCodedSample, flags)
 			}
 		}
 		if (version == 0 || version == 1 && t.audioID != -2) && (s.ID == avcodec.MP2 || s.ID == avcodec.MP3) {

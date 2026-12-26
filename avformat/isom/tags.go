@@ -21,7 +21,10 @@
 // common.
 package isom
 
-import "github.com/ffmpeg-go/ffmpeg/avformat"
+import (
+	"github.com/ffmpeg-go/ffmpeg/avcodec"
+	"github.com/ffmpeg-go/ffmpeg/avformat"
+)
 
 // VideoTags lists the codes of the video sample descriptions. The first code of a codec is the usual one.
 var VideoTags = avformat.ParseTags(`
@@ -146,3 +149,37 @@ truehd: mlpa
 opus: Opus
 mpegh_3d_audio: mhm1
 `)
+
+// PCMFormat returns the codec for uncompressed audio.
+//
+// Parameters:
+//   - bits: the number of bits in each sample.
+//   - flags: 1 is for floating point, 2 is for the big-endian byte order, and 4 is for numbers with a sign.
+func PCMFormat(bits, flags int) avcodec.ID {
+	const isFloat, isBig, isSigned = 1, 2, 4
+	order := "le"
+	if flags&isBig != 0 {
+		order = "be"
+	}
+	if flags&isFloat != 0 {
+		switch bits {
+		case 32:
+			return avcodec.ID("pcm_f32" + order)
+		case 64:
+			return avcodec.ID("pcm_f64" + order)
+		}
+		return avcodec.None
+	}
+	kind, sizes := "u", []string{"8", "16", "24", "32"}
+	if flags&isSigned != 0 {
+		kind, sizes = "s", append(sizes, "", "", "", "64")
+	}
+	size := (bits + 7) >> 3
+	if bits <= 0 || bits > 64 || size > len(sizes) || sizes[size-1] == "" {
+		return avcodec.None
+	}
+	if size == 1 {
+		order = ""
+	}
+	return avcodec.ID("pcm_" + kind + sizes[size-1] + order)
+}

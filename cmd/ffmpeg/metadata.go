@@ -334,36 +334,41 @@ func (f *outputFile) keepsKey(stream int, key, family string) bool {
 	return has("metadata", false, key) || has("keep_metadata", true, key, family)
 }
 
-// removeStale removes the metadata that describes the original encoder, if the program encodes a stream again.
+// removeStale removes the metadata that describes the original encoder, if the program encodes a stream again. It also removes
+// the metadata that describes the format of the original file. The order of the keys has an effect on the order of the
+// metadata that stays.
 //
 // Parameters:
 //   - stream: the position of the stream, or -1 for the file.
 //   - m: the metadata of the stream or of the file.
 func (f *outputFile) removeStale(stream int, m *avutil.Dict) {
-	for _, key := range brandKeys {
-		if !f.keepsKey(stream, key, key) {
+	for _, stale := range staleKeys {
+		kind := avcodec.Unknown
+		if stale.audioOnly {
+			kind = avcodec.Audio
+		}
+		if !f.encodes(stream, kind) {
+			continue
+		}
+		// next returns the next key to remove.
+		next := func() (string, bool) {
+			for key := range m.All() {
+				matches := key == stale.key || stale.prefix && strings.HasPrefix(key, stale.key)
+				if matches && !f.keepsKey(stream, key, stale.key) {
+					return key, true
+				}
+			}
+			return "", false
+		}
+		for key, found := next(); found; key, found = next() {
+			f.out.Warn(fmt.Sprintf("discarding metadata '%s' because the program encodes a stream again; use '-keep_metadata %s' to keep it", key, key))
 			m.Delete(key)
 		}
 	}
-	var remove []string
-	for key := range m.All() {
-		for _, stale := range staleKeys {
-			matches := key == stale.key || stale.prefix && strings.HasPrefix(key, stale.key)
-			kind := avcodec.Unknown
-			if stale.audioOnly {
-				kind = avcodec.Audio
-			}
-			if matches && f.encodes(stream, kind) {
-				if !f.keepsKey(stream, key, stale.key) {
-					remove = append(remove, key)
-				}
-				break
-			}
+	for _, key := range brandKeys {
+		if _, found := m.GetExact(key); found && !f.keepsKey(stream, key, key) {
+			m.Delete(key)
 		}
-	}
-	for _, key := range remove {
-		f.out.Warn(fmt.Sprintf("discarding metadata '%s' because the program encodes a stream again; use '-keep_metadata %s' to keep it", key, key))
-		m.Delete(key)
 	}
 }
 

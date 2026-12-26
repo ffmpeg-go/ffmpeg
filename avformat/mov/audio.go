@@ -130,9 +130,9 @@ func (d *demuxer) readPCMConfig(a atom) error {
 	s := t.stream
 	switch {
 	case t.format == "fpcm" && (bits == 32 || bits == 64):
-		s.ID = pcmFormat(bits, 1|2)
+		s.ID = isom.PCMFormat(bits, 1|2)
 	case t.format == "ipcm" && (bits == 16 || bits == 24 || bits == 32):
-		s.ID = pcmFormat(bits, 2|4)
+		s.ID = isom.PCMFormat(bits, 2|4)
 	default:
 		return damaged("the sample size %d is not correct for %s", bits, kindName(t.format))
 	}

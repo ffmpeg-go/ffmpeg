@@ -75,6 +75,8 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avformat/elementary` | Files that contain only one video stream, such as `.h264`, `.hevc`, `.m4v`, `.mjpeg`, `.obu` and `.apv`, and files with DVB subtitles or teletext |
 | `avformat/spdif` | IEC 61937 streams for S/PDIF and HDMI cables, with AC-3, E-AC-3, DTS, AAC, MPEG audio or TrueHD. The demuxer for WAV files uses it for files whose samples are such a stream |
 | `avformat/ivf` | IVF files with VP8, VP9 or AV1 video |
+| `avformat/caf` | Core Audio Format (CAF) files with PCM, ALAC, FLAC, AMR and other audio |
+| `avformat/nut` | NUT files, with their index, synchronization points and chapters. The versions that are not final can also contain side data |
 | `avformat/isom` | The parts that MP4 and Matroska have in common: the codes of the codecs, the configuration records of H.264, HEVC, VVC, EVC, LCEVC, AV1, VP9, APV and Dolby Vision, the palettes of QuickTime, the channels, the languages, and the descriptors of MPEG-4 |
 | `avformat/raw` | A demuxer for files that contain only the packets of one codec. The parser of the codec finds the packets |
 | `avformat/vorbiscomment` | The metadata of FLAC and Ogg files |
@@ -443,7 +445,7 @@ This table compares the methods of the AAC encoder (`-aac_coder`) for 1 minute o
 
 The C version starts several threads and sends each packet through them. The audio packets are small, so this has a large effect. Do not expect the same difference for complex codecs. The C version is faster when the resampler or the scaler does most of the work, because its assembly code is faster than the vector code of the port.
 
-The Ogg demuxer reads 600 MB/s and the muxer writes 400 MB/s on one core, with packets of 1,000 bytes in the memory.
+The Ogg demuxer reads 600 MB/s and the muxer writes 400 MB/s on one core, with packets of 1,000 bytes in the memory. The NUT demuxer reads 4 GB/s and the muxer writes 300 MB/s, with packets that have a mean size of 1,500 bytes. The CAF demuxer reads 7 GB/s and the muxer writes 480 MB/s, with packets that have a mean size of 4,000 bytes.
 
 These are the speeds of the conversion functions for 2,048 samples on one core:
 
@@ -612,6 +614,8 @@ These parts of the containers have a different behaviour:
 - The filter `dts2pts` starts with the number of delayed frames of the stream. FFmpeg decodes the first pictures to find this number if the headers of H.264 do not contain it. The port has no decoder yet, and thus some presentation times can be different for such a stream.
 - FFmpeg stops with an error when it encrypts an AV1 picture that has several groups of tiles. The port writes the picture.
 - If a Media 100 packet has no second field, the filter `media100_to_mjpegb` gives an error. FFmpeg writes a field from incorrect data.
+- If a NUT file has synchronization points with the time of the clock (`-syncpoints timestamped`) and no index, FFmpeg compares that time with the position of a seek. The port uses the time of the stream.
+- If the checksum of the metadata in a NUT file is not correct, the port ignores that metadata.
 - `mpegtsraw` reads files that are shorter than 8192 bytes. FFmpeg gives an error for these files.
 
 These parts for devices have a different behaviour:
@@ -647,7 +651,7 @@ The tests in `cmd/ffmpeg` and `cmd/ffprobe` run the port and the C program with 
 
 Each container has the tests from `internal/formattest`: it writes a file and reads it again, reads damaged files, and measures the speed.
 
-To look for bad input that causes a failure, run a fuzz test. For example: `go test ./avformat/wav -fuzz FuzzDemuxer -fuzztime 1m`.
+To look for bad input that causes a failure, run a fuzz test. For example: `go test ./avformat/wav -fuzz FuzzDemuxer -fuzztime 1m -fuzzminimizetime 1x`. Without the last option, the fuzzer uses most of the time to make its files smaller.
 
 `scripts/build-reference.sh` downloads the FFmpeg source, checks its SHA-256 value and builds it. The build includes GPL parts. Use it only for tests, and do not distribute it.
 
