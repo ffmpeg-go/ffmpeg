@@ -208,7 +208,9 @@ func (m edgeMarker) mark(masks *[2]edgeMasks, size int) {
 //   - widths: the number of samples that the filter uses for each segment: 16, 8 or 4. Zero shows that a segment is not filtered.
 //   - limits: the thresholds for each segment.
 //   - shift: the number of bits in a sample, without the first 8.
-type edgeKernel[P sample] func(pix []P, at, across, along int, widths *[2]uint8, limits *[2]thresholds, shift uint)
+//
+// The widths and the thresholds are not pointers, because Go allocates memory for each pointer in a call through a variable.
+type edgeKernel[P sample] func(pix []P, at, across, along int, widths [2]uint8, limits [2]thresholds, shift uint)
 
 // deblock implements [painter].
 func (p *samplePainter[P]) deblock(w *work, row, column int) {
@@ -275,10 +277,10 @@ func (p *samplePainter[P]) deblockColumns(w *work, square *filterSquare, masks *
 			levels := square.levels[x&^(2-across):] // For chroma, only the first unit of a pair has the level.
 			limits := [2]thresholds{w.thresholds[levels[8*y]&63], w.thresholds[levels[8*(y+stepY)]&63]}
 			if outside&bit != 0 && column+x > 0 {
-				p.filterEdge(pix, at, 1, stride, &[2]uint8{widthOf(lines[0], bit), widthOf(lines[1], bit)}, &limits, w.shift)
+				p.filterEdge(pix, at, 1, stride, [2]uint8{widthOf(lines[0], bit), widthOf(lines[1], bit)}, limits, w.shift)
 			}
 			if across == 2 && (lines[0][edgesInside]|lines[1][edgesInside])&bit != 0 {
-				p.filterEdge(pix, at+4, 1, stride, &[2]uint8{insideWidth(lines[0], bit), insideWidth(lines[1], bit)}, &limits, w.shift)
+				p.filterEdge(pix, at+4, 1, stride, [2]uint8{insideWidth(lines[0], bit), insideWidth(lines[1], bit)}, limits, w.shift)
 			}
 			at += 4 * across
 		}
@@ -305,11 +307,11 @@ func (p *samplePainter[P]) deblockRows(w *work, square *filterSquare, masks *edg
 			first, second := uint8(1)<<uint(x), uint8(1)<<uint(x+stepX)
 			limits := [2]thresholds{w.thresholds[levels[x]&63], w.thresholds[levels[x+stepX]&63]}
 			if outside&(first|second) != 0 && row+y > 0 {
-				p.filterEdge(pix, at, stride, 1, &[2]uint8{widthOf(line, first), widthOf(line, second)}, &limits, w.shift)
+				p.filterEdge(pix, at, stride, 1, [2]uint8{widthOf(line, first), widthOf(line, second)}, limits, w.shift)
 			}
 			if down == 2 && line[edgesInside]&(first|second) != 0 {
 				widths := [2]uint8{insideWidth(line, first), insideWidth(line, second)}
-				p.filterEdge(pix, at+4*stride, stride, 1, &widths, &limits, w.shift)
+				p.filterEdge(pix, at+4*stride, stride, 1, widths, limits, w.shift)
 			}
 			at += 16
 		}
@@ -325,7 +327,7 @@ func difference(a, b int32) int32 { return max(a-b, b-a) }
 // filterEdge is the plain [edgeKernel].
 //
 // Parameters: refer to edgeKernel.
-func filterEdge[P sample](pix []P, at, across, along int, widths *[2]uint8, limits *[2]thresholds, shift uint) {
+func filterEdge[P sample](pix []P, at, across, along int, widths [2]uint8, limits [2]thresholds, shift uint) {
 	for i, width := range widths {
 		if width == 0 {
 			continue

@@ -22,7 +22,7 @@ import (
 	"encoding/binary"
 
 	"github.com/avsuite-go/ffmpeg/avcodec"
-	"github.com/avsuite-go/ffmpeg/avcodec/lossless"
+	"github.com/avsuite-go/ffmpeg/avcodec/losslessvideo"
 	"github.com/avsuite-go/ffmpeg/avcodec/picture"
 	"github.com/avsuite-go/ffmpeg/avutil"
 	"github.com/avsuite-go/ffmpeg/internal/bitio"
@@ -94,7 +94,7 @@ func (d *decoder) ReadPicture(packet *avcodec.Packet) (*avutil.Frame, error) {
 	if len(data) < (width*height+7)/8 {
 		return nil, picture.Invalid("size of a frame")
 	}
-	d.words = lossless.SwapWords(d.words, data)
+	d.words = losslessvideo.SwapWords(d.words, data)
 	tableSize := 0
 	if d.hasTables {
 		var err error
@@ -114,7 +114,7 @@ func (d *decoder) ReadPicture(packet *avcodec.Packet) (*avutil.Frame, error) {
 		s.height = sliceHeight
 		if len(slices) > 1 {
 			s.top = height - (i+1)*sliceHeight
-			d.words = lossless.SwapWords(d.words, s.data)
+			d.words = losslessvideo.SwapWords(d.words, s.data)
 		}
 		if err = picture.Invalid("size of a slice"); len(d.words) >= tableSize {
 			err = d.decodeSlice(f, bitio.NewReader(d.words[tableSize:]), s)

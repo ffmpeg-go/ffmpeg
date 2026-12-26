@@ -19,7 +19,7 @@ package canopus
 
 import (
 	"github.com/avsuite-go/ffmpeg/avcodec"
-	"github.com/avsuite-go/ffmpeg/avcodec/lossless"
+	"github.com/avsuite-go/ffmpeg/avcodec/losslessvideo"
 	"github.com/avsuite-go/ffmpeg/avcodec/picture"
 	"github.com/avsuite-go/ffmpeg/avutil"
 	"github.com/avsuite-go/ffmpeg/internal/bitio"
@@ -46,7 +46,7 @@ func (d *losslessDecoder) ReadPicture(packet *avcodec.Packet) (*avutil.Frame, er
 	if err != nil {
 		return nil, err
 	}
-	d.words = lossless.SwapPairs(d.words, data[:len(data)&^1])
+	d.words = losslessvideo.SwapPairs(d.words, data[:len(data)&^1])
 	r := bitio.NewReader(d.words)
 	if r.Left() < d.Stream.Width*d.Stream.Height || len(data) < 2 {
 		return nil, picture.Invalid("size of the packet")

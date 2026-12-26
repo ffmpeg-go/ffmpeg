@@ -19,7 +19,7 @@ package capture
 
 import (
 	"github.com/avsuite-go/ffmpeg/avcodec"
-	"github.com/avsuite-go/ffmpeg/avcodec/lossless"
+	"github.com/avsuite-go/ffmpeg/avcodec/losslessvideo"
 	"github.com/avsuite-go/ffmpeg/avcodec/picture"
 	"github.com/avsuite-go/ffmpeg/avutil"
 	"github.com/avsuite-go/ffmpeg/internal/bitio"
@@ -143,7 +143,7 @@ func (d *midiVid) readHuffman(planes *[3]plane, src []byte) error {
 	if err != nil {
 		return err
 	}
-	table := lossless.NewTable[uint8](codes)
+	table := losslessvideo.NewTable[uint8](codes)
 	for i := range planes {
 		p := &planes[i]
 		for y := range p.height {
@@ -173,15 +173,15 @@ func addMidiVid(p *plane, width int) {
 		return
 	}
 	above := p.row(0)
-	lossless.AddLeft(above[:width], above[:width], 0, allBits)
+	losslessvideo.AddLeft(above[:width], above[:width], 0, allBits)
 	for y := 1; y < p.height; y++ {
 		row := p.row(y)
 		first := above[0] // The values to the left of a row are the first value of the row before it.
 		if y == 1 {
 			first = row[0] // The encoder uses the difference here.
 		}
-		n := lossless.Neighbors[uint8]{Left: first, Corner: first}
-		lossless.AddMedian(row[:width], above, row[:width], &n, allBits, allBits)
+		n := losslessvideo.Neighbors[uint8]{Left: first, Corner: first}
+		losslessvideo.AddMedian(row[:width], above, row[:width], &n, allBits, allBits)
 		above = row
 	}
 }

@@ -73,6 +73,7 @@ type deband struct {
 	blur       bool       // Compare the mean value, and not each of the four values.
 	coupled    bool       // Change a pixel only if the differences in all planes are small.
 	offsets    [][2]int32 // The distances to the right and down for each pixel.
+	farthest   int        // The largest distance in offsets.
 }
 
 // ConfigureInput implements [avfilter.InputConfigurer].
@@ -91,7 +92,9 @@ func (d *deband) ConfigureInput(in *avfilter.Link) error {
 				distance = int(float32(random * float32(d.reach)))
 			}
 			across, down := libm.Cos32(angle)*float32(distance), libm.Sin32(angle)*float32(distance)
-			d.offsets[y*in.Width+x] = [2]int32{int32(min(max(across, -limit), limit)), int32(min(max(down, -limit), limit))}
+			offset := [2]int32{int32(min(max(across, -limit), limit)), int32(min(max(down, -limit), limit))}
+			d.offsets[y*in.Width+x] = offset
+			d.farthest = max(d.farthest, int(offset[0]), int(-offset[0]), int(offset[1]), int(-offset[1]))
 		}
 	}
 	return nil
@@ -158,13 +161,52 @@ func debandPicture[T uint8 | uint16](d *deband, out, in *avutil.Frame) {
 		p := &planes[i]
 		for y := range p.height {
 			row := pixels.PlaneRow[T](out, i, y, p.width)
-			for x, offset := range d.offsets[y*in.Width:][:p.width] {
-				if mean, small := p.mean(x, y, offset, d.blur); small {
-					row[x] = mean
-				}
+			p.change(row, y, d.offsets[y*in.Width:][:p.width], d.farthest, d.blur)
+		}
+	}
+}
+
+// change applies the filter to one row.
+//
+// Parameters:
+//   - row: the row of the output. At the start, it is a copy of the input.
+//   - y: the index of the row.
+//   - offsets: the distances for each value.
+//   - farthest: the largest distance.
+//   - blur: refer to mean.
+func (p *debandPlane[T]) change(row []T, y int, offsets [][2]int32, farthest int, blur bool) {
+	// In this part, all other values are in the picture. Thus the calculation of their positions is simple.
+	first, end := farthest, p.width-farthest
+	if y < farthest || y+farthest >= p.height || first >= end {
+		first, end = p.width, p.width
+	}
+	edge := func(from, to int) {
+		for x := from; x < to; x++ {
+			if mean, small := p.mean(x, y, offsets[x], blur); small {
+				row[x] = mean
 			}
 		}
 	}
+	edge(0, first)
+	data, stride, limit := p.data, p.stride, uint(max(2*p.threshold-1, 0))
+	for x := first; x < end; x++ {
+		right := int(offsets[x][0])
+		down, at := int(offsets[x][1])*stride, y*stride+x
+		a, b, c, d := int(data[at+down+right]), int(data[at-down+right]), int(data[at-down-right]), int(data[at+down-right])
+		center, mean := int(data[at]), (a+b+c+d)>>2
+		// A difference is small if it is between -threshold and threshold. One comparison finds this.
+		near := p.threshold - 1 - center
+		difference := uint(mean + near)
+		if !blur {
+			difference = max(uint(a+near), uint(b+near), uint(c+near), uint(d+near))
+		}
+		// The result is difficult to predict. Thus the store is not in the condition, and the compiler does not make a branch.
+		if difference >= limit {
+			mean = center
+		}
+		row[x] = T(mean)
+	}
+	edge(end, p.width)
 }
 
 // mean returns the mean value of four values near a value. The second result tells if the difference is small.

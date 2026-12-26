@@ -82,15 +82,10 @@ func (w *tableWriter[T]) write(dst *picture, r *rows[T], s *scratch) {
 	mix(u, r.u, r.chroma, constant(chromaRound), shift)
 	mix(v, r.v, r.chroma, constant(chromaRound), shift)
 	row := dst.row(0, r.index)[:(dst.width*w.PaddedBitsPerPixel()+7)/8]
-	c := w.colors
-	var dither [3][8]uint8
-	if w.dither != nil {
-		dither = w.dither(r.index)
-	}
-	for i := range u {
-		red, green, blue := c.pick(u[i], v[i])
-		w.put(row, 2*i, c.red[red-tableMargin:], c.green[green-tableMargin:], c.blue[blue-tableMargin:],
-			[2]int32{y[2*i], y[2*i+1]}, &dither)
+	if w.colors.formula != nil {
+		levelValues.Best(row, y[:dst.width], u, v, w.colors)
+	} else {
+		w.pairs(row, r.index, y, u, v)
 	}
 	if !w.has(avutil.PixelAlpha) || r.a == nil {
 		return
@@ -104,6 +99,25 @@ func (w *tableWriter[T]) write(dst *picture, r *rows[T], s *scratch) {
 		mix(a, r.a, r.luma, constant(round), shift)
 	}
 	w.stores[3].write(row, a, 0)
+}
+
+// pairs writes a row with the function put.
+//
+// Parameters:
+//   - row: the output.
+//   - index: the index of the row.
+//   - y, u, v: the values. The chroma values are for two pixels.
+func (w *tableWriter[T]) pairs(row []byte, index int, y, u, v []int32) {
+	c := w.colors
+	var dither [3][8]uint8
+	if w.dither != nil {
+		dither = w.dither(index)
+	}
+	for i := range u {
+		red, green, blue := c.pick(u[i], v[i])
+		w.put(row, 2*i, c.red[red-tableMargin:], c.green[green-tableMargin:], c.blue[blue-tableMargin:],
+			[2]int32{y[2*i], y[2*i+1]}, &dither)
+	}
 }
 
 // tableMargin is the largest distance of a luma value below zero.

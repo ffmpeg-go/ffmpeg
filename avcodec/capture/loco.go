@@ -22,7 +22,7 @@ import (
 	"math"
 
 	"github.com/avsuite-go/ffmpeg/avcodec"
-	"github.com/avsuite-go/ffmpeg/avcodec/lossless"
+	"github.com/avsuite-go/ffmpeg/avcodec/losslessvideo"
 	"github.com/avsuite-go/ffmpeg/avcodec/picture"
 	"github.com/avsuite-go/ffmpeg/avutil"
 	"github.com/avsuite-go/ffmpeg/internal/bitio"
@@ -132,12 +132,12 @@ func (d *loco) decodePlane(dst *plane, data []byte, width, height int) (size int
 			return 0, false
 		}
 		if y == 0 {
-			lossless.AddLeft(dst.row(0), diffs, gray, allBits)
+			losslessvideo.AddLeft(dst.row(0), diffs, gray, allBits)
 			continue
 		}
 		above := dst.row(y - 1)
-		n := lossless.Neighbors[uint8]{Left: above[0], Corner: above[0]} // The first prediction is the value above.
-		lossless.AddMedian(dst.row(y), above, diffs, &n, allBits, -1)
+		n := losslessvideo.Neighbors[uint8]{Left: above[0], Corner: above[0]} // The first prediction is the value above.
+		losslessvideo.AddMedian(dst.row(y), above, diffs, &n, allBits, -1)
 	}
 	return (r.Position() + 7) >> 3, true
 }

@@ -233,12 +233,15 @@ func addMoves() {
 	}, ok)
 }
 
-// newMoveAsm makes a function of a table from an assembly function.
+// newMoveAsm makes a function of a table from an assembly function. It is not inline, because the compiler does not inline
+// the call of [first] when the new function is in the large function addMoves.
 //
 // Parameters:
 //   - f: the assembly function.
 //   - width: the number of columns.
 //   - right, down: 1 if the function reads one more column or row of the reference.
+//
+//go:noinline
 func newMoveAsm(f moveAsm, width, right, down int) HalfPel {
 	return func(dst, src []byte, stride, height int) {
 		f(first(dst, stride, width, height), first(src, stride, width+right, height+down), stride, height*width/16)
@@ -251,7 +254,10 @@ func newMoveAsm(f moveAsm, width, right, down int) HalfPel {
 // Parameters:
 //   - size, position: the indexes in [HalfPels].
 //
-// The result has the block, the reference, the distance between two rows and the number of rows as its parameters.
+// The result has the block, the reference, the distance between two rows and the number of rows as its parameters. SADAssembly is
+// not inline for the same reason as [newMoveAsm].
+//
+//go:noinline
 func SADAssembly(size, position int) func(a, b []byte, stride, height int) int {
 	f, width, right, down := sads[size][position], 16>>size, position&1, position>>1
 	return func(a, b []byte, stride, height int) int {

@@ -19,7 +19,7 @@ package huffyuv
 import (
 	"encoding/binary"
 
-	"github.com/avsuite-go/ffmpeg/avcodec/lossless"
+	"github.com/avsuite-go/ffmpeg/avcodec/losslessvideo"
 	"github.com/avsuite-go/ffmpeg/avcodec/picture"
 	"github.com/avsuite-go/ffmpeg/avutil"
 	"github.com/avsuite-go/ffmpeg/internal/bitio"
@@ -40,7 +40,7 @@ func (h *header) step() int {
 //   - row: gets the differences.
 //   - table: the codes.
 //   - low: the number of bits that follow each code. They are the lowest bits of the difference.
-func readRow[T lossless.Sample](r *bitio.Reader, row []T, table *lossless.Table[T], low int) {
+func readRow[T losslessvideo.Sample](r *bitio.Reader, row []T, table *losslessvideo.Table[T], low int) {
 	x := 0
 	if low == 0 {
 		x = table.Read(r, row)
@@ -67,7 +67,7 @@ func readRow[T lossless.Sample](r *bitio.Reader, row []T, table *lossless.Table[
 //   - plane: the number of the plane.
 //   - height: the number of rows of the slice.
 //   - table: the codes.
-func decodePlane[T lossless.Sample](d *decoder, r *bitio.Reader, f *avutil.Frame, plane, height int, table *lossless.Table[T]) {
+func decodePlane[T losslessvideo.Sample](d *decoder, r *bitio.Reader, f *avutil.Frame, plane, height int, table *losslessvideo.Table[T]) {
 	width, step, low := d.Stream.Width, d.step(), 0
 	if d.hasChroma && (plane == 1 || plane == 2) {
 		width, height = width>>d.shiftX, height>>d.shiftY
@@ -82,20 +82,20 @@ func decodePlane[T lossless.Sample](d *decoder, r *bitio.Reader, f *avutil.Frame
 	diffs := avutil.View[T](d.diffs[0])[:width]
 	row := func(y int) []T { return avutil.View[T](picture.Row(f, plane, y))[:width] }
 	left := T(0)
-	var n lossless.Neighbors[T]
+	var n losslessvideo.Neighbors[T]
 	for y := range height {
 		readRow(r, diffs, table, low)
 		switch {
 		case y < step || d.predictor == predictLeft:
-			left = lossless.AddLeft(row(y), diffs, left, mask)
+			left = losslessvideo.AddLeft(row(y), diffs, left, mask)
 		case d.predictor == predictPlane:
-			left = lossless.AddGradient(row(y), row(y-step), diffs, left, mask)
+			left = losslessvideo.AddGradient(row(y), row(y-step), diffs, left, mask)
 		default:
 			if y == step {
 				// FFmpeg uses only the lowest 8 bits of the first sample.
-				n = lossless.Neighbors[T]{Left: left, Corner: row(0)[0] & 0xff}
+				n = losslessvideo.Neighbors[T]{Left: left, Corner: row(0)[0] & 0xff}
 			}
-			lossless.AddMedian(row(y), row(y-step), diffs, &n, mask, int(mask))
+			losslessvideo.AddMedian(row(y), row(y-step), diffs, &n, mask, int(mask))
 		}
 	}
 }
@@ -108,7 +108,7 @@ type channel struct {
 	top   int // The number of the first row.
 	step  int // Refer to header.step.
 	diffs []byte
-	n     lossless.Neighbors[uint8]
+	n     losslessvideo.Neighbors[uint8]
 }
 
 // row returns the samples of a row.
@@ -123,7 +123,7 @@ func (c *channel) row(y int) []byte { return picture.Row(c.frame, c.plane, c.top
 //   - y: the number of the row.
 //   - start, end: the positions of the first sample and of the sample after the part.
 func (c *channel) addLeft(y, start, end int) {
-	c.n.Left = lossless.AddLeft(c.row(y)[start:end], c.diffs[:end-start], c.n.Left, 0xff)
+	c.n.Left = losslessvideo.AddLeft(c.row(y)[start:end], c.diffs[:end-start], c.n.Left, 0xff)
 }
 
 // addMedian adds the median prediction to the end of a row.
@@ -132,7 +132,7 @@ func (c *channel) addLeft(y, start, end int) {
 //   - y: the number of the row.
 //   - start: the position of the first sample.
 func (c *channel) addMedian(y, start int) {
-	lossless.AddMedian(c.row(y)[start:], c.row(y - c.step)[start:], c.diffs[:c.width-start], &c.n, 0xff, 0xff)
+	losslessvideo.AddMedian(c.row(y)[start:], c.row(y - c.step)[start:], c.diffs[:c.width-start], &c.n, 0xff, 0xff)
 }
 
 // addPlane adds the left samples and the row above to a row.
@@ -142,7 +142,7 @@ func (c *channel) addMedian(y, start int) {
 //   - hasAbove: true if there is a prediction from the row above.
 func (c *channel) addPlane(y int, hasAbove bool) {
 	if hasAbove {
-		c.n.Left = lossless.AddGradient(c.row(y), c.row(y-c.step), c.diffs[:c.width], c.n.Left, 0xff)
+		c.n.Left = losslessvideo.AddGradient(c.row(y), c.row(y-c.step), c.diffs[:c.width], c.n.Left, 0xff)
 	} else {
 		c.addLeft(y, 0, c.width)
 	}
@@ -302,10 +302,10 @@ func (d *decoder) decodeRGB(r *bitio.Reader, f *avutil.Frame, s slice) error {
 	binary.LittleEndian.PutUint32(row(y), left)
 	diffs := d.diffs[0]
 	d.readPixels(r, diffs[:pixel*(width-1)])
-	left = lossless.AddPixels(row(y)[pixel:], diffs[:pixel*(width-1)], left)
+	left = losslessvideo.AddPixels(row(y)[pixel:], diffs[:pixel*(width-1)], left)
 	for y--; y >= 0; y-- {
 		d.readPixels(r, diffs)
-		left = lossless.AddPixels(row(y), diffs, left)
+		left = losslessvideo.AddPixels(row(y), diffs, left)
 		if d.predictor != predictPlane {
 			continue
 		}
@@ -313,7 +313,7 @@ func (d *decoder) decodeRGB(r *bitio.Reader, f *avutil.Frame, s slice) error {
 			left &^= opaque
 		}
 		if y < s.height-step {
-			lossless.AddRow(row(y), row(y+step), 0xff)
+			losslessvideo.AddRow(row(y), row(y+step), 0xff)
 		}
 	}
 	return nil

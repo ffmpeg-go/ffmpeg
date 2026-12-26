@@ -81,7 +81,10 @@ int main(int argc, char **argv)
             sscanf(argv[6] + 2 * i, "%2hhx", context->extradata + i);
     }
     for (int i = 9; i + 1 < argc; i += 2)
-        av_opt_set(context, argv[i], argv[i + 1], AV_OPT_SEARCH_CHILDREN);
+        if (!strcmp(argv[i], "tag"))
+            context->codec_tag = atoi(argv[i + 1]);
+        else
+            av_opt_set(context, argv[i], argv[i + 1], AV_OPT_SEARCH_CHILDREN);
     if (avcodec_open2(context, codec, NULL) < 0) {
         puts("open error");
         return 0;

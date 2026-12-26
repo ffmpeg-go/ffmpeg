@@ -19,7 +19,7 @@ package capture
 
 import (
 	"github.com/avsuite-go/ffmpeg/avcodec"
-	"github.com/avsuite-go/ffmpeg/avcodec/lossless"
+	"github.com/avsuite-go/ffmpeg/avcodec/losslessvideo"
 	"github.com/avsuite-go/ffmpeg/avcodec/picture"
 	"github.com/avsuite-go/ffmpeg/avutil"
 	"github.com/avsuite-go/ffmpeg/internal/bitio"
@@ -282,7 +282,7 @@ func newSheerChannels(format *sheerFormat) []sheerChannel {
 //   - format: the pixel format.
 //   - r: the bitstream.
 //   - row: returns a row of a plane.
-func decodeSheer[T lossless.Sample](d *sheer, f *avutil.Frame, format *sheerFormat, r *bitio.Reader, row func(plane, y int) []T) {
+func decodeSheer[T losslessvideo.Sample](d *sheer, f *avutil.Frame, format *sheerFormat, r *bitio.Reader, row func(plane, y int) []T) {
 	descriptor := f.PixelFormat.Descriptor()
 	size, groups := len(format.order), f.Width
 	if descriptor.ChromaShiftX > 0 {
@@ -377,7 +377,7 @@ func joinRGB(values []uint16, size int) {
 //   - left: the value before the row.
 //   - mask: the bits that a value can have.
 //   - c: the component.
-func addSheerLeft[T lossless.Sample](dst []T, src []uint16, left, mask T, c *sheerChannel) {
+func addSheerLeft[T losslessvideo.Sample](dst []T, src []uint16, left, mask T, c *sheerChannel) {
 	for x, i := 0, 0; i < len(src); x, i = x+c.step, i+c.spacing {
 		left = (left + T(src[i])) & mask
 		dst[x] = left
@@ -389,7 +389,7 @@ func addSheerLeft[T lossless.Sample](dst []T, src []uint16, left, mask T, c *she
 // Parameters:
 //   - above: the row above.
 //   - dst, src, mask, c: refer to addSheerLeft.
-func addSheerGradient[T lossless.Sample](dst, above []T, src []uint16, mask T, c *sheerChannel) {
+func addSheerGradient[T losslessvideo.Sample](dst, above []T, src []uint16, mask T, c *sheerChannel) {
 	left, corner := int(above[0]), int(above[0])
 	for x, i := 0, 0; i < len(src); x, i = x+c.step, i+c.spacing {
 		top := int(above[x])

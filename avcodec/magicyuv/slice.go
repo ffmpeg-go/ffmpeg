@@ -17,7 +17,7 @@
 package magicyuv
 
 import (
-	"github.com/avsuite-go/ffmpeg/avcodec/lossless"
+	"github.com/avsuite-go/ffmpeg/avcodec/losslessvideo"
 	"github.com/avsuite-go/ffmpeg/avcodec/picture"
 	"github.com/avsuite-go/ffmpeg/avutil"
 	"github.com/avsuite-go/ffmpeg/internal/bitio"
@@ -37,7 +37,7 @@ const (
 //   - f: the frame.
 //   - slice: the number of the slice.
 //   - table: returns the codes of a plane.
-func decodeSlice[T lossless.Sample](d *decoder, f *avutil.Frame, slice int, table func(p *plane) *lossless.Table[T]) {
+func decodeSlice[T losslessvideo.Sample](d *decoder, f *avutil.Frame, slice int, table func(p *plane) *losslessvideo.Table[T]) {
 	mask := T(1)<<d.depth - 1
 	start := slice * d.sliceHeight
 	height := min(d.sliceHeight, f.Height-start)
@@ -65,7 +65,7 @@ func decodeSlice[T lossless.Sample](d *decoder, f *avutil.Frame, slice int, tabl
 	for y := start; y < start+height; y++ {
 		base := avutil.View[T](picture.Row(f, green, y))
 		for _, plane := range []int{blue, red} {
-			lossless.AddRow(avutil.View[T](picture.Row(f, plane, y))[:f.Width], base, mask)
+			losslessvideo.AddRow(avutil.View[T](picture.Row(f, plane, y))[:f.Width], base, mask)
 		}
 	}
 }
@@ -79,7 +79,7 @@ func decodeSlice[T lossless.Sample](d *decoder, f *avutil.Frame, slice int, tabl
 //   - height: the number of rows.
 //   - table: the codes.
 //   - row: returns a row of the plane.
-func readSamples[T lossless.Sample](data []byte, isStored bool, depth, height int, table *lossless.Table[T], row func(y int) []T) bool {
+func readSamples[T losslessvideo.Sample](data []byte, isStored bool, depth, height int, table *losslessvideo.Table[T], row func(y int) []T) bool {
 	r := bitio.NewReader(data)
 	if isStored && r.Left() < depth*len(row(0))*height {
 		return false
@@ -109,12 +109,12 @@ func readSamples[T lossless.Sample](data []byte, isStored bool, depth, height in
 //   - height: the number of rows.
 //   - mask: the bits that a sample can have.
 //   - row: returns a row of the plane.
-func predict[T lossless.Sample](predictor, step, height int, mask T, row func(y int) []T) {
+func predict[T losslessvideo.Sample](predictor, step, height int, mask T, row func(y int) []T) {
 	if predictor < predictLeft || predictor > predictMedian {
 		return
 	}
 	for y := range min(step, height) {
-		lossless.AddLeft(row(y), row(y), 0, mask)
+		losslessvideo.AddLeft(row(y), row(y), 0, mask)
 	}
 	wrap := -1 // Only samples with 8 bits have a gradient that wraps.
 	if mask == 0xff {
@@ -124,11 +124,11 @@ func predict[T lossless.Sample](predictor, step, height int, mask T, row func(y 
 		row, above := row(y), row(y-step)
 		switch predictor {
 		case predictLeft:
-			lossless.AddLeft(row, row, above[0], mask)
+			losslessvideo.AddLeft(row, row, above[0], mask)
 		case predictGradient:
-			lossless.AddGradient(row, above, row, 0, mask)
+			losslessvideo.AddGradient(row, above, row, 0, mask)
 		case predictMedian:
-			lossless.AddMedian(row, above, row, &lossless.Neighbors[T]{}, mask, wrap)
+			losslessvideo.AddMedian(row, above, row, &losslessvideo.Neighbors[T]{}, mask, wrap)
 		}
 	}
 }

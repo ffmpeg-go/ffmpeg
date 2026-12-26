@@ -20,7 +20,7 @@ package magicyuv
 
 import (
 	"github.com/avsuite-go/ffmpeg/avcodec"
-	"github.com/avsuite-go/ffmpeg/avcodec/lossless"
+	"github.com/avsuite-go/ffmpeg/avcodec/losslessvideo"
 	"github.com/avsuite-go/ffmpeg/avcodec/picture"
 	"github.com/avsuite-go/ffmpeg/avutil"
 	"github.com/avsuite-go/ffmpeg/internal/bitio"
@@ -73,8 +73,8 @@ type plane struct {
 	index          int // The number of the plane in the frame.
 	shiftX, shiftY int
 	slices         [][]byte
-	bytes          *lossless.Table[uint8]
-	numbers        *lossless.Table[uint16]
+	bytes          *losslessvideo.Table[uint8]
+	numbers        *losslessvideo.Table[uint16]
 }
 
 // openDecoder makes a decoder.
@@ -95,9 +95,9 @@ func (d *decoder) ReadPicture(packet *avcodec.Packet) (*avutil.Frame, error) {
 	}
 	d.threads.Each(d.slices, func(i int) {
 		if d.depth == 8 {
-			decodeSlice(d, f, i, func(p *plane) *lossless.Table[uint8] { return p.bytes })
+			decodeSlice(d, f, i, func(p *plane) *losslessvideo.Table[uint8] { return p.bytes })
 		} else {
-			decodeSlice(d, f, i, func(p *plane) *lossless.Table[uint16] { return p.numbers })
+			decodeSlice(d, f, i, func(p *plane) *losslessvideo.Table[uint16] { return p.numbers })
 		}
 	})
 	return f, nil
@@ -281,14 +281,14 @@ func (d *decoder) readCodes(data []byte) error {
 				j++
 			}
 		}
-		codes, err := lossless.NewCodes(lengths, false)
+		codes, err := losslessvideo.NewCodes(lengths, false)
 		if err != nil {
 			return err
 		}
 		if d.depth == 8 {
-			d.planes[i].bytes = lossless.NewTable[uint8](codes)
+			d.planes[i].bytes = losslessvideo.NewTable[uint8](codes)
 		} else {
-			d.planes[i].numbers = lossless.NewTable[uint16](codes)
+			d.planes[i].numbers = losslessvideo.NewTable[uint16](codes)
 		}
 	}
 	return nil

@@ -18,7 +18,7 @@ package capture
 
 import (
 	"github.com/avsuite-go/ffmpeg/avcodec"
-	"github.com/avsuite-go/ffmpeg/avcodec/lossless"
+	"github.com/avsuite-go/ffmpeg/avcodec/losslessvideo"
 	"github.com/avsuite-go/ffmpeg/avcodec/picture"
 	"github.com/avsuite-go/ffmpeg/avutil"
 	"github.com/avsuite-go/ffmpeg/internal/bitio"
@@ -70,7 +70,7 @@ func (d *ylc) ReadPicture(packet *avcodec.Packet) (*avutil.Frame, error) {
 		return nil, err
 	}
 	data = data[codes:]
-	d.words = append(lossless.SwapWords(d.words, data)[:len(data)&^3], data[len(data)&^3:]...)
+	d.words = append(losslessvideo.SwapWords(d.words, data)[:len(data)&^3], data[len(data)&^3:]...)
 	if err := d.readDifferences(f, bitio.NewReader(d.words), &tree); err != nil {
 		f.Release()
 		return nil, err
@@ -86,7 +86,7 @@ func (d *ylc) ReadPicture(packet *avcodec.Packet) (*avutil.Frame, error) {
 //   - data: the tables.
 func (d *ylc) readTables(data []byte) (tables [4]*bitio.VLC, err error) {
 	const longest = 31
-	d.words = lossless.SwapWords(d.words, append(data[:len(data):len(data)], 0, 0, 0))
+	d.words = losslessvideo.SwapWords(d.words, append(data[:len(data):len(data)], 0, 0, 0))
 	r := bitio.NewReader(d.words)
 	for i := range tables {
 		counts := make([]uint32, 256, 512)

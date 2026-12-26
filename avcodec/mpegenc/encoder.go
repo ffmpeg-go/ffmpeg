@@ -390,7 +390,7 @@ func (e *encoder) allocate(count int) {
 		}
 		s.motion.scratch = make([]byte, 64*e.stride)
 		s.motion.stride = [3]int{e.stride, e.chromaStride, e.chromaStride}
-		s.motion.halfPelFunction = e.fractionSearch()
+		s.motion.onlySAD = e.options.compareSub == compareSAD && e.options.compareFull == compareSAD && e.options.compareFinal == compareSAD
 		if e.hasPrediction {
 			s.predictedMeans = make([]int16, e.blockTableSize())
 			s.predictedEdges = make([][16]int16, e.blockTableSize())
@@ -406,19 +406,6 @@ func (e *encoder) allocate(count int) {
 		}
 		e.slices[i] = s
 	}
-}
-
-// fractionSearch selects the function that finds the fraction of a vector.
-func (e *encoder) fractionSearch() func(p *probe) {
-	switch {
-	case e.family == familyH261:
-		return finishFull
-	case e.quarter:
-		return finishQuarter
-	case e.options.compareSub == compareSAD && e.options.compareFull == compareSAD && e.options.compareFinal == compareSAD:
-		return finishHalfSAD
-	}
-	return finishHalf
 }
 
 // run calls a function for each slice. The calls run at the same time.

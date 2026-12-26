@@ -23,15 +23,20 @@ type blockFilter[P intra.Sample] func(dst, src block[P], width, height int, most
 // kernels are the functions that use the most time. They have the same parameters as the plain functions.
 type kernels[P intra.Sample] struct {
 	halfHorizontal, halfVertical, halfBoth blockFilter[P]
-	mean                                   func(dst, src block[P], width, height int)
+	copy, mean                             func(dst, src block[P], width, height int)
 	moveChroma                             func(dst, src block[P], width, height, x, y int)
 	deblockLuma, deblockChroma             func(pix []P, e edge, l *limits, most int32)
+	addTransform4                          func(pix []P, stride int, block *[16]int32, most int32)
+	addTransform8                          func(pix []P, stride int, block *[64]int32, most int32)
+	addMean                                func(pix []P, stride, n int, first *int32, most int32)
+	weigh                                  func(dst, src block[P], width, height int, w weighting, most int32)
 }
 
 // plainKernels returns the functions that operate on each CPU.
 func plainKernels[P intra.Sample]() kernels[P] {
 	return kernels[P]{
-		halfHorizontal[P], halfVertical[P], halfBoth[P], meanBlock[P], moveChroma[P], deblockLuma[P], deblockChroma[P],
+		halfHorizontal[P], halfVertical[P], halfBoth[P], copyBlock[P], meanBlock[P], moveChroma[P], deblockLuma[P], deblockChroma[P],
+		addTransform4x4[P], addTransform8x8[P], addMean[P], weighBlock[P],
 	}
 }
 

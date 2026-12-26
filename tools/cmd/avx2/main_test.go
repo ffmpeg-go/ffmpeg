@@ -13,6 +13,9 @@
 package main
 
 import (
+	"os"
+	"path/filepath"
+	"regexp"
 	"slices"
 	"testing"
 )
@@ -30,5 +33,27 @@ TEXT example/a.rowVector@simd512(SB) /src/a.go
 	want := []string{"example/a.rowAVX2: a_simd_amd64.go:75: VPMOVUSWB Y5, X5", "example/a.rowAsm: a_amd64.s:9: VMOVUPS 0(AX), Y0"}
 	if got := find([]byte(assembly)); !slices.Equal(got, want) {
 		t.Errorf("got %q, want %q", got, want)
+	}
+}
+
+// TestSymbols makes sure that the expression finds the functions, the methods and the function literals of a file, but not other
+// functions.
+func TestSymbols(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "a_simd_amd64.go")
+	if err := os.WriteFile(file, []byte("package a\nfunc row() {}\nfunc (t *table) add() {}\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	text, err := symbols([]string{file})
+	if err != nil {
+		t.Fatal(err)
+	}
+	expression := regexp.MustCompile(text)
+	for name, want := range map[string]bool{
+		"example/a.row": true, "example/a.row.func1": true, "example/a.row[go.shape.uint8]": true, "example/a.(*table).add": true,
+		"example/a.row@simd512": true, "example/a.rowPlain": false, "example/a.arrow": false,
+	} {
+		if got := expression.MatchString(name); got != want {
+			t.Errorf("%s: got %t, want %t", name, got, want)
+		}
 	}
 }

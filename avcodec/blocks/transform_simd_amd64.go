@@ -40,6 +40,7 @@ func init() {
 	FilterLeftOn2.Add("avx2", filterLeftOn2AVX2, hasAVX2)
 	FilterAboveOn2.Add("avx2", filterAboveOn2AVX2, hasAVX2)
 	AddMean.Add("avx2", addMeanAVX2, hasAVX2)
+	addTransforms() // This is last, because the assembly code is the fastest.
 }
 
 // wideRows has the rows of a block. The values have 32 bits, because the transforms need them for the products.

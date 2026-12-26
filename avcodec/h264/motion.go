@@ -157,37 +157,43 @@ type weight struct {
 	scale, offset int16
 }
 
-// scaleBlock applies a weight to a block.
+// weighting is a weighted prediction from one or two references.
+type weighting struct {
+	scales [2]int32 // The scales of the output and of the other block.
+	offset int32    // The offset before the shift. It includes the part that rounds the result.
+	shift  uint
+}
+
+// scaleOne returns the weighted prediction from one reference.
 //
 // Parameters:
 //   - shift: the number of fraction bits in the scale.
 //   - scale, offset: the weight. The offset is for the depth of the samples.
-func scaleBlock[P intra.Sample](dst block[P], width, height int, shift uint, scale, offset, most int32) {
-	offset <<= shift
-	if shift > 0 {
-		offset += 1 << (shift - 1)
-	}
-	for y := range height {
-		row := dst.pix[y*dst.stride : y*dst.stride+width]
-		for x := range row {
-			row[x] = P(intra.Clip((int32(row[x])*scale+offset)>>shift, most))
-		}
-	}
+func scaleOne(shift uint, scale, offset int32) weighting {
+	return weighting{[2]int32{scale, 0}, offset<<shift + 1<<shift>>1, shift}
 }
 
-// mixBlocks writes the weighted sum of the output and one more block.
+// scaleTwo returns the weighted prediction from two references.
 //
 // Parameters:
 //   - shift: the number of fraction bits in the scales.
 //   - scales: the scales of the output and of the other block.
 //   - offset: the sum of the two offsets, for the depth of the samples.
-func mixBlocks[P intra.Sample](dst, src block[P], width, height int, shift uint, scales [2]int32, offset, most int32) {
-	offset = ((offset + 1) | 1) << shift
+func scaleTwo(shift uint, scales [2]int32, offset int32) weighting {
+	return weighting{scales, ((offset + 1) | 1) << shift, shift + 1}
+}
+
+// weighBlock writes the weighted sum of the output and one more block.
+//
+// Parameters:
+//   - w: the weights.
+//   - most: the largest sample.
+func weighBlock[P intra.Sample](dst, src block[P], width, height int, w weighting, most int32) {
 	for y := range height {
 		in := src.pix[y*src.stride : y*src.stride+width]
 		out := dst.pix[y*dst.stride : y*dst.stride+width]
 		for x := range out {
-			out[x] = P(intra.Clip((int32(out[x])*scales[0]+int32(in[x])*scales[1]+offset)>>(shift+1), most))
+			out[x] = P(intra.Clip((int32(out[x])*w.scales[0]+int32(in[x])*w.scales[1]+w.offset)>>w.shift, most))
 		}
 	}
 }

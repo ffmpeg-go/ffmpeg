@@ -17,6 +17,7 @@ import (
 	"hash/crc32"
 	"math"
 	"math/rand/v2"
+	"slices"
 	"testing"
 
 	"github.com/avsuite-go/ffmpeg/avcodec"
@@ -236,7 +237,7 @@ func TestSearchPulses(t *testing.T) {
 			}
 		}
 		y := make([]int32, len(x))
-		length := searchPulses(x, y, pulses)
+		length := new(pulseSearch).find(x, y, pulses)
 		count, square := 0, 0
 		for _, v := range y {
 			count += int(max(v, -v))
@@ -271,7 +272,70 @@ func BenchmarkSearchPulses(b *testing.B) {
 	for i := range x {
 		x[i] = float32(random.NormFloat64())
 	}
+	search := new(pulseSearch)
 	for b.Loop() {
-		searchPulses(x, y, 12)
+		search.find(x, y, 12)
+	}
+}
+
+// TestBestPulse compares the versions of [bestPulsePlain].
+func TestBestPulse(t *testing.T) {
+	random := rand.New(rand.NewPCG(5, 6))
+	for i := range 3000 {
+		y, step := make([]int32, 1+random.IntN(maxBandSize)), int32(1-2*(i&1))
+		var search pulseSearch
+		product, square := float32(0), int32(0)
+		for x := range y {
+			search.sizes[x] = float32(random.IntN(20)) / 16 // Many values are equal.
+			y[x] = int32(random.IntN(4))
+			square += y[x] * y[x]
+			product += float32(float32(y[x]) * search.sizes[x])
+		}
+		search.start(y, step)
+		want := bestPulsePlain(&search, len(y), product, float32(square+1))
+		for name, f := range bestPulse.All() {
+			if got := f(&search, len(y), product, float32(square+1)); got != want {
+				t.Fatalf("%s: the position is %d, and not %d", name, got, want)
+			}
+		}
+	}
+}
+
+// BenchmarkBestPulse measures the versions of [bestPulsePlain].
+func BenchmarkBestPulse(b *testing.B) {
+	random := rand.New(rand.NewPCG(1, 2))
+	y := make([]int32, 32)
+	var search pulseSearch
+	for i := range y {
+		search.sizes[i] = random.Float32()
+	}
+	search.start(y, 1)
+	for name, f := range bestPulse.All() {
+		b.Run(name, func(b *testing.B) {
+			for b.Loop() {
+				f(&search, len(y), 1, 3)
+			}
+		})
+	}
+}
+
+// TestRoundPulses compares the versions of [roundPulsesPlain].
+func TestRoundPulses(t *testing.T) {
+	random := rand.New(rand.NewPCG(7, 8))
+	for size := range maxBandSize {
+		var search pulseSearch
+		for i := range size {
+			search.sizes[i] = float32(random.IntN(64)) / 16
+		}
+		want, got := make([]int32, size), make([]int32, size)
+		square, count := roundPulsesPlain(&search, want, 2)
+		products := search.temporary
+		for name, f := range roundPulses.All() {
+			search.temporary = [len(products)]float32{}
+			s, c := f(&search, got, 2)
+			if s != square || c != count || !slices.Equal(got, want) || products != search.temporary {
+				t.Fatalf("%s: the results are different for %d values", name, size)
+			}
+		}
 	}
 }

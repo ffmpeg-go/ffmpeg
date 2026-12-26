@@ -19,7 +19,7 @@ package utvideo
 import (
 	"encoding/binary"
 
-	"github.com/avsuite-go/ffmpeg/avcodec/lossless"
+	"github.com/avsuite-go/ffmpeg/avcodec/losslessvideo"
 	"github.com/avsuite-go/ffmpeg/avcodec/picture"
 	"github.com/avsuite-go/ffmpeg/avutil"
 	"github.com/avsuite-go/ffmpeg/internal/bitio"
@@ -34,8 +34,8 @@ type component struct {
 	data          [][]byte // The samples of each slice.
 	controls      [][]byte // The number of bits for each group of samples. It is only for the packed family.
 	only          int      // The value of all differences, or -1.
-	bytes         *lossless.Table[uint8]
-	numbers       *lossless.Table[uint16]
+	bytes         *losslessvideo.Table[uint8]
+	numbers       *losslessvideo.Table[uint16]
 }
 
 // read finds the slices and makes the table for the codes.
@@ -101,14 +101,14 @@ func (c *component) readCodes(lengths []byte, isPro bool) error {
 	if !hasCodes {
 		return picture.Invalid("Huffman codes")
 	}
-	codes, err := lossless.NewCodes(used, true)
+	codes, err := losslessvideo.NewCodes(used, true)
 	if err != nil {
 		return err
 	}
 	if isPro {
-		c.numbers = lossless.NewTable[uint16](codes)
+		c.numbers = losslessvideo.NewTable[uint16](codes)
 	} else {
-		c.bytes = lossless.NewTable[uint8](codes)
+		c.bytes = losslessvideo.NewTable[uint8](codes)
 	}
 	return nil
 }
@@ -129,7 +129,7 @@ func (c *component) start(slice, slices int) int { return c.height * slice / sli
 //   - f: the frame.
 //   - slice: the number of the slice.
 //   - buffer: memory for this slice.
-func decodeSlice[T lossless.Sample](d *decoder, c *component, table *lossless.Table[T], f *avutil.Frame, slice int, buffer *[]byte) error {
+func decodeSlice[T losslessvideo.Sample](d *decoder, c *component, table *losslessvideo.Table[T], f *avutil.Frame, slice int, buffer *[]byte) error {
 	start := c.start(slice, d.slices)
 	height := c.start(slice+1, d.slices) - start
 	row := func(y int) []T { return avutil.View[T](picture.Row(f, c.plane, start+y))[:c.width] }
@@ -154,7 +154,7 @@ func decodeSlice[T lossless.Sample](d *decoder, c *component, table *lossless.Ta
 		if len(c.data[slice]) == 0 {
 			return picture.Invalid("size of a slice")
 		}
-		*buffer = lossless.SwapWords(*buffer, c.data[slice])
+		*buffer = losslessvideo.SwapWords(*buffer, c.data[slice])
 		r := bitio.NewReader(*buffer)
 		margin := 5
 		if d.family == familyPro {
@@ -179,7 +179,7 @@ func decodeSlice[T lossless.Sample](d *decoder, c *component, table *lossless.Ta
 //   - height: the number of rows.
 //   - isPro: true for samples with 10 bits. These have only the left prediction.
 //   - row: returns a row of the slice.
-func predict[T lossless.Sample](predictor, step, height int, isPro bool, row func(y int) []T) {
+func predict[T losslessvideo.Sample](predictor, step, height int, isPro bool, row func(y int) []T) {
 	depth := 8
 	if isPro {
 		depth = 10
@@ -188,7 +188,7 @@ func predict[T lossless.Sample](predictor, step, height int, isPro bool, row fun
 	left := mask/2 + 1
 	if predictor == predictLeft {
 		for y := range height {
-			left = lossless.AddLeft(row(y), row(y), left, mask)
+			left = losslessvideo.AddLeft(row(y), row(y), left, mask)
 		}
 		return
 	}
@@ -197,18 +197,18 @@ func predict[T lossless.Sample](predictor, step, height int, isPro bool, row fun
 	}
 	height = height / step * step
 	for y := range min(step, height) {
-		left = lossless.AddLeft(row(y), row(y), left, mask)
+		left = losslessvideo.AddLeft(row(y), row(y), left, mask)
 	}
-	var n lossless.Neighbors[T]
+	var n losslessvideo.Neighbors[T]
 	for y := step; y < height; y++ {
 		if predictor == predictMedian {
-			lossless.AddMedian(row(y), row(y-step), row(y), &n, mask, int(mask))
+			losslessvideo.AddMedian(row(y), row(y-step), row(y), &n, mask, int(mask))
 			continue
 		}
 		if y%step == 0 {
 			left = 0
 		}
-		left = lossless.AddGradient(row(y), row(y-step), row(y), left, mask)
+		left = losslessvideo.AddGradient(row(y), row(y-step), row(y), left, mask)
 	}
 }
 
@@ -259,9 +259,9 @@ func (d *decoder) restoreRGB(f *avutil.Frame) {
 		for _, plane := range []int{blue, red} {
 			difference, base := picture.Row(f, plane, y), picture.Row(f, green, y)
 			if d.family == familyPro {
-				lossless.AddCenteredRow(avutil.View[uint16](difference)[:f.Width], avutil.View[uint16](base), 1<<10-1)
+				losslessvideo.AddCenteredRow(avutil.View[uint16](difference)[:f.Width], avutil.View[uint16](base), 1<<10-1)
 			} else {
-				lossless.AddCenteredRow(difference[:f.Width], base, 0xff)
+				losslessvideo.AddCenteredRow(difference[:f.Width], base, 0xff)
 			}
 		}
 	}

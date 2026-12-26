@@ -18,7 +18,7 @@ package huffyuv
 
 import (
 	"github.com/avsuite-go/ffmpeg/avcodec"
-	"github.com/avsuite-go/ffmpeg/avcodec/lossless"
+	"github.com/avsuite-go/ffmpeg/avcodec/losslessvideo"
 	"github.com/avsuite-go/ffmpeg/avcodec/picture"
 	"github.com/avsuite-go/ffmpeg/avutil"
 	"github.com/avsuite-go/ffmpeg/internal/bitio"
@@ -196,10 +196,10 @@ const mostSymbols = 1 << 14
 // tables has the codes for all components.
 type tables struct {
 	codes   [4]*bitio.VLC // The codes for Y, U, V and alpha, or for blue, green and red.
-	bytes   [4]*lossless.Table[uint8]
-	numbers [4]*lossless.Table[uint16]
-	pairs   [3]*lossless.Joint // A pair has one luma and one chroma sample. The first one is not used.
-	pixels  *lossless.Joint    // A pixel has blue, green and red, or green, blue and red.
+	bytes   [4]*losslessvideo.Table[uint8]
+	numbers [4]*losslessvideo.Table[uint16]
+	pairs   [3]*losslessvideo.Joint // A pair has one luma and one chroma sample. The first one is not used.
+	pixels  *losslessvideo.Joint    // A pixel has blue, green and red, or green, blue and red.
 }
 
 // read reads the codes and returns the size of their description.
@@ -219,7 +219,7 @@ func (t *tables) read(h *header, data []byte) (int, error) {
 			return 0, picture.Invalid("Huffman table")
 		}
 		var err error
-		if t.codes[i], err = lossless.NewCodes(lengths, false); err != nil {
+		if t.codes[i], err = losslessvideo.NewCodes(lengths, false); err != nil {
 			return 0, err
 		}
 	}
@@ -287,18 +287,18 @@ func (t *tables) join(h *header) {
 	case h.version > 2:
 		for i := range h.planes() {
 			if h.depth == 8 {
-				t.bytes[i] = lossless.NewTable[uint8](t.codes[i])
+				t.bytes[i] = losslessvideo.NewTable[uint8](t.codes[i])
 			} else {
-				t.numbers[i] = lossless.NewTable[uint16](t.codes[i])
+				t.numbers[i] = losslessvideo.NewTable[uint16](t.codes[i])
 			}
 		}
 	case h.bitsPerPixel < 24:
-		t.bytes[0] = lossless.NewTable[uint8](t.codes[0])
-		t.pairs[1] = lossless.NewJoint(t.codes[0], t.codes[1])
-		t.pairs[2] = lossless.NewJoint(t.codes[0], t.codes[2])
+		t.bytes[0] = losslessvideo.NewTable[uint8](t.codes[0])
+		t.pairs[1] = losslessvideo.NewJoint(t.codes[0], t.codes[1])
+		t.pairs[2] = losslessvideo.NewJoint(t.codes[0], t.codes[2])
 	case h.isDecorrelate:
-		t.pixels = lossless.NewJoint(t.codes[1], t.codes[0], t.codes[2])
+		t.pixels = losslessvideo.NewJoint(t.codes[1], t.codes[0], t.codes[2])
 	default:
-		t.pixels = lossless.NewJoint(t.codes[0], t.codes[1], t.codes[2])
+		t.pixels = losslessvideo.NewJoint(t.codes[0], t.codes[1], t.codes[2])
 	}
 }

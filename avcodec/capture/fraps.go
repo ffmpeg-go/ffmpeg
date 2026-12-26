@@ -23,7 +23,7 @@ import (
 	"math"
 
 	"github.com/avsuite-go/ffmpeg/avcodec"
-	"github.com/avsuite-go/ffmpeg/avcodec/lossless"
+	"github.com/avsuite-go/ffmpeg/avcodec/losslessvideo"
 	"github.com/avsuite-go/ffmpeg/avcodec/picture"
 	"github.com/avsuite-go/ffmpeg/avutil"
 	"github.com/avsuite-go/ffmpeg/internal/bitio"
@@ -282,8 +282,8 @@ func (d *fraps) decodePlane(src, dst []byte, width, height, stride, buffer int, 
 	if err != nil {
 		return picture.Invalid("table")
 	}
-	table := lossless.NewTable[uint8](codes)
-	d.words[buffer] = lossless.SwapWords(d.words[buffer], src[frapsTableSize:])
+	table := losslessvideo.NewTable[uint8](codes)
+	d.words[buffer] = losslessvideo.SwapWords(d.words[buffer], src[frapsTableSize:])
 	r := bitio.NewReader(d.words[buffer])
 	for y := range height {
 		row := dst[y*stride:][:width]
@@ -294,7 +294,7 @@ func (d *fraps) decodePlane(src, dst []byte, width, height, stride, buffer int, 
 			}
 		}
 		if y > 0 {
-			lossless.AddRow(row, dst[(y-1)*stride:], allBits)
+			losslessvideo.AddRow(row, dst[(y-1)*stride:], allBits)
 		} else if top != 0 {
 			for x := range row {
 				row[x] += top

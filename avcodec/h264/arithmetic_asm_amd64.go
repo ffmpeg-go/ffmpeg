@@ -46,3 +46,30 @@ func (a *arithmetic) positions(significant, last int, offsets, ends []uint8, to 
 	ends = ends[:len(offsets)]
 	return positionsBMI2(a, &a.states[significant], &a.states[last], &offsets[0], len(offsets), &ends[0], &to[0])
 }
+
+// levelReserve is the number of bytes that levelsBMI2 can read for each level. A level has no more than 14 symbols with
+// contexts, and each of them uses no more than 7 bits. Then it has no more than 48 other bits.
+const levelReserve = 19
+
+// levelsBMI2 is [arithmetic.levelsPlain] in assembly. It does not find the end of the data.
+//
+// Parameters:
+//   - a: the decoder.
+//   - contexts: the first context.
+//   - tables: refer to levelsPlain.
+//   - count: the number of levels. It is not zero.
+//   - to: the function writes the levels here.
+//
+//go:noescape
+func levelsBMI2(a *arithmetic, contexts *uint8, tables *levelTables, count int, to *int32)
+
+// levels is [arithmetic.levelsPlain] in assembly, if the processor supports it.
+//
+// Parameters: refer to levelsPlain.
+func (a *arithmetic) levels(context int, tables *levelTables, to []int32) {
+	if !hasBMI2 || len(to) == 0 || a.next+levelReserve*len(to)+4 > len(a.data) {
+		a.levelsPlain(context, tables, to)
+		return
+	}
+	levelsBMI2(a, &a.states[context], tables, len(to), &to[0])
+}

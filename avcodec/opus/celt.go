@@ -80,6 +80,7 @@ type celtFrame struct {
 	resolution [maxBands]int // The change of the resolution. Refer to celtResolution.
 
 	pulseMemory   [256]int32
+	search        *pulseSearch // Only for the encoder.
 	reorderMemory [256]float32
 	folding       [2][maxCeltFrame]float32 // The spectrum of the bands for the bands without pulses.
 	foldingBand   [maxCeltFrame / 4]float32

@@ -21,7 +21,7 @@ import (
 	"math/bits"
 
 	"github.com/avsuite-go/ffmpeg/avcodec"
-	"github.com/avsuite-go/ffmpeg/avcodec/lossless"
+	"github.com/avsuite-go/ffmpeg/avcodec/losslessvideo"
 	"github.com/avsuite-go/ffmpeg/avcodec/picture"
 	"github.com/avsuite-go/ffmpeg/avutil"
 	"github.com/avsuite-go/ffmpeg/internal/bitio"
@@ -74,10 +74,10 @@ func (d *vble) ReadPicture(packet *avcodec.Packet) (*avutil.Frame, error) {
 			values = values[width:]
 			readVBLE(&r, row)
 			if y == 0 {
-				lossless.AddLeft(dst.row(0)[:width], row, 0, allBits)
+				losslessvideo.AddLeft(dst.row(0)[:width], row, 0, allBits)
 			} else if width > 0 {
 				above := dst.row(y - 1)
-				lossless.AddMedian(dst.row(y)[:width], above, row, &lossless.Neighbors[uint8]{Corner: above[0]}, allBits, allBits)
+				losslessvideo.AddMedian(dst.row(y)[:width], above, row, &losslessvideo.Neighbors[uint8]{Corner: above[0]}, allBits, allBits)
 			}
 		}
 	}

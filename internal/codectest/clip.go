@@ -14,6 +14,7 @@ package codectest
 
 import (
 	"encoding/binary"
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -109,7 +110,10 @@ func (c *Clip) decode(tb testing.TB, properties avcodec.Packet, emit func(*avuti
 			failed++
 		}
 	}
-	if err := decoder.Decode(nil, emit); err != nil {
+	// Some decoders find an error only after the last packet.
+	if err := decoder.Decode(nil, emit); errors.Is(err, avutil.ErrInvalidData) {
+		failed++
+	} else if err != nil {
 		tb.Fatal(err)
 	}
 	return failed
