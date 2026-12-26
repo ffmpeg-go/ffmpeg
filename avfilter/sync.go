@@ -209,10 +209,7 @@ func (s *Synchronizer) Take(index int) *avutil.Frame {
 
 // Activate implements [Activator].
 func (s *Synchronizer) Activate() error {
-	if status := s.context.Outputs[0].statusIn; status != nil {
-		for _, in := range s.context.Inputs {
-			in.CloseWith(status)
-		}
+	if s.context.StopIfClosed() {
 		return nil
 	}
 	if err := s.advance(); err != nil || s.ended || !s.ready {
