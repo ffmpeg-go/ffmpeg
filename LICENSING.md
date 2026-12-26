@@ -7,6 +7,7 @@ ffmpeg-go is a direct port of FFmpeg, so it has the same licences.
 | Core module and tools | LGPL 2.1 or later | [LICENSE](LICENSE) |
 | `gpl` module | GPL 2 or later | [gpl/LICENSE](gpl/LICENSE) |
 | `sox` module | GPL 2 or later | [sox/LICENSE](sox/LICENSE) |
+| `sox/dolby` module | GPL 2 only | [sox/dolby/LICENSE](sox/dolby/LICENSE) |
 | `x264` module | GPL 2 or later | [x264/LICENSE](x264/LICENSE) |
 | Gopher images in `branding` | CC BY 4.0 | [branding/README.md](branding/README.md#credit) |
 
@@ -15,9 +16,11 @@ Some files have a different, compatible licence, such as the zlib licence. The t
 ## If you distribute a program
 
 - **With the core module only:** you can keep your own source code closed. But Go puts all code in one program file, so you must let your users link your program again with a changed copy of this library. For example, supply your object files or your source code. Refer to section 6 of the LGPL.
-- **With the `gpl`, `sox` or `x264` module:** your full program must follow the GPL.
+- **With the `gpl`, `sox`, `sox/dolby` or `x264` module:** your full program must follow the GPL.
 
 SoX is distributed under the GPL. Most of its source files have more permissive licences, and the ported files keep these notices.
+
+The `sox/dolby` module does not permit a later version of the GPL. If your program uses it, the full program must follow version 2. Thus you cannot use it together with code that needs version 3. No other module imports it.
 
 The core module never imports a GPL module.
 

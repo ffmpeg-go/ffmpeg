@@ -21,7 +21,7 @@ test-reference: reference
 
 # Compare the effects with the C version of SoX.
 test-sox: sox-reference
-	SOX_REFERENCE=$(SOX)/bin/sox_ng go test ./sox/...
+	SOX_REFERENCE=$(SOX)/bin/sox_ng go test ./sox/... ./sox/dolby/...
 
 bench:
 	go test -run '^$$' -bench . $(MODULES)
