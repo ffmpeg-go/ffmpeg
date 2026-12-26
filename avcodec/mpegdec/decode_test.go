@@ -49,6 +49,10 @@ var kinds = []streamKind{
 	mpeg4Kind("DIVX", "DivX501b999p"),
 	mpeg4Kind("DX50", "DivX503b1393p"),
 	mpeg4Kind("UMP4", "none"),
+	noiseKind("yuv420p 30x81 12 8c598188", "yuv420p 93x81 12 66773bdc", "yuv420p 78x52 12 72aad22f"),
+	encodedKind("msmpeg4v2", "MP42", nil, "yuv420p 43x104 12 6a426d78", "yuv420p 86x112 12 8dc073d0", "yuv420p 51x34 12 e496de03"),
+	encodedKind("msmpeg4", "DIV3", nil, "yuv420p 43x104 12 8bf98dc8", "yuv420p 86x112 12 089ac3da", "yuv420p 51x34 12 e073a703"),
+	encodedKind("wmv1", "WMV1", nil, "yuv420p 42x104 12 5774b3be", "yuv420p 86x112 12 02c99c19", "yuv420p 50x34 12 7e169b24"),
 }
 
 // randomPictures is the number of pictures in a random stream.

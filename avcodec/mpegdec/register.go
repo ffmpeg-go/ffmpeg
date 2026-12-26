@@ -38,6 +38,10 @@ func init() {
 		{"h263i", "Intel H.263", "h263i", openIntel},
 		{"h263p", "H.263 / H.263-1996, H.263+ / H.263-1998 / H.263 version 2", avcodec.H263P, openH263},
 		{"mpeg4", "MPEG-4 part 2", avcodec.MPEG4, openMPEG4},
+		{"msmpeg4v1", "MPEG-4 part 2 Microsoft variant version 1", "msmpeg4v1", openMicrosoft(versionMS1)},
+		{"msmpeg4v2", "MPEG-4 part 2 Microsoft variant version 2", avcodec.MSMPEG4V2, openMicrosoft(versionMS2)},
+		{"msmpeg4", "MPEG-4 part 2 Microsoft variant version 3", avcodec.MSMPEG4V3, openMicrosoft(versionMS3)},
+		{"wmv1", "Windows Media Video 7", avcodec.WMV1, openMicrosoft(versionWMV7)},
 	} {
 		avcodec.RegisterDecoder(&avcodec.DecoderDescriptor{
 			Descriptor: avcodec.Descriptor{Name: d.name, LongName: d.longName, ID: d.id, Type: avcodec.Video},

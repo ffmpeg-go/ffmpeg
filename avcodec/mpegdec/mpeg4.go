@@ -267,13 +267,17 @@ func (d *mpeg4) nextSlice(bool) bool {
 	if !d.findSlice(least, d.readSliceHeader) {
 		return false
 	}
-	// The coefficients of the last slice are not for the prediction in this one.
+	d.clearEdges()
+	d.lastVectors[0][0], d.lastVectors[1][0] = point{}, point{}
+	return true
+}
+
+// clearEdges removes the coefficients of the last slice, because the prediction in the next one does not use them.
+func (d *decoder) clearEdges() {
 	luma, chroma := d.blockAt(d.x, d.y, 0)-d.blockStride-1, d.blockAt(d.x, d.y, 4)-d.mbStride-1
 	clear(d.edges[luma:][:2*d.blockStride+1])
 	clear(d.edges[chroma:][:d.mbStride+1])
 	clear(d.edges[chroma+d.mbStride*(d.mbHeight+1):][:d.mbStride+1])
-	d.lastVectors[0][0], d.lastVectors[1][0] = point{}, point{}
-	return true
 }
 
 // numberBits returns the size of the number of a macroblock.

@@ -124,7 +124,8 @@ func (d *mpeg4) storeMean(n, prediction, level int) int {
 //   - scale: the divisor.
 func divideMean(v, scale int) int {
 	if v += scale >> 1; v < 0 {
-		return -(-v/scale + 1) // Only streams without a limit for the mean values can have such a value.
+		// Only damaged streams have such a value. FFmpeg multiplies with this number instead of a division.
+		return int(int64(v) * int64((1<<32+scale-1)/scale) >> 32)
 	}
 	return v / scale
 }
@@ -269,20 +270,33 @@ func (d *mpeg4) readIntraBlock(b *blocks.Block, n int, isCoded bool) bool {
 //   - b: the block.
 //   - n: the number of the block.
 func (d *mpeg4) scaleIntra(b *blocks.Block, n int) {
+	if !d.headers.HasMatrices {
+		d.decoder.scaleIntra(b, n)
+		return
+	}
 	b[0] *= int16(d.meanScale(n))
 	if d.last[n] == 0 {
 		return
 	}
 	multiplier := int32(2 * d.quantizer)
-	if d.headers.HasMatrices {
-		for i, v := range b[1:] {
-			if v != 0 {
-				b[1+i] = int16(int32(v) * multiplier * int32(d.headers.Intra[1+i]) / 16)
-			}
+	for i, v := range b[1:] {
+		if v != 0 {
+			b[1+i] = int16(int32(v) * multiplier * int32(d.headers.Intra[1+i]) / 16)
 		}
+	}
+}
+
+// scaleIntra changes the levels of an intra block to coefficients without a matrix.
+//
+// Parameters:
+//   - b: the block.
+//   - n: the number of the block.
+func (d *decoder) scaleIntra(b *blocks.Block, n int) {
+	b[0] *= int16(d.meanScale(n))
+	if d.last[n] == 0 {
 		return
 	}
-	offset := int32(d.quantizer-1) | 1
+	multiplier, offset := int32(2*d.quantizer), int32(d.quantizer-1)|1
 	for i, v := range b[1:] {
 		if v > 0 {
 			b[1+i] = int16(int32(v)*multiplier + offset)
