@@ -120,6 +120,9 @@ func (s *Status) AddParts(first, last int, complete, failed Parts) {
 // Damaged tells if the picture needs a repair.
 func (s *Status) Damaged() bool { return s.broken || s.missing != 0 }
 
+// Broken tells if a slice has an error, or does not start where the previous one ends.
+func (s *Status) Broken() bool { return s.broken }
+
 // OnlyLastRowMissing tells if the slices contain all macroblocks except the last row.
 func (s *Status) OnlyLastRowMissing() bool {
 	if s.broken || s.missing != partCount*s.width {

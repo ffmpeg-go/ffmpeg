@@ -68,6 +68,7 @@ import (
 	_ "github.com/avsuite-go/ffmpeg/avcodec/timedtext"
 	_ "github.com/avsuite-go/ffmpeg/avcodec/tta"
 	_ "github.com/avsuite-go/ffmpeg/avcodec/utvideo"
+	_ "github.com/avsuite-go/ffmpeg/avcodec/vc1"
 	_ "github.com/avsuite-go/ffmpeg/avcodec/vorbis"
 	_ "github.com/avsuite-go/ffmpeg/avcodec/vp3"
 	_ "github.com/avsuite-go/ffmpeg/avcodec/vp6"

@@ -133,6 +133,12 @@ func (d *decoder) decode(p *avcodec.Packet) error {
 	if p != nil && p.Frame == nil && len(p.Data) == 0 {
 		return nil
 	}
+	if p != nil && d.stream.Type != avcodec.Subtitle && !d.stream.file.in.HasTimes() {
+		// These times are only an estimate from the headers. The durations of the frames give better times.
+		untimed := *p
+		untimed.PTS, untimed.DTS = avutil.NoTimestamp, avutil.NoTimestamp
+		p = &untimed
+	}
 	emit := func(frame *avutil.Frame) error {
 		if frame.Surface() == nil && d.stream.options.flag("apply_cropping", true) {
 			frame.ApplyCrop(true) // The filters do not need aligned rows.
@@ -298,7 +304,7 @@ func (d *decoder) estimateDuration(frame *avutil.Frame, base avutil.Rational) in
 	}
 	// A duration of one unit is usually not from the file, thus it is not correct if the frames are far apart.
 	doubtful := frame.Duration == 1 && difference > 2
-	hasTimes := !s.file.in.Format.NoTimestamps
+	hasTimes := s.file.in.HasTimes()
 	if s.rate.Num > 0 || frame.Duration > 0 && hasTimes && !doubtful {
 		return frame.Duration
 	}

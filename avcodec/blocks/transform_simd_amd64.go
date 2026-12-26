@@ -216,41 +216,30 @@ func (r *wideRows) inverse(isLast bool) {
 	r[3], r[4] = endInverse(a3.Add(b3), isLast), endInverse(a3.Sub(b3), isLast)
 }
 
-// narrowRows has the rows of a block as numbers with 16 bits.
-type narrowRows [8]archsimd.Int16x8
-
-// transpose exchanges the rows and the columns. Each step puts row n+4 between the numbers of row n.
-func (r *narrowRows) transpose() {
-	for range 3 {
-		r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[7] = r[0].InterleaveLo(r[4]), r[0].InterleaveHi(r[4]),
-			r[1].InterleaveLo(r[5]), r[1].InterleaveHi(r[5]), r[2].InterleaveLo(r[6]), r[2].InterleaveHi(r[6]),
-			r[3].InterleaveLo(r[7]), r[3].InterleaveHi(r[7])
-	}
-}
-
 // inverseOn2AVX2 is [inverseOn2] with vectors. The results are equal if all sums have 16 bits, which is so in a correct stream.
 //
 // Parameters: refer to inverseOn2.
 func inverseOn2AVX2(b *Block, offset int32) {
 	pixels.PrepareSmallVectors()
-	var r narrowRows
+	var r pixels.WordRows
 	for i := range r {
 		r[i] = archsimd.LoadInt16x8(b[8*i:])
 	}
-	r.transpose()
-	r.inverseOn2(0)
-	r.transpose()
-	r.inverseOn2(int16(8 + offset<<4))
+	r.Transpose()
+	inverseColumnsOn2(&r, 0)
+	r.Transpose()
+	inverseColumnsOn2(&r, int16(8+offset<<4))
 	for i := range r {
 		r[i].ShiftAllRight(4).Store(b[8*i:])
 	}
 }
 
-// inverseOn2 does the same as [inverseLineOn2] for all columns.
+// inverseColumnsOn2 does the same as [inverseLineOn2] for all columns.
 //
 // Parameters:
+//   - r: the rows.
 //   - round: refer to inverseLineOn2.
-func (r *narrowRows) inverseOn2(round int16) {
+func inverseColumnsOn2(r *pixels.WordRows, round int16) {
 	// less is the product with a cosine that is less than one half. more is for the others, which do not fit in 16 bits with a sign.
 	less := func(v archsimd.Int16x8, cosine int16) archsimd.Int16x8 {
 		return v.MulHigh(archsimd.BroadcastInt16x8(cosine))

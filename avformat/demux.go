@@ -323,6 +323,9 @@ func (in *Input) correctTimes(s *Stream, p *avcodec.Packet) {
 	}
 }
 
+// HasTimes tells if the times of the packets are from the file or from the clock. If not, they are only an estimate.
+func (in *Input) HasTimes() bool { return in.options.wallClock || !in.Format.NoTimestamps }
+
 // probedCodecs gives the codec for the names of the demuxers of elementary streams.
 var probedCodecs = map[string]avcodec.ID{
 	"aac": avcodec.AAC, "ac3": avcodec.AC3, "aptx": "aptx", "av1": avcodec.AV1, "dts": avcodec.DTS,

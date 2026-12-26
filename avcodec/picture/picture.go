@@ -365,7 +365,9 @@ func PlanarFormat(depth, shiftX, shiftY int, alpha bool) avutil.PixelFormat {
 // Parameters:
 //   - depth: the number of bits of a value.
 //   - alpha: true if the format has an alpha plane.
-func PlanarRGBFormat(depth int, alpha bool) avutil.PixelFormat { return findPlanar(depth, 0, 0, alpha, true) }
+func PlanarRGBFormat(depth int, alpha bool) avutil.PixelFormat {
+	return findPlanar(depth, 0, 0, alpha, true)
+}
 
 // findPlanar finds a format in which each component has its own plane.
 //

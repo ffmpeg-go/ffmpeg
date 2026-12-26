@@ -33,4 +33,6 @@ func TestPictures(t *testing.T) { picturetest.Check(t, archive, list) }
 func FuzzPictures(f *testing.F) { picturetest.Fuzz(f, archive) }
 
 // BenchmarkPictures measures the speed of the decoders.
-func BenchmarkPictures(b *testing.B) { picturetest.Benchmark(b, archive, "ffvhuff/yuv420p_median_0_i.nut") }
+func BenchmarkPictures(b *testing.B) {
+	picturetest.Benchmark(b, archive, "ffvhuff/yuv420p_median_0_i.nut")
+}
