@@ -43,14 +43,15 @@ import (
 // limit is the longest time of one test. A longer test means that a connection does not stop.
 const limit = 20 * time.Second
 
-// These are the ports for the tests.
-const firstPort, portCount = 20000, 12000
+// These are the ports for the tests. Some protocols also use the ports immediately after the port in the address, thus [Port] uses
+// only one port of each group.
+const firstPort, groupCount, groupSize = 10000, 5500, 4
 
-// nextPort is the position of the last port. Each program starts at a different position, because the tests of several packages run
+// lastGroup is the number of the last group. Each program starts at a different position, because the tests of several packages run
 // at the same time.
-var nextPort atomic.Uint32
+var lastGroup atomic.Uint32
 
-func init() { nextPort.Store(mathrand.Uint32N(portCount)) }
+func init() { lastGroup.Store(mathrand.Uint32N(groupCount)) }
 
 // Port returns a port that no program uses. The operating system does not give such a port to a different connection before the
 // test uses it, because the port is below the usual range for that.
@@ -63,7 +64,7 @@ func Port(tb testing.TB, network string) int {
 	const attempts = 100
 	var err error
 	for range attempts {
-		port := firstPort + int(nextPort.Add(1)%portCount)
+		port := firstPort + int(lastGroup.Add(1)%groupCount)*groupSize
 		address := fmt.Sprintf("127.0.0.1:%d", port)
 		var socket io.Closer
 		if network == "udp" {
