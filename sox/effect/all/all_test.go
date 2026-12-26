@@ -82,6 +82,7 @@ var examples = []string{
 	"vad",
 	"stat",
 	"stats",
+	"spectrogram -o " + os.DevNull,
 	"noiseprof",
 	"noisered testdata/noise.txt",
 }
@@ -141,7 +142,10 @@ func TestErrors(t *testing.T) {
 		"sdm -f oops", "dop 1", "splice x", "splice .5,x", "splice .001", "splice .5 .4", "silence", "silence -1", "silence 1", "silence 1 1",
 		"silence 1 x 1%", "silence 1 1 x", "silence 1 1 1x", "silence 1 1 101%", "silence 1 1 1d", "silence 0 1 1", "silence 0 x 1 1",
 		"silence 0 1 1 1% 5", "vad -t 21", "vad -h 1", "vad 1", "vad -x 1", "vad -H 5k", "stat -x", "stat -s", "stat -s x", "stats -b 1",
-		"stats 1", "stats -w", "noiseprof 1 2", "noiseprof testdata/missing/file", "noisered testdata/missing.txt", "noisered testdata/noise.txt 2",
+		"stats 1", "stats -w",
+		"spectrogram 1", "spectrogram -k", "spectrogram -x 99", "spectrogram -x 200 -X 9 -d 1", "spectrogram -y 100 -Y 300",
+		"spectrogram -L -R 0:9k", "spectrogram -R 100", "spectrogram -R 9:x", "spectrogram -R 9:8", "spectrogram -w H", "spectrogram -d x",
+		"spectrogram -S x", "spectrogram -S 2", "spectrogram -f 44100", "spectrogram -Z 101", "noiseprof 1 2", "noiseprof testdata/missing/file", "noisered testdata/missing.txt", "noisered testdata/noise.txt 2",
 	} {
 		args := soxtest.Split(text)[0]
 		chain := soxtest.NewChain(t, soxtest.Case{}, 88200)

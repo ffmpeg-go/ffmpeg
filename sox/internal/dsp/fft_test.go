@@ -110,3 +110,33 @@ func BenchmarkFFT(b *testing.B) {
 		}
 	}
 }
+
+// TestPowerMeter compares the power with the sum for each frequency.
+func TestPowerMeter(t *testing.T) {
+	for _, n := range []int{4, 5, 31, 64, 548} {
+		signal := make([]float64, n)
+		for i := range signal {
+			signal[i] = math.Sin(float64(i*i)) + .3
+		}
+		got := make([]float64, n/2+1)
+		NewPowerMeter(n).Add(got, signal)
+		for k, v := range got {
+			var re, im float64
+			for i, x := range signal {
+				sin, cos := math.Sincos(2 * math.Pi * float64(k*i%n) / float64(n))
+				re, im = re+x*cos, im+x*sin
+			}
+			if want := re*re + im*im; math.Abs(v-want) > 1e-10*float64(n) {
+				t.Errorf("%d samples, frequency %d: got %g, want %g", n, k, v, want)
+			}
+		}
+	}
+}
+
+// BenchmarkPowerMeter measures the length that the effect "spectrogram" uses for stereo sounds.
+func BenchmarkPowerMeter(b *testing.B) {
+	m, power, signal := NewPowerMeter(548), make([]float64, 275), make([]float64, 548)
+	for b.Loop() {
+		m.Add(power, signal)
+	}
+}

@@ -24,5 +24,6 @@ import (
 	_ "github.com/ffmpeg-go/ffmpeg/sox/effect/modulation"
 	_ "github.com/ffmpeg-go/ffmpeg/sox/effect/noise"
 	_ "github.com/ffmpeg-go/ffmpeg/sox/effect/rate"
+	_ "github.com/ffmpeg-go/ffmpeg/sox/effect/spectrogram"
 	_ "github.com/ffmpeg-go/ffmpeg/sox/effect/tempo"
 )
