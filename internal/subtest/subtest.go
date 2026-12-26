@@ -27,7 +27,7 @@ var files embed.FS
 // Samples gives the name of the demuxer for each file.
 var Samples = map[string]string{
 	"example.ass": "ass", "example.srt": "srt", "example.vtt": "webvtt", "example.pjs": "pjs", "example.stl": "stl",
-	"example.sub": "subviewer1", "example.txt": "vplayer",
+	"example.sub": "subviewer1", "example.txt": "vplayer", "example.scc": "scc",
 }
 
 // Load returns the contents of a file.

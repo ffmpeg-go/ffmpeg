@@ -564,6 +564,12 @@ var codecInfos = []CodecInfo{
 	{ID: "wrapped_avframe", Type: Video, LongName: "AVFrame to AVPacket passthrough", Properties: Lossless},
 	{ID: "vnull", Type: Video, LongName: "Null video codec"},
 	{ID: "anull", Type: Audio, LongName: "Null audio codec"},
+
+	// FFmpeg does not have these codecs. The decoders come from VLC.
+	{ID: "cvd_subtitle", Type: Subtitle, LongName: "Chaoji Video CD subtitles", Properties: BitmapSubtitle},
+	{ID: "svcd_subtitle", Type: Subtitle, LongName: "Super Video CD subtitles", Properties: BitmapSubtitle},
+	{ID: "scte_27", Type: Subtitle, LongName: "SCTE 27 subtitles", Properties: BitmapSubtitle},
+	{ID: "scte_18", Type: Subtitle, LongName: "SCTE 18 emergency alerts", Properties: TextSubtitle},
 }
 
 // These tables contain the names of the profiles of the codecs.

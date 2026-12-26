@@ -72,6 +72,8 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avcodec/prores`, `avcodec/hap`, `avcodec/dv` | The bitstream filters `prores_metadata`, `hapqa_extract` and `dv_error_marker`. The decoders are not in the port yet |
 | `avcodec/smpte436` | Ancillary data in the form of SMPTE 436M, and the bitstream filters `eia608_to_smpte436m` and `smpte436m_to_eia608` for closed captions |
 | `avcodec/dvbsub` | The parser for DVB subtitles |
+| `avcodec/captions` | The decoders for closed captions (CEA-608 and CEA-708), teletext and emergency alerts (SCTE 18) |
+| `avcodec/bitmapsub` | The decoders for subtitle images from Video CD (CVD and SVCD) and from cable television (SCTE 27) |
 | `avcodec/ass` | The scripts and the events of ASS and SSA. All decoders for text subtitles give such events, and all encoders read them |
 | `avcodec/textsub` | The codecs SubRip, WebVTT and plain text, and the decoders for PJS, SubViewer 1, VPlayer and Spruce STL |
 | `avcodec/picture` | The parts that decoders of pictures and of simple video codecs have in common. A decoder gives one function that reads a packet and returns a frame |
@@ -104,13 +106,14 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avformat/id3`, `avformat/flacpicture`, `avformat/replaygain`, `avformat/language` | ID3 tags, the pictures of FLAC and Ogg files, the replay gain, and the codes of languages |
 | `avformat/cover` | The part that muxers for audio files with pictures have in common |
 | `avformat/checksum`, `avformat/null` | Muxers for tests: they write checksums, or discard the packets |
-| `avdevice/lavfi` | An input that gets its streams from a filter graph |
+| `avdevice/lavfi` | An input that gets its streams from a filter graph, with the closed captions of the pictures |
 | `avformat/riff` | The codec numbers and the headers that WAV, Matroska, AVI and other formats have in common |
 | `avformat/file` | The protocols `file`, `pipe`, `fd` and `md5` |
 | `swresample` | Conversion of the sample format, the sample rate and the channels, with dither |
 | `swscale` | Conversion of the size, the pixel format and the colors of pictures |
 | `avfilter` | The filter graph: its description, the selection of formats, and the links between the filters |
 | `avfilter/flow`, `avfilter/picture`, `avfilter/sound`, `avfilter/source` | The filters for times and formats, for pictures and for audio, and the sources |
+| `avfilter/movie` | The filters that open a media file and decode its streams |
 | `avfilter/draw` | Rectangles, masks and text in all pixel formats |
 | `gpl/picture` | The filters for pictures that need the GPL, such as `eq` |
 | `avutil/tx` | The transforms: FFT, MDCT, and the transforms for real numbers |
@@ -430,6 +433,14 @@ Assembly and cgo will be opt-in build tags. No component uses them now.
 3. Write the vector function in a file with the build constraint `goexperiment.simd`. Add it to the table from an `init` function.
 4. Use the portable `simd` package if it has the necessary operations. Then one function operates on amd64 and arm64. Use `simd/archsimd` only if it does not.
 5. Test and measure all versions with the `All` method of the table.
+
+These rules prevent slow vector code on amd64:
+
+- If a function uses only 128-bit vectors, call `pixels.PrepareSmallVectors` at its start. If it uses 256-bit vectors, call `archsimd.ClearAVXUpperBits` at its end.
+- Use a broadcast of zero, and not an empty vector such as `archsimd.Uint8x16{}`. Go makes an empty vector with an SSE instruction.
+- Do not put vectors in an array or in a structure after the first 256-bit instruction. Do not copy arrays there.
+- Use `pixels.View` to read and write the rows of a block. It examines the size of the block one time. A slice needs a check for each row.
+- If a function with 256-bit vectors returns a number, put the calculation in an inner function with `//go:noinline`. If you do not, the compiler can move vector instructions after `ClearAVXUpperBits`.
 
 `avutil/adler32` is a complete example. These are the median speeds of three methods for one CIF video frame of 152,064 bytes. The test used Go 1.27.5 on one core of a 2.1 GHz Intel Xeon with AVX-512.
 
@@ -874,15 +885,27 @@ This table shows the time to encode 50 frames of 1280x720 video with 5 Mbit/s, o
 
 | Encoder and options | C version, assembly code | C version, C code | Port, vector code | Port, plain Go |
 | --- | ---: | ---: | ---: | ---: |
-| `mpeg1video` | 155 | 389 | 613 | 1190 |
-| `mpeg2video` | 150 | 386 | 650 | 1168 |
-| `mpeg4 -bf 2` | 297 | 1153 | 1571 | 3815 |
-| `mpeg4 -bf 2 -flags +qpel` | 949 | 3401 | 4970 | 11601 |
-| `mpeg4 -bf 2 -flags +mv4+aic -mbd rd -trellis 1` | 2208 | 2732 | 3212 | 5712 |
+| `mpeg1video` | 155 | 389 | 441 | 1190 |
+| `mpeg2video` | 150 | 386 | 444 | 1168 |
+| `mpeg4 -bf 2` | 297 | 1153 | 871 | 3815 |
+| `mpeg4 -bf 2 -flags +qpel` | 949 | 3401 | 2926 | 11601 |
+| `mpeg4 -bf 2 -flags +mv4+aic -mbd rd -trellis 1` | 2208 | 2732 | 2702 | 5712 |
 
 The benchmark `BenchmarkKernels` measures each function that has vector code.
 
-If the program changes between SSE and AVX instructions, a function can become 10 times slower. Go uses SSE instructions to copy or to clear an array. Thus do not put vectors in an array or in a structure, and do not copy an array in a function with 256-bit vectors.
+If the upper half of a vector register contains data, each change between SSE and AVX instructions is very slow. On a 2.1 GHz Intel Xeon (Emerald Rapids), it needs approximately 50 ns. Go uses SSE instructions to clear and to copy arrays. Go also restores the full registers after it stops a goroutine, and it does not clear the upper halves. Thus a function with only 128-bit vectors can be slow too. [Add an accelerated function](#add-an-accelerated-function) has the rules that prevent this. They made the MPEG-4 encoder 1.4 times faster.
+
+This table compares the vector code with a trial of Go assembly for the slowest functions. It shows the CPU time of the full command on one core of a 2.1 GHz Intel Xeon, in milliseconds. The values are the median of 5 runs for the encoders and 9 runs for the decoders. The results of the decoders change by up to 10% between runs.
+
+| Command | C version, assembly code | Port, vector code | Port, trial of assembly |
+| --- | ---: | ---: | ---: |
+| Encode `mpeg2video` | 171 | 444 | 441 |
+| Encode `mpeg4 -bf 2` | 290 | 871 | 685 |
+| Encode `mpeg4 -bf 2 -flags +qpel` | 1162 | 2926 | 2569 |
+| Decode H.264, 720p, 12 Mbit/s | 553 | 1138 | 1124 |
+| Decode VP9, 1080p | 358 | 811 | 843 |
+
+The assembly functions were up to 3 times faster than the vector functions, but the effect on the decoders was too small to measure. The trial is not in the repository.
 
 A vector shift by a variable number of bits is very slow in Go 1.27, because it mixes SSE and AVX instructions. Use `ShiftRight` with a vector of shifts. This change made the scaler 3 to 7 times faster.
 
@@ -899,6 +922,29 @@ The demuxers for text subtitles read 65 MB (SRT) to 90 MB (ASS) in each second. 
 The video parsers read 320 MB (H.261) to 1450 MB in each second on one core. The H.264 parser reads 400 MB in each second.
 
 The headers of AV1 have many elements. The benchmark reads the headers of 60 000 temporal units in each second, and writes those of 140 000. For H.264, it reads the headers of 230 000 pictures in each second, and writes those of 340 000. For HEVC, it reads 48 000 and writes 76 000. For VVC, it reads 51 000 and writes 115 000. For MPEG-2, it reads 170 000 and writes 300 000. For VP9, it reads 860 000 frames and writes 3 000 000.
+
+The decoder for line 21 captions reads 17 MB in each second. The decoder for digital captions reads 3 MB in each second, and the decoder for teletext reads 70 MB. One second of video has only 1200 bytes of captions. The filter `readeia608` examines the usual 30 lines of a picture in 1 ms.
+
+## Parts that are not from FFmpeg
+
+FFmpeg does not have these decoders, or it needs a separate library for them. The port has the code of VLC. The parity report does not count them.
+
+| Decoder | Data | Input |
+| --- | --- | --- |
+| `cea708` | Digital captions (CEA-708). The option `service` selects one of 63 services. | The captions in the pictures, as for `cc_dec`. Select it with `-c:s cea708` before the input. |
+| `teletext` | Teletext subtitles. The options `page` and `language` select the page. | MPEG transport streams |
+| `scte_27` | Subtitle images of cable television | MPEG transport streams with an American registration (`GA94`, `SCTE` or `CUEI`) |
+| `scte_18` | Emergency alerts that a receiver must show | MPEG transport streams |
+| `cvd_subtitle`, `svcd_subtitle` | Subtitle images of Video CD | No demuxer gives these streams yet |
+
+The decoders give the same subtitles as VLC, with these differences:
+
+- The digital captions use the anchor points of the windows as the standard specifies. VLC does not use all of them.
+- If a program writes a line word by word, the decoder waits for the full line. Use the option `real_time` to get each word.
+- The commands for a delay and for a reset operate as the standard specifies.
+- The teletext decoder corrects errors of one bit, and it keeps the colors and the position at the top of the screen.
+- The images of a CVD keep their width. VLC makes them narrower.
+- The decoder ignores alerts with compressed text.
 
 ## Differences from FFmpeg
 
@@ -917,6 +963,8 @@ These parts give an error:
 
 These parts have a different behaviour:
 
+- FFmpeg shows the streams with SCTE 27 subtitles as streams without a known codec. It does not show emergency alerts.
+- FFmpeg decodes teletext only with the library libzvbi. The text of the port has different markup.
 - The command does not ask before it replaces a file. It stops, unless you use `-y`.
 - The messages on the terminal are shorter.
 - In a UTF-16 subtitle file, FFmpeg removes a part of a character that is not ASCII if it comes directly after a line break. The port keeps the character.

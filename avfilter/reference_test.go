@@ -27,9 +27,12 @@ import (
 
 	"github.com/ffmpeg-go/ffmpeg/avfilter"
 	_ "github.com/ffmpeg-go/ffmpeg/avfilter/flow"
+	_ "github.com/ffmpeg-go/ffmpeg/avfilter/movie"
 	_ "github.com/ffmpeg-go/ffmpeg/avfilter/picture"
 	_ "github.com/ffmpeg-go/ffmpeg/avfilter/sound"
 	_ "github.com/ffmpeg-go/ffmpeg/avfilter/source"
+	_ "github.com/ffmpeg-go/ffmpeg/avformat/file"
+	_ "github.com/ffmpeg-go/ffmpeg/avformat/rawvideo"
 	"github.com/ffmpeg-go/ffmpeg/avutil"
 	"github.com/ffmpeg-go/ffmpeg/internal/filtertest"
 	"github.com/ffmpeg-go/ffmpeg/internal/reftest"
@@ -1136,6 +1139,40 @@ func TestMeasureReference(t *testing.T) {
 		still + "metadata=add:a:1.5,metadata=select:a:2:expr:expr=gte(VALUE1+0.5\\,USERVAL),metadata=print:a:.5:ends_with",
 	} {
 		filtertest.CompareMessages(t, text+",metadata=print", nil)
+	}
+}
+
+// TestLineDataReference compares the filters that read data from the lines of the picture. The file has lines with captions and
+// noise.
+func TestLineDataReference(t *testing.T) {
+	const width, height = 720, 32
+	random := rand.New(rand.NewPCG(1, 2))
+	picture := make([]byte, 0, 2*width*height)
+	for y := range 2 * height {
+		// Each line has a clock with seven periods, a start code with three bits, and 16 bits of data.
+		bits := uint32(random.Uint32())<<3 | 1<<2
+		noise := 2*(y%8) + 1
+		for x := range width {
+			value := 16.0
+			switch bit := (float64(x) - 15) / 26.8; {
+			case bit >= 0 && bit < 7:
+				value += 92 * (1 - math.Cos(2*math.Pi*bit))
+			case bit >= 7 && bit < 26 && bits>>int(bit-7)&1 != 0:
+				value = 200
+			}
+			picture = append(picture, byte(value+float64(random.IntN(noise))))
+		}
+	}
+	name := filepath.Join(t.TempDir(), "lines")
+	if err := os.WriteFile(name, picture, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	messages := regexp.MustCompile(`(?m)^.* Estimating duration from bitrate.*\n`) // FFmpeg shows the name of the demuxer.
+	source := fmt.Sprintf("movie=%s:f=rawvideo:format_opts='pixel_format=gray\\:video_size=%dx%d'", name, width, height)
+	for _, text := range []string{
+		"readeia608", "readeia608=chp=1:lp=0", "readeia608=2:90:0.5", "format=yuv420p10,readeia608=spw=0.1", "readvitc", "readvitc=-1:0.3:0.31",
+	} {
+		filtertest.CompareMessages(t, source+","+text+",metadata=print", messages)
 	}
 }
 
