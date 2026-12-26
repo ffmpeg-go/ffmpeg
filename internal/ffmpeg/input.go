@@ -281,6 +281,12 @@ func (f *inputFile) addStream(s *avformat.Stream, index int) error {
 			return err
 		}
 	}
+	if text, given := o.text("canvas_size"); given && s.Type == avcodec.Subtitle {
+		var err error
+		if s.Width, s.Height, err = avutil.ParseImageSize(text); err != nil {
+			return err
+		}
+	}
 	i.readRotation()
 	if err := i.readLayout(); err != nil {
 		return err
@@ -428,7 +434,8 @@ func (s *inputStream) decodeFor(receiver frameReceiver) error {
 		return err
 	}
 	if s.decoder == nil {
-		d, err := newDecoder(s)
+		_, isClock := receiver.(clock)
+		d, err := newDecoder(s, !isClock)
 		if err != nil {
 			return err
 		}
@@ -496,7 +503,12 @@ func (f *inputFile) step() error {
 	}
 	s := f.streams[p.Stream]
 	if !s.needed() {
-		return nil
+		if !f.hasClock() {
+			return nil
+		}
+		// The demuxer had this packet before it knew which streams the program uses.
+		s.fixTimes(&p)
+		return f.tick(&p)
 	}
 	if p.Corrupt {
 		c.log.Print(cmdutil.LogWarning, "%s: corrupt input packet in stream %d", f.options.path, p.Stream)
@@ -509,11 +521,37 @@ func (f *inputFile) step() error {
 		s.firstDTS = s.dts
 	}
 	f.waitForRate()
+	if err := f.tick(&p); err != nil {
+		return err
+	}
 	p.Opaque = s.dts // A filter can keep the packet, but the estimate must stay with it.
 	if s.layers != nil {
 		return s.layers.receive(s, &p)
 	}
 	return s.process(&p)
+}
+
+// hasClock tells if a filter graph uses a subtitle stream of the file.
+func (f *inputFile) hasClock() bool {
+	return slices.ContainsFunc(f.streams, func(s *inputStream) bool { return s.decoder != nil && s.decoder.hasClock() })
+}
+
+// tick sends the time of a packet to the subtitle streams that a filter graph uses.
+//
+// Parameters:
+//   - p: the packet.
+func (f *inputFile) tick(p *avcodec.Packet) error {
+	if p.PTS == avutil.NoTimestamp {
+		return nil
+	}
+	for _, s := range f.streams {
+		if s.decoder != nil {
+			if err := s.decoder.tick(instant{p.PTS, f.streams[p.Stream].TimeBase}); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 // process sends a packet through the filters, if there are any, and then to all receivers of the stream.

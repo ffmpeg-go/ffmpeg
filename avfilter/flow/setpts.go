@@ -52,7 +52,7 @@ func init() {
 			Name: v.name, Description: v.description, Options: []string{"expr"}, Aliases: map[string]string{"tb": "expr"},
 			Inputs: v.pads, Outputs: v.pads, KeepsSamples: true,
 			New: func(c *avfilter.Context, o *avutil.Options) (avfilter.Filter, error) {
-				return &setTimeBase{c, o.String("expr", "intb")}, nil
+				return &setTimeBase{context: c, text: o.String("expr", "intb")}, nil
 			},
 		})
 	}
@@ -88,6 +88,7 @@ var setPTSNames = strings.Fields("FRAME_RATE INTERLACED N NB_CONSUMED_SAMPLES NB
 
 // setPTS calculates the time of each frame with an expression.
 type setPTS struct {
+	allSizes
 	context    *avfilter.Context
 	expression *eval.Expression
 	values     []float64
@@ -199,6 +200,7 @@ func (s *setPTS) Activate() error {
 
 // setTimeBase changes the time base.
 type setTimeBase struct {
+	allSizes
 	context *avfilter.Context
 	text    string
 }

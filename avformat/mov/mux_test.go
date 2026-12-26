@@ -15,6 +15,7 @@ package mov_test
 import (
 	"bytes"
 	"encoding/hex"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -265,6 +266,8 @@ func FuzzMuxer(f *testing.F) {
 		"mov_text", "ttml", "eia_608", "dvd_subtitle",
 		"aac", "ac3", "eac3", "dts", "truehd", "opus", "alac", "flac", "mp3", "amr_nb", "pcm_s16le",
 	}
+	const paragraph = "<p begin=\"00:00:00.000\" end=\"00:00:01.000\">a</p>"
+	f.Add(byte(slices.Index(codecs, "ttml")), byte(1), true, []byte(ttmlConfiguration), []byte(paragraph))
 	options := []map[string]string{
 		nil, {"movflags": "frag_every_frame+delay_moov"}, {"movflags": "cmaf+dash+global_sidx"},
 		{"encryption_scheme": "cenc-aes-ctr", "encryption_key": strings.Repeat("ab", 16), "encryption_kid": strings.Repeat("cd", 16)},
@@ -312,6 +315,72 @@ func BenchmarkWrite(b *testing.B) {
 		nil, {"movflags=frag_keyframe"}, {"encryption_scheme=cenc-aes-ctr", "encryption_key=" + key, "encryption_kid=" + key},
 	} {
 		b.Run(strings.Join(options, " "), func(b *testing.B) { formattest.BenchmarkWrite(b, "mp4", movie(10_000, options...)) })
+	}
+}
+
+// ttmlConfiguration is the extradata of the TTML encoder. It tells the muxer that the packets are paragraphs.
+const ttmlConfiguration = "lavc-ttmlenc\x00\x00"
+
+// speech returns a file with TTML paragraphs from an encoder and pictures. Each paragraph starts in the middle of the one
+// before it.
+//
+// Parameters:
+//   - count: the number of paragraphs. There is one for each second.
+//   - flags: the option movflags.
+func speech(count int, flags string) formattest.File {
+	f := formattest.File{
+		Setup: func(out *avformat.Output) {
+			out.AddStream(avcodec.Parameters{Type: avcodec.Video, ID: avcodec.MPEG4, Width: 64, Height: 48}, milliseconds)
+			out.AddStream(avcodec.Parameters{Type: avcodec.Subtitle, ID: "ttml", Extradata: []byte(ttmlConfiguration)}, milliseconds)
+		},
+		Options: map[string]string{"movflags": flags},
+	}
+	picture := []byte{0, 0, 1, 0xb6, 0x10}
+	f.Packets = append(formattest.Packets(0, count+1, 1000, func(int) ([]byte, bool) { return picture, true }),
+		formattest.Packets(1, count, 1000, func(i int) ([]byte, bool) { return fmt.Appendf(nil, "Text %d", i), true })...)
+	for i := range f.Packets[count+1:] {
+		f.Packets[count+1+i].Duration = 1500
+	}
+	slices.SortStableFunc(f.Packets, func(a, b avcodec.Packet) int { return int(a.DTS - b.DTS) })
+	return f
+}
+
+// TestParagraphs makes sure that a file has one TTML document, and that a file with fragments has one in each of them. A
+// paragraph that continues in the next fragment must be in the two documents.
+func TestParagraphs(t *testing.T) {
+	for flags, want := range map[string][]string{
+		"":                         {"Text 0 Text 1 Text 2"},
+		"frag_keyframe+empty_moov": {"Text 0", "Text 0 Text 1", "Text 1 Text 2", "Text 2"},
+	} {
+		_, packets := formattest.Read(t, "", formattest.Write(t, "mp4", speech(3, flags)), nil)
+		var documents []*avcodec.Packet
+		for _, p := range packets {
+			if p.Stream == 1 {
+				documents = append(documents, p)
+			}
+		}
+		if len(documents) != len(want) {
+			t.Errorf("%q: got %d documents, want %d", flags, len(documents), len(want))
+			continue
+		}
+		for i, p := range documents {
+			for number := range 3 {
+				text := fmt.Sprintf("Text %d", number)
+				if got := bytes.Contains(p.Data, []byte(text)); got != strings.Contains(want[i], text) {
+					t.Errorf("%q, document %d: %q: got %t\n%s", flags, i, text, got, p.Data)
+				}
+			}
+			if !bytes.HasSuffix(bytes.TrimSpace(p.Data), []byte("</tt>")) {
+				t.Errorf("%q, document %d is not complete:\n%s", flags, i, p.Data)
+			}
+		}
+	}
+}
+
+// BenchmarkParagraphs measures the speed for TTML paragraphs in one document and in many fragments.
+func BenchmarkParagraphs(b *testing.B) {
+	for _, flags := range []string{"", "frag_keyframe"} {
+		b.Run(flags, func(b *testing.B) { formattest.BenchmarkWrite(b, "mp4", speech(10_000, flags)) })
 	}
 }
 

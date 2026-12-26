@@ -62,8 +62,9 @@ type graphEnd struct {
 // graphInput is an input of a filter graph. It gets frames from a decoder or from a different graph.
 type graphInput struct {
 	graphEnd
-	stream *inputStream // The origin of the frames, if it is a decoder.
-	from   *graphOutput // The origin of the frames, if it is a graph.
+	stream *inputStream    // The origin of the frames, if it is a decoder.
+	from   *graphOutput    // The origin of the frames, if it is a graph.
+	canvas *subtitleCanvas // It changes subtitles to frames. It is nil if the origin gives video or audio.
 
 	start, duration int64           // The part of the input to use, in microseconds. Refer to trim.
 	rate            avutil.Rational // The frame rate, or zero.
@@ -196,7 +197,7 @@ func (c *conversion) newSimpleGraph(text string, stream *inputStream) (*filterGr
 //   - s: the stream.
 func (in *graphInput) bindStream(s *inputStream) error {
 	in.bound = true
-	if in.kind != s.Type {
+	if !in.accepts(s) {
 		return fmt.Errorf("tried to connect %s stream to %s filter graph input", s.Type, in.kind)
 	}
 	in.stream, in.rate, in.constantRate = s, s.GuessFrameRate(), false
@@ -217,7 +218,18 @@ func (in *graphInput) bindStream(s *inputStream) error {
 			}
 		}
 	}
+	if s.Type == avcodec.Subtitle {
+		return s.decodeFor(newSubtitleCanvas(in, s))
+	}
 	return s.decodeFor(in)
+}
+
+// accepts tells if the input can use a stream. An input for video can also use the images of subtitles.
+//
+// Parameters:
+//   - s: the stream.
+func (in *graphInput) accepts(s *inputStream) bool {
+	return s.Type == in.kind || s.Type == avcodec.Subtitle && in.kind == avcodec.Video
 }
 
 // bindOutput connects an input of a graph to the output of a different graph.
@@ -334,7 +346,7 @@ func (c *conversion) findStream(in *graphInput) (*inputStream, error) {
 		return nil, fmt.Errorf("invalid stream specifier: %s: %w", rest, err)
 	}
 	for i, s := range f.streams {
-		if s.Type == in.kind && specifier.Matches(&f.in.Contents, i) {
+		if in.accepts(s) && specifier.Matches(&f.in.Contents, i) {
 			return s, nil
 		}
 	}
@@ -406,6 +418,9 @@ func (c *chain) trim(kind avcodec.MediaType, instance string, start, duration in
 //   - graph: the graph.
 //   - pad: the input of the description.
 func (in *graphInput) connect(graph *avfilter.Graph, pad avfilter.OpenPad) error {
+	if in.canvas != nil && in.source != nil {
+		in.canvas.restart()
+	}
 	source, err := graph.AddSource(fmt.Sprintf("graph_%d_in_%d", in.graph.index, in.index), in.properties)
 	if err != nil {
 		return err
@@ -771,24 +786,44 @@ func (in *graphInput) send(frame *avutil.Frame, base avutil.Rational) error {
 	}
 	frame.PTS = avutil.RescaleTime(frame.PTS, base, in.properties.TimeBase)
 	frame.Duration = avutil.RescaleTime(frame.Duration, base, in.properties.TimeBase)
+	return in.pass(frame)
+}
+
+// pass gives a frame to the filters. If the graph has no configuration yet, the frame waits.
+//
+// Parameters:
+//   - frame: the frame. It belongs to the function. Its times are in the time base of the input.
+func (in *graphInput) pass(frame *avutil.Frame) error {
+	if in.graph.graph == nil {
+		in.queue = append(in.queue, frame)
+		return nil
+	}
 	if err := in.source.Write(frame); err != nil {
 		return err
 	}
-	return g.graph.Run()
+	return in.graph.graph.Run()
 }
 
 // end implements [frameReceiver].
 func (in *graphInput) end(t instant) error {
+	pts := t.in(in.properties.TimeBase)
+	if pts == avutil.NoTimestamp {
+		pts = 0
+	}
+	return in.endAt(pts)
+}
+
+// endAt tells the graph that the input has no more frames.
+//
+// Parameters:
+//   - pts: the time of the end in the time base of the input. If it is avutil.NoTimestamp, the last frame gives the time.
+func (in *graphInput) endAt(pts int64) error {
 	if in.ended {
 		return nil
 	}
 	g := in.graph
 	in.ended = true
 	if g.graph != nil {
-		pts := t.in(in.properties.TimeBase)
-		if pts == avutil.NoTimestamp {
-			pts = 0
-		}
 		in.source.Finish(pts)
 		if err := g.graph.Run(); err != nil && err != io.EOF {
 			return err
@@ -861,7 +896,7 @@ func (g *filterGraph) read() error {
 		return nil
 	}
 	if g.graph == nil {
-		if g.allKnown() && len(g.inputs) == 0 {
+		if g.allKnown() {
 			if err := g.configure(); err != nil {
 				return fmt.Errorf("filter graph %d: %w", g.index, err)
 			}

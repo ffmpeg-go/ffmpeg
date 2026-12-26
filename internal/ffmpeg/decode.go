@@ -43,6 +43,7 @@ type decoder struct {
 	stream    *inputStream
 	codec     avcodec.Decoder
 	receivers []frameReceiver
+	findEnds  bool // The first receiver needs the end of each subtitle.
 
 	descriptor *avcodec.DecoderDescriptor
 	// These fields are for a decoder that uses a device. The accelerator replaces the usual decoder. It can be nil.
@@ -65,8 +66,9 @@ type decoder struct {
 //
 // Parameters:
 //   - s: the stream.
-func newDecoder(s *inputStream) (*decoder, error) {
-	d := &decoder{stream: s, last: noInstant, rescaler: avutil.DeltaRescaler{Next: avutil.NoTimestamp}}
+//   - findEnds: refer to [decoder].
+func newDecoder(s *inputStream, findEnds bool) (*decoder, error) {
+	d := &decoder{stream: s, findEnds: findEnds, last: noInstant, rescaler: avutil.DeltaRescaler{Next: avutil.NoTimestamp}}
 	d.subtitles.enabled = s.options.flag("fix_sub_duration", false)
 	var err error
 	if name, given := s.options.text("c"); given {
@@ -102,7 +104,7 @@ func (d *decoder) open() (err error) {
 
 // options returns the options for a decoder.
 func (d *decoder) options(descriptor *avcodec.DecoderDescriptor) *avutil.Options {
-	return d.stream.options.forDecoder(&descriptor.Descriptor, d.stream.file.options)
+	return d.stream.options.forDecoder(&descriptor.Descriptor, d.stream.file.options, d.findEnds)
 }
 
 // close releases the resources of the decoder.
@@ -177,6 +179,26 @@ func (d *decoder) decode(p *avcodec.Packet) error {
 	return nil
 }
 
+// hasClock tells if a receiver needs the times of all packets of the file.
+func (d *decoder) hasClock() bool {
+	return slices.ContainsFunc(d.receivers, func(r frameReceiver) bool { _, ok := r.(clock); return ok })
+}
+
+// tick sends the time of a packet to the receivers that need it.
+//
+// Parameters:
+//   - t: the time.
+func (d *decoder) tick(t instant) error {
+	for _, receiver := range d.receivers {
+		if c, ok := receiver.(clock); ok && c.live() {
+			if err := c.tick(t); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
 // emit gives a frame to the receivers.
 //
 // Parameters:
@@ -189,6 +211,8 @@ func (d *decoder) emit(frame *avutil.Frame) error {
 		base = d.setAudioTime(frame)
 	case avcodec.Subtitle:
 		base = avutil.Microseconds
+		p := d.codec.Parameters()
+		frame.Width, frame.Height = p.Width, p.Height
 		if frame = d.subtitles.next(frame); frame == nil {
 			return nil
 		}

@@ -119,6 +119,12 @@ Get the closed captions from an H.264 video:
 ./ffmpeg -f lavfi -i "movie=in.ts[out0+subcc]" -map 0:1 captions.srt
 ```
 
+Put the subtitle pictures of a Blu-ray disc, a DVD or a TV recording on the video:
+
+```
+./ffmpeg -i in.mkv -filter_complex "[0:v][0:s]overlay" out.mp4
+```
+
 Show information about a file, as text or as JSON:
 
 ```

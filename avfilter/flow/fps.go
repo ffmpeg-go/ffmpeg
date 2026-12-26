@@ -40,6 +40,7 @@ func init() {
 
 // fps repeats and removes frames to make the time between them constant.
 type fps struct {
+	allSizes
 	context      *avfilter.Context
 	rate         string // The expression for the new rate.
 	startTime    float64

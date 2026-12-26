@@ -21,6 +21,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/avsuite-go/ffmpeg/avutil"
 	"github.com/avsuite-go/ffmpeg/internal/reftest"
 	"github.com/avsuite-go/ffmpeg/internal/subtest"
 	"github.com/avsuite-go/ffmpeg/internal/testmedia"
@@ -96,17 +97,116 @@ func TestSubtitlesAgainstFFmpeg(t *testing.T) {
 	compareAll(t, input, all)
 }
 
-// TestPictureSubtitlesAgainstFFmpeg converts and copies subtitles that are images.
-func TestPictureSubtitlesAgainstFFmpeg(t *testing.T) {
-	const source = "../../avcodec/bitmapsub/testdata/"
-	input := t.TempDir()
+// writePictures writes the example files with subtitle images.
+//
+// Parameters:
+//   - t: the test.
+//   - dir: the directory for the files.
+func writePictures(t *testing.T, dir string) {
+	t.Helper()
 	for _, name := range []string{"pictures.sup", "pictures.idx", "pictures.sub"} {
-		data, err := os.ReadFile(source + name)
+		data, err := os.ReadFile("../../avcodec/bitmapsub/testdata/" + name)
 		if err != nil {
 			t.Fatal(err)
 		}
-		write(t, input, name, data)
+		write(t, dir, name, data)
 	}
+}
+
+// TestSubtitleCanvas shows subtitle images in a filter graph. The times and the checksums are those of FFmpeg.
+func TestSubtitleCanvas(t *testing.T) {
+	const want = `0,    1000000,    1000000,        0,  1658880, 0x00000000
+0,    1000000,    1000000,        0,  1658880, 0xf3db968d
+0,    4499999,    4499999,        0,  1658880, 0xf3db968d
+0,    4500000,    4500000,        0,  1658880, 0x9e56f0f3
+0,    8499999,    8499999,        0,  1658880, 0x9e56f0f3
+0,    8500000,    8500000,        0,  1658880, 0xcbaf46c7
+0,  754142000,  754142000,        0,  1658880, 0x00000000
+`
+	dir := t.TempDir()
+	writePictures(t, dir)
+	mustRun(t, dir, "-y -i pictures.idx -filter_complex [0:s]null -fps_mode passthrough -bitexact -f framecrc out.txt")
+	got, err := os.ReadFile(filepath.Join(dir, "out.txt"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasSuffix(string(got), "\n"+want) {
+		t.Errorf("got:\n%s\nwant:\n%s", got, want)
+	}
+}
+
+// TestSubtitleCanvasAgainstFFmpeg puts subtitle images on a video.
+func TestSubtitleCanvasAgainstFFmpeg(t *testing.T) {
+	input := t.TempDir()
+	writePictures(t, input)
+	in := func(name string) string { return filepath.Join(input, name) }
+	for _, c := range []struct{ subtitles, codec, out string }{
+		{"pictures.sup", "copy", "blu-ray.mkv"}, {"pictures.idx", "copy", "dvd.mkv"}, {"pictures.sup", "dvbsub", "tv.ts"},
+	} {
+		reftest.FFmpeg(t, "-f", "lavfi", "-i", "testsrc=s=720x576:r=5:d=12", "-i", in(c.subtitles), "-map", "0", "-map", "1",
+			"-c:v", "mpeg2video", "-c:s", c.codec, "-bitexact", in(c.out))
+	}
+	var all []comparison
+	// The vector code of the scaler in the C version is not exact, if these flags do not prevent it.
+	add := func(before, graph, after string) {
+		all = append(all, comparison{args: before + " -filter_complex sws_flags=accurate_rnd+bitexact;" + graph + " " + after + " -bitexact -f framecrc -"})
+	}
+	const overlay = "[0:v][0:s]overlay"
+	for _, name := range []string{"blu-ray.mkv", "dvd.mkv", "tv.ts"} {
+		add("-i "+name, overlay, "")
+		add("-i "+name, "[0:s]null", "-fps_mode passthrough")
+	}
+	add("-ss 2 -i blu-ray.mkv", overlay, "")
+	add("-ss 2 -i dvd.mkv", overlay+"=format=rgb", "")
+	add("-canvas_size 400x300 -i tv.ts", overlay, "")
+	add("-fix_sub_duration -i blu-ray.mkv", overlay, "")
+	add("-stream_loop 1 -i dvd.mkv", overlay, "")
+	add("-i blu-ray.mkv", "[0:s]split[a][b];[0:v][a]overlay[c];[c][b]overlay=x=10:y=-20", "")
+	add("-i blu-ray.mkv", overlay+"[v]", "-map [v] -map 0:s -c:s dvdsub")
+	add("-i blu-ray.mkv -i pictures.idx", "[0:v][1:s]overlay", "-t 5")
+	all = append(all, comparison{args: "-canvas_size abc -i tv.ts -f framecrc -", failure: true})
+	compareAll(t, input, all)
+}
+
+// TestParagraphsAgainstFFmpeg writes TTML subtitles to MP4 files, with and without fragments.
+func TestParagraphsAgainstFFmpeg(t *testing.T) {
+	input := t.TempDir()
+	write(t, input, "in.jss", subtest.Load(t, "example.jss"))
+	write(t, input, "in.wav", testmedia.WAVE(8000, 1, testmedia.Audio(8000*12, 1)))
+	var all []comparison
+	for _, flags := range []string{
+		"", "-movflags faststart ", "-frag_duration 2000000 ", "-movflags empty_moov -frag_duration 2000000 ",
+		"-movflags dash+delay_moov -frag_duration 3000000 ", "-movflags hybrid_fragmented -frag_duration 5000000 ",
+	} {
+		for _, format := range []struct{ out, tag string }{{"out.mp4", ""}, {"out.mov", "-tag:s dfxp -strict unofficial "}} {
+			for _, maps := range []string{"-map 1 ", "-map 0 -map 1 -c:a pcm_s16le "} {
+				args := "-i in.wav -i in.jss " + maps + "-c:s ttml " + format.tag + flags + "-bitexact OUT/" + format.out
+				all = append(all, comparison{args: args, out: format.out})
+			}
+		}
+	}
+	all = append(all, comparison{args: "-i in.jss -c:s ttml -bitexact OUT/out.ismv", out: "out.ismv"},
+		comparison{args: "-itsoffset 3 -i in.jss -c:s ttml -bitexact OUT/out.mp4", out: "out.mp4"},
+		comparison{args: "-i in.jss -c:s ttml -tag:s dfxp -bitexact OUT/out.mp4", out: "out.mp4", failure: true})
+	compareAll(t, input, all)
+}
+
+// TestFrameTimesInAVI makes sure that the times of the frames go to an AVI file as in FFmpeg, also if there are gaps.
+func TestFrameTimesInAVI(t *testing.T) {
+	var all []comparison
+	for _, rate := range []string{"", "-r 7 "} {
+		for _, times := range []string{"PTS+N*2", "PTS+mod(N\\,3)/3/TB"} {
+			args := "-f lavfi -i testsrc=s=64x48:r=5:d=2 -vf setpts=" + times + " -pix_fmt rgb24 " + rate + "-c:v rawvideo -bitexact OUT/out.avi"
+			all = append(all, comparison{args: args, out: "out.avi"})
+		}
+	}
+	compareAll(t, t.TempDir(), all)
+}
+
+// TestPictureSubtitlesAgainstFFmpeg converts and copies subtitles that are images.
+func TestPictureSubtitlesAgainstFFmpeg(t *testing.T) {
+	input := t.TempDir()
+	writePictures(t, input)
 	var all []comparison
 	for _, name := range []string{"pictures.sup", "pictures.idx"} {
 		in := "-i " + name + " -map 0 -c:s "
@@ -192,6 +292,23 @@ func TestVideoCaptionsAgainstFFmpeg(t *testing.T) {
 		command.Dir = input
 		if output, err := command.CombinedOutput(); err == nil {
 			t.Errorf("%s gives no error: %s", args, output)
+		}
+	}
+}
+
+// BenchmarkSubtitleCanvas measures the time to put two lines of a Blu-ray subtitle on a new picture.
+func BenchmarkSubtitleCanvas(b *testing.B) {
+	c := &subtitleCanvas{graphInput: &graphInput{graphEnd: graphEnd{graph: &filterGraph{conversion: &conversion{}}}}, width: 1920, height: 1080}
+	line := avutil.SubtitleRegion{X: 400, Y: 900, Width: 1000, Height: 60, Linesize: 1000, Pixels: make([]byte, 60_000), Palette: make([]uint32, 256)}
+	for i := range line.Pixels {
+		line.Pixels[i] = byte(i)
+	}
+	second := line
+	second.Y = 980
+	b.SetBytes(4 * 1920 * 1080)
+	for b.Loop() {
+		if err := c.draw([]avutil.SubtitleRegion{line, second}); err != nil {
+			b.Fatal(err)
 		}
 	}
 }

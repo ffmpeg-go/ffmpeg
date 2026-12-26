@@ -44,6 +44,7 @@ func init() {
 
 // trim sends only a section of the input. If the user gives several limits, the section is as long as possible.
 type trim struct {
+	allSizes
 	context *avfilter.Context
 
 	startTime, endTime, duration int64 // In microseconds. The value math.MaxInt64 shows that there is no limit.

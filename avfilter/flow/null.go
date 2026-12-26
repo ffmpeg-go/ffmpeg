@@ -65,17 +65,23 @@ func init() {
 			Name: v.name, Description: v.description, Options: []string{"outputs"}, Inputs: v.pads, KeepsSamples: true,
 			New: func(c *avfilter.Context, o *avutil.Options) (avfilter.Filter, error) {
 				c.SetOutputs(avfilter.NumberedPads("output", v.pads[0].Type, o.Int("outputs", 2, 1, 1<<15)))
-				return &split{c}, nil
+				return &split{context: c}, nil
 			},
 		})
 	}
 }
 
 // pass sends each frame to the output. The default functions of the graph do this.
-type pass struct{}
+type pass struct{ allSizes }
+
+// allSizes is for a filter that does not look at the pixels. Thus the size of the frames can change.
+type allSizes struct{}
+
+// AcceptsAllSizes tells the link that the size of the frames can change.
+func (allSizes) AcceptsAllSizes() {}
 
 // duplicate copies each frame.
-type duplicate struct{}
+type duplicate struct{ allSizes }
 
 // FilterFrame implements [avfilter.FrameFilter].
 func (duplicate) FilterFrame(in *avfilter.Link, frame *avutil.Frame) error {
@@ -88,7 +94,7 @@ func (duplicate) FilterFrame(in *avfilter.Link, frame *avutil.Frame) error {
 }
 
 // discard ignores all frames.
-type discard struct{}
+type discard struct{ allSizes }
 
 // FilterFrame implements [avfilter.FrameFilter].
 func (discard) FilterFrame(_ *avfilter.Link, frame *avutil.Frame) error {
@@ -97,7 +103,10 @@ func (discard) FilterFrame(_ *avfilter.Link, frame *avutil.Frame) error {
 }
 
 // split sends each frame to all outputs.
-type split struct{ context *avfilter.Context }
+type split struct {
+	allSizes
+	context *avfilter.Context
+}
 
 // Activate implements [avfilter.Activator].
 func (s *split) Activate() error { return s.context.Distribute(nil) }

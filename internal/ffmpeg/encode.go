@@ -266,6 +266,8 @@ func (s *encodedStream) videoOptions(g *outputOptions, input *inputStream) (err 
 func (s *encodedStream) usualSync(hasRate bool, input *inputStream) syncMethod {
 	format := s.file.format
 	switch {
+	case !hasRate && format.Name == "avi":
+		return syncVariable // The muxer writes empty packets if there is a gap between two frames.
 	case hasRate || !format.VariableRate:
 		only := input != nil && len(input.file.streams) == 1 && input.file.options.time("itsoffset", 0) == 0
 		if only || s.file.conversion.command.flag("copyts", false) {
