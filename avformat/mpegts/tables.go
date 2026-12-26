@@ -54,6 +54,7 @@ const (
 	discPMT          = 0x0100
 	discClock        = 0x1001
 	discVideo        = 0x1011
+	discEnhancement  = 0x1015 // The second layer of Dolby Vision.
 	discAudio        = 0x1100
 	discGraphics     = 0x1200
 	discTextSubtitle = 0x1800
@@ -155,6 +156,8 @@ const (
 
 	// These are the types in the first byte of an extension.
 	extensionJPEGXS             = 0x14
+	extensionLCEVC              = 0x17
+	extensionLCEVCLinkage       = 0x18
 	extensionDVBAC4             = 0x15
 	extensionDVBSupplementAudio = 0x06
 	extensionDVBOpus            = 0x80 // It is not in the standard.

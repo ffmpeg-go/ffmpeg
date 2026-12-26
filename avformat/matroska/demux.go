@@ -398,7 +398,31 @@ func (d *demuxer) readInfo() error {
 	}
 	d.addIndexEntries()
 	d.readTags()
+	d.groupDolbyVision()
 	return nil
+}
+
+// groupDolbyVision makes a group from the two layers of a Dolby Vision video. The file does not tell which streams belong
+// together. Thus there must be only two HEVC streams, and one of them must be an enhancement layer.
+func (d *demuxer) groupDolbyVision() {
+	var bases, enhancements []*avformat.Stream
+	for _, s := range d.in.Streams {
+		if s.ID != avcodec.HEVC {
+			continue
+		}
+		config, found := avcodec.UnpackSideData[avcodec.DolbyVision](s.SideData.Get(avcodec.SideDolbyVision))
+		// Some files tell that the enhancement layer also contains the base layer. Thus do not examine this flag.
+		if found && config.Profile == 7 && config.HasEnhancement != 0 {
+			enhancements = append(enhancements, s)
+		} else {
+			bases = append(bases, s)
+		}
+	}
+	if len(bases) == 1 && len(enhancements) == 1 {
+		base := bases[0]
+		layers := &avformat.LayeredVideo{Kind: avformat.LayerDolbyVision, Enhancement: 1, Width: base.Width, Height: base.Height}
+		d.in.AddGroup(int64(enhancements[0].Code), layers).AddStreams(base, enhancements[0])
+	}
 }
 
 // addAttachment makes the stream for an attachment.

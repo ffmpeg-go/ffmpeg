@@ -95,6 +95,12 @@ func init() {
 		"st3d": (*demuxer).readStereo, "sv3d": (*demuxer).readSpherical, "vexu": (*demuxer).readVideoExtension,
 		"hfov": (*demuxer).readFieldOfView, "SA3D": (*demuxer).readAmbisonics, "SAND": (*demuxer).readNonDiegetic,
 
+		// These atoms describe still pictures.
+		"pitm": (*demuxer).readPrimaryItem, "idat": (*demuxer).readItemData, "iloc": (*demuxer).readItemLocations,
+		"iinf": (*demuxer).readItemInfos, "iref": (*demuxer).readItemReferences, "iprp": (*demuxer).readItemProperties,
+		"auxC": editItem((*demuxer).readAuxiliaryType), "ispe": (*demuxer).readItemSize,
+		"irot": editItem((*demuxer).readRotation), "imir": editItem((*demuxer).readMirror),
+
 		// These atoms describe the encryption.
 		"adrm": (*demuxer).readAudibleKey, "frma": (*demuxer).readOriginalFormat, "schm": (*demuxer).readScheme,
 		"tenc": (*demuxer).readTrackEncryption, "senc": (*demuxer).readSampleEncryption,

@@ -249,11 +249,19 @@ func nearest(v float64, limit float64) Rational {
 // Reduce returns the fraction num/den with small numbers.
 //
 // Parameters:
-//   - num, den: the fraction. Both must not be negative.
+//   - num, den: the fraction.
 //   - limit: the largest value for the numerator and the denominator.
 //
 // The result is exact if possible. If not, the result is the nearest fraction, and exact is false.
 func Reduce(num, den, limit int64) (r Rational, exact bool) {
+	if num < 0 || den < 0 {
+		magnitude := func(v int64) int64 { return max(v, -max(v, -math.MaxInt64)) }
+		r, exact = Reduce(magnitude(num), magnitude(den), limit)
+		if num < 0 != (den < 0) { // Only the numerator of the result can be negative.
+			r.Num = -r.Num
+		}
+		return r, exact
+	}
 	if divisor := GCD(num, den); divisor != 0 {
 		num, den = num/divisor, den/divisor
 	}

@@ -103,6 +103,29 @@ func TestRoundTrip(t *testing.T) {
 	}
 }
 
+// TestDolbyVision makes sure that the two layers of a Dolby Vision video become a group.
+func TestDolbyVision(t *testing.T) {
+	file := formattest.File{Setup: func(out *avformat.Output) {
+		for i := range 2 {
+			s := out.AddStream(avcodec.Parameters{
+				Type: avcodec.Video, ID: avcodec.HEVC, Width: 64 >> i, Height: 48 >> i, Extradata: append([]byte{1}, make([]byte, 22)...),
+			}, avutil.Rational{Num: 1, Den: 1000})
+			if i == 1 {
+				config := avcodec.DolbyVision{Major: 1, Profile: 7, Level: 1, HasRPU: 1, HasEnhancement: 1}
+				s.SideData.Set(avcodec.SideDolbyVision, avcodec.PackSideData(config))
+			}
+		}
+	}}
+	for i := range 2 {
+		file.Packets = append(file.Packets, avcodec.Packet{Stream: i, Data: []byte{0, 0, 0, 2, 0x26, 1}, Key: true})
+	}
+	in, _ := formattest.Read(t, "matroska", formattest.Write(t, "matroska", file), nil)
+	const want = "0 Dolby Vision (Split base and enhancement layer) {Kind:1 Enhancement:1 Width:64 Height:48}, disposition 0, entries 0 0\n"
+	if got := formattest.DescribeGroups(in); got != want {
+		t.Errorf("got\n%swant\n%s", got, want)
+	}
+}
+
 // TestSeek goes to a time and reads the next key frame. A live file has no index, thus the demuxer must look for the frame.
 func TestSeek(t *testing.T) {
 	for _, options := range [][]string{nil, {"live=1"}} {

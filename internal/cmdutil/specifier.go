@@ -33,10 +33,11 @@ import (
 type streamList int
 
 const (
-	listAll        streamList = iota // All streams of the file.
-	listProgram                      // The streams of a program.
-	listIdentifier                   // The streams with an identifier.
-	listNothing                      // A list that no file has.
+	listAll             streamList = iota // All streams of the file.
+	listProgram                           // The streams of a program.
+	listIdentifier                        // The streams with an identifier.
+	listGroup                             // The streams of the group with a number.
+	listGroupIdentifier                   // The streams of the group with an identifier.
 )
 
 // StreamSpecifier selects streams of a file. The text after the colon in "-c:a:1" is a stream specifier.
@@ -47,7 +48,7 @@ type StreamSpecifier struct {
 	usable      bool // Only streams with a known format.
 	disposition avformat.Disposition
 	list        streamList
-	number      int64  // The number of the program or the identifier of the stream.
+	number      int64  // The number of the program or the group, or the identifier of the stream or the group.
 	key, value  string // The stream has this metadata. An empty value permits all values.
 }
 
@@ -90,8 +91,12 @@ func ParseSpecifier(text string) (s StreamSpecifier, rest string, err error) {
 			s.kind, s.noPictures = streamKinds[first], first == 'V'
 			text = text[1:]
 		case first == 'g' && next == ':':
-			text = strings.TrimPrefix(strings.TrimPrefix(text[2:], "#"), "i:")
-			if text, err = readList(listNothing, text); err != nil {
+			list := listGroup
+			number := strings.TrimPrefix(strings.TrimPrefix(text[2:], "#"), "i:")
+			if len(number) != len(text)-2 {
+				list = listGroupIdentifier
+			}
+			if text, err = readList(list, number); err != nil {
 				return s, "", err
 			}
 		case first == 'p' && next == ':':
@@ -175,7 +180,7 @@ func (s *StreamSpecifier) IsKind(kind avcodec.MediaType) bool {
 //   - file: the contents of the file.
 //   - stream: the position of the stream.
 func (s *StreamSpecifier) Matches(file *avformat.Contents, stream int) bool {
-	if s.index < 0 && s.list != listProgram {
+	if s.index < 0 && (s.list == listAll || s.list == listIdentifier) {
 		return s.accepts(file.Streams[stream])
 	}
 	before := 0
@@ -191,16 +196,43 @@ func (s *StreamSpecifier) Matches(file *avformat.Contents, stream int) bool {
 	return false
 }
 
+// HasGroup tells if the file contains the group that the specifier names. It is true if the specifier does not name a group.
+//
+// Parameters:
+//   - file: the contents of the file.
+func (s *StreamSpecifier) HasGroup(file *avformat.Contents) bool {
+	return s.list != listGroup && s.list != listGroupIdentifier || s.group(file) != nil
+}
+
+// group returns the group that the specifier names, or nil if the file does not contain it.
+//
+// Parameters:
+//   - file: the contents of the file.
+func (s *StreamSpecifier) group(file *avformat.Contents) *avformat.StreamGroup {
+	for i, g := range file.Groups {
+		if s.list == listGroup && int64(i) == s.number || s.list == listGroupIdentifier && int64(g.Code) == s.number {
+			return g
+		}
+	}
+	return nil
+}
+
 // candidates returns the positions of the streams in the list of the specifier.
 //
 // Parameters:
 //   - file: the contents of the file.
 func (s *StreamSpecifier) candidates(file *avformat.Contents) []int {
-	if s.list == listProgram {
+	switch s.list {
+	case listProgram:
 		for _, p := range file.Programs {
 			if int64(p.Code) == s.number {
 				return p.Streams
 			}
+		}
+		return nil
+	case listGroup, listGroupIdentifier:
+		if g := s.group(file); g != nil {
+			return g.Streams()
 		}
 		return nil
 	}
@@ -211,13 +243,13 @@ func (s *StreamSpecifier) candidates(file *avformat.Contents) []int {
 	return all
 }
 
-// accepts tells if a stream satisfies all conditions but the number and the program.
+// accepts tells if a stream satisfies all conditions but the number, the program and the group.
 //
 // Parameters:
 //   - stream: the stream.
 func (s *StreamSpecifier) accepts(stream *avformat.Stream) bool {
 	switch {
-	case s.list == listNothing || s.list == listIdentifier && s.number != int64(stream.Code):
+	case s.list == listIdentifier && s.number != int64(stream.Code):
 		return false
 	case s.kind != avcodec.Unknown && s.kind != stream.Type || s.noPictures && stream.Attached():
 		return false

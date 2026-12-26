@@ -322,20 +322,40 @@ func (p *probe) showStream(w *textformat.Writer, index int, section string) erro
 		w.Integer("extradata_size", int64(len(s.Extradata)))
 		w.DataHash("extradata_hash", s.Extradata)
 	}
-	if p.selection.section("stream_disposition") || p.selection.section("program_stream_disposition") {
-		w.Begin(section + "_disposition")
-		for _, d := range avformat.DispositionNames {
-			w.Bool(d.Name, s.Disposition&d.Value != 0)
-		}
-		w.End()
+	if p.anyStream("_disposition") {
+		showDispositions(w, section+"_disposition", s.Disposition)
 	}
-	if p.selection.section("stream_tags") || p.selection.section("program_stream_tags") {
+	if p.anyStream("_tags") {
 		if err := showTags(w, section+"_tags", &s.Metadata); err != nil {
 			return err
 		}
 	}
 	p.showSideData(w, section, &s.Parameters, s.SideData)
 	return nil
+}
+
+// anyStream tells if the program must show a part of the streams. The selection for one place of the streams in the output
+// applies to all places, as in FFmpeg.
+//
+// Parameters:
+//   - part: the end of the name of the section.
+func (p *probe) anyStream(part string) bool {
+	return p.selection.section("stream"+part) || p.selection.section("program_stream"+part) ||
+		p.selection.section("stream_group_stream"+part)
+}
+
+// showDispositions writes the purposes of a stream or a group.
+//
+// Parameters:
+//   - w: the output.
+//   - section: the name of the section.
+//   - value: the purposes.
+func showDispositions(w *textformat.Writer, section string, value avformat.Disposition) {
+	w.Begin(section)
+	defer w.End()
+	for _, d := range avformat.DispositionNames {
+		w.Bool(d.Name, value&d.Value != 0)
+	}
 }
 
 // showVideo writes the fields that only video streams have.
@@ -453,7 +473,7 @@ func (p *probe) showFormat(w *textformat.Writer) error {
 	}
 	w.Integer("nb_streams", int64(len(in.Streams)))
 	w.Integer("nb_programs", int64(len(in.Programs)))
-	w.Integer("nb_stream_groups", 0)
+	w.Integer("nb_stream_groups", int64(len(in.Groups)))
 	w.String("format_name", in.Format.Name)
 	if !p.bitExact {
 		w.StringOr("format_long_name", in.Format.LongName, in.Format.LongName != "", "unknown")

@@ -31,6 +31,7 @@ type sideDataView struct {
 	*probe
 	w      *textformat.Writer
 	stream *avcodec.Parameters
+	prefix string // The start of the names of the sections, such as "packet".
 }
 
 // showSideData writes a list of side data. It writes nothing if the list is empty.
@@ -44,7 +45,7 @@ func (p *probe) showSideData(w *textformat.Writer, prefix string, stream *avcode
 	if len(list) == 0 {
 		return
 	}
-	v := sideDataView{p, w, stream}
+	v := sideDataView{p, w, stream, prefix}
 	w.Begin(prefix + "_side_data_list")
 	defer w.End()
 	for _, s := range list {
@@ -143,6 +144,8 @@ func (v sideDataView) show(s avcodec.SideData) {
 				w.Integer("crop_"+side, int64(le.Uint32(data[4*i:])))
 			}
 		}
+	case avcodec.SideGainMap:
+		showStructure(data, v.showGainMap)
 	case avcodec.SideEXIF:
 		w.Integer("size", int64(len(data)))
 	case avcodec.SideMatroskaBlockAdditional:

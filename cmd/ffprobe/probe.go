@@ -106,7 +106,11 @@ func (c *commandLine) probe(w *textformat.Writer, log *cmdutil.Logger) (err erro
 			return err
 		}
 	}
-	p.showEmpty(w, "stream_groups")
+	if c.selection.section("stream_groups") {
+		if err := p.showGroups(w); err != nil {
+			return err
+		}
+	}
 	if showStreams {
 		w.Begin("streams")
 		for i, s := range p.streams {
@@ -129,18 +133,6 @@ func (c *commandLine) probe(w *textformat.Writer, log *cmdutil.Logger) (err erro
 	return nil
 }
 
-// showEmpty writes a section for something that the demuxers of the port do not find yet.
-//
-// Parameters:
-//   - w: the output.
-//   - name: the name of the section.
-func (p *probe) showEmpty(w *textformat.Writer, name string) {
-	if p.selection.section(name) {
-		w.Begin(name)
-		w.End()
-	}
-}
-
 // open opens the input and the decoders.
 func (p *probe) open() (err error) {
 	warn := func(message string) { p.log.Print(cmdutil.LogWarning, "%s: %s", p.input, message) }
@@ -158,6 +150,9 @@ func (p *probe) open() (err error) {
 		if !p.in.Format.HasOption(name) && !slices.Contains(avformat.InputOptionNames, name) {
 			warn(fmt.Sprintf("Option %s skipped - not known to demuxer.", name))
 		}
+	}
+	if selected := p.commandLine.streams; selected != nil && !selected.HasGroup(&p.in.Contents) {
+		return errors.Join(errors.New("the stream specifier names a group that is not in the file"), p.in.Close())
 	}
 	for i, s := range p.in.Streams {
 		p.log.Print(cmdutil.LogInfo, "  Stream #0:%d: %s", i, cmdutil.Describe(&s.Parameters))

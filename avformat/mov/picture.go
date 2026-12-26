@@ -55,6 +55,9 @@ func (t *track) setRange(full bool) {
 //   - a: the atom.
 func (d *demuxer) readColor(a atom) error {
 	t := d.described()
+	if t == nil && d.pictures.edited != nil {
+		return d.readItemProfile(d.pictures.edited, a)
+	}
 	if t == nil {
 		return nil
 	}
@@ -125,7 +128,11 @@ func (d *demuxer) readAperture(atom) error {
 	if t == nil {
 		return nil
 	}
-	cropping, correct := readCropping(d.r, t.stream.Width, t.stream.Height)
+	width, height := t.stream.Width, t.stream.Height
+	if i := d.pictures.edited; i != nil && (width == 0 || height == 0) {
+		width, height = i.width, i.height
+	}
+	cropping, correct := readCropping(d.r, width, height)
 	if !correct {
 		d.warn("Invalid clap box")
 		if d.in.Detection&avformat.DetectExplode != 0 {

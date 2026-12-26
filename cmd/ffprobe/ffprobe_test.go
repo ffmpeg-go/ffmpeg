@@ -29,6 +29,10 @@ import (
 //   - t: the test.
 func writeInputs(t *testing.T) {
 	t.Helper()
+	groups, err := os.ReadFile("../../avformat/mov/testdata/quicktime.mov") // It has a track with timecodes.
+	if err != nil {
+		t.Fatal(err)
+	}
 	dir := t.TempDir()
 	info := []byte("INFO")
 	for _, tag := range [][2]string{
@@ -38,11 +42,12 @@ func writeInputs(t *testing.T) {
 		info = append(info, testmedia.Chunk(tag[0], append([]byte(tag[1]), 0))...)
 	}
 	for name, data := range map[string][]byte{
-		"tags.wav":  testmedia.WAVE(8000, 1, testmedia.Audio(8000, 1)[:16000], testmedia.Chunk("LIST", info)),
-		"three.wav": testmedia.WAVE(8000, 3, testmedia.Noise(48000)),
-		"video.yuv": testmedia.Video(2), // Each picture has 352x288 pixels.
-		"bad.wav":   []byte("not a file with sound"),
-		"empty.wav": nil,
+		"tags.wav":   testmedia.WAVE(8000, 1, testmedia.Audio(8000, 1)[:16000], testmedia.Chunk("LIST", info)),
+		"three.wav":  testmedia.WAVE(8000, 3, testmedia.Noise(48000)),
+		"video.yuv":  testmedia.Video(2), // Each picture has 352x288 pixels.
+		"groups.mov": groups,
+		"bad.wav":    []byte("not a file with sound"),
+		"empty.wav":  nil,
 	} {
 		if err := os.WriteFile(filepath.Join(dir, name), data, 0o600); err != nil {
 			t.Fatal(err)
@@ -140,6 +145,15 @@ FAIL -nosuchoption 1 tags.wav
 FAIL -show_entries stream=index -select_streams disp:default chapters.ogg
 -show_frames -select_streams i:1 -threads 1 chapters.ogg
 -show_packets -read_intervals 0.5%+0.3 chapters.ogg
+-show_stream_groups -show_format -bitexact groups.mov
+-show_stream_groups -bitexact groups.mov -of json
+-show_entries stream=index -select_streams g:0 groups.mov
+-show_entries stream=index -select_streams g:0:1 groups.mov
+-show_entries stream=index -select_streams g:0:v groups.mov
+-show_entries stream=index -select_streams g:#5 groups.mov
+-show_entries stream=index -select_streams g:i:0x5:v groups.mov
+FAIL -show_entries stream=index -select_streams g:#7 groups.mov
+FAIL -show_entries stream=index -select_streams g:9 groups.mov
 -sections`), "\n")
 	for _, format := range []string{"default", "compact", "csv", "flat", "ini", "json", "xml"} {
 		tests = append(tests, "-show_format -show_streams -show_packets -show_frames tags.wav -of "+format,
@@ -188,6 +202,7 @@ func TestRun(t *testing.T) {
 		"-version":              "ffprobe version",
 		"-demuxers":             "wav",
 		"-show_program_version": "compiler_ident=go",
+		"-show_entries stream_group=nb_streams,type:stream=index groups.mov": "nb_streams=2\ntype=Track Reference",
 		// FFmpeg shows the size of a C structure.
 		"-show_entries packet=size:frame=pkt_size,width -f lavfi testsrc=d=0.04": "size=0\n[/PACKET]\n[FRAME]\npkt_size=0\nwidth=320",
 	} {

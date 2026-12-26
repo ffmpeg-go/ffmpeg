@@ -88,10 +88,15 @@ func (t *programTable) readDescriptor(s *avformat.Stream, kind, pid, descriptor 
 	case descriptorDataComponent:
 		return kind != typePrivate || t.readCaptions(s, f)
 	case descriptorDolbyVision:
-		return readDolbyVision(s, f)
+		return t.readDolbyVision(s, f)
 	case descriptorExtension:
-		if f.byte() == extensionJPEGXS {
+		switch f.byte() {
+		case extensionJPEGXS:
 			return t.d.readJPEGXS(s, f)
+		case extensionLCEVC:
+			return t.readEnhancement(s, f)
+		case extensionLCEVCLinkage:
+			return t.readLinkage(s, f)
 		}
 	}
 	return true
@@ -348,19 +353,28 @@ func (t *programTable) readCaptions(s *avformat.Stream, f fields) bool {
 // Parameters:
 //   - s: the stream.
 //   - f: the contents.
-func readDolbyVision(s *avformat.Stream, f fields) bool {
+func (t *programTable) readDolbyVision(s *avformat.Stream, f fields) bool {
 	if len(f) < 4 {
 		return false
 	}
 	record := append([]byte(nil), f.next(4)...)
+	base := -1
 	if hasBase := record[3]&1 != 0; !hasBase && len(f) >= 2 {
-		f.next(2) // The number of the stream with the base layer.
+		base = f.big16() >> 3 // The number of the packets of the stream with the base layer.
 	}
 	v, err := isom.ParseDolbyVision(append(record, f.next(1)...))
 	if err != nil {
 		return false
 	}
 	s.SideData.Set(avcodec.SideDolbyVision, avcodec.PackSideData(v))
+	if t.program == nil || v.Profile != 7 || v.HasEnhancement == 0 || base < 0 {
+		return true
+	}
+	g := t.program.layers(avformat.LayerDolbyVision, s.Code)
+	if g == nil {
+		return false
+	}
+	g.streams, g.base = []*avformat.Stream{s}, base
 	return true
 }
 

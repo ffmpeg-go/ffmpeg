@@ -750,6 +750,7 @@ func (in *Input) findStreamInfo() {
 		s.read.info.closeDecoder()
 		s.read.info, s.read.extractor = nil, nil
 	}
+	in.completeGroups()
 }
 
 // audioServices gives the disposition for the purpose of an audio stream.

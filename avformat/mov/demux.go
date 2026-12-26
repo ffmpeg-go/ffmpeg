@@ -110,12 +110,13 @@ type demuxer struct {
 	searchedAccess bool  // The program searched for the index at the end of the file.
 	accessSize     int64 // The size of this index, or none if it is not known.
 
-	audible audibleCipher
+	audible  audibleCipher
+	pictures pictures
 }
 
 // open implements the function Open of the descriptor.
 func open(in *avformat.Input, o *avutil.Options) (avformat.Demuxer, error) {
-	d := &demuxer{in: in, r: in.Reader, present: none, accessSize: none}
+	d := &demuxer{in: in, r: in.Reader, present: none, accessSize: none, pictures: pictures{primary: none}}
 	d.fragments.current = none
 	d.fullEdits = o.Bool("advanced_editlist", true)
 	d.options = options{
@@ -167,14 +168,20 @@ func (d *demuxer) readHeader() error {
 		if err := d.readAtoms(atom{root, size}); err != nil {
 			return err
 		}
-		if !r.Seekable() || d.foundMovie || d.retried {
+		if !r.Seekable() || d.foundMovie || d.retried || d.pictures.foundLocations && d.pictures.foundTypes {
 			break
 		}
 		d.retried = true
 	}
-	if !d.foundMovie {
+	if !d.foundMovie && !d.pictures.foundLocations && !d.pictures.foundTypes {
 		return damaged("moov atom not found")
 	}
+	if d.pictures.foundLocations && d.pictures.foundTypes {
+		if err := d.addPictures(); err != nil {
+			return err
+		}
+	}
+	d.pictures.foundLocations, d.pictures.foundTypes = true, true // Do not read these atoms again while the program reads packets.
 
 	if r.Seekable() {
 		if !d.options.ignoreChapters {
@@ -190,6 +197,9 @@ func (d *demuxer) readHeader() error {
 		}
 	}
 	d.shareTimecodes()
+	if err := d.addGroups(); err != nil {
+		return err
+	}
 	for _, t := range d.tracks {
 		if err := d.finishTrack(t); err != nil {
 			return err
