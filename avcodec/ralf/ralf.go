@@ -354,7 +354,7 @@ func (c *channel) predict(length, depth int) {
 	half, limit := int32(1)<<(c.precision-1), int32(1)<<depth
 	for i := 1; i < length; i++ {
 		order := min(len(taps), i)
-		sum := audiodsp.Product(taps[len(taps)-order:], samples[i-order:])
+		sum := audiodsp.Product.Best(taps[len(taps)-order:], samples[i-order:])
 		if sum < 0 {
 			sum = max((sum+half-1)>>c.precision, -limit)
 		} else {

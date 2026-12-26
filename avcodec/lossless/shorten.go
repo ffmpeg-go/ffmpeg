@@ -497,7 +497,7 @@ func (d *shorten) predict(samples, taps []int32, mean int32) {
 		samples[i] -= mean
 	}
 	for i := d.history; i < len(samples); i++ {
-		samples[i] += (offset + audiodsp.Product(taps, samples[i-len(taps):])) >> shortenCoefficient
+		samples[i] += (offset + audiodsp.Product.Best(taps, samples[i-len(taps):])) >> shortenCoefficient
 	}
 	if mean != 0 {
 		block := samples[d.history:]

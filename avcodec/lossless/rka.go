@@ -303,7 +303,7 @@ func (d *rka) readBlock(c *rkaChannel, start, size int) bool {
 				return false
 			}
 			last = v
-			prediction := (32 + audiodsp.Product(taps, c.differences[i-len(taps):])) >> 6
+			prediction := (32 + audiodsp.Product.Best(taps, c.differences[i-len(taps):])) >> 6
 			before := c.samples[i-1]
 			if c.quality == 0 {
 				difference := prediction + v
