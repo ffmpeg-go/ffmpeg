@@ -16,7 +16,8 @@
 // The results here are the double-precision numbers that are nearest to the correct values, with very few
 // exceptions. The C library has almost the same accuracy. But the package math often has a different last bit.
 //
-// Most functions are slow. Use them to make tables. For each sample, use [FastExp] or the functions for float32.
+// The sine and the cosine are fast enough for each sample. The other functions are slow. Use them to make tables. For each sample,
+// use [FastExp] or the functions for float32.
 package libm
 
 import "math"
@@ -139,6 +140,16 @@ var (
 //   - x: the variable, from -0.62 to 0.
 //   - p: the coefficients.
 func quick(first, x double, p *taylor) (result float64, ok bool) {
+	sum := p.sum(x).mul(first)
+	limit := float64(math.Abs(sum.high) * 0x1p-60)
+	return sum.high, sum.high+(sum.low+limit) == sum.high && sum.high+(sum.low-limit) == sum.high
+}
+
+// sum returns 1 + x*p(x).
+//
+// Parameters:
+//   - x: the variable, from -0.64 to 0.
+func (p *taylor) sum(x double) double {
 	rest := 0.
 	for i := len(p.rest) - 1; i >= 0; i-- {
 		rest = float64(rest*x.high) + p.rest[i]
@@ -146,9 +157,7 @@ func quick(first, x double, p *taylor) (result float64, ok bool) {
 	// The rest changes the result by less than 2^-11, thus its rounding errors are less than 2^-61 of the result.
 	sum := p.exact[1].add(twoProduct(rest, x.high))
 	sum = p.exact[0].add(sum.mul(x))
-	sum = double{1, 0}.add(sum.mul(x)).mul(first)
-	limit := float64(math.Abs(sum.high) * 0x1p-60)
-	return sum.high, sum.high+(sum.low+limit) == sum.high && sum.high+(sum.low-limit) == sum.high
+	return double{1, 0}.add(sum.mul(x))
 }
 
 // phase is an angle that is prepared for one of the two series.
@@ -188,6 +197,9 @@ func (a *phase) exact() double {
 func turnedSine(x float64, turns int) float64 {
 	if math.IsNaN(x) || math.IsInf(x, 0) {
 		return math.NaN()
+	}
+	if result, ok := tableSine(x, turns); ok {
+		return result
 	}
 	a := quadrant(x, turns)
 	result, ok := quick(a.first, a.square, a.p)
