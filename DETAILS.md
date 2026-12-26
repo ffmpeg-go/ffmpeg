@@ -83,12 +83,14 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avcodec/bitmapsub` | The decoders for subtitle images from Video CD (CVD and SVCD) and from cable television (SCTE 27) |
 | `avcodec/ass` | The scripts and the events of ASS and SSA. All decoders for text subtitles give such events, and all encoders read them |
 | `avcodec/textsub` | The codecs SubRip, WebVTT and plain text, and the decoders for PJS, SubViewer 1, VPlayer and Spruce STL |
+| `avcodec/timedtext` | The decoders for text subtitles with a layout: EBU STL, Blu-ray text (HDMV TextST), TTML and USF |
+| `internal/ttml`, `internal/xmltree` | The times in a TTML document, and XML documents in memory |
 | `avcodec/exif` | The EXIF metadata of pictures: it reads and writes the directories, and finds the rotation of a picture |
 | `avcodec/xiph` | The three headers of Vorbis and Theora in the global header of a stream |
 | `avcodec/wrapped` | A codec that sends a frame through the packet functions without a copy |
 | `avformat` | The interfaces for demuxers, muxers and protocols, the work that all formats have in common, and buffered input and output |
 | `avformat/wav`, `avformat/flac`, `avformat/mp3`, `avformat/ac3`, `avformat/dts`, `avformat/aac`, `avformat/pcm`, `avformat/rawvideo` | The file formats |
-| `avformat/textsub` | The demuxers and the muxers for ASS, SRT and WebVTT files, and the demuxers for PJS, SubViewer 1, VPlayer and Spruce STL files |
+| `avformat/textsub` | The demuxers and the muxers for ASS, SRT and WebVTT files, and the demuxers for PJS, SubViewer 1, VPlayer, Spruce STL, EBU STL, TTML and USF files |
 | `avformat/rawaudio` | Files that contain only ADX, G.722 or G.726 packets |
 | `avformat/apetag` | The APE tags at the end of audio files |
 | `avformat/ogg` | Ogg files with Vorbis, Opus, FLAC, Speex, Theora, VP8, Dirac and OGM streams |
@@ -1034,11 +1036,13 @@ The video parsers read 320 MB (H.261) to 1450 MB in each second on one core. The
 
 The headers of AV1 have many elements. The benchmark reads the headers of 60 000 temporal units in each second, and writes those of 140 000. For H.264, it reads the headers of 230 000 pictures in each second, and writes those of 340 000. For HEVC, it reads 48 000 and writes 76 000. For VVC, it reads 51 000 and writes 115 000. For MPEG-2, it reads 170 000 and writes 300 000. For VP9, it reads 860 000 frames and writes 3 000 000.
 
+The demuxer for TTML reads and divides 9 MB of text in each second. The time for each subtitle does not depend on the size of the file. The decoders for TTML, USF, EBU STL and TextST need 6 to 71 microseconds for each subtitle.
+
 The decoder for line 21 captions reads 17 MB in each second. The decoder for digital captions reads 3 MB in each second, and the decoder for teletext reads 70 MB. One second of video has only 1200 bytes of captions. The filter `readeia608` examines the usual 30 lines of a picture in 1 ms.
 
 ## Parts that are not from FFmpeg
 
-FFmpeg does not have these decoders, or it needs a separate library for them. The port has the code of VLC. The parity report does not count them.
+FFmpeg does not have these decoders, or it needs a separate library for them. The port has the code of VLC, and for `hdmv_text_subtitle` also code of libbluray. The parity report does not count them.
 
 | Decoder | Data | Input |
 | --- | --- | --- |
@@ -1047,6 +1051,10 @@ FFmpeg does not have these decoders, or it needs a separate library for them. Th
 | `scte_27` | Subtitle images of cable television | MPEG transport streams with an American registration (`GA94`, `SCTE` or `CUEI`) |
 | `scte_18` | Emergency alerts that a receiver must show | MPEG transport streams |
 | `cvd_subtitle`, `svcd_subtitle` | Subtitle images of Video CD | No demuxer gives these streams yet |
+| `ebu_stl` | Subtitles of European television | EBU STL files (`.stl`) |
+| `ttml` | Timed Text Markup Language, also with the names DFXP, IMSC and iTT | TTML files (`.ttml`, `.dfxp`, `.itt`) and MP4 files |
+| `usf` | Universal Subtitle Format | USF files (`.usf`) and Matroska files |
+| `hdmv_text_subtitle` | Text subtitles of Blu-ray discs (TextST) | MPEG transport streams (`.m2ts`) and Matroska files |
 
 The decoders give the same subtitles as VLC, with these differences:
 
@@ -1056,6 +1064,11 @@ The decoders give the same subtitles as VLC, with these differences:
 - The teletext decoder corrects errors of one bit, and it keeps the colors and the position at the top of the screen.
 - The images of a CVD keep their width. VLC makes them narrower.
 - The decoder ignores alerts with compressed text.
+- A subtitle of an EBU STL file can have more than one block. The port joins them, and it puts subtitles from the upper half of the screen at the top.
+- The TTML code also reads times in ticks, the frame rate of the document, and documents with the namespaces of 2004 and 2006.
+- The TTML and USF decoders do not show images. The TTML decoder does not show the colors behind the text.
+- The USF decoder keeps the italic, bold, underlined and colored parts of a text. The first two digits of a color with 8 digits are the transparency.
+- The TextST decoder also reads the styles of the disc. It uses the transparency of the colors as libbluray does, which is the opposite of VLC.
 
 ## Differences from FFmpeg
 
@@ -1074,6 +1087,7 @@ These parts give an error:
 
 These parts have a different behaviour:
 
+- FFmpeg shows USF subtitles in a Matroska file as a stream without a known codec.
 - FFmpeg shows the streams with SCTE 27 subtitles as streams without a known codec. It does not show emergency alerts.
 - FFmpeg decodes teletext only with the library libzvbi. The text of the port has different markup.
 - The command does not ask before it replaces a file. It stops, unless you use `-y`.

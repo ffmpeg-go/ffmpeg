@@ -1,6 +1,6 @@
 # Licensing
 
-ffmpeg-go is a direct port of FFmpeg, so it has the same licences. Some decoders for subtitles and captions are ports of VLC files that have the same licence, LGPL 2.1 or later.
+ffmpeg-go is a direct port of FFmpeg, so it has the same licences. Some decoders for subtitles and captions are ports of VLC and libbluray files that have the same licence, LGPL 2.1 or later.
 
 | Part | Licence | Text |
 | --- | --- | --- |
@@ -31,7 +31,7 @@ This page is a summary and not legal advice. The licence texts have priority.
 ## If you contribute
 
 - Keep the original copyright notice in each file that you port.
-- Add a line with the path of the original file and the version of FFmpeg, SoX or VLC.
+- Add a line with the path of the original file and the version of FFmpeg, SoX, VLC or libbluray.
 - Put a port of a GPL file only in a GPL module.
 
 FFmpeg marks a few files as LGPL but builds them only with `--enable-gpl`. The parity ledger puts these components in the `gpl` module, the same as FFmpeg does.
