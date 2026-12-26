@@ -155,10 +155,17 @@ func TestMXFAgainstFFmpeg(t *testing.T) {
 	})
 }
 
-// TestSmallAudioFilesAgainstFFmpeg compares the demuxers for the audio files of games and recorders with the C version.
-func TestSmallAudioFilesAgainstFFmpeg(t *testing.T) {
+// needDecoder lists the small files for which a seek operation needs information from a decoder that does not exist yet, such as the
+// bit rate or the picture size. The value is true if a copy from the start of the file also needs the decoder.
+var needDecoder = map[string]bool{
+	"two.derf": false, "a.dfpwm": false, "tgq.ea": false, "a.sga": false, "quiet.sga": false, "sectors.sga": false, "myth.nuv": false,
+	"a.mxg": false, "junk.mxg": false, "sound.lml": false, "two.pmp": true, "tgv.ea": true,
+}
+
+// TestSmallFilesAgainstFFmpeg compares the demuxers for old and rare formats with the C version.
+func TestSmallFilesAgainstFFmpeg(t *testing.T) {
 	const reference = ".txt"
-	for _, name := range []string{"gameaudio", "oma", "rawaudio", "recorder"} {
+	for _, name := range []string{"gameaudio", "oldvideo", "oma", "rawaudio", "recorder"} {
 		input := t.TempDir()
 		var all []comparison
 		files := formattest.Archive(t, "../../../avformat/"+name+"/testdata/files.zip")
@@ -176,11 +183,18 @@ func TestSmallAudioFilesAgainstFFmpeg(t *testing.T) {
 				from = "-f " + format + " -i " // The program cannot find the format from the data.
 			}
 			from += base + " -c copy -copyinkf -f framecrc -"
-			failure := strings.HasSuffix(base, ".ac4") // The program cannot copy AC-4, because the file does not contain the sample rate.
-			all = append(all, comparison{args: from, failure: failure})
-			// The seek operation uses the bit rate, which the decoder gives, and there are no decoders for DERF and DFPWM yet.
-			if base != "two.derf" && base != "a.dfpwm" {
-				all = append(all, comparison{args: "-ss 0.1 " + from, failure: failure})
+			// The program cannot copy AC-4, because the file does not contain the sample rate. The other file has no streams.
+			c := comparison{args: from, failure: strings.HasSuffix(base, ".ac4") || base == "bad.txd"}
+			if name == "oldvideo" {
+				c.ignore = "#dimensions" // For some formats only the decoder knows the picture size, and most decoders do not exist yet.
+			}
+			startNeeds, seekNeeds := needDecoder[base]
+			if !startNeeds {
+				all = append(all, c)
+			}
+			if !seekNeeds {
+				c.args = "-ss 0.1 " + from
+				all = append(all, c)
 			}
 		}
 		compareAll(t, input, all)

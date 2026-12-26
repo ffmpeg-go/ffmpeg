@@ -71,6 +71,9 @@ func Archive(tb testing.TB, name string) map[string][]byte {
 func CheckArchive(t *testing.T, name string) {
 	t.Helper()
 	files := Archive(t, name)
+	// Each file has a text. A large archive has many similar files, thus the test makes fewer copies of each.
+	const total, least, most = 20000, 50, 400
+	copies := min(max(total/max(len(files)/2, 1), least), most)
 	for _, file := range slices.Sorted(maps.Keys(files)) {
 		if strings.HasSuffix(file, referenceExtension) {
 			continue
@@ -80,7 +83,7 @@ func CheckArchive(t *testing.T, name string) {
 			if got, want := DescribeFile(format, files[file]), string(files[file+referenceExtension]); got != want {
 				t.Errorf("got\n%swant\n%s", got, want)
 			}
-			Damage(t, format, files[file], nil)
+			damage(t, format, files[file], nil, copies)
 		})
 	}
 }

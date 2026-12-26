@@ -798,7 +798,8 @@ func (in *Input) completeTimes(s *Stream, parser *avcodec.Parser, p *avcodec.Pac
 
 	length := avutil.Rational{Num: 0, Den: 1}
 	if p.Duration > 0 {
-		length, _ = avutil.Reduce(p.Duration*int64(s.TimeBase.Num), int64(s.TimeBase.Den), math.MaxInt32)
+		// As in FFmpeg, this calculation uses only the lowest 32 bits of the duration.
+		length, _ = avutil.Reduce(int64(int32(p.Duration))*int64(s.TimeBase.Num), int64(s.TimeBase.Den), math.MaxInt32)
 	} else if l := in.frameLength(s, parser, len(p.Data)); l.Num != 0 && l.Den != 0 {
 		length = l
 		p.Duration = avutil.Rescale(1, int64(l.Num)*int64(s.TimeBase.Den), int64(l.Den)*int64(s.TimeBase.Num), avutil.RoundDown)
@@ -833,7 +834,7 @@ func (in *Input) completeTimes(s *Stream, parser *avcodec.Parser, p *avcodec.Pac
 			if p.PTS == avutil.NoTimestamp {
 				p.PTS = r.next
 			}
-			if p.DTS = p.PTS; p.PTS != avutil.NoTimestamp {
+			if p.DTS = p.PTS; p.PTS != avutil.NoTimestamp && length.Num >= 0 {
 				r.next = avutil.AddTime(p.PTS, s.TimeBase, length)
 			}
 		}

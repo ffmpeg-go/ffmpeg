@@ -232,6 +232,9 @@ func (in *Input) BitRate() int64 { return in.bitRate }
 //   - rate: the number of bits in one second.
 func (in *Input) SetBitRate(rate int64) { in.bitRate = rate }
 
+// DataStart returns the position of the first packet. It is zero until the demuxer read the header.
+func (in *Input) DataStart() int64 { return in.dataStart }
+
 // SetDataStart sets the position of the first packet. Demuxers use it if this is not the end of the header.
 //
 // Parameters:
@@ -291,6 +294,7 @@ func (in *Input) AddStream(parameters avcodec.Parameters, timeBase avutil.Ration
 	if s.Index >= in.options.maxStreams && in.fault == nil {
 		in.fault = fmt.Errorf("the file has more than %d streams; refer to the option max_streams", in.options.maxStreams)
 	}
+	s.collectInfo() // The delay of the decoder is not reliable before the program collects this information.
 	in.Streams = append(in.Streams, s)
 	return s
 }

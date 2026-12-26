@@ -117,6 +117,7 @@ import (
 	_ "github.com/avsuite-go/ffmpeg/avformat/null"
 	_ "github.com/avsuite-go/ffmpeg/avformat/nut"
 	_ "github.com/avsuite-go/ffmpeg/avformat/ogg"
+	_ "github.com/avsuite-go/ffmpeg/avformat/oldvideo"
 	_ "github.com/avsuite-go/ffmpeg/avformat/oma"
 	_ "github.com/avsuite-go/ffmpeg/avformat/pcm"
 	_ "github.com/avsuite-go/ffmpeg/avformat/rawaudio"

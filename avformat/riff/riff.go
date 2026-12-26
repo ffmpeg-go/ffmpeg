@@ -42,12 +42,12 @@ const (
 	tagExtensible = 0xFFFE // The code is in a longer header.
 )
 
-// waveCodec returns the codec for a code.
+// WaveCodec returns the codec for a code.
 //
 // Parameters:
 //   - tag: the code from the header.
 //   - bitsPerSample: the size of a sample from the header.
-func waveCodec(tag uint32, bitsPerSample int) avcodec.ID {
+func WaveCodec(tag uint32, bitsPerSample int) avcodec.ID {
 	byBytes := map[int]avcodec.ID{}
 	switch id := avformat.CodecFor(AudioTags, tag); {
 	case id == avcodec.PCMS16LE:
@@ -117,7 +117,7 @@ func ReadWaveHeader(r *avformat.Reader, size int64, order binary.ByteOrder, warn
 	}
 	if tag != tagExtensible {
 		p.Tag = tag
-		p.ID = waveCodec(tag, p.BitsPerCodedSample)
+		p.ID = WaveCodec(tag, p.BitsPerCodedSample)
 	}
 	var err error
 	switch {
@@ -231,7 +231,7 @@ func readExtensible(r *avformat.Reader, p *avcodec.Parameters, warn func(string)
 	r.Read(identifier[:])
 	if slices.Contains(extensibleBases, string(identifier[4:])) {
 		p.Tag = binary.LittleEndian.Uint32(identifier[:])
-		p.ID = waveCodec(p.Tag, p.BitsPerCodedSample)
+		p.ID = WaveCodec(p.Tag, p.BitsPerCodedSample)
 		return
 	}
 	for _, row := range identifiers {

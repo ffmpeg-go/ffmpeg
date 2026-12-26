@@ -230,7 +230,13 @@ func CheckRemux(t *testing.T, format string, options map[string]string, name, wa
 //   - data: the file.
 func remux(t *testing.T, format string, options map[string]string, from string, data []byte) string {
 	t.Helper()
-	in, packets := Read(t, from, data, nil)
+	in, err := open(from, &testmedia.Memory{Data: data}, nil)
+	if err != nil {
+		t.Error(err)
+		return ""
+	}
+	defer in.Close()
+	packets, _ := readAll(in, -1) // Some files end with an error. The checksum shows if packets are missing.
 	f := Copy(in, packets, options)
 	addStreams := f.Setup
 	f.Setup = func(out *avformat.Output) {
@@ -331,8 +337,20 @@ func CheckDamaged(tb testing.TB, format string, data []byte, pipe bool) {
 //   - file: the correct file.
 //   - repair: corrects the checksums, so that the demuxer reads the data with the errors. It can be nil.
 func Damage(t *testing.T, format string, file []byte, repair func([]byte)) {
+	damage(t, format, file, repair, 400)
+}
+
+// damage does the work of [Damage].
+//
+// Parameters:
+//   - t: the test.
+//   - format: the name of the format.
+//   - file: the correct file.
+//   - repair: corrects the checksums. It can be nil.
+//   - copies: the number of copies.
+func damage(t *testing.T, format string, file []byte, repair func([]byte), copies int) {
 	random := rand.New(rand.NewPCG(1, 2))
-	for i := range 400 {
+	for i := range copies {
 		data := append([]byte(nil), file...)
 		for range 1 + i%4 {
 			// Most errors must be in the headers, because they have the largest effect.

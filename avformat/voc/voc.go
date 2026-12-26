@@ -84,12 +84,24 @@ func probe(start []byte) int {
 	return avformat.ProbeScoreMax
 }
 
-// demuxer reads the blocks. The format of the audio is in the first block, not in the header of the file.
+// Blocks reads blocks of audio. The format of the audio is in the first block. Some formats for the videos of games contain
+// such blocks.
+type Blocks struct {
+	in   *avformat.Input
+	left int // The number of bytes in the block that the program did not read.
+	time int64
+}
+
+// NewBlocks makes a reader for blocks.
+//
+// Parameters:
+//   - in: the input.
+func NewBlocks(in *avformat.Input) *Blocks { return &Blocks{in: in} }
+
+// demuxer reads the blocks of a file.
 type demuxer struct {
-	in     *avformat.Input
+	*Blocks
 	stream *avformat.Stream // Nil before the first packet.
-	left   int              // The number of bytes in the block that the program did not read.
-	time   int64
 }
 
 // open implements the function Open of the descriptor.
@@ -104,7 +116,7 @@ func open(in *avformat.Input, _ *avutil.Options) (avformat.Demuxer, error) {
 	}
 	r.Skip(4) // The version and the checksum.
 	in.NoHeader = true
-	return &demuxer{in: in}, nil
+	return &demuxer{Blocks: NewBlocks(in)}, nil
 }
 
 // ReadPacket implements [avformat.Demuxer].
@@ -112,9 +124,21 @@ func (d *demuxer) ReadPacket(p *avcodec.Packet) error {
 	if d.stream == nil {
 		d.stream = d.in.AddStream(avcodec.Parameters{Type: avcodec.Audio}, avutil.Rational{Num: 1, Den: 90000})
 	}
-	r, s := d.in.Reader, d.stream
+	return d.Blocks.ReadPacket(p, d.stream, 0)
+}
+
+// ReadPacket reads a packet and sets the format of the stream.
+//
+// Parameters:
+//   - p: receives the packet.
+//   - s: the stream.
+//   - most: the largest number of bytes to read, with the headers of the blocks. If it is zero or too small, the function uses the
+//     usual size of a packet.
+func (d *Blocks) ReadPacket(p *avcodec.Packet, s *avformat.Stream, most int) error {
+	r := d.in.Reader
 	s.AddEntry(avformat.IndexEntry{Position: r.Tell(), Time: d.time, Size: d.left, Key: true})
-	code, err := d.findSamples()
+	start := r.Tell()
+	code, err := d.findSamples(s)
 	if err != nil {
 		return err
 	}
@@ -134,7 +158,10 @@ func (d *demuxer) ReadPacket(p *avcodec.Packet) error {
 	}
 	s.BitRate = int64(s.SampleRate) * int64(s.Layout.Channels) * int64(s.BitsPerCodedSample)
 
-	size := min(d.left, packetSize)
+	if most -= int(r.Tell() - start); most <= 0 {
+		most = packetSize
+	}
+	size := min(d.left, most)
 	d.left -= size
 	if err := r.ReadPacket(p, size); err != nil {
 		return err
@@ -148,9 +175,14 @@ func (d *demuxer) ReadPacket(p *avcodec.Packet) error {
 	return nil
 }
 
-// findSamples reads blocks until one contains samples. The result is the code of the codec, or -1 if there is none.
-func (d *demuxer) findSamples() (code int, err error) {
-	r, s := d.in.Reader, d.stream
+// findSamples reads blocks until one contains samples.
+//
+// Parameters:
+//   - s: the stream.
+//
+// The result is the code of the codec, or -1 if there is none.
+func (d *Blocks) findSamples(s *avformat.Stream) (code int, err error) {
+	r := d.in.Reader
 	code = -1
 	rate, channels := 0, 1 // The values from the last extended block.
 	for d.left == 0 {
