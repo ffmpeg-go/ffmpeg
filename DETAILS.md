@@ -1440,6 +1440,7 @@ These parts have a different behaviour:
 - The resampler corrects two defects of FFmpeg. FFmpeg gives incorrect sound when it mixes three channels or more with 32-bit integers, and when it uses noise shaping for 32-bit output.
 - A float sample that is much too large becomes the largest integer, as in the C code of FFmpeg. The assembly code of FFmpeg gives the lowest integer.
 - A float sample that is exactly between two 16-bit integers becomes the even integer, as in the C code and the x86 assembly code of FFmpeg. The ARM assembly code of FFmpeg rounds it up. Thus the comparison tests on ARM disable that code with `-cpuflags 0`.
+- On ARM, the C library calculates functions such as `atan2f`, `hypotf` and `cbrtf` with fused operations, and their last bits are different from x86. The port gives the x86 result on all processors. Thus the filters `v360`, `ssim360`, `surround`, `deshake`, `a3dscope`, `ahistogram` and `avectorscope` can have small differences from FFmpeg on ARM. The tests on ARM permit them with `filtertest.CompareNearly` and similar functions.
 
 These parts of the containers have a different behaviour:
 

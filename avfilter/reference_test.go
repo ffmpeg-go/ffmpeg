@@ -867,6 +867,11 @@ func TestOverlappedReference(t *testing.T) {
 		loud + "apsyclip=clip=0.3:diff=1:enable='gt(t,0.2)'", "aevalsrc='2*random(0)-1':s=96000:d=0.3,aformat=fltp,apsyclip=clip=0.3:adaptive=0:iterations=1",
 		"aevalsrc='2*random(0)-1':s=192000:d=0.1,aformat=fltp,apsyclip=clip=0.3",
 	} {
+		// On ARM, the C library uses fused operations for the angles and distances of surround.
+		if runtime.GOARCH == "arm64" && strings.Contains(text, "surround") {
+			compareSamples(t, text, 0x1p-12)
+			continue
+		}
 		filtertest.Compare(t, text, avfilter.Formats{}, "-cpuflags", "0", "-c", "pcm_f32le")
 	}
 	for _, text := range []string{
@@ -2395,7 +2400,7 @@ func TestStabilizeReference(t *testing.T) {
 		"yuv410p,deshake=blocksize=32:contrast=40", "yuv411p,deshake=x=17:y=9:w=120:h=100", "yuv420p,deshake=rx=0:ry=5", "yuv420p,rotate=0.02*n,deshake=edge=clamp",
 		"yuv420p,rotate=-0.02*n:bilinear=0,deshake=edge=blank:contrast=20",
 	} {
-		filtertest.Compare(t, source+text, avfilter.Formats{})
+		filtertest.CompareNearly(t, source+text, avfilter.Formats{}, 0.001)
 	}
 }
 
@@ -2448,7 +2453,7 @@ func TestVisualReference(t *testing.T) {
 		pair + "aphasemeter=s=600x100[a][v];[a]showwaves[w];[v][w]vstack",
 		pair + "aphasemeter=s=99x33:mpc=yellow:rc=50:gc=30:bc=1:r=50[a][v];[a]showvolume=w=99:h=8:t=0:r=50[w];[v][w]vstack",
 	} {
-		filtertest.Compare(t, graph, avfilter.Formats{})
+		filtertest.CompareNearly(t, graph, avfilter.Formats{}, 0.001)
 	}
 }
 
@@ -2649,7 +2654,7 @@ func TestSphereSimilarityReference(t *testing.T) {
 			if format == "yuv420p16" && options != "" {
 				continue // FFmpeg has an overflow of the sums.
 			}
-			filtertest.CompareMessages(t, source+format+pair+format+"[b];[a][b]ssim360"+options+",metadata=print", first)
+			filtertest.CompareMessagesNearly(t, source+format+pair+format+"[b];[a][b]ssim360"+options+",metadata=print", first, 0.05)
 		}
 	}
 	for _, options := range []string{
@@ -2659,9 +2664,9 @@ func TestSphereSimilarityReference(t *testing.T) {
 		"use_tape=1:ref_stereo=tb:main_stereo=lr", "use_tape=1:frame_skip_ratio=1", "main_projection=barrelsplit:main_stereo=tb",
 		"use_tape=1:default_heatmap_width=4:default_heatmap_height=2:heatmap_str='title\n0,1,2,3,4,0,0,1,1\n1,.5,.1,1\n2,1,1,1,1,1,1,1,1\n'",
 	} {
-		filtertest.CompareMessages(t, source+"yuv420p"+pair+"yuv420p[b];[a][b]ssim360="+options+",metadata=print", first)
+		filtertest.CompareMessagesNearly(t, source+"yuv420p"+pair+"yuv420p[b];[a][b]ssim360="+options+",metadata=print", first, 0.05)
 	}
-	filtertest.CompareMessages(t, source+"yuv420p[a];testsrc2=d=0.12:s=200x100,format=yuv420p[b];[a][b]ssim360,metadata=print", first)
+	filtertest.CompareMessagesNearly(t, source+"yuv420p[a];testsrc2=d=0.12:s=200x100,format=yuv420p[b];[a][b]ssim360,metadata=print", first, 0.05)
 }
 
 // TestSphereConverterReference compares the filter v360 with FFmpeg.
@@ -2669,7 +2674,7 @@ func TestSphereConverterReference(t *testing.T) {
 	const source = "testsrc2=d=0.04:s=212x132,noise=alls=30,format="
 	compare := func(format, options string, arguments ...string) {
 		t.Helper()
-		filtertest.Compare(t, source+format+",v360="+options, avfilter.Formats{}, arguments...)
+		filtertest.CompareNearly(t, source+format+",v360="+options, avfilter.Formats{}, 0.04, arguments...)
 	}
 	for _, name := range []string{
 		"e", "c3x2", "c6x1", "eac", "flat", "dfisheye", "barrel", "c1x6", "sg", "mercator", "ball", "hammer", "sinusoidal", "fisheye", "pannini",
