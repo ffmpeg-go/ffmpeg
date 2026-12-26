@@ -266,6 +266,9 @@ These common parts are for more picture filters. The parts whose names start wit
 - `pixels.AnyFormat`: a filter that supports all pixel formats, but not the ones with some flags.
 - `planeCombiner`: a filter that calculates each value from the values at the same position in several pictures. A new filter supplies only a function for one row. The filter `maskedmerge` is an example.
 - `comparison`: a filter that compares two videos and shows the result for each component, such as `psnr`.
+- `pairFilter`: a filter with a second video that can have a different size. A new filter supplies only a `pairMethod`. The filters `convolve` and `morpho` are examples.
+- `spectrumTransform`: the two-dimensional Fourier transform of a plane. The filters `convolve`, `fftfilt` and `fftdnoiz` use it.
+- `motionSearch`: the search for the movement of a block, with nine methods. The filter `mestimate` uses it.
 - `avfilter.OpenReport` and `avfilter.TimeText`: the file for the text of a filter, and the text of a time.
 - `pixels.PlaneRows` and `pixels.RowSet`: a filter that moves rows or fields and does not read the values. The filters `weave` and `telecine` are examples.
 - `pixels.Edit`, `pixels.Draw` and `pixels.Replace`: a filter that changes a picture in its memory, or that makes a new one. `pixels.Draw` does not copy the pixels first.
@@ -738,10 +741,15 @@ These are the times of some picture filters for one second of 1280x720 video in 
 | `exposure`, `gbrpf32` from `gbrp` | 78 | 593 |
 | `grayworld`, `gbrpf32` from `gbrp` | 560 | 2114 |
 | `convolution`, 3x3 | 35 | 37 |
+| `convolve` with a picture of the same size | 9760 | 8270 |
+| `deconvolve` with a picture of the same size | 11290 | 7430 |
+| `xcorrelate` with a picture of 100x90 | 9830 | 8080 |
 | `sobel` | 21 | 84 |
 | `kirsch` | 273 | 75 |
 | `erosion` | 119 | 31 |
 | `inflate` | 56 | 52 |
+| `morpho=erode` with a structure of 15x15 | 7 | 48 |
+| `morpho=open` with a structure of 15x15 | 63 | 118 |
 | `xfade=fade`, `yuv444p` | 27 | 20 |
 | `xfade=slideleft`, `yuv444p` | 115 | 7 |
 | `xfade=radial`, `yuv444p` | 331 | 702 |
@@ -825,6 +833,8 @@ These are the times of some picture filters for one second of 1280x720 video in 
 | `photosensitivity` | 32 | 51 |
 | `tiltandshift` | 141 | 61 |
 | `detelecine` | 7 | 8 |
+| `fieldmatch` | 57 | 97 |
+| `telecine,fieldmatch=combmatch=full` | 193 | 128 |
 | `colormap=nb_patches=24` (`gbrpf32`) | 1608 | 1190 |
 | `gradfun` | 9 | 18 |
 | `dedot` | 54 | 110 |
@@ -840,12 +850,19 @@ These are the times of some picture filters for one second of 1280x720 video in 
 | `hqx=2` with much noise | 2110 | 2950 |
 | `multiply` | 32 | 58 |
 | `corr` | 68 | 131 |
+| `vif` | 2070 | 1690 |
+| `xpsnr` | 70 | 65 |
 | `vmafmotion` | 147 | 40 |
+| `mestimate` | 670 | 205 |
+| `mestimate=epzs` | 320 | 116 |
 | `colordetect` | less than 1 | 26 |
 | `entropy` | 43 | 62 |
 | `floodfill` | 38 | 182 |
 | `selectivecolor` with two ranges | 212 | 348 |
 | `atadenoise` | 55 | 149 |
+| `fftfilt=dc_Y=1` | 1215 | 1420 |
+| `fftdnoiz` | 768 | 2900 |
+| `dctdnoiz=10` (`gbrp`) | 13200 | 24300 |
 | `bilateral` | 153 | 275 |
 | `framerate=60` | 10 | 19 |
 
@@ -854,6 +871,10 @@ For a format with 16 bits, FFmpeg examines all possible values for each value in
 For one picture, `nlmeans` needs 377 ms in the C version and 401 ms in the port. For each position in the research window, FFmpeg calculates the sum of the squared differences from the corner of the picture to each pixel. The port keeps only one row of sums and moves it down. Thus it needs less memory.
 
 The filter `median` has three algorithms. For 25 values or less, it uses a sorting network that operates on full rows. For formats with more than 12 bits, and for 5 rows or less, it moves one histogram along the row. In the other cases, it keeps a histogram for each column, and the time does not depend on the radius. The benchmark `BenchmarkMedian` compares them.
+
+Adjacent blocks of the filter `dctdnoiz` have most of their rows in common. FFmpeg transforms the rows of each block again. The port transforms each part of a row only one time and keeps the results for the next blocks.
+
+In a function with vectors, do not copy an array in a loop. The compiler uses older instructions for the copy, and the processor then needs much more time for each change of the instruction type. The filter `xpsnr` became two times faster when its functions did not copy arrays.
 
 The filter `estdif` compares the pixels near each pair of rows along many slopes. FFmpeg calculates the cost of each slope again for each pixel. The port calculates the costs of a full row for each slope and adds the adjacent costs. Thus the time increases less when the search is larger.
 
@@ -1097,14 +1118,22 @@ These parts have a different behaviour:
 - The automatic modes of `colorcorrect` give the same result as FFmpeg with one filter thread. The result of FFmpeg depends on the number of threads.
 - The filter `telecine` sets the marks for interlaced pictures on each frame. FFmpeg can keep an old mark when it uses the memory of a frame again.
 - The filter `fieldorder` always fills its new row from the nearest row of the same field. In FFmpeg, the row depends on whether other filters use the frame.
+- With the option `ppsrc`, the filter `fieldmatch` also sends the last frame. FFmpeg does not send it.
+- For the format `yuv444p`, the memory of the filter `fieldmatch` in FFmpeg is too narrow for the chroma differences, and thus its rows overlap. The port has sufficient memory.
 - The filter `chromashift` keeps alpha. FFmpeg does not write the alpha of the output.
 - With `edge=wrap`, the filter `rgbashift` moves alpha as it moves the colors. FFmpeg uses an incorrect row for alpha.
 - If a picture has an odd number of rows, the filter `il` keeps the last row. FFmpeg does not write this row.
 - If a picture has an odd number of rows, the filter `repeatfields` keeps the last row. FFmpeg does not copy this row.
 - The filter `boxblur` does not support floating-point formats, or formats with the two chroma values in one plane, such as `nv12`. FFmpeg permits these formats, but its result is not correct.
+- The filters `convolve`, `deconvolve`, `xcorrelate`, `fftfilt` and `fftdnoiz` agree with the C code of FFmpeg (`-cpuflags 0`). The assembly code of FFmpeg rounds the transforms differently.
+- If a plane has an odd width or height, the filters `convolve` and `deconvolve` repeat the nearest pixel outside the plane. FFmpeg can use old data for one column and one row.
+- Without the options `prev` and `next`, the filter `fftdnoiz` of FFmpeg can change a frame while it reads it. Then the result depends on whether other filters use the frame. The port always reads the original values.
 - In 8-bit formats, the filter `unpremultiply` limits the chroma to zero. In FFmpeg, a chroma value below zero becomes a large value.
 - If the timeline disables the filter `tmix` for some frames, the mean value after them contains only the last frames. In FFmpeg, it also contains a part of older frames.
-- The filter `cropdetect` does not have the mode `mvedges`, because the decoders do not export motion vectors.
+- The filter `cropdetect` does not have the mode `mvedges`.
+- The decoders do not export motion vectors or quantizers. Thus the filter `codecview` shows only the results of the filters `mestimate` and `qp`.
+- The filter `qp` replaces the quantizers of the frame. If a frame already has quantizers, FFmpeg adds a second list, and the other filters continue to use the first one.
+- For more than 8 bits, the filter `xpsnr` of FFmpeg gives an incorrect result if the rows in the memory have unused bytes. The port always reads the correct rows.
 - The filter `tinterlace` copies closed captions from the source frame. FFmpeg changes them to agree with the new frame rate.
 - For formats with more than 12 bits, the filter `phase` calculates its sums without an overflow.
 - The filter `lumakey` has no integer overflow for formats with 16 bits.

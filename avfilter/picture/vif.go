@@ -162,6 +162,9 @@ func loadLuma[T uint8 | uint16](dst *floatPlane, frame *avutil.Frame, depth int)
 //   - p: the plane.
 //   - filter: the smoothing filter.
 func (f *fidelity) halve(p *floatPlane, filter []float32) {
+	if p.width == 0 || p.height == 0 {
+		return // The picture had less than two rows or columns.
+	}
 	smooth := &f.means[0]
 	f.smooth(smooth, p, filter)
 	p.resize(p.width/2, p.height/2)

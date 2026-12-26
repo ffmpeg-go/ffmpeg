@@ -1717,7 +1717,9 @@ func TestSmallPictures(t *testing.T) {
 		for _, format := range []string{"yuv420p", "gray16", "gbrpf32"} {
 			for _, filter := range []string{"deblock", "deblock=weak", "yaepblur=r=9", "guided=radius=9", "split,varblur", "greyedge", "greyedge=2:0:3", "photosensitivity",
 				"tiltandshift", "detelecine", "split=3,colormap=patch_size=1x1", "split[a][b];[b]format=gray16,split[c][d];[a][c][d]remap", "tile=1x4,w3fdif", "tile=1x4,estdif",
-				"xbr=2", "hqx=4", "elbg", "split,multiply", "split,corr", "tile=3x3,vmafmotion", "colordetect"} {
+				"xbr=2", "hqx=4", "elbg", "split,multiply", "split,corr", "tile=3x3,vmafmotion", "colordetect",
+				"split,convolve", "split,deconvolve", "split[a][b];[a]tile=2x2[c];[c][b]xcorrelate", "tile=3x3,fftfilt=dc_Y=1:weight_U=X", "fftdnoiz=9", "split,morpho", "tile=16x16,dctdnoiz=9",
+				"split,vif", "split,xpsnr", "tile=9x9,mestimate=umh:mb_size=8,codecview=mvt=fp+bp", "qp=3,codecview=qp=1", "tile=9x9,fieldmatch=combmatch=full", "pixdesctest"} {
 				text := fmt.Sprintf("testsrc=d=0.3:r=10:s=%s,format=%s,%s", size, format, filter)
 				graph, sink, err := filtertest.NewGraph(text, avfilter.Formats{})
 				if err != nil {
