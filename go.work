@@ -4,6 +4,7 @@ use (
 	.
 	./gpl
 	./sox
+	./sox/dolby
 	./tools
 	./x264
 )

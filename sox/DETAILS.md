@@ -20,6 +20,7 @@ The port follows sox_ng 14.9.0.1. The C version of that release decides if the p
 | `effect/analysis` | `stat` and `stats`, which measure a sound and do not change it |
 | `effect/spectrogram` | `spectrogram`, which draws the frequencies of a sound in a PNG picture |
 | `effect/all` | Imports all effects |
+| `dolby` | A separate module for the noise reduction of tapes. Refer to [dolby/DETAILS.md](dolby/DETAILS.md) |
 | `internal/dsp` | The Fourier transform, the design of filters, convolution, and queues |
 | `internal/ctext` | Numbers in the format of the function `printf` in C |
 | `internal/spool` | A list of samples in memory. A list with more than 16 million samples goes to a temporary file |
