@@ -82,7 +82,7 @@ func planeSize(frame *avutil.Frame, plane int) (width, height int) {
 //   - plane: the index of the plane.
 //   - y: the index of the row.
 //   - width: the number of values.
-func planeRow[T value](frame *avutil.Frame, plane, y, width int) []T {
+func planeRow[T value | uint32](frame *avutil.Frame, plane, y, width int) []T {
 	return avutil.View[T](frame.Data[plane][y*frame.Linesize[plane]:])[:width]
 }
 
