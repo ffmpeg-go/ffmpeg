@@ -24,7 +24,7 @@ import (
 	"github.com/ffmpeg-go/ffmpeg/avfilter"
 	"github.com/ffmpeg-go/ffmpeg/avutil"
 	"github.com/ffmpeg-go/ffmpeg/avutil/eval"
-	"github.com/ffmpeg-go/ffmpeg/internal/kernel"
+	"github.com/ffmpeg-go/ffmpeg/internal/audiodsp"
 )
 
 func init() {
@@ -33,26 +33,6 @@ func init() {
 		Options: []string{"inputs", "duration", "dropout_transition", "weights", "normalize"},
 		Outputs: avfilter.AudioPads, New: newMix,
 	})
-}
-
-// These are the functions that add the samples of an input to the output. The assembly code of FFmpeg rounds only one
-// time for each sample, but its C code rounds two times. The versions here have the same difference.
-var (
-	accumulateFloat32 = kernel.New(accumulate[float32])
-	accumulateFloat64 = kernel.New(accumulate[float64])
-)
-
-// accumulate multiplies samples with a factor and adds them to other samples.
-//
-// Parameters:
-//   - dst: the sum. It has the same length as src.
-//   - src: the samples.
-//   - factor: the factor.
-func accumulate[T float32 | float64](dst, src []T, factor T) {
-	dst = dst[:len(src)]
-	for i, v := range src {
-		dst[i] += T(v * factor)
-	}
 }
 
 // mixDuration selects the end of the output.
@@ -239,9 +219,9 @@ func (m *mix) makeFrame() error {
 		}
 		for p, plane := range frame.Data {
 			if out.SampleFormat.Packed() == avutil.SampleFloat {
-				accumulateFloat32.Best(avutil.View[float32](plane[:size]), avutil.View[float32](in.queue[p][:size]), in.scale)
+				audiodsp.MulAddFused.Best(avutil.View[float32](plane[:size]), avutil.View[float32](in.queue[p][:size]), in.scale)
 			} else {
-				accumulateFloat64.Best(avutil.View[float64](plane[:size]), avutil.View[float64](in.queue[p][:size]), float64(in.scale))
+				audiodsp.MulAddFused64.Best(avutil.View[float64](plane[:size]), avutil.View[float64](in.queue[p][:size]), float64(in.scale))
 			}
 			// The rest is usually empty or short. The start of the queue stays aligned.
 			in.queue[p] = in.queue[p][:copy(in.queue[p], in.queue[p][size:])]

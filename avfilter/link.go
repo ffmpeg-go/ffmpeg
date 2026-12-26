@@ -231,19 +231,22 @@ func (c *Context) ForwardRequest() error {
 // Distribute is the activation of a filter with one input that sends each frame to all outputs.
 //
 // Parameters:
-//   - change: changes the copy of the frame for an output. The copies share the samples. It can be nil.
-func (c *Context) Distribute(change func(output int, frame *avutil.Frame)) error {
+//   - convert: returns the frame for an output. The input frame stays with the function. If convert is nil, the outputs
+//     get copies that share the samples.
+func (c *Context) Distribute(convert func(output int, frame *avutil.Frame) (*avutil.Frame, error)) error {
 	return c.fanOut(func(frame *avutil.Frame) (sent bool, err error) {
 		defer frame.Release()
 		for i, out := range c.Outputs {
 			if out.Closed() {
 				continue
 			}
-			copied := frame.Share()
-			if change != nil {
-				change(i, copied)
+			var converted *avutil.Frame
+			if convert == nil {
+				converted = frame.Share()
+			} else if converted, err = convert(i, frame); err != nil {
+				return true, err
 			}
-			if err := out.Push(copied); err != nil {
+			if err := out.Push(converted); err != nil {
 				return true, err
 			}
 		}
