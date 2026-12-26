@@ -1,0 +1,21 @@
+1
+00:00:01,000 --> 00:00:02,500
+<b>Bold <i>and italic</i></b> text
+in two lines\hwith<u> a space</u>
+
+2
+00:00:03,000 --> 00:00:04,000
+<font face="Times New Roman" size="40" color="#00ff00"><b><i><u>{\an8}The second subtitle comes first in the file</u></i></b></font>
+
+3
+00:00:04,000 --> 00:00:06,000
+{\an8}<font color="#ff0000"><font size="30"><font face="Courier">Red</font></font></font> normal <font face="Times New Roman" size="40" color="#00ff00"><b><i><u>{\an8}loudkara</u></i></b></font>
+
+4
+00:00:08,000 --> 00:00:09,000
+1 < 2 & 3 > 2, {comment}done
+
+5
+00:00:08,000 --> 00:00:09,000
+1 < 2 & 3 > 2, {comment}done
+

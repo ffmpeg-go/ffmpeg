@@ -1,0 +1,18 @@
+WEBVTT - An example for the tests
+
+STYLE
+::cue { color: lime }
+
+NOTE This is a comment
+
+first
+00:01.000 --> 00:02.500 align:start position:10%
+<v Bob>A <b>bold</b> and <i>italic</i> line</v>
+&lt;escaped&gt; &amp; more&nbsp;space
+
+00:00:03.000 --> 00:00:04.000
+<c.yellow>Karaoke <00:00:03.250>in <00:00:03.500>three <00:00:03.750>parts</c>
+
+last cue
+01:00:05.000 --> 01:00:06.000 line:0
+<ruby>base<rt>text</rt></ruby> <u>under</u>

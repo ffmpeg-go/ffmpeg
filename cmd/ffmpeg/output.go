@@ -56,7 +56,7 @@ type outputFile struct {
 	finished bool // The file needs no more packets.
 }
 
-// outputStream is a stream of an output file. It is an [encodedStream] or a [copiedStream].
+// outputStream is a stream of an output file. It is an [encodedStream], a [subtitleStream] or a [copiedStream].
 type outputStream interface {
 	// common returns the part that is the same for all streams.
 	common() *streamBase
@@ -64,6 +64,8 @@ type outputStream interface {
 	advance() error
 	// flush writes the packets that the stream still has at the end of the program.
 	flush() error
+	// close releases the resources of the stream.
+	close()
 }
 
 // streamBase is the part that all output streams have in common. It sends packets to the file.
@@ -95,6 +97,9 @@ type streamBase struct {
 
 // common implements [outputStream].
 func (s *streamBase) common() *streamBase { return s }
+
+// close implements [outputStream]. A stream without an encoder has no resources.
+func (s *streamBase) close() {}
 
 // live tells if the stream needs more data.
 func (s *streamBase) live() bool { return !s.done && !s.file.finished }
@@ -201,7 +206,7 @@ func (f *outputFile) makeQueues() {
 	for _, stream := range streams {
 		s := stream.common()
 		limited = limited || s.most != unlimited
-		if !s.copied {
+		if _, ok := stream.(*encodedStream); ok {
 			encoded++
 			limitedEncoder = limitedEncoder || s.most != unlimited
 		}
@@ -551,9 +556,7 @@ func (f *outputFile) close(failed bool) error {
 		}
 	}
 	for _, stream := range f.streams {
-		if s, ok := stream.(*encodedStream); ok {
-			avcodec.Close(s.encoder)
-		}
+		stream.close()
 		for _, p := range stream.common().waiting {
 			if p != nil {
 				p.Release()

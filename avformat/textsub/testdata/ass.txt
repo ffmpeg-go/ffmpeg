@@ -1,0 +1,16 @@
+0,100,100,150,93,714,K__
+0,300,300,100,63,620,K__
+0,400,400,200,95,838,K__
+0,800,800,100,61,1098,K__
+0,800,800,100,61,1190,K__
+0,ass,unknown,-99,,0/0,0/0,1/100,100,N/A,785,,
+1,0,Default,,0,0,0,,{\b1}Bold {\i1}and italic{\b0} text{\i0}\Nin two lines\hwith{\u1} a space
+--
+0,0,Loud,Bob,0,0,0,,The second subtitle comes first in the file
+--
+2,1,Default,,0,0,0,,{\an8\c&H0000FF&\fs30\fnCourier}Red{\r} normal {\rLoud}loud{\k20}ka{\k30}ra
+--
+3,0,Default,,0,0,0,,{\pos(10,20)}1 < 2 & 3 > 2, {comment}done
+--
+4,0,Default,,0,0,0,,{\pos(10,20)}1 < 2 & 3 > 2, {comment}done
+--

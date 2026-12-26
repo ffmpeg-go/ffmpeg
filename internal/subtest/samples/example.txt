@@ -1,0 +1,3 @@
+00:00:01:The first|subtitle
+00:00:02.50=The second one
+00:00:04 The third one

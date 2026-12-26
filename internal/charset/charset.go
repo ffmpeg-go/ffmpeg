@@ -22,6 +22,7 @@ import (
 
 	"golang.org/x/text/encoding"
 	"golang.org/x/text/encoding/charmap"
+	"golang.org/x/text/encoding/htmlindex"
 	"golang.org/x/text/encoding/korean"
 	"golang.org/x/text/encoding/simplifiedchinese"
 	"golang.org/x/text/encoding/unicode"
@@ -30,6 +31,7 @@ import (
 // charsets gives the conversion for each name.
 var charsets = map[string]encoding.Encoding{
 	"ISO-8859-1":  charmap.ISO8859_1,
+	"LATIN1":      charmap.ISO8859_1, // The HTML standard uses this name for Windows-1252.
 	"ISO-8859-2":  charmap.ISO8859_2,
 	"ISO-8859-3":  charmap.ISO8859_3,
 	"ISO-8859-4":  charmap.ISO8859_4,
@@ -48,10 +50,34 @@ var charsets = map[string]encoding.Encoding{
 	"GB2312":      simplifiedchinese.GBK,
 }
 
+// find returns the conversion for a name, or nil if the name is not known.
+//
+// Parameters:
+//   - name: the name. Refer to [Decode].
+func find(name string) encoding.Encoding {
+	if c, known := charsets[strings.ToUpper(name)]; known {
+		return c
+	}
+	c, err := htmlindex.Get(name)
+	if err != nil {
+		return nil
+	}
+	return c
+}
+
+// Known tells if [Decode] can convert a character set.
+//
+// Parameters:
+//   - name: the name of the character set.
+func Known(name string) bool {
+	return name == "UTF-8" || name == "ASCII" || name == "ISO6937" || find(name) != nil
+}
+
 // Decode converts text to UTF-8.
 //
 // Parameters:
-//   - name: the name of the character set, such as "ISO-8859-5".
+//   - name: the name of the character set, such as "ISO-8859-5". The names from the HTML standard are also correct, such as
+//     "cp1251" or "shift_jis".
 //   - text: the bytes.
 //
 // The error tells that the name is not known, or that the bytes are not correct.
@@ -73,8 +99,8 @@ func Decode(name string, text []byte) (string, error) {
 	case "ISO6937":
 		result = decodeISO6937(text)
 	default:
-		c, known := charsets[name]
-		if !known {
+		c := find(name)
+		if c == nil {
 			return "", fmt.Errorf("the character set %s is not known", name)
 		}
 		decoded, err := c.NewDecoder().Bytes(text)

@@ -1,0 +1,30 @@
+1
+00:00:01,000 --> 00:00:02,500
+Plain text with <b>bold</b>, <i>italic</i>, <u>underlined</u> and <s>old</s> words
+and a second line
+
+2
+00:00:02,500 --> 00:00:04,000
+{\an5}<font color="#ff8000"><font size="24"><font face="Arial">A <font color="#ff0000">red<font color="#ff8000"> word</font></font></font> in a font
+1984
+is a year, and not a number</font></font>
+
+3
+00:00:05,000 --> 00:00:06,000
+The end is before the start
+
+4
+00:00:06,000 --> 00:00:07,000
+{\an8}No number, {b}braces{/b} & tag 
+ <b>not closed</b>
+
+5
+00:00:06,500 --> 00:00:08,000
+An overlap
+After empty lines
+
+6
+01:02:03,004 --> 01:02:04,005
+The last one is in 2026
+2027
+

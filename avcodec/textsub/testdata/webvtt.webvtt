@@ -1,0 +1,11 @@
+WEBVTT
+
+00:01.000 --> 00:02.500
+A <b>bold</b> and <i>italic</i> line
+<escaped> & more\hspace
+
+00:03.000 --> 00:04.000
+Karaoke <00:03.250>in <00:03.500>three <00:03.750>parts
+
+01:00:05.000 --> 01:00:06.000
+basetext <u>under</u>

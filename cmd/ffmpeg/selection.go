@@ -329,6 +329,8 @@ func (f *outputFile) addStream(input *inputStream, graph *graphOutput) error {
 		return fmt.Errorf("Encoder '%s' specified, but only '-codec copy' supported for %s streams", codec, kind)
 	case !isMedia || codec == "copy":
 		stream, err = newCopiedStream(base, input)
+	case kind == avcodec.Subtitle:
+		stream, err = newSubtitleStream(base, codec, input)
 	default:
 		stream, err = newEncodedStream(base, codec, input, graph)
 	}
