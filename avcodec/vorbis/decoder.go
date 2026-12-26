@@ -103,7 +103,7 @@ func (d *decoder) start(header []byte) error {
 	}
 	d.format, d.previous = f, -1
 	d.samples, d.silent, d.skipped = make([][]float32, f.channels), make([]bool, f.channels), make([]bool, f.channels)
-	d.parameters.SampleRate, d.parameters.Layout = f.sampleRate, layoutOf(f.channels)
+	d.parameters.SampleRate, d.parameters.Layout = f.sampleRate, Layout(f.channels)
 	return nil
 }
 
@@ -198,8 +198,8 @@ func (d *decoder) Decode(packet *avcodec.Packet, emit func(*avutil.Frame) error)
 	frame.AllocateAudio()
 	for i, plane := range frame.Data {
 		channel := i
-		if len(frame.Data) <= len(channelOrder) {
-			channel = int(channelOrder[len(frame.Data)-1][i])
+		if len(frame.Data) <= len(ChannelOrder) {
+			channel = int(ChannelOrder[len(frame.Data)-1][i])
 		}
 		d.join(avutil.View[float32](plane), channel, size)
 	}

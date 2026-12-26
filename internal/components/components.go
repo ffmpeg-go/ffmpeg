@@ -29,6 +29,7 @@ import (
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/mpeg4video"
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/mpegaudio"
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/mpegvideo"
+	_ "github.com/ffmpeg-go/ffmpeg/avcodec/opus"
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/pcm"
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/rawvideo"
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/vorbis"
