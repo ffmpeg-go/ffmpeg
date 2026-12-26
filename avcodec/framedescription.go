@@ -1,0 +1,124 @@
+// Descriptions of the information about video frames
+// Copyright (c) 2011 Stefano Sabatini
+//
+// This file is part of ffmpeg-go.
+//
+// ffmpeg-go is free software; you can redistribute it and/or
+// modify it under the terms of the GNU Lesser General Public
+// License as published by the Free Software Foundation; either
+// version 2.1 of the License, or (at your option) any later version.
+//
+// ffmpeg-go is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+// Lesser General Public License for more details.
+
+// Ported to Go from libavfilter/vf_showinfo.c in FFmpeg 9.1.
+
+package avcodec
+
+import (
+	"fmt"
+	"strings"
+
+	"github.com/ffmpeg-go/ffmpeg/avutil"
+)
+
+// float returns the value of a number in side data.
+func (r SideRational) float() float64 { return r.Rational().Float() }
+
+// Describe implements [avutil.FrameDescriber].
+func (s FrameStereo3D) Describe(*avutil.Frame, avutil.DescribeOptions) string {
+	text := "type - " + s.Type.String()
+	if s.Flags&1 != 0 {
+		text += " (inverted)"
+	}
+	text += fmt.Sprintf(", view - %s, primary_eye - %s", s.View, s.PrimaryEye)
+	if s.Baseline != 0 {
+		text += fmt.Sprintf(", baseline: %d", s.Baseline)
+	}
+	if r := s.DisparityAdjustment; r.Num != 0 && r.Den != 0 {
+		text += fmt.Sprintf(", horizontal_disparity_adjustment: %0.4f", r.float())
+	}
+	if r := s.FieldOfView; r.Num != 0 && r.Den != 0 {
+		text += fmt.Sprintf(", horizontal_field_of_view: %0.3f", r.float())
+	}
+	return text
+}
+
+// Describe implements [avutil.FrameDescriber].
+func (m FrameDisplayMatrix) Describe(*avutil.Frame, avutil.DescribeOptions) string {
+	return avutil.Format("rotation of %.2f degrees", m.Rotation())
+}
+
+// Describe implements [avutil.FrameDescriber].
+func (a FrameAmbientViewing) Describe(*avutil.Frame, avutil.DescribeOptions) string {
+	return avutil.Format("ambient_illuminance=%f, ambient_light_x=%f, ambient_light_y=%f",
+		a.Illuminance.float(), a.X.float(), a.Y.float())
+}
+
+// Describe implements [avutil.FrameDescriber].
+func (d FrameMasteringDisplay) Describe(*avutil.Frame, avutil.DescribeOptions) string {
+	red, green, blue, white := d.Primaries[0], d.Primaries[1], d.Primaries[2], d.WhitePoint
+	return avutil.Format("has_primaries:%d has_luminance:%d r(%5.4f,%5.4f) g(%5.4f,%5.4f) b(%5.4f %5.4f) wp(%5.4f, %5.4f) "+
+		"min_luminance=%f, max_luminance=%f", d.HasPrimaries, d.HasLuminance,
+		red[0].float(), red[1].float(), green[0].float(), green[1].float(), blue[0].float(), blue[1].float(),
+		white[0].float(), white[1].float(), d.MinLuminance.float(), d.MaxLuminance.float())
+}
+
+// Describe implements [avutil.FrameDescriber].
+func (c FrameContentLight) Describe(*avutil.Frame, avutil.DescribeOptions) string {
+	return fmt.Sprintf("MaxCLL=%d, MaxFALL=%d", c.Max, c.MaxAverage)
+}
+
+// Describe implements [avutil.FrameDescriber].
+func (a FrameActiveFormat) Describe(*avutil.Frame, avutil.DescribeOptions) string {
+	return fmt.Sprintf("value of %d", a.Format)
+}
+
+// describeSize is the description of data for which FFmpeg shows only the size.
+//
+// Parameters:
+//   - data: the data.
+func describeSize(data string) string { return fmt.Sprintf("(%d bytes)", len(data)) }
+
+// Describe implements [avutil.FrameDescriber].
+func (c FrameCaptions) Describe(*avutil.Frame, avutil.DescribeOptions) string {
+	return describeSize(c.Data)
+}
+
+// Describe implements [avutil.FrameDescriber].
+func (e FrameEnhancement) Describe(*avutil.Frame, avutil.DescribeOptions) string {
+	return describeSize(e.Data)
+}
+
+// Describe implements [avutil.FrameDescriber].
+func (u FrameUserData) Describe(_ *avutil.Frame, o avutil.DescribeOptions) string {
+	const size = 16 // The size of the identifier.
+	if len(u.Data) < size {
+		return fmt.Sprintf("invalid data (%d < UUID(%d-bytes))", len(u.Data), size)
+	}
+	id := u.Data[:size]
+	var text strings.Builder
+	fmt.Fprintf(&text, "UUID=%x-%x-%x-%x-%x\nUser Data=", id[:4], id[4:6], id[6:8], id[8:10], id[10:])
+	for _, c := range []byte(u.Data[size:]) {
+		switch {
+		case !o.Characters:
+			fmt.Fprintf(&text, "%02x", c)
+		case c >= ' ' && c <= '~':
+			text.WriteByte(c)
+		default:
+			fmt.Fprintf(&text, "\\x%02x", c)
+		}
+	}
+	return text.String() + "\n"
+}
+
+// Describe implements [avutil.FrameDescriber].
+func (t FrameTimecodes) Describe(_ *avutil.Frame, o avutil.DescribeOptions) string {
+	texts := make([]string, t.Count)
+	for i := range texts {
+		texts[i] = "timecode - " + t.Codes[i].Text(o.Rate)
+	}
+	return strings.Join(texts, ", ")
+}

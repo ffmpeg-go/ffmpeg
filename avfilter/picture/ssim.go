@@ -83,14 +83,14 @@ func (s *similarity) compare(main, second *avutil.Frame) error {
 	fmt.Fprintf(&line, "n:%d ", s.frames)
 	for i, plane := range s.planes {
 		note(main, "ssim."+s.letters[i:i+1], values[plane])
-		line.WriteString(realText("%c:%f ", s.letters[i], values[plane]))
+		line.WriteString(avutil.Format("%c:%f ", s.letters[i], values[plane]))
 	}
 	note(main, "ssim.All", mean)
 	note(main, "ssim.dB", decibels(mean, 1))
 	if s.file == nil {
 		return nil
 	}
-	_, err := io.WriteString(s.file, line.String()+realText("All:%f (%f)\n", mean, decibels(mean, 1)))
+	_, err := io.WriteString(s.file, line.String()+avutil.Format("All:%f (%f)\n", mean, decibels(mean, 1)))
 	return err
 }
 
@@ -100,9 +100,9 @@ func (s *similarity) Close() {
 		var text strings.Builder
 		count := float64(s.frames)
 		for i, plane := range s.planes {
-			text.WriteString(realText(" %c:%f (%f)", s.letters[i], s.sums[plane]/count, decibels(s.sums[plane], count)))
+			text.WriteString(avutil.Format(" %c:%f (%f)", s.letters[i], s.sums[plane]/count, decibels(s.sums[plane], count)))
 		}
-		s.Context.Log("SSIM%s %s", text.String(), realText("All:%f (%f)", s.sum/count, decibels(s.sum, count)))
+		s.Context.Log("SSIM%s %s", text.String(), avutil.Format("All:%f (%f)", s.sum/count, decibels(s.sum, count)))
 		s.frames = 0
 	}
 	s.closeFile()

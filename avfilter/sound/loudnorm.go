@@ -392,7 +392,7 @@ func (l *loudNorm) Close() {
 		values = append(values, meter.Global(), 20*libm.Log10(meter.Peak()), meter.Range(), meter.Threshold())
 	}
 	values = append(values, kind, l.target-l.output.Global())
-	text := strings.NewReplacer("Inf", "inf", "NaN", "nan").Replace(fmt.Sprintf(format, values...))
+	text := avutil.Format(format, values...)
 	l.context.Log("\n%s", strings.TrimSuffix(text, "\n"))
 	var err error
 	if l.file == "-" {
