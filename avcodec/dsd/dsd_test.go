@@ -24,8 +24,18 @@ import (
 //go:embed testdata/decoders.txt
 var decoders string
 
-// correct does not change a packet, because it has no header.
-func correct(*avcodec.Parameters, []byte) {}
+// correct writes a correct start of a compressed DST packet. The other packets have no header.
+//
+// Parameters:
+//   - p: the format of the stream.
+//   - packet: the packet. The function changes it.
+func correct(p *avcodec.Parameters, packet []byte) {
+	if p.ID == "dst" && len(packet) > 1 {
+		if packet[0] |= 0xf0; packet[1]&7 == 0 {
+			packet[0] = 0 // The packet is not compressed.
+		}
+	}
+}
 
 // TestDecoders compares the samples with the samples of the C version.
 func TestDecoders(t *testing.T) { codectest.CheckList(t, decoders, correct) }

@@ -175,19 +175,7 @@ func expand(sample uint16) uint16 {
 	if sample == 0x800 {
 		return 0
 	}
-	if sample > 0x800 {
-		sample |= 0xF000
-	}
-	switch shift := sample & 0xF00 >> 8; {
-	case shift < 2 || shift > 13:
-		return sample
-	case shift < 8:
-		shift--
-		return (sample - 256*shift) << shift
-	default:
-		shift = 14 - shift
-		return (sample+256*shift+1)<<shift - 1
-	}
+	return dv.Expand12(sample)
 }
 
 // readAudio copies the samples of a frame to the buffers of the audio streams.
