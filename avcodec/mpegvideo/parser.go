@@ -364,6 +364,7 @@ func (s *sequence) sampleAspect() avutil.Rational {
 // Describe implements [avcodec.Describer].
 func (m *parser) Describe(stream *avcodec.Parameters) bool {
 	s := &m.sequence
+	stream.Color.Range = avutil.RangeLimited // A decoder sets this value before the first picture.
 	if s.width == 0 || s.height == 0 {
 		return false
 	}

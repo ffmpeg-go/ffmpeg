@@ -40,6 +40,7 @@ type Reader struct {
 	end      int   // The number of valid bytes in the buffer.
 	position int64 // The position in the resource of the byte after the valid bytes.
 	size     int64
+	kept     int64 // The program can go back to all positions that it read before this one.
 	eof      bool
 	err      error // The first error that is not the end of the input.
 }
@@ -103,12 +104,43 @@ func (r *Reader) receive(p []byte) int {
 	}
 }
 
+// Keep makes sure that the program can go back to the present position, also if the input is not seekable. The buffer grows as
+// far as necessary.
+//
+// Parameters:
+//   - n: the number of bytes that the program can read before it goes back.
+func (r *Reader) Keep(n int64) {
+	if !r.Seekable() {
+		r.kept = r.Tell() + n
+	}
+}
+
+// refill reads the next bytes into the buffer after the program used all of it. The result is false at the end of the input.
+func (r *Reader) refill() bool {
+	if r.next == r.end && r.position >= r.kept {
+		r.next, r.end = 0, 0
+	} else if len(r.buffer)-r.end < bufferSize {
+		buffer := make([]byte, 2*len(r.buffer)+bufferSize)
+		copy(buffer, r.buffer[:r.end])
+		r.buffer = buffer
+	}
+	n := r.receive(r.buffer[r.end:])
+	r.end += n
+	return n > 0
+}
+
 // Peek returns the next bytes and does not go past them. The result is shorter at the end of the input.
 //
 // Parameters:
 //   - n: the number of bytes.
 func (r *Reader) Peek(n int) []byte {
 	if r.end-r.next < n {
+		if r.position < r.kept {
+			for next := r.next; r.end-next < n && r.refill(); {
+			}
+			r.eof = false
+			return r.buffer[r.next:min(r.next+n, r.end)]
+		}
 		buffer := r.buffer
 		if len(buffer) < n {
 			buffer = make([]byte, n)
@@ -127,6 +159,18 @@ func (r *Reader) Peek(n int) []byte {
 	return r.buffer[r.next:min(r.next+n, r.end)]
 }
 
+// Next returns the next bytes and goes past them. The result is shorter at the end of the input. It is valid until the next
+// operation of the reader.
+//
+// Parameters:
+//   - n: the number of bytes.
+func (r *Reader) Next(n int) []byte {
+	b := r.Peek(n)
+	r.next += len(b)
+	r.eof = r.eof || len(b) < n
+	return b
+}
+
 // Read fills p as far as possible. The result is less than len(p) only at the end of the input.
 //
 // Parameters:
@@ -136,7 +180,7 @@ func (r *Reader) Read(p []byte) int {
 	for done < len(p) {
 		if r.next == r.end {
 			// Read a large block directly, and a small block through the buffer.
-			if left := p[done:]; len(left) >= len(r.buffer) {
+			if left := p[done:]; len(left) >= len(r.buffer) && r.position >= r.kept {
 				n := r.receive(left)
 				if n == 0 {
 					return done
@@ -144,8 +188,7 @@ func (r *Reader) Read(p []byte) int {
 				done += n
 				continue
 			}
-			r.next, r.end = 0, 0
-			if r.end = r.receive(r.buffer); r.end == 0 {
+			if !r.refill() {
 				return done
 			}
 		}
@@ -181,8 +224,8 @@ func (r *Reader) SeekTo(position int64) error {
 		return errors.New("the input is not seekable")
 	}
 	for position > r.position {
-		r.next, r.end = 0, 0
-		if r.end = r.receive(r.buffer); r.end == 0 {
+		r.next = r.end
+		if !r.refill() {
 			return io.EOF
 		}
 	}

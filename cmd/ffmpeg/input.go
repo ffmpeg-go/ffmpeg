@@ -134,6 +134,9 @@ func (c *conversion) openInput(o *fileOptions) error {
 	options := avformat.InputOptions{
 		Private: maps.Clone(o.private), Hints: map[string]string{}, Warn: c.warner(o), HeaderOnly: !o.flag("find_stream_info", true),
 	}
+	if options.Private[cmdutil.ScanAllPrograms] == "" {
+		options.Hints[cmdutil.ScanAllPrograms] = "1"
+	}
 	for _, name := range sharedOptions {
 		if value, given := o.text(name); given {
 			options.Hints[name] = value

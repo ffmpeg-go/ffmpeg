@@ -178,10 +178,8 @@ func (in *Input) findLastTimes(position int64) {
 		s.read.parser = nil
 	}
 	if !in.options.skipDuration {
-		if d, ok := in.demuxer.(EndReader); ok {
-			d.SetEndMode(true)
-			defer d.SetEndMode(false)
-		}
+		in.setPhase(PhaseEnd)
+		defer in.setPhase(PhaseAnalysis)
 		size, retries := int64(250_000), 6
 		if in.options.durationProbe > 0 {
 			size, retries = in.options.durationProbe>>1, 1
@@ -263,10 +261,30 @@ func (in *Input) readLastTimes(most int64) (found bool) {
 	return found
 }
 
-// EndReader is a demuxer that can read the end of a file without a change to the list of streams.
-type EndReader interface {
-	// SetEndMode tells the demuxer to ignore changes to the streams.
-	SetEndMode(on bool)
+// Phase tells a demuxer why the program reads packets.
+type Phase uint8
+
+// These are the values of [Phase].
+const (
+	PhasePackets  Phase = iota // The program uses the packets.
+	PhaseAnalysis              // The program collects information. Keep all streams, also those that end.
+	PhaseEnd                   // The program finds the duration at the end of the file. Ignore changes to the streams.
+)
+
+// PhaseReader is a demuxer whose list of streams can change while it reads.
+type PhaseReader interface {
+	// SetPhase tells the demuxer that a different phase starts.
+	SetPhase(phase Phase)
+}
+
+// setPhase tells the demuxer that a different phase starts.
+//
+// Parameters:
+//   - phase: the new phase.
+func (in *Input) setPhase(phase Phase) {
+	if d, ok := in.demuxer.(PhaseReader); ok {
+		d.SetPhase(phase)
+	}
 }
 
 // estimateTimings calculates the start times and the durations that the header does not have.

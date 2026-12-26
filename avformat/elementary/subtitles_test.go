@@ -1,0 +1,49 @@
+// Tests of the files with subtitles for DVB
+//
+// This file is part of ffmpeg-go.
+//
+// ffmpeg-go is free software; you can redistribute it and/or
+// modify it under the terms of the GNU Lesser General Public
+// License as published by the Free Software Foundation; either
+// version 2.1 of the License, or (at your option) any later version.
+//
+// ffmpeg-go is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+// Lesser General Public License for more details.
+
+package elementary_test
+
+import (
+	"bytes"
+	"testing"
+
+	"github.com/ffmpeg-go/ffmpeg/avcodec"
+	"github.com/ffmpeg-go/ffmpeg/internal/formattest"
+)
+
+// TestSubtitles finds the format of files with subtitles and reads them.
+func TestSubtitles(t *testing.T) {
+	var page []byte
+	for kind := byte(0x10); kind < 0x14; kind++ {
+		page = append(page, 0x0F, kind, 0, 1, 0, 3, 1, 2, 3)
+	}
+	line := append([]byte{2, 0x2C}, make([]byte, 44)...)
+	for _, c := range []struct {
+		codec avcodec.ID
+		data  []byte
+	}{
+		{avcodec.DVBSubtitle, bytes.Repeat(page, 20)},
+		{avcodec.DVBTeletext, append([]byte{0x10}, bytes.Repeat(line, 4*184-1)[:4*184-45-1]...)},
+	} {
+		in, packets := formattest.Read(t, "", c.data, nil)
+		var got []byte
+		for _, p := range packets {
+			got = append(got, p.Data...)
+		}
+		if in.Streams[0].ID != c.codec || !bytes.Equal(got, c.data) {
+			t.Errorf("got the codec %s and %d bytes, want %s and %d bytes", in.Streams[0].ID, len(got), c.codec, len(c.data))
+		}
+		formattest.Damage(t, "", c.data, nil)
+	}
+}

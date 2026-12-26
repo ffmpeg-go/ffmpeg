@@ -963,8 +963,8 @@ demuxer,dss,core,yes,todo,,libavformat/dss.c,
 demuxer,dts,core,yes,todo,,libavformat/dtsdec.c libavformat/rawdec.c,dca_parser
 demuxer,dtshd,core,yes,todo,,libavformat/dtshddec.c,dca_parser
 demuxer,dv,core,yes,todo,,,dvprofile
-demuxer,dvbsub,core,yes,todo,,libavformat/dvbsub.c libavformat/rawdec.c,
-demuxer,dvbtxt,core,yes,todo,,libavformat/dvbtxt.c libavformat/rawdec.c,
+demuxer,dvbsub,core,yes,done,avformat/elementary,libavformat/dvbsub.c libavformat/rawdec.c,
+demuxer,dvbtxt,core,yes,done,avformat/elementary,libavformat/dvbtxt.c libavformat/rawdec.c,
 demuxer,dvdvideo,wrappers,no,todo,,libavformat/dvdvideodec.c libavformat/dvdclut.c,mpegps_demuxer libdvdnav libdvdread
 demuxer,dxa,core,yes,todo,,libavformat/dxa.c,riffdec
 demuxer,ea,core,yes,todo,,libavformat/electronicarts.c,
@@ -1098,8 +1098,8 @@ demuxer,mp3,core,yes,done,avformat/mp3,libavformat/mp3dec.c libavformat/replayga
 demuxer,mpc,core,yes,todo,,libavformat/mpc.c libavformat/apetag.c libavformat/img2.c,
 demuxer,mpc8,core,yes,todo,,libavformat/mpc8.c libavformat/apetag.c libavformat/img2.c,
 demuxer,mpegps,core,yes,todo,,libavformat/mpeg.c,
-demuxer,mpegts,core,yes,todo,,libavformat/mpegts.c,iso_media
-demuxer,mpegtsraw,core,yes,todo,,,mpegts_demuxer
+demuxer,mpegts,core,yes,in_progress,avformat/mpegts,libavformat/mpegts.c,iso_media
+demuxer,mpegtsraw,core,yes,done,avformat/mpegts,,mpegts_demuxer
 demuxer,mpegvideo,core,yes,done,avformat/elementary,libavformat/mpegvideodec.c libavformat/rawdec.c,
 demuxer,mpjpeg,core,yes,todo,,libavformat/mpjpegdec.c,
 demuxer,mpl2,core,yes,todo,,libavformat/mpl2dec.c libavformat/subtitles.c,
@@ -1359,7 +1359,7 @@ muxer,mpeg2dvd,core,yes,todo,,libavformat/mpegenc.c,
 muxer,mpeg2svcd,core,yes,todo,,libavformat/mpegenc.c,
 muxer,mpeg2video,core,yes,done,avformat/elementary,libavformat/rawenc.c,
 muxer,mpeg2vob,core,yes,todo,,libavformat/mpegenc.c,
-muxer,mpegts,core,yes,todo,,libavformat/mpegtsenc.c,ac3_parser adts_muxer latm_muxer h264_mp4toannexb_bsf hevc_mp4toannexb_bsf vvc_mp4toannexb_bsf
+muxer,mpegts,core,yes,in_progress,avformat/mpegts,libavformat/mpegtsenc.c,ac3_parser adts_muxer latm_muxer h264_mp4toannexb_bsf hevc_mp4toannexb_bsf vvc_mp4toannexb_bsf
 muxer,mpjpeg,core,yes,todo,,libavformat/mpjpeg.c,
 muxer,mxf,core,yes,todo,,libavformat/mxfenc.c libavformat/mxf.c libavformat/golomb_tab.c libavformat/rangecoder_dec.c,iso_writer pcm_rechunk_bsf rangecoder
 muxer,mxf_d10,core,yes,todo,,,mxf_muxer
@@ -1462,7 +1462,7 @@ parser,dnxuc,core,yes,todo,,libavcodec/dnxuc_parser.c,
 parser,dolby_e,core,yes,todo,,libavcodec/dolby_e_parser.c libavcodec/dolby_e_parse.c,
 parser,dpx,core,yes,todo,,libavcodec/dpx_parser.c,
 parser,dvaudio,core,yes,todo,,libavcodec/dvaudio_parser.c,
-parser,dvbsub,core,yes,todo,,libavcodec/dvbsub_parser.c,
+parser,dvbsub,core,yes,done,avcodec/dvbsub,libavcodec/dvbsub_parser.c,
 parser,dvd_nav,core,yes,todo,,libavcodec/dvd_nav_parser.c,
 parser,dvdsub,core,yes,todo,,libavcodec/dvdsub_parser.c,
 parser,evc,core,yes,todo,,libavcodec/evc_parser.c,evcparse
@@ -1482,7 +1482,7 @@ parser,ipu,core,yes,todo,,libavcodec/ipu_parser.c,
 parser,jpeg2000,core,yes,todo,,libavcodec/jpeg2000_parser.c,
 parser,jpegxl,core,yes,todo,,libavcodec/jpegxl_parser.c libavcodec/jpegxl_parse.c,
 parser,jpegxs,core,yes,todo,,libavcodec/jpegxs_parser.c,
-parser,lcevc,core,yes,todo,,libavcodec/lcevc_parser.c libavcodec/lcevctab.c,
+parser,lcevc,core,yes,done,avcodec/lcevc,libavcodec/lcevc_parser.c libavcodec/lcevctab.c,
 parser,misc4,core,yes,todo,,libavcodec/misc4_parser.c,
 parser,mjpeg,core,yes,done,avcodec/mjpeg,libavcodec/mjpeg_parser.c,
 parser,mlp,core,yes,todo,,libavcodec/mlp_parse.c libavcodec/mlp_parser.c libavcodec/mlp.c,

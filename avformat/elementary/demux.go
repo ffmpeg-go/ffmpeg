@@ -16,7 +16,7 @@
 
 // Ported to Go from libavformat/rawdec.c in FFmpeg 9.1.
 
-// Package elementary reads and writes video streams without a container.
+// Package elementary reads and writes video streams, and reads DVB subtitles, without a container.
 package elementary
 
 import (

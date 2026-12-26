@@ -249,6 +249,9 @@ func (p *Parser) fillVideo(stream *Parameters) {
 	if stream.Height <= 0 && p.Height > 0 {
 		stream.Height = p.Height
 	}
+	if stream.PixelFormat == avutil.PixelNone && stream.ID.Has(Enhancement) { // No decoder gives the format.
+		stream.PixelFormat = p.Format
+	}
 }
 
 // Combiner collects the bytes of a frame from several calls of [FrameParser]. Parsers embed it.

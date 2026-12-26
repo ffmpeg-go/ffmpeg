@@ -284,8 +284,12 @@ func (f *outputFile) addPrograms() error {
 				program.Metadata.Set("title", e.value)
 			case "st":
 				stream, _, err := cmdutil.LeadingNumber(e.value)
-				if err != nil || stream < 0 || stream >= int64(len(f.out.Streams)) {
-					return fmt.Errorf("the program %d has the stream %q, which does not exist", code, e.value)
+				if err != nil {
+					return fmt.Errorf("the program %d has the stream %q, which is not a number", code, e.value)
+				}
+				if stream < 0 || stream >= int64(len(f.out.Streams)) {
+					f.conversion.log.Print(cmdutil.LogError, "stream index %d is greater than stream count %d", stream, len(f.out.Streams))
+					continue
 				}
 				f.out.AddToProgram(int(code), int(stream))
 			default:
