@@ -171,7 +171,7 @@ var address = regexp.MustCompile(`(?m)^\[(Parsed_\w+) @ \w+\] `)
 //
 // Parameters:
 //   - text: the description of the graph.
-//   - ignored: the messages of FFmpeg that the port does not show, or nil.
+//   - ignored: the messages that the function does not compare, or nil. Each match must end with the end of a line.
 func CompareMessages(t *testing.T, text string, ignored *regexp.Regexp) {
 	t.Run(text, func(t *testing.T) {
 		t.Parallel()
@@ -203,6 +203,9 @@ func CompareMessages(t *testing.T, text string, ignored *regexp.Regexp) {
 			t.Fatal("the filter shows no messages")
 		}
 		for _, message := range messages {
+			if ignored != nil && ignored.MatchString(message) {
+				continue
+			}
 			before, after, found := strings.Cut(want, message)
 			if !found {
 				t.Fatalf("FFmpeg does not show %q, but\n%s", message, want)

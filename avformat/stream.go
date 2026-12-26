@@ -323,3 +323,33 @@ func newStream(parameters avcodec.Parameters, timeBase avutil.Rational) *Stream 
 		read: newReadState(), write: newWriteState(),
 	}
 }
+
+// BestStream returns the most important stream of a type, or nil if there is none.
+//
+// Parameters:
+//   - kind: the type.
+//   - index: permits only the stream with this index. A negative value permits all streams.
+func (c *Contents) BestStream(kind avcodec.MediaType, index int) (best *Stream) {
+	// rank gives the values that select the stream. The first value is the most important.
+	rank := func(s *Stream) []int64 {
+		usual, normal := int64(0), int64(1)
+		if s.Disposition&DispositionDefault != 0 {
+			usual = 1
+		}
+		if s.Disposition&(DispositionHearingImpaired|DispositionVisualImpaired) != 0 {
+			normal = 0
+		}
+		count := int64(s.read.infoPackets)
+		return []int64{usual + normal, min(count, 5), s.BitRate, count}
+	}
+	for _, s := range c.Streams {
+		switch {
+		case s.Type != kind, index >= 0 && s.Index != index:
+		case s.ID.Has(avcodec.Enhancement):
+		case kind == avcodec.Audio && (s.Layout.Channels == 0 || s.SampleRate == 0):
+		case best == nil || slices.Compare(rank(s), rank(best)) > 0:
+			best = s
+		}
+	}
+	return best
+}
