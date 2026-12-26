@@ -207,7 +207,7 @@ Some filters change the headers of a stream, such as its colors. The package `av
 
 1. Write the `Descriptor` in a package below `avfilter`. Its `New` function reads the options.
 2. Add the interfaces that the filter needs. Most filters need only `FilterFrame`. If the filter does not support all formats, it also needs `Negotiate`.
-3. Use the common parts where possible. A source of pictures is one more call of `register` in `avfilter/source`. An audio source embeds `tone`.
+3. Use the common parts where possible. A source of pictures is one more `kind` in `avfilter/source`. An audio source embeds `tone`.
 4. Add graphs to `avfilter/reference_test.go`. The test compares the times and the data of each frame with the C program.
 
 A filter that needs its own queue has the method `Activate`. The graph calls it when a frame, a request or the end of a stream comes. `Context.Step` has the usual steps for a filter with one input and one output.
@@ -220,7 +220,11 @@ These common parts are for more picture filters:
 
 - `Synchronizer.StartPair` and `TakePair`: a filter with a main picture and a second picture. The filters `overlay` and `blend` are examples.
 - `eachRGBRow`: one function for packed and planar RGB formats. The filter `colorkey` is an example.
+- `formatFilter`: a filter that supports only some pixel formats.
 - `planeFilter`: a filter with the option `planes`, such as `gblur`.
+- `colorFilter` and `changePicture`: a filter that calculates new colors with the type `float32`. A new filter supplies only `changeColors`, which changes one row. The common part converts the integers of all RGB formats. The filter `vibrance` is an example.
+- `colorTable`: a table of colors from a file, for `lut1d` and `lut3d`.
+- `neighborhood`: a filter that calculates each value from the values near it. It converts the rows to 16 bits, and it adds the values outside the picture. The filters `convolution` and `erosion` are examples. A new edge filter supplies only an `edgeDetector`.
 - `deinterlacer`: a filter that makes a full picture from each field. A new filter supplies only `rowFilter`, which calculates one row.
 
 These common parts are for more audio filters:
@@ -588,6 +592,21 @@ These are the times of some picture filters for one second of 1280x720 video in 
 | `hue=30` | 9 | 15 |
 | `rotate=PI/6` | 185 | 214 |
 | `tblend=average` | 5 | 18 |
+| `lut3d`, `gbrp` | 267 | 262 |
+| `lut3d=interp=trilinear`, `gbrp` | 359 | 568 |
+| `lut1d=interp=cubic`, `gbrp` | 220 | 8 |
+| `colorbalance`, `gbrp` | 373 | 577 |
+| `vibrance`, `gbrp` | 152 | 156 |
+| `colorlevels`, `gbrp` | 50 | 12 |
+| `monochrome` | 174 | 137 |
+| `colorcorrect`, `yuv444p` | 36 | 150 |
+| `exposure`, `gbrpf32` from `gbrp` | 78 | 593 |
+| `grayworld`, `gbrpf32` from `gbrp` | 560 | 2114 |
+| `convolution`, 3x3 | 35 | 37 |
+| `sobel` | 21 | 84 |
+| `kirsch` | 273 | 75 |
+| `erosion` | 119 | 31 |
+| `inflate` | 56 | 52 |
 | `xfade=fade`, `yuv444p` | 27 | 20 |
 | `xfade=slideleft`, `yuv444p` | 115 | 7 |
 | `xfade=radial`, `yuv444p` | 331 | 702 |
@@ -694,6 +713,10 @@ These parts have a different behaviour:
 - The filters `alphaextract` and `extractplanes` read the correct alpha of the format `ya8`. FFmpeg reads the alpha of the next pixel.
 - For 14-bit formats, the filter `yadif` gives the same result as the C code of FFmpeg. The x86 assembly code of FFmpeg has an overflow and gives a different result.
 - The filters `yadif` and `bwdif` copy closed captions from the source frame. FFmpeg divides the captions between the output frames.
+- The filter `haldclut` reads the correct colors from a table in a planar format with integers. FFmpeg exchanges the three colors.
+- With a negative input limit, the filter `colorlevels` finds the limits of each channel in planar formats. FFmpeg uses the values of the green channel for all channels.
+- The automatic modes of `colorcorrect` give the same result as FFmpeg with one filter thread. The result of FFmpeg depends on the number of threads.
+- The source `smptehdbars` marks its frames as BT.709, which is correct for its colors. FFmpeg marks them as BT.470 BG, because it compares the wrong name.
 - It is not possible to change the options of a filter while it operates.
 - The resampler corrects two defects of FFmpeg. FFmpeg gives incorrect sound when it mixes three channels or more with 32-bit integers, and when it uses noise shaping for 32-bit output.
 - A float sample that is much too large becomes the largest integer, as in the C code of FFmpeg. The assembly code of FFmpeg gives the lowest integer.

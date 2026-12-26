@@ -48,7 +48,7 @@ func init() {
 			Options: []string{"c0", "c1", "c2", "c3"}, Aliases: aliases,
 			Inputs: avfilter.VideoPads, Outputs: avfilter.VideoPads, Timeline: avfilter.GenericTimeline,
 			New: func(c *avfilter.Context, o *avutil.Options) (avfilter.Filter, error) {
-				l := &lut{context: c, formats: v.formats}
+				l := &lut{formatFilter: formatFilter{c, v.formats}}
 				for i := range l.texts {
 					l.texts[i] = o.String("c"+strconv.Itoa(i), "clipval")
 				}
@@ -60,16 +60,9 @@ func init() {
 
 // lut changes each component with an expression.
 type lut struct {
-	context *avfilter.Context
-	formats string
-	texts   [4]string
-	tables  [4]*table
-}
-
-// Negotiate implements [avfilter.Negotiator].
-func (l *lut) Negotiate() error {
-	l.context.SetCommon(avfilter.Formats{PixelFormats: avfilter.NewList(avfilter.PixelFormatsByName(l.formats)...)})
-	return nil
+	formatFilter
+	texts  [4]string
+	tables [4]*table
 }
 
 // The variables of the expressions. The order must be the same as in lutNames.

@@ -89,12 +89,11 @@ func init() {
 }
 
 // blurFormats are the names of the formats that the filters gblur and avgblur support.
-const blurFormats = yuvFormats8 + yuvFormats16 + "yuvj411p yuva420p9 yuva422p9 yuva444p9 yuva420p10 yuva422p10 yuva444p10 " +
-	"yuva422p12 yuva444p12 yuva420p16 yuva422p16 yuva444p16 " + planarRGB + grayFormats
+const blurFormats = yuvFormats8 + "yuvj411p " + yuvFormats16 + yuvAlphaFormats16 + planarRGB + grayFormats
 
 // planeFilter is the common part of the filters that change the selected planes of a picture.
 type planeFilter struct {
-	context  *avfilter.Context
+	formatFilter
 	selected int // The bit with the index of a plane selects it.
 }
 
@@ -104,13 +103,7 @@ type planeFilter struct {
 //   - c: the filter.
 //   - o: the options.
 func newPlaneFilter(c *avfilter.Context, o *avutil.Options) planeFilter {
-	return planeFilter{c, o.Int("planes", 15, 0, 15)}
-}
-
-// Negotiate implements [avfilter.Negotiator].
-func (p *planeFilter) Negotiate() error {
-	p.context.SetCommon(avfilter.Formats{PixelFormats: avfilter.NewList(avfilter.PixelFormatsByName(blurFormats)...)})
-	return nil
+	return planeFilter{formatFilter{c, blurFormats}, o.Int("planes", 15, 0, 15)}
 }
 
 // each calls a function for each selected plane.
