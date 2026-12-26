@@ -25,7 +25,6 @@ import (
 	"strings"
 
 	"github.com/ffmpeg-go/ffmpeg/avcodec"
-	"github.com/ffmpeg-go/ffmpeg/avcodec/rawvideo"
 	"github.com/ffmpeg-go/ffmpeg/avformat"
 	"github.com/ffmpeg-go/ffmpeg/avutil"
 )
@@ -82,7 +81,7 @@ func open(in *avformat.Input, options *avutil.Options) (avformat.Demuxer, error)
 		}
 	}
 	in.AddStream(avcodec.Parameters{
-		Type: avcodec.Video, ID: avcodec.RawVideo, Tag: rawvideo.Tag(format),
+		Type: avcodec.Video, ID: avcodec.RawVideo,
 		PixelFormat: format, Width: image.width, Height: image.height,
 		BitRate: avutil.Rescale(int64(packetSize)*8, int64(rate.Num), int64(rate.Den), avutil.RoundNearest),
 	}, rate.Inverse())

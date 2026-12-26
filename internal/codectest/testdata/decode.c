@@ -33,6 +33,7 @@
 #include <string.h>
 
 #include "libavcodec/avcodec.h"
+#include "libavutil/cpu.h"
 #include "libavutil/opt.h"
 
 /* The FNV-1a checksum of the output. */
@@ -61,6 +62,8 @@ int main(int argc, char **argv)
     if (argc < 9)
         return 2;
     av_log_set_level(AV_LOG_QUIET);
+    if (!repeat)
+        av_force_cpu_flags(0); /* The port has the same results as the C code, not as the assembly code. */
     const AVCodec *codec = avcodec_find_decoder_by_name(argv[1]);
     if (!codec)
         return 1;

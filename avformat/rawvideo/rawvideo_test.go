@@ -18,6 +18,7 @@ import (
 	"github.com/ffmpeg-go/ffmpeg/avcodec"
 	"github.com/ffmpeg-go/ffmpeg/avformat"
 	_ "github.com/ffmpeg-go/ffmpeg/avformat/rawvideo"
+	"github.com/ffmpeg-go/ffmpeg/avutil"
 	"github.com/ffmpeg-go/ffmpeg/internal/testmedia"
 )
 
@@ -50,4 +51,20 @@ func FuzzDemuxer(f *testing.F) {
 			packet.Release()
 		}
 	})
+}
+
+// TestFullRange examines that a format with the full range does not change to the format with the same code.
+func TestFullRange(t *testing.T) {
+	demuxer, err := avformat.DemuxerByName("rawvideo")
+	if err != nil {
+		t.Fatal(err)
+	}
+	options := map[string]string{"video_size": "4x4", "pixel_format": "yuvj420p"}
+	in, err := avformat.NewInput(&testmedia.Memory{Data: make([]byte, 48)}, "", avformat.InputOptions{Format: demuxer, Private: options})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p := in.Streams[0]; p.PixelFormat != avutil.PixelFormatYUVJ420P || p.Tag != 0 {
+		t.Errorf("the format is %v with the code %#x", p.PixelFormat, p.Tag)
+	}
 }

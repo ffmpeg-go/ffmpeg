@@ -220,6 +220,9 @@ func (s *encodedStream) videoOptions(g *outputOptions, input *inputStream) (err 
 	if g.video = s.descriptor.VideoSupport; o.flag("force_fps", false) {
 		g.video.FrameRates = nil
 	}
+	if ranges := g.video.UnofficialRanges; ranges != nil && o.forCodec(&s.descriptor.Descriptor, s.file.options).Compliance() <= avutil.ComplianceUnofficial {
+		g.video.Ranges = ranges
+	}
 	var wanted avcodec.Parameters
 	corrections := o.streamCorrections([]string{"colorspace", "color_range", "alpha_mode", "chroma_sample_location"})
 	wanted.Apply(corrections)

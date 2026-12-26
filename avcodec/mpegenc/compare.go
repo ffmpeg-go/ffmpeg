@@ -445,7 +445,7 @@ func (s *slice) compareQuantizer(a, b []byte, stride int) (sum int) {
 	last, _ := s.quantize(s, &d, 0, s.qscale)
 	s.lastIndex[0] = last
 	s.unquantize.inter(s, &d, 0, s.qscale)
-	blocks.Inverse.Best(&d)
+	s.inverse.Best(&d)
 	for i, v := range d {
 		sum += square(int(v) - int(exact[i]))
 	}
@@ -465,7 +465,7 @@ func (s *slice) compareRate(a, b []byte, stride int) int {
 			s.unquantize.inter(s, &d, 0, s.qscale)
 		}
 	}
-	blocks.Inverse.Best(&d)
+	s.inverse.Best(&d)
 	var result, original [64]byte
 	for y := range 8 {
 		copy(result[y*8:][:8], b[y*stride:])
