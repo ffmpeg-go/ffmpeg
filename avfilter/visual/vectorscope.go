@@ -22,6 +22,7 @@ import (
 	"math"
 
 	"github.com/avsuite-go/ffmpeg/avfilter"
+	"github.com/avsuite-go/ffmpeg/avfilter/draw"
 	"github.com/avsuite-go/ffmpeg/avutil"
 	"github.com/avsuite-go/ffmpeg/internal/libm"
 )
@@ -114,9 +115,9 @@ func (v *vectorScope) paint(s *screen, sound *avutil.Frame) (*avutil.Frame, erro
 			case 0:
 				v.dot(canvas, x, y, 255)
 			case 1:
-				v.drawLine(canvas, x, y, v.previousX, v.previous)
+				draw.Line(x, y, v.previousX, v.previous, func(x, y int) { v.dot(canvas, x, y, 255) })
 			default:
-				v.drawSmoothLine(canvas, x, y, v.previousX, v.previous)
+				draw.SmoothLine(x, y, v.previousX, v.previous, func(x, y, distance int) { v.dot(canvas, x, y, 255-distance>>16) })
 			}
 			v.previousX, v.previous = x, y
 		}
@@ -235,87 +236,4 @@ func (v *vectorScope) dot(canvas *avutil.Frame, x, y, limit int) {
 	pixel[1] = uint8(min(int(pixel[1])+v.contrast[1], limit))
 	pixel[2] = uint8(min(int(pixel[2])+v.contrast[2], limit))
 	pixel[3] = uint8(min(int(pixel[3])+v.contrast[3], limit))
-}
-
-// drawLine draws a line with the method of Bresenham.
-//
-// Parameters:
-//   - canvas: the picture.
-//   - x0, y0, x1, y1: the ends of the line.
-func (v *vectorScope) drawLine(canvas *avutil.Frame, x0, y0, x1, y1 int) {
-	dx, sx := direction(x0, x1)
-	dy, sy := direction(y0, y1)
-	rest := -dy / 2
-	if dx > dy {
-		rest = dx / 2
-	}
-	for {
-		v.dot(canvas, x0, y0, 255)
-		if x0 == x1 && y0 == y1 {
-			return
-		}
-		last := rest
-		if last > -dx {
-			rest -= dy
-			x0 += sx
-		}
-		if last < dy {
-			rest += dx
-			y0 += sy
-		}
-	}
-}
-
-// drawSmoothLine draws a line. The values of the pixels depend on the distance to the line.
-//
-// Parameters:
-//   - canvas: the picture.
-//   - x0, y0, x1, y1: the ends of the line.
-func (v *vectorScope) drawSmoothLine(canvas *avutil.Frame, x0, y0, x1, y1 int) {
-	const one = 0xff0000 // The distance of one pixel.
-	dx, sx := direction(x0, x1)
-	dy, sy := direction(y0, y1)
-	unit := 1
-	if dx+dy != 0 {
-		unit = 0xffffff / (dx + dy)
-	}
-	dx *= unit
-	dy *= unit
-	rest := dx - dy
-	for {
-		distance := rest - dx + dy
-		v.dot(canvas, x0, y0, 255-max(distance, -distance)>>16)
-		last, x := rest, x0
-		if 2*last >= -dx {
-			if x0 == x1 {
-				return
-			}
-			if last+dy < one {
-				v.dot(canvas, x0, y0+sy, 255-(last+dy)>>16)
-			}
-			rest -= dy
-			x0 += sx
-		}
-		if 2*last <= dy {
-			if y0 == y1 {
-				return
-			}
-			if dx-last < one {
-				v.dot(canvas, x+sx, y0, 255-(dx-last)>>16)
-			}
-			rest += dx
-			y0 += sy
-		}
-	}
-}
-
-// direction returns the distance between two coordinates and the step from the first to the second.
-//
-// Parameters:
-//   - from, to: the coordinates.
-func direction(from, to int) (distance, step int) {
-	if from < to {
-		return to - from, 1
-	}
-	return from - to, -1
 }

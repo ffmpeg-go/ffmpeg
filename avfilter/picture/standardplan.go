@@ -25,17 +25,17 @@ import (
 	"github.com/avsuite-go/ffmpeg/internal/pixels"
 )
 
-// matrix3 is a matrix with three rows and three columns.
-type matrix3 [3][3]float64
+// matrix is a matrix with three rows and three columns.
+type matrix[T float32 | float64] [3][3]T
 
 // inverse returns the inverse matrix.
-func (m matrix3) inverse() (out matrix3) {
-	out = matrix3{
-		{float64(m[1][1]*m[2][2]) - float64(m[2][1]*m[1][2]), -(float64(m[0][1]*m[2][2]) - float64(m[2][1]*m[0][2])), float64(m[0][1]*m[1][2]) - float64(m[1][1]*m[0][2])},
-		{-(float64(m[1][0]*m[2][2]) - float64(m[2][0]*m[1][2])), float64(m[0][0]*m[2][2]) - float64(m[2][0]*m[0][2]), -(float64(m[0][0]*m[1][2]) - float64(m[1][0]*m[0][2]))},
-		{float64(m[1][0]*m[2][1]) - float64(m[2][0]*m[1][1]), -(float64(m[0][0]*m[2][1]) - float64(m[2][0]*m[0][1])), float64(m[0][0]*m[1][1]) - float64(m[1][0]*m[0][1])},
+func (m matrix[T]) inverse() (out matrix[T]) {
+	out = matrix[T]{
+		{T(m[1][1]*m[2][2]) - T(m[2][1]*m[1][2]), -(T(m[0][1]*m[2][2]) - T(m[2][1]*m[0][2])), T(m[0][1]*m[1][2]) - T(m[1][1]*m[0][2])},
+		{-(T(m[1][0]*m[2][2]) - T(m[2][0]*m[1][2])), T(m[0][0]*m[2][2]) - T(m[2][0]*m[0][2]), -(T(m[0][0]*m[1][2]) - T(m[1][0]*m[0][2]))},
+		{T(m[1][0]*m[2][1]) - T(m[2][0]*m[1][1]), -(T(m[0][0]*m[2][1]) - T(m[2][0]*m[0][1])), T(m[0][0]*m[1][1]) - T(m[1][0]*m[0][1])},
 	}
-	scale := 1 / (float64(m[0][0]*out[0][0]) + float64(m[1][0]*out[0][1]) + float64(m[2][0]*out[0][2]))
+	scale := 1 / (T(m[0][0]*out[0][0]) + T(m[1][0]*out[0][1]) + T(m[2][0]*out[0][2]))
 	for i := range out {
 		for j := range out[i] {
 			out[i][j] *= scale
@@ -48,10 +48,10 @@ func (m matrix3) inverse() (out matrix3) {
 //
 // Parameters:
 //   - b: the matrix that is the first to change a vector.
-func (m matrix3) times(b matrix3) (out matrix3) {
+func (m matrix[T]) times(b matrix[T]) (out matrix[T]) {
 	for i := range out {
 		for j := range out[i] {
-			out[i][j] = float64(m[i][0]*b[0][j]) + float64(m[i][1]*b[1][j]) + float64(m[i][2]*b[2][j])
+			out[i][j] = T(m[i][0]*b[0][j]) + T(m[i][1]*b[1][j]) + T(m[i][2]*b[2][j])
 		}
 	}
 	return out
@@ -61,12 +61,15 @@ func (m matrix3) times(b matrix3) (out matrix3) {
 //
 // Parameters:
 //   - v: the vector.
-func (m matrix3) apply(v [3]float64) (out [3]float64) {
+func (m matrix[T]) apply(v [3]T) (out [3]T) {
 	for i, row := range m {
-		out[i] = float64(row[0]*v[0]) + float64(row[1]*v[1]) + float64(row[2]*v[2])
+		out[i] = T(row[0]*v[0]) + T(row[1]*v[1]) + T(row[2]*v[2])
 	}
 	return out
 }
+
+// matrix3 is a matrix with numbers of 64 bits.
+type matrix3 = matrix[float64]
 
 // coneMatrices convert a color to the response of the eye, for the adaption to a different white point. They are the matrices of Bradford
 // and von Kries.

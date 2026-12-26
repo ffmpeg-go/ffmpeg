@@ -2197,3 +2197,21 @@ func TestLogoReference(t *testing.T) {
 		}
 	}
 }
+
+// TestChromaticityScopeReference compares the filter ciescope with FFmpeg.
+//
+// It does not compare the format xyz12, because FFmpeg reads the option gamma incorrectly and then shows no colors.
+func TestChromaticityScopeReference(t *testing.T) {
+	for i, options := range []string{
+		"i=0.01", "system=ntsc:cie=ucs:i=0.1:gamuts=ntsc+rec2020+dcip3", "system=ebu:cie=luv:i=1:showwhite=1:gamuts=0xfff", "system=smpte:s=300:contrast=0.3",
+		"system=240m:corrgamma=0:cie=luv", "system=apple:fill=0:i=0.02", "system=widergb:s=700:showwhite=1", "system=cie1931:cie=ucs:showwhite=1:s=256",
+		"system=uhdtv:cie=ucs", "system=dcip3:gamma=1.5:cie=luv",
+	} {
+		for _, format := range []string{"rgb24", "rgba", "rgb48", "rgba64"} {
+			if i > 1 && i%3+4 != len(format) {
+				continue
+			}
+			filtertest.Compare(t, "testsrc=d=0.08:r=25:s=160x120,format=gbrp,noise=alls=20,format="+format+",ciescope="+options, avfilter.Formats{})
+		}
+	}
+}
