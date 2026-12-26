@@ -1954,7 +1954,7 @@ filter,overlay_opencl,gpu,no,todo,,libavfilter/vf_overlay_opencl.c libavfilter/o
 filter,overlay_qsv,gpu,no,todo,,libavfilter/vf_overlay_qsv.c libavfilter/framesync.c,libmfx qsvvpp
 filter,overlay_vaapi,gpu,no,todo,,libavfilter/vf_overlay_vaapi.c libavfilter/framesync.c libavfilter/vaapi_vpp.c,vaapi VAProcPipelineCaps_blend_flags
 filter,overlay_vulkan,gpu,no,todo,,libavfilter/vf_overlay_vulkan.c libavfilter/vulkan.c libavfilter/vulkan_filter.c,vulkan spirv_compiler
-filter,owdenoise,gpl,yes,todo,,libavfilter/vf_owdenoise.c,gpl
+filter,owdenoise,gpl,yes,done,gpl/picture,libavfilter/vf_owdenoise.c,gpl
 filter,pad,core,yes,done,avfilter/picture,libavfilter/vf_pad.c,
 filter,pad_cuda,gpu,no,todo,,libavfilter/vf_pad_cuda.c libavfilter/cuda/load_helper.c,ffnvcodec cuda_nvcc cuda_llvm
 filter,pad_opencl,gpu,no,todo,,libavfilter/vf_pad_opencl.c libavfilter/opencl.c,opencl
@@ -2003,7 +2003,7 @@ filter,roberts,core,yes,done,avfilter/picture,libavfilter/vf_convolution.c,
 filter,roberts_opencl,gpu,no,todo,,libavfilter/vf_convolution_opencl.c libavfilter/opencl.c,opencl
 filter,rotate,core,yes,done,avfilter/picture,libavfilter/vf_rotate.c,
 filter,rubberband,wrappers,no,todo,,libavfilter/af_rubberband.c,librubberband
-filter,sab,gpl,yes,todo,,libavfilter/vf_sab.c,gpl swscale
+filter,sab,gpl,yes,done,gpl/picture,libavfilter/vf_sab.c,gpl swscale
 filter,scale,core,yes,done,avfilter/picture,libavfilter/vf_scale.c libavfilter/scale_eval.c libavfilter/framesync.c,swscale
 filter,scale2ref,core,yes,done,avfilter/picture,libavfilter/vf_scale.c libavfilter/scale_eval.c libavfilter/framesync.c,swscale
 filter,scale_cuda,gpu,no,todo,,libavfilter/vf_scale_cuda.c libavfilter/scale_eval.c libavfilter/scale_filters.c libavfilter/cuda/load_helper.c,ffnvcodec cuda_nvcc cuda_llvm
@@ -2056,7 +2056,7 @@ filter,silenceremove,core,yes,done,avfilter/sound,libavfilter/af_silenceremove.c
 filter,sinc,core,yes,done,avfilter/source,libavfilter/asrc_sinc.c,
 filter,sine,core,yes,done,avfilter/source,libavfilter/asrc_sine.c,
 filter,siti,core,yes,done,avfilter/picture,libavfilter/vf_siti.c,
-filter,smartblur,gpl,yes,todo,,libavfilter/vf_smartblur.c,gpl swscale
+filter,smartblur,gpl,yes,done,gpl/picture,libavfilter/vf_smartblur.c,gpl swscale
 filter,smptebars,core,yes,done,avfilter/source,libavfilter/vsrc_testsrc.c,
 filter,smptehdbars,core,yes,done,avfilter/source,libavfilter/vsrc_testsrc.c,
 filter,sobel,core,yes,done,avfilter/picture,libavfilter/vf_convolution.c,
@@ -2116,7 +2116,7 @@ filter,untile,core,yes,done,avfilter/picture,libavfilter/vf_untile.c,
 filter,uspp,gpl,yes,todo,,libavfilter/vf_uspp.c libavfilter/qp_table.c,gpl avcodec
 filter,v360,core,yes,done,avfilter/picture,libavfilter/vf_v360.c,
 filter,v360_vulkan,gpu,no,todo,,libavfilter/vf_v360_vulkan.c libavfilter/framesync.c,vulkan spirv_compiler
-filter,vaguedenoiser,gpl,yes,todo,,libavfilter/vf_vaguedenoiser.c,gpl
+filter,vaguedenoiser,gpl,yes,done,gpl/picture,libavfilter/vf_vaguedenoiser.c,gpl
 filter,varblur,core,yes,done,avfilter/picture,libavfilter/vf_varblur.c libavfilter/framesync.c,
 filter,vectorscope,core,yes,done,avfilter/picture,libavfilter/vf_vectorscope.c,
 filter,vflip,core,yes,done,avfilter/picture,libavfilter/vf_vflip.c,

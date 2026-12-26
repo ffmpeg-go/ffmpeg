@@ -154,3 +154,17 @@ func TestAdaptiveReference(t *testing.T) {
 		filtertest.Compare(t, source+text, avfilter.Formats{}, "-cpuflags", "0")
 	}
 }
+
+// TestWaveletReference compares the filters that remove noise with wavelets.
+func TestWaveletReference(t *testing.T) {
+	const noise = ",noise=alls=9:allf=t,"
+	for _, text := range []string{
+		"yuv420p,owdenoise", "yuva422p" + noise + "owdenoise=9:4:7", "yuv410p" + noise + "owdenoise=ls=0:cs=30", "yuv444p10" + noise + "owdenoise=ls=20:cs=0",
+		"yuv440p12,owdenoise=16:1000:300",
+		"yuv420p,vaguedenoiser", "yuva422p" + noise + "vaguedenoiser=9:hard:3:50", "gbrp" + noise + "vaguedenoiser=20:soft:planes=5",
+		"yuv444p10" + noise + "vaguedenoiser=4:type=bayes", "gray" + noise + "vaguedenoiser=30:soft:2:30:type=bayes", "yuv410p,vaguedenoiser=planes=1",
+		"yuv440p12,vaguedenoiser=method=hard:type=bayes:threshold=1:nsteps=32", "yuv420p,crop=9:11,vaguedenoiser=planes=9:nsteps=1:type=1",
+	} {
+		filtertest.Compare(t, source+text, avfilter.Formats{}, "-cpuflags", "0")
+	}
+}
