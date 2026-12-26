@@ -21,6 +21,9 @@ import (
 	"bytes"
 	"encoding/binary"
 	"iter"
+	"math/bits"
+
+	"github.com/ffmpeg-go/ffmpeg/internal/bitio"
 )
 
 // startCode is the shortest marker before a NAL unit.
@@ -41,6 +44,21 @@ func HasStartCode(data []byte) bool {
 //   - data: the stream.
 func Units(data []byte) iter.Seq[[]byte] {
 	return func(yield func([]byte) bool) {
+		for unit := range RawUnits(data) {
+			if !yield(bytes.TrimRight(unit, "\x00")) {
+				return
+			}
+		}
+	}
+}
+
+// RawUnits returns the NAL units of a stream with start codes. A unit includes the zeros at its end, also the first zero of
+// a start code of 4 bytes.
+//
+// Parameters:
+//   - data: the stream.
+func RawUnits(data []byte) iter.Seq[[]byte] {
+	return func(yield func([]byte) bool) {
 		start := bytes.Index(data, startCode)
 		for start >= 0 {
 			if data = data[start+len(startCode):]; len(data) == 0 {
@@ -50,9 +68,30 @@ func Units(data []byte) iter.Seq[[]byte] {
 			if start = bytes.Index(data, startCode); start >= 0 {
 				unit = data[:start]
 			}
-			if !yield(bytes.TrimRight(unit, "\x00")) {
+			if !yield(unit) {
 				return
 			}
+		}
+	}
+}
+
+// SizedUnits returns the NAL units of a packet that has the size of each unit before it, as in MP4 files. It stops at the
+// first unit with an incorrect size.
+//
+// Parameters:
+//   - data: the packet.
+//   - sizeBytes: the number of bytes in the size.
+func SizedUnits(data []byte, sizeBytes int) iter.Seq[[]byte] {
+	return func(yield func([]byte) bool) {
+		for len(data) >= sizeBytes && sizeBytes > 0 {
+			size := 0
+			for _, b := range data[:sizeBytes] {
+				size = size<<8 | int(b)
+			}
+			if data = data[sizeBytes:]; size <= 0 || size > len(data) || !yield(data[:size]) {
+				return
+			}
+			data = data[size:]
 		}
 	}
 }
@@ -68,6 +107,18 @@ func AppendWithSizes(dst, data []byte) []byte {
 		dst = append(dst, unit...)
 	}
 	return dst
+}
+
+// BitLength returns the number of bits in the contents of a NAL unit without its end marker.
+//
+// Parameters:
+//   - payload: the contents.
+func BitLength(payload []byte) int {
+	payload = bytes.TrimRight(payload, "\x00")
+	if len(payload) == 0 {
+		return 0
+	}
+	return len(payload)*8 - bits.TrailingZeros8(payload[len(payload)-1]) - 1
 }
 
 // Payload returns the contents of a NAL unit without the bytes that prevent an incorrect start code.
@@ -86,5 +137,16 @@ func Payload(unit []byte, header int) []byte {
 		}
 		payload = append(payload, rest[:i+2]...)
 		rest = rest[i+3:]
+	}
+}
+
+// SkipCodes skips Exp-Golomb codes. Signed codes and unsigned codes have the same size.
+//
+// Parameters:
+//   - r: the data.
+//   - count: the number of codes.
+func SkipCodes(r *bitio.Reader, count int) {
+	for range count {
+		r.UE()
 	}
 }

@@ -81,7 +81,9 @@ type readState struct {
 	codecReady  bool // The parameters are in codec.
 	codecStale  bool // The demuxer changed the parameters after the header.
 	parser      *avcodec.Parser
-	noParser    bool // There is no parser for the codec.
+	lastParser  *avcodec.Parser // It is equal to parser, but it stays after the end of the stream.
+	noParser    bool            // There is no parser for the codec.
+	describer   *avcodec.Parser // It finds the properties of a stream without a parser and without a decoder.
 	info        *streamInfo
 	infoPackets int                     // The number of packets that the search for the stream information read.
 	decoded     int                     // The number of frames that the search for the stream information decoded.
@@ -859,6 +861,7 @@ func (in *Input) parse(s *Stream, p *avcodec.Packet) {
 	data, more := p.Data, flush
 	for len(data) > 0 || flush && more {
 		nextPTS, nextDTS := p.PTS, p.DTS
+		parser.TimeBase = s.TimeBase
 		frame, used := parser.Parse(&r.codec, data, p.PTS, p.DTS, p.Position)
 		p.PTS, p.DTS, p.Position = avutil.NoTimestamp, avutil.NoTimestamp, -1
 		shared := len(frame) > 0 && len(data) > 0 && &frame[0] == &p.Data[0] && p.Buffer() != nil
@@ -926,7 +929,8 @@ func (in *Input) openParser(s *Stream) {
 	if r.parser != nil || r.noParser || in.Flags&FlagNoParse != 0 {
 		return
 	}
-	if r.parser = avcodec.NewParser(s.ID); r.parser == nil {
+	r.parser = avcodec.NewParser(s.ID)
+	if r.lastParser = r.parser; r.parser == nil {
 		r.noParser = true
 		return
 	}

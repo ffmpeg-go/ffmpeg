@@ -26,6 +26,9 @@ import (
 	"syscall"
 
 	"github.com/ffmpeg-go/ffmpeg/avcodec"
+	"github.com/ffmpeg-go/ffmpeg/avcodec/h264"
+	"github.com/ffmpeg-go/ffmpeg/avcodec/hevc"
+	"github.com/ffmpeg-go/ffmpeg/avcodec/mpeg4video"
 	"github.com/ffmpeg-go/ffmpeg/avformat"
 	"github.com/ffmpeg-go/ffmpeg/avutil"
 	"github.com/ffmpeg-go/ffmpeg/internal/textformat"
@@ -340,8 +343,17 @@ func (p *probe) showVideo(w *textformat.Writer, s *stream) {
 	w.Integer("width", width)
 	w.Integer("height", height)
 	if s.hasDecoder() {
-		w.Integer("coded_width", width)
-		w.Integer("coded_height", height)
+		codedWidth, codedHeight := width, height
+		switch s.ID {
+		case avcodec.MPEG1Video, avcodec.MPEG2Video:
+			codedWidth, codedHeight = 0, 0 // The decoder does not trust the size in the container.
+		case avcodec.HEVC:
+			if p := hevc.ReadProperties(s.Extradata); p.CodedWidth > 0 {
+				codedWidth, codedHeight = int64(p.CodedWidth), int64(p.CodedHeight)
+			}
+		}
+		w.Integer("coded_width", codedWidth)
+		w.Integer("coded_height", codedHeight)
 		if p.analyze {
 			w.Integer("closed_captions", 0)
 			w.Integer("film_grain", 0)
@@ -365,6 +377,39 @@ func (p *probe) showVideo(w *textformat.Writer, s *stream) {
 	if s.hasDecoder() && p.readFrames {
 		w.Integer("refs", 1)
 	}
+	switch s.ID {
+	case avcodec.H264:
+		sizeBytes := new(h264.ParameterSets).AddExtradata(s.Extradata)
+		w.String("is_avc", strconv.FormatBool(sizeBytes > 0))
+		w.String("nal_length_size", strconv.Itoa(sizeBytes))
+	case avcodec.MPEG4:
+		var h mpeg4video.Headers
+		if len(s.Extradata) > 0 {
+			parameters := s.Parameters
+			_ = h.Read(&parameters, s.Extradata, true) // The values are false for incorrect data.
+		}
+		w.String("quarter_sample", strconv.FormatBool(h.QuarterSample))
+		w.String("divx_packed", strconv.FormatBool(h.Packed))
+	case avcodec.HEVC:
+		p := hevc.ReadProperties(s.Extradata)
+		w.String("view_ids_available", joinNumbers(p.Views))
+		w.String("view_pos_available", joinNumbers(p.Positions))
+	}
+}
+
+// joinNumbers returns a list of numbers with commas between them.
+//
+// Parameters:
+//   - numbers: the numbers.
+func joinNumbers[T int | uint32](numbers []T) string {
+	var out strings.Builder
+	for i, n := range numbers {
+		if i > 0 {
+			out.WriteByte(',')
+		}
+		fmt.Fprint(&out, n)
+	}
+	return out.String()
 }
 
 // tagText returns the characters of a codec tag. A character that is not a letter, a digit or a usual sign becomes a

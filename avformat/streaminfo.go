@@ -180,6 +180,37 @@ func missingProperty(s *Stream) string {
 	return ""
 }
 
+// describe finds the properties of a stream that has no decoder. It uses the parser of the codec.
+//
+// Parameters:
+//   - s: the stream.
+//   - p: the packet, or nil to use only the extradata, before the first packet.
+func (r *readState) describe(s *Stream, p *avcodec.Packet) {
+	parser := r.lastParser
+	if parser == nil || s.Parsing == ParseNone || p == nil {
+		// The parser of the demuxer did not get the data. Use one only for the properties.
+		if r.describer == nil {
+			if r.describer = avcodec.NewParser(s.ID); r.describer == nil {
+				return
+			}
+			r.describer.Complete = true
+		}
+		parser = r.describer
+	}
+	switch {
+	case p == nil:
+		parser.Parse(&r.codec, nil, avutil.NoTimestamp, avutil.NoTimestamp, -1)
+		parser.Describe(&r.codec)
+		return
+	case r.codec.PixelFormat != avutil.PixelNone && r.codec.Width > 0 && s.delayKnown():
+		return
+	case parser == r.describer:
+		parser.Parse(&r.codec, p.Data, p.PTS, p.DTS, p.Position)
+	}
+	r.info.delayExact = parser.Describe(&r.codec)
+	r.decoded = max(r.decoded, r.infoPackets+1-r.codec.VideoDelay) // A decoder would give this number of frames.
+}
+
 // tryDecode decodes a packet if this can give more information about the stream.
 //
 // Parameters:
@@ -562,7 +593,9 @@ func (in *Input) findStreamInfo() {
 			r.codecReady = true
 			// The decoder can frequently find all properties without a packet.
 			if missingProperty(s) != "" || s.Type == avcodec.Subtitle {
-				in.openDecoder(s)
+				if !in.openDecoder(s) {
+					r.describe(s, nil)
+				}
 			}
 		}
 	}
@@ -617,8 +650,8 @@ func (in *Input) findStreamInfo() {
 			}
 		}
 		in.tryDecode(s, p)
-		if r.info.state == decoderMissing && r.parser != nil {
-			r.info.delayExact = r.parser.Describe(&r.codec)
+		if r.info.state == decoderMissing {
+			r.describe(s, p)
 		}
 		r.infoPackets++
 	}
@@ -627,7 +660,9 @@ func (in *Input) findStreamInfo() {
 		r := &s.read
 		if atEnd {
 			if missingProperty(s) != "" && r.info.decoder == nil {
-				in.openDecoder(s)
+				if !in.openDecoder(s) {
+					r.describe(s, nil)
+				}
 			}
 			if len(in.ahead) > 0 && !s.delayKnown() {
 				in.reorderQueued(s)
