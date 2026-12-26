@@ -17,8 +17,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/ffmpeg-go/ffmpeg/internal/reftest"
-	"github.com/ffmpeg-go/ffmpeg/internal/testmedia"
+	"github.com/avsuite-go/ffmpeg/internal/reftest"
+	"github.com/avsuite-go/ffmpeg/internal/testmedia"
 )
 
 // makeMovies writes the input files for [TestMOVAgainstFFmpeg] with the C version:

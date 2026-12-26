@@ -19,7 +19,7 @@ package av1
 import (
 	"bytes"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec/cbs"
+	"github.com/avsuite-go/ffmpeg/avcodec/cbs"
 )
 
 // tileGroupOBU codes the header of a group of tiles.

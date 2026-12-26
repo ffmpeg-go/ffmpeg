@@ -23,8 +23,8 @@ import (
 	"math"
 	"time"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec"
-	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/avcodec"
+	"github.com/avsuite-go/ffmpeg/avutil"
 )
 
 // runDefaults contains the values that the samples of a fragment have if the fragment does not give others.

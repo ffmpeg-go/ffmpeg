@@ -23,7 +23,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/avutil"
 )
 
 // compareText compares a text with a reference file of FFmpeg.

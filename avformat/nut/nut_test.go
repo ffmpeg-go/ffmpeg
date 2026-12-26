@@ -17,12 +17,12 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec"
-	"github.com/ffmpeg-go/ffmpeg/avformat"
-	_ "github.com/ffmpeg-go/ffmpeg/avformat/nut"
-	"github.com/ffmpeg-go/ffmpeg/avutil"
-	"github.com/ffmpeg-go/ffmpeg/internal/formattest"
-	"github.com/ffmpeg-go/ffmpeg/internal/testmedia"
+	"github.com/avsuite-go/ffmpeg/avcodec"
+	"github.com/avsuite-go/ffmpeg/avformat"
+	_ "github.com/avsuite-go/ffmpeg/avformat/nut"
+	"github.com/avsuite-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/internal/formattest"
+	"github.com/avsuite-go/ffmpeg/internal/testmedia"
 )
 
 // file returns a file with video and audio. Each group of 10 pictures starts with a key frame.

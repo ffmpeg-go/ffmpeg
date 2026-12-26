@@ -22,8 +22,8 @@ import (
 	"math"
 	"strings"
 
-	"github.com/ffmpeg-go/ffmpeg/internal/libm"
-	"github.com/ffmpeg-go/ffmpeg/sox/effect"
+	"github.com/avsuite-go/ffmpeg/internal/libm"
+	"github.com/avsuite-go/ffmpeg/sox/effect"
 )
 
 // segment is a part of a transfer function. It is a line or a parabola that starts at a point.

@@ -16,8 +16,8 @@ package typeb_test
 import (
 	"testing"
 
-	_ "github.com/ffmpeg-go/ffmpeg/sox/dolby/typeb"
-	"github.com/ffmpeg-go/ffmpeg/sox/internal/soxtest"
+	_ "github.com/avsuite-go/ffmpeg/sox/dolby/typeb"
+	"github.com/avsuite-go/ffmpeg/sox/internal/soxtest"
 )
 
 // TestReference compares the effect with the C version.

@@ -20,7 +20,7 @@ import (
 	"errors"
 	"math"
 
-	"github.com/ffmpeg-go/ffmpeg/sox/internal/dsp"
+	"github.com/avsuite-go/ffmpeg/sox/internal/dsp"
 )
 
 // These values tell how much the filter can change the frequencies near the end of the pass band.

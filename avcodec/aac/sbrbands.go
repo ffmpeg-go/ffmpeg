@@ -23,7 +23,7 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/avutil"
 )
 
 // replicationBands is the number of frequency bands of the filter banks. The decoder reads the low bands from the usual

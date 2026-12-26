@@ -21,7 +21,7 @@ import (
 	"encoding/binary"
 	"strings"
 
-	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/avutil"
 )
 
 // bayer calculates the two colors that each pixel of a sensor does not have.

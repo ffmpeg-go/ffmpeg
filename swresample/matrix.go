@@ -22,7 +22,7 @@ import (
 	"math"
 	"math/bits"
 
-	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/avutil"
 )
 
 // maxChannels is the largest number of channels that can have a loudspeaker.

@@ -17,7 +17,7 @@
 
 package avcodec
 
-import "github.com/ffmpeg-go/ffmpeg/avutil"
+import "github.com/avsuite-go/ffmpeg/avutil"
 
 // TimeGuesser selects the best time for the frames of a video decoder that changes the order of the pictures. Some files
 // have incorrect presentation times, and some have incorrect decoding times.

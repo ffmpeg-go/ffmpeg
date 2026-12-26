@@ -21,7 +21,7 @@ import (
 	"encoding/binary"
 	"math"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec"
+	"github.com/avsuite-go/ffmpeg/avcodec"
 )
 
 // navigation is the codec of the data for the menus and for the search.

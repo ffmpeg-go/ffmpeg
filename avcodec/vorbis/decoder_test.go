@@ -20,9 +20,9 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec"
-	"github.com/ffmpeg-go/ffmpeg/avcodec/xiph"
-	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/avcodec"
+	"github.com/avsuite-go/ffmpeg/avcodec/xiph"
+	"github.com/avsuite-go/ffmpeg/avutil"
 )
 
 // openSynthetic returns a stream with random contents and its parameters.

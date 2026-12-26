@@ -20,7 +20,7 @@ package avcodec
 import (
 	"fmt"
 
-	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/avutil"
 )
 
 // SampleQueue changes the number of samples in audio frames. The zero value is an empty queue.

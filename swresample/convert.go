@@ -24,7 +24,7 @@ package swresample
 import (
 	"fmt"
 
-	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/avutil"
 )
 
 // Converter changes the sample format of audio frames.

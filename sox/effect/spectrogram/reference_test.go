@@ -18,10 +18,10 @@ import (
 	"os"
 	"testing"
 
-	"github.com/ffmpeg-go/ffmpeg/sox/effect"
-	_ "github.com/ffmpeg-go/ffmpeg/sox/effect/edit"
-	_ "github.com/ffmpeg-go/ffmpeg/sox/effect/spectrogram"
-	"github.com/ffmpeg-go/ffmpeg/sox/internal/soxtest"
+	"github.com/avsuite-go/ffmpeg/sox/effect"
+	_ "github.com/avsuite-go/ffmpeg/sox/effect/edit"
+	_ "github.com/avsuite-go/ffmpeg/sox/effect/spectrogram"
+	"github.com/avsuite-go/ffmpeg/sox/internal/soxtest"
 )
 
 // TestPictures compares the pictures with the C version.

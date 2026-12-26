@@ -18,7 +18,7 @@ import (
 	"encoding/hex"
 	"testing"
 
-	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/avutil"
 )
 
 // These are the headers of the conformance streams HRD_A_Fujitsu_3 and NUT_A_ericsson_5, and of a stream with 10 bits.

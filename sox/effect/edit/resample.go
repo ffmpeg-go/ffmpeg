@@ -19,7 +19,7 @@
 
 package edit
 
-import "github.com/ffmpeg-go/ffmpeg/sox/effect"
+import "github.com/avsuite-go/ffmpeg/sox/effect"
 
 func init() {
 	effect.Register(

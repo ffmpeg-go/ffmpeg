@@ -23,8 +23,8 @@ import (
 	"errors"
 	"math"
 
-	"github.com/ffmpeg-go/ffmpeg/internal/libm"
-	"github.com/ffmpeg-go/ffmpeg/sox/effect"
+	"github.com/avsuite-go/ffmpeg/internal/libm"
+	"github.com/avsuite-go/ffmpeg/sox/effect"
 )
 
 // These are the numbers of the characters in the text sweeps.

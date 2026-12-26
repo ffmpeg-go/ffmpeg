@@ -23,8 +23,8 @@ import (
 	"encoding/binary"
 	"fmt"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec/vorbis"
-	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/avcodec/vorbis"
+	"github.com/avsuite-go/ffmpeg/avutil"
 )
 
 // SampleRate is the sample rate of the output of each decoder. The times of Opus use it.

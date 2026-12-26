@@ -28,12 +28,12 @@ import (
 	"math"
 	"strings"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec"
-	"github.com/ffmpeg-go/ffmpeg/avcodec/dirac"
-	"github.com/ffmpeg-go/ffmpeg/avcodec/flac"
-	"github.com/ffmpeg-go/ffmpeg/avformat"
-	"github.com/ffmpeg-go/ffmpeg/avformat/vorbiscomment"
-	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/avcodec"
+	"github.com/avsuite-go/ffmpeg/avcodec/dirac"
+	"github.com/avsuite-go/ffmpeg/avcodec/flac"
+	"github.com/avsuite-go/ffmpeg/avformat"
+	"github.com/avsuite-go/ffmpeg/avformat/vorbiscomment"
+	"github.com/avsuite-go/ffmpeg/avutil"
 )
 
 // mapping knows how a codec uses the packets and the times of an Ogg stream.

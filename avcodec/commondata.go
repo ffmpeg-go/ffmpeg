@@ -19,7 +19,7 @@ package avcodec
 import (
 	"slices"
 
-	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/avutil"
 )
 
 // commonData is a type of information that can apply to a full stream or to one frame.

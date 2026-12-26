@@ -20,8 +20,8 @@ package avcodec
 import (
 	"fmt"
 
-	"github.com/ffmpeg-go/ffmpeg/avutil"
-	"github.com/ffmpeg-go/ffmpeg/internal/bitio"
+	"github.com/avsuite-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/internal/bitio"
 )
 
 // HDR10Plus is the contents of [SideHDR10Plus]: how a display must change the brightness of a scene. The fields without a

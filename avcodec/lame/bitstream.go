@@ -19,8 +19,8 @@
 package lame
 
 import (
-	"github.com/ffmpeg-go/ffmpeg/avcodec/mpegaudio"
-	"github.com/ffmpeg-go/ffmpeg/internal/bitio"
+	"github.com/avsuite-go/ffmpeg/avcodec/mpegaudio"
+	"github.com/avsuite-go/ffmpeg/internal/bitio"
 )
 
 // reservoir counts the bits that the frames before the current one did not use. The current frame can use them.

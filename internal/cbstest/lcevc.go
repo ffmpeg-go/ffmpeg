@@ -17,10 +17,10 @@ package cbstest
 import (
 	"testing"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec"
-	"github.com/ffmpeg-go/ffmpeg/avcodec/cbs"
-	"github.com/ffmpeg-go/ffmpeg/avcodec/lcevc"
-	"github.com/ffmpeg-go/ffmpeg/avcodec/nal"
+	"github.com/avsuite-go/ffmpeg/avcodec"
+	"github.com/avsuite-go/ffmpeg/avcodec/cbs"
+	"github.com/avsuite-go/ffmpeg/avcodec/lcevc"
+	"github.com/avsuite-go/ffmpeg/avcodec/nal"
 )
 
 // LCEVC makes units with random blocks. Each packet has one unit.

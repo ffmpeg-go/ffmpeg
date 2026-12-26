@@ -16,7 +16,7 @@
 
 package main
 
-import "github.com/ffmpeg-go/ffmpeg/avcodec"
+import "github.com/avsuite-go/ffmpeg/avcodec"
 
 // showHDR10Plus writes how a display must change the brightness of a scene.
 //

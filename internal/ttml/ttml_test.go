@@ -21,7 +21,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ffmpeg-go/ffmpeg/internal/ttml"
+	"github.com/avsuite-go/ffmpeg/internal/ttml"
 )
 
 // parse reads a document with a body.

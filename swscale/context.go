@@ -27,7 +27,7 @@ import (
 	"runtime"
 	"sync"
 
-	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/avutil"
 )
 
 // Context converts frames. Only one goroutine can use it at a time.

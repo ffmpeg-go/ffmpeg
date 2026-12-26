@@ -14,7 +14,7 @@
 // and WBMP.
 package still
 
-import "github.com/ffmpeg-go/ffmpeg/avcodec/picture"
+import "github.com/avsuite-go/ffmpeg/avcodec/picture"
 
 func init() {
 	picture.RegisterFunction("bmp", "BMP (Windows and OS/2 bitmap)", readBMP)

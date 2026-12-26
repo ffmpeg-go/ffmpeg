@@ -23,7 +23,7 @@ import (
 	"fmt"
 	"io"
 
-	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/avutil"
 )
 
 func init() {

@@ -18,8 +18,8 @@ import (
 	"encoding/hex"
 	"testing"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec"
-	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/avcodec"
+	"github.com/avsuite-go/ffmpeg/avutil"
 )
 
 // TestRecords compares configuration records with the records of the C version. The parameter sets come from the samples of

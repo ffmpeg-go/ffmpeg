@@ -17,10 +17,10 @@ package cbstest
 import (
 	"testing"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec"
-	"github.com/ffmpeg-go/ffmpeg/avcodec/cbs"
-	"github.com/ffmpeg-go/ffmpeg/avcodec/h264"
-	"github.com/ffmpeg-go/ffmpeg/avcodec/hevc"
+	"github.com/avsuite-go/ffmpeg/avcodec"
+	"github.com/avsuite-go/ffmpeg/avcodec/cbs"
+	"github.com/avsuite-go/ffmpeg/avcodec/h264"
+	"github.com/avsuite-go/ffmpeg/avcodec/hevc"
 )
 
 // Reorder changes a stream of H.264 or HEVC. Each packet then has only one slice, and most pictures have positions as in a usual stream:

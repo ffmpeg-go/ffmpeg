@@ -26,7 +26,7 @@ package lame
 import (
 	"math"
 
-	"github.com/ffmpeg-go/ffmpeg/internal/libm"
+	"github.com/avsuite-go/ffmpeg/internal/libm"
 )
 
 const maxPartitions = 64 // The psychoacoustic model combines the frequencies into this number of partitions or less.

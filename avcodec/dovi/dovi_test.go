@@ -23,9 +23,9 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec"
-	"github.com/ffmpeg-go/ffmpeg/avcodec/dovi"
-	"github.com/ffmpeg-go/ffmpeg/internal/dovitest"
+	"github.com/avsuite-go/ffmpeg/avcodec"
+	"github.com/avsuite-go/ffmpeg/avcodec/dovi"
+	"github.com/avsuite-go/ffmpeg/internal/dovitest"
 )
 
 // ignore is the function for the messages of a reader that a test does not examine.

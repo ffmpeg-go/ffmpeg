@@ -20,7 +20,7 @@ package swscale
 import (
 	"encoding/binary"
 
-	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/avutil"
 )
 
 // rgbBase has the parts that all writers of RGB use.

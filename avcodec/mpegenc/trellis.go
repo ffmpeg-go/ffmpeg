@@ -20,8 +20,8 @@ package mpegenc
 import (
 	"math"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec/blocks"
-	"github.com/ffmpeg-go/ffmpeg/internal/libm"
+	"github.com/avsuite-go/ffmpeg/avcodec/blocks"
+	"github.com/avsuite-go/ffmpeg/internal/libm"
 )
 
 // worstScore is larger than all scores of a trellis.
