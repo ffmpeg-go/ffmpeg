@@ -301,9 +301,11 @@ func (d *decoder) replaceMissing(p *shown, packet *avcodec.Packet) error {
 	if err != nil {
 		return err
 	}
-	for _, plane := range f.Data[1:3] {
-		for i := range plane {
-			plane[i] = 128
+	for plane := 1; plane < 3; plane++ {
+		// FFmpeg rounds the number of rows down, and thus the last row can have the value zero.
+		rows := f.Data[plane][:d.Stream.Height/2*f.Linesize[plane]]
+		for i := range rows {
+			rows[i] = 128
 		}
 	}
 	p.Set(f, packet)
