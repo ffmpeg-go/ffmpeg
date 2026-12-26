@@ -62,6 +62,7 @@ import (
 	_ "github.com/ffmpeg-go/ffmpeg/avfilter/picture"
 	_ "github.com/ffmpeg-go/ffmpeg/avfilter/sound"
 	_ "github.com/ffmpeg-go/ffmpeg/avfilter/source"
+	_ "github.com/ffmpeg-go/ffmpeg/avfilter/visual"
 	_ "github.com/ffmpeg-go/ffmpeg/avformat/aac"
 	_ "github.com/ffmpeg-go/ffmpeg/avformat/ac3"
 	_ "github.com/ffmpeg-go/ffmpeg/avformat/avi"

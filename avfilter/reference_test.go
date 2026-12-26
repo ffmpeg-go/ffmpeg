@@ -32,6 +32,7 @@ import (
 	_ "github.com/ffmpeg-go/ffmpeg/avfilter/picture"
 	_ "github.com/ffmpeg-go/ffmpeg/avfilter/sound"
 	_ "github.com/ffmpeg-go/ffmpeg/avfilter/source"
+	_ "github.com/ffmpeg-go/ffmpeg/avfilter/visual"
 	_ "github.com/ffmpeg-go/ffmpeg/avformat/file"
 	_ "github.com/ffmpeg-go/ffmpeg/avformat/rawvideo"
 	"github.com/ffmpeg-go/ffmpeg/avutil"
@@ -722,6 +723,20 @@ func TestCoefficientReference(t *testing.T) {
 	}
 	for _, text := range graphs {
 		filtertest.Compare(t, text, avfilter.Formats{}, "-c", "pcm_f32le")
+	}
+	// The assembly code of FFmpeg gives a different phase, because this calculation makes rounding errors much larger.
+	for _, options := range []string{
+		"", "=hp=300", "=lp=5000:r=48000:n=100", "=hp=1000:lp=300", "=hp=300:lp=3000:round=1", "=lp=700:att=55", "=lp=700:att=40:beta=3", "=lp=2000:hptaps=99:lptaps=50:hp=50",
+		"=lp=8000:phase=0", "=hp=100:phase=25", "=lp=3000:phase=75:att=80", "=lp=9000:hp=20:phase=100", "=lp=21000:att=180:beta=0",
+	} {
+		filtertest.Compare(t, "sinc"+options, avfilter.Formats{}, "-c", "pcm_f32le", "-cpuflags", "0")
+	}
+}
+
+// TestNoiseReference compares the source anoisesrc with FFmpeg.
+func TestNoiseReference(t *testing.T) {
+	for _, options := range []string{"white:1", "pink:2:n=100", "brown:3:a=0.7", "blue:4:r=8000", "violet:4294967295", "velvet:6:density=0.3:a=0.6"} {
+		filtertest.Compare(t, "anoisesrc=d=0.3:c="+options[:strings.Index(options, ":")]+":s="+options[strings.Index(options, ":")+1:], avfilter.Formats{}, "-c", "pcm_f64le")
 	}
 }
 
@@ -1980,5 +1995,39 @@ func TestColorStandardReference(t *testing.T) {
 		"yuvj420p,colorspace=all=bt709:iall=bt601-6-525", "yuvj422p,colorspace=all=bt709:iall=bt601-6-525:range=tv:format=yuv422p", "yuv420p12,colorspace=all=bt2020:iall=bt709,showinfo",
 	} {
 		filtertest.Compare(t, source+text, avfilter.Formats{})
+	}
+}
+
+// TestVisualReference compares the filters that show sound as pictures with FFmpeg.
+func TestVisualReference(t *testing.T) {
+	const pair = "aevalsrc='sin(n/9)*(0.6+0.4*sin(t*9))|0.8*sin(n/7.3+t)*random(0)':d=0.5:s=44100,"
+	const four = "aevalsrc='sin(n/9)*0.5|sin(n/7)*0.9|random(0)-0.5|sin(n*n/5000)':c=quad:d=0.5:s=8000,"
+	for _, graph := range []string{
+		pair + "showwaves", pair + "showwaves=s=130x99:mode=line", pair + "showwaves=s=130x99:mode=p2p:split_channels=1",
+		pair + "showwaves=s=130x98:mode=cline:draw=full", pair + "showwaves=s=64x64:mode=p2p:draw=full:scale=log", pair + "showwaves=s=64x64:mode=line:draw=full:scale=sqrt",
+		pair + "showwaves=s=130x99:mode=cline:scale=cbrt:split_channels=1", pair + "showwaves=s=130x99:mode=point:scale=log:draw=full:r=30000/1001",
+		pair + "showwaves=s=130x99:mode=cline:scale=log", pair + "showwaves=s=130x99:mode=cline:scale=sqrt:colors=0x80402080|white",
+		pair + "showwaves=s=130x99:n=3:mode=p2p", pair + "showwaves=s=100x50:n=100:mode=line:scale=cbrt", four + "showwaves=s=640x100:mode=line:colors=red blue",
+		four + "showwaves=s=100x101:mode=point:split_channels=1:scale=sqrt", four + "showwaves=s=100x101:mode=p2p,format=gray", pair + "showwaves=s=100x101:mode=line,format=gray",
+		pair + "showwaves=s=100x101:mode=point:split_channels=1,format=gray", pair + "showwaves=s=100x101:mode=cline:draw=full,format=gray",
+		pair + "showwavespic", pair + "showwavespic=s=99x101:split_channels=1:filter=peak:draw=full", four + "showwavespic=s=333x64:scale=log", four + "showwavespic=s=200x64:scale=sqrt:filter=peak",
+		four + "showwavespic=s=200x64:scale=cbrt:colors=0x11223344,format=gray", pair + "showwavespic=split_channels=1:scale=lin",
+		pair + "showvolume", pair + "showvolume=o=v:s=2:f=0.5:p=0.4", pair + "showvolume=ds=log:m=r:dm=0.2:b=5:h=33", pair + "showvolume=o=v:ds=log:dm=0.1:dmc=blue:f=0",
+		four + "showvolume=f=1:p=0.7:w=80:h=9:s=3:c=0xff00ff00+CHANNEL*100+VOLUME", four + "showvolume=h=7:r=10", four + "showvolume=o=v:w=100:h=10:b=0:t=0",
+		pair + "avectorscope", pair + "avectorscope=draw=line:zoom=2:mode=lissajous_xy:s=200x133", pair + "avectorscope=draw=aaline:zoom=0.5:mode=polar:s=200x133",
+		pair + "aformat=s16,avectorscope=scale=sqrt:mirror=x:swap=0:rf=255:gf=255:bf=255", pair + "aformat=flt,avectorscope=scale=cbrt:mirror=y:rf=0:gf=0:bf=0:m=polar",
+		pair + "aformat=flt,avectorscope=scale=log:mirror=xy:zoom=0:s=99x98:draw=line:rc=3:gc=5:bc=7:ac=100", pair + "aformat=s16,avectorscope=scale=log:draw=aaline:zoom=1.7:rate=50",
+		pair + "aphasemeter=s=600x100[a][v];[a]showwaves[w];[v][w]vstack",
+		pair + "aphasemeter=s=99x33:mpc=yellow:rc=50:gc=30:bc=1:r=50[a][v];[a]showvolume=w=99:h=8:t=0:r=50[w];[v][w]vstack",
+	} {
+		filtertest.Compare(t, graph, avfilter.Formats{})
+	}
+}
+
+// TestPhaseReference compares the messages of the filter aphasemeter with FFmpeg.
+func TestPhaseReference(t *testing.T) {
+	const sound = "aevalsrc='sin(n/9)|if(lt(mod(t,3),1),sin(n/9),if(lt(mod(t,3),2),-sin(n/9),random(0)))':d=5.5:s=8000,"
+	for _, options := range []string{"", ":d=0.3", ":t=0.9:a=91:d=0.01"} {
+		filtertest.CompareMessages(t, sound+"aphasemeter=video=0:phasing=1"+options+",ametadata=print", nil)
 	}
 }

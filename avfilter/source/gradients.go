@@ -53,11 +53,7 @@ func init() {
 			for i, name := range []string{"x0", "y0", "x1", "y1"} {
 				s.points[i] = o.Int(name, -1, -1, math.MaxInt32)
 			}
-			if seed := o.Int("seed", -1, -1, math.MaxUint32); seed >= 0 {
-				s.seed = uint32(seed)
-			} else {
-				s.seed = rand.Uint32()
-			}
+			s.seed = randomSeed(o, "seed")
 			return s
 		},
 	})
