@@ -268,7 +268,10 @@ These common parts are for more picture filters. The parts whose names start wit
 - `comparison`: a filter that compares two videos and shows the result for each component, such as `psnr`.
 - `pairFilter`: a filter with a second video that can have a different size. A new filter supplies only a `pairMethod`. The filters `convolve` and `morpho` are examples.
 - `spectrumTransform`: the two-dimensional Fourier transform of a plane. The filters `convolve`, `fftfilt` and `fftdnoiz` use it.
-- `motionSearch`: the search for the movement of a block, with nine methods. The filter `mestimate` uses it.
+- `motionSearch`: the search for the movement of a block, with nine methods. The filters `mestimate` and `minterpolate` use it. A filter can supply its own function for the difference between two blocks.
+- `blockMixer`: a picture from blocks that move between two pictures. The filter `minterpolate` uses it.
+- `sceneMeter`: tells if a new scene starts between two frames. The filters `framerate` and `minterpolate` use it.
+- `mixWords`: calculates one color component from three components with integers. The filter `colorspace` uses it for all its matrices.
 - `avfilter.OpenReport` and `avfilter.TimeText`: the file for the text of a filter, and the text of a time.
 - `pixels.PlaneRows` and `pixels.RowSet`: a filter that moves rows or fields and does not read the values. The filters `weave` and `telecine` are examples.
 - `pixels.Edit`, `pixels.Draw` and `pixels.Replace`: a filter that changes a picture in its memory, or that makes a new one. `pixels.Draw` does not copy the pixels first.
@@ -855,6 +858,13 @@ These are the times of some picture filters for one second of 1280x720 video in 
 | `vmafmotion` | 147 | 40 |
 | `mestimate` | 670 | 205 |
 | `mestimate=epzs` | 320 | 116 |
+| `minterpolate=fps=50` | 4740 | 360 |
+| `minterpolate=fps=50:me_mode=bidir` | 7620 | 840 |
+| `deshake` | 411 | 111 |
+| `deshake=edge=clamp` | 377 | 313 |
+| `colorspace=all=bt709:iall=bt601-6-625` | 118 | 89 |
+| `colorspace=all=bt709:iall=smpte170m:fast=1` | 9 | 4 |
+| `colorspace=all=bt709:iall=bt2020:dither=fsb` | 260 | 349 |
 | `colordetect` | less than 1 | 26 |
 | `entropy` | 43 | 62 |
 | `floodfill` | 38 | 182 |
@@ -873,6 +883,10 @@ For one picture, `nlmeans` needs 377 ms in the C version and 401 ms in the port.
 The filter `median` has three algorithms. For 25 values or less, it uses a sorting network that operates on full rows. For formats with more than 12 bits, and for 5 rows or less, it moves one histogram along the row. In the other cases, it keeps a histogram for each column, and the time does not depend on the radius. The benchmark `BenchmarkMedian` compares them.
 
 Adjacent blocks of the filter `dctdnoiz` have most of their rows in common. FFmpeg transforms the rows of each block again. The port transforms each part of a row only one time and keeps the results for the next blocks.
+
+For the filter `minterpolate`, FFmpeg writes a list of blocks for each pixel, and reads the lists at the end. The port adds each block immediately to the sum of the pixel, thus it reads and writes much less memory. The search also ignores a movement early if its cost is already larger than the smallest cost.
+
+In a function with vectors, use `ShiftRight` with a vector of equal numbers if the shift is not a constant. `ShiftAllRight` uses an older instruction to move the shift to a vector. With it, the filter `colorspace` was seven times slower.
 
 In a function with vectors, do not copy an array in a loop. The compiler uses older instructions for the copy, and the processor then needs much more time for each change of the instruction type. The filter `xpsnr` became two times faster when its functions did not copy arrays.
 
@@ -1133,6 +1147,9 @@ These parts have a different behaviour:
 - The filter `cropdetect` does not have the mode `mvedges`.
 - The decoders do not export motion vectors or quantizers. Thus the filter `codecview` shows only the results of the filters `mestimate` and `qp`.
 - The filter `qp` replaces the quantizers of the frame. If a frame already has quantizers, FFmpeg adds a second list, and the other filters continue to use the first one.
+- The filter `deshake` compares blocks that continue below the picture. The port reads zeros there. FFmpeg reads the unused memory after the picture, which usually contains zeros.
+- If the option `ry` of the filter `deshake` is zero, the search `less` finds only horizontal movements. FFmpeg can count a vertical movement in the wrong position of its list.
+- With the option `dither`, the result of the filter `colorspace` in FFmpeg depends on the number of threads. The port gives the result of FFmpeg with one thread.
 - For more than 8 bits, the filter `xpsnr` of FFmpeg gives an incorrect result if the rows in the memory have unused bytes. The port always reads the correct rows.
 - The filter `tinterlace` copies closed captions from the source frame. FFmpeg changes them to agree with the new frame rate.
 - For formats with more than 12 bits, the filter `phase` calculates its sums without an overflow.

@@ -1731,7 +1731,7 @@ filter,colorkey_opencl,gpu,no,todo,,libavfilter/vf_colorkey_opencl.c libavfilter
 filter,colorlevels,core,yes,done,avfilter/picture,libavfilter/vf_colorlevels.c,
 filter,colormap,core,yes,done,avfilter/picture,libavfilter/vf_colormap.c libavfilter/framesync.c,
 filter,colormatrix,gpl,yes,done,gpl/picture,libavfilter/vf_colormatrix.c,gpl
-filter,colorspace,core,yes,todo,,libavfilter/vf_colorspace.c libavfilter/colorspacedsp.c,
+filter,colorspace,core,yes,done,avfilter/picture,libavfilter/vf_colorspace.c libavfilter/colorspacedsp.c,
 filter,colorspace_cuda,gpu,no,todo,,libavfilter/vf_colorspace_cuda.c libavfilter/cuda/load_helper.c,ffnvcodec cuda_nvcc cuda_llvm
 filter,colorspectrum,core,yes,done,avfilter/source,libavfilter/vsrc_testsrc.c,
 filter,colortemperature,core,yes,done,avfilter/picture,libavfilter/vf_colortemperature.c,
@@ -1772,7 +1772,7 @@ filter,dejudder,core,yes,done,avfilter/flow,libavfilter/vf_dejudder.c,
 filter,delogo,gpl,yes,done,gpl/picture,libavfilter/vf_delogo.c,gpl
 filter,denoise_vaapi,gpu,no,todo,,libavfilter/vf_misc_vaapi.c libavfilter/vaapi_vpp.c,vaapi
 filter,derain,wrappers,no,todo,,libavfilter/vf_derain.c,dnn
-filter,deshake,core,yes,todo,,libavfilter/vf_deshake.c libavfilter/transform.c,pixelutils
+filter,deshake,core,yes,done,avfilter/picture,libavfilter/vf_deshake.c libavfilter/transform.c,pixelutils
 filter,deshake_opencl,gpu,no,todo,,libavfilter/vf_deshake_opencl.c libavfilter/opencl.c libavfilter/transform.c,opencl
 filter,despill,core,yes,done,avfilter/picture,libavfilter/vf_despill.c,
 filter,detelecine,core,yes,done,avfilter/picture,libavfilter/vf_detelecine.c,
@@ -1923,7 +1923,7 @@ filter,mestimate,core,yes,done,avfilter/picture,libavfilter/vf_mestimate.c libav
 filter,mestimate_d3d12,gpu,no,todo,,libavfilter/vf_mestimate_d3d12.c,d3d12va ID3D12VideoMotionEstimator d3d12_motion_estimator
 filter,metadata,core,yes,done,avfilter/flow,libavfilter/f_metadata.c,avformat
 filter,midequalizer,core,yes,done,avfilter/picture,libavfilter/vf_midequalizer.c libavfilter/framesync.c,
-filter,minterpolate,core,yes,todo,,libavfilter/vf_minterpolate.c libavfilter/motion_estimation.c,scene_sad
+filter,minterpolate,core,yes,done,avfilter/picture,libavfilter/vf_minterpolate.c libavfilter/motion_estimation.c,scene_sad
 filter,mix,core,yes,done,avfilter/picture,libavfilter/vf_mix.c libavfilter/framesync.c,
 filter,monochrome,core,yes,done,avfilter/picture,libavfilter/vf_monochrome.c,
 filter,morpho,core,yes,done,avfilter/picture,libavfilter/vf_morpho.c libavfilter/framesync.c,
