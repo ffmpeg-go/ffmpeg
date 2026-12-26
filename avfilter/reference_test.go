@@ -17,7 +17,9 @@ import (
 	"fmt"
 	"hash/adler32"
 	"io"
+	"math"
 	"regexp"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -170,6 +172,43 @@ func compare(t *testing.T, text string, formats avfilter.Formats, args ...string
 			}
 		}
 		t.Fatalf("got %d frames, want %d", len(a)-1, len(b)-1)
+	})
+}
+
+// compareSamples runs an audio graph with the two versions and compares the 64-bit samples. It permits a small difference.
+//
+// Parameters:
+//   - text: the description of the graph.
+//   - tolerance: the largest permitted difference.
+func compareSamples(t *testing.T, text string, tolerance float64) {
+	t.Run(text, func(t *testing.T) {
+		t.Parallel()
+		want := avutil.View[float64](reftest.FFmpeg(t, "-filter_complex", text+"[out]", "-map", "[out]", "-c:a", "pcm_f64le", "-f", "f64le", "-"))
+		g, sink, err := newGraph(text, avfilter.Formats{SampleFormats: avfilter.NewList(avutil.SampleDouble)})
+		defer g.Close()
+		if err != nil {
+			t.Fatal(err)
+		}
+		position := 0
+		for {
+			frame, err := sink.Read()
+			if err == io.EOF {
+				break
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, x := range avutil.View[float64](frameBytes(t, frame)) {
+				if position < len(want) && !(math.Abs(x-want[position]) <= tolerance) {
+					t.Fatalf("sample %d: got %v, want %v", position, x, want[position])
+				}
+				position++
+			}
+			frame.Release()
+		}
+		if position != len(want) || position == 0 {
+			t.Fatalf("got %d samples, want %d", position, len(want))
+		}
 	})
 }
 
@@ -683,11 +722,6 @@ func TestAudioReference(t *testing.T) {
 			noise + ",aecho=0.8:0.9:30|17.3|200:0.5|0.3|0.2",
 			noise + ",biquad=1:-0.5:0.3:0.2:0.4:0.1:m=0.6",
 			noise + ",equalizer=1000:o:1.5:3:b=3000",
-			steps + ",dynaudnorm=f=100:g=5",
-			steps + ",dynaudnorm=f=50:g=9:n=0:b=1:r=0.2:t=0.05",
-			steps + ",dynaudnorm=f=60:g=7:c=1:h=FR",
-			steps + ",dynaudnorm=f=60:g=7:o=0.7",
-			steps + ",dynaudnorm=f=60:g=7:v='p*0.8+t/100+ch/10':n=0:enable='mod(floor(t),2)'",
 			noise + ",loudnorm=I=-9:TP=-9",
 			steps + ",loudnorm=I=-12:TP=-9",
 			steps + ",loudnorm=measured_I=-20:measured_LRA=6:measured_TP=-30:measured_thresh=-35",
@@ -700,6 +734,17 @@ func TestAudioReference(t *testing.T) {
 				options += ":g=5"
 			}
 			graphs["pcm_f32le"] = append(graphs["pcm_f32le"], noise+","+name+options)
+		}
+	}
+	for _, options := range []string{
+		"f=100:g=5", "f=50:g=9:n=0:b=1:r=0.2:t=0.05", "f=60:g=7:c=1:h=FR", "f=60:g=7:o=0.7",
+		"f=60:g=7:v='p*0.8+t/100+ch/10':n=0:enable='mod(floor(t),2)'",
+	} {
+		// On ARM, the error function of the C library uses fused operations. Thus its last bit can be different.
+		if text := steps + ",dynaudnorm=" + options; runtime.GOARCH == "arm64" {
+			compareSamples(t, text, 0x1p-46)
+		} else {
+			graphs["pcm_f64le"] = append(graphs["pcm_f64le"], text)
 		}
 	}
 	limits := ":start_threshold=-30dB:stop_threshold=-25dB"
