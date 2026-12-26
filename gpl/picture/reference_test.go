@@ -37,8 +37,22 @@ func TestColorReference(t *testing.T) {
 		"yuv422p,format=uyvy422,colormatrix=bt470bg:fcc", "yuv444p,setparams=colorspace=bt2020c,colormatrix=dst=smpte240m",
 		"yuv420p,delogo=20:30:40:50", "yuv422p,delogo=x=21+n:y=1+10*t:w=33:h=17:show=1", "yuv410p,setsar=16/11,delogo=90:71:69:48",
 		"yuva420p,delogo=n*10+1:n*60+1:70:47:enable=gt(n\\,0)", "gray,delogo=1:1:5:7",
+		"rgb24,histeq", "bgra,histeq=0.7:0.5:weak", "argb,colorkey=red,histeq=1:1:strong", "abgr,histeq=0.1:0.255:strong", "bgr24,histeq=0.255:0.255:weak",
 	} {
 		filtertest.Compare(t, source+text, avfilter.Formats{})
+	}
+}
+
+// TestShapeReference compares the filters that move or enlarge the picture.
+func TestShapeReference(t *testing.T) {
+	for _, text := range []string{
+		"yuv420p,perspective", "yuv444p,perspective=20:-10:W-30:7:-25:H-9:W:H+40", "yuva422p,perspective=20:-10:W-30:7:-25:H-9:W:H+40:cubic",
+		"yuv410p,perspective=x0=30:y0=20:y3=H*0.7:sense=destination:eval=frame:x1=W-in*9-on", "gbrap,perspective=9:8:W/2:3:5:H:W-20:H-5:1:1",
+		"gray,perspective=0:0:0:0:0:0:0:0", "yuv440p,perspective=W:H:0:H:W:0:0:0:cubic:enable=gt(n\\,0)",
+		"rgba,super2xsai", "bgr24,super2xsai", "rgb565,super2xsai", "bgr565be,super2xsai", "rgb555be,super2xsai", "bgr555,super2xsai",
+		"argb,crop=3:2,super2xsai",
+	} {
+		filtertest.Compare(t, source+text, avfilter.Formats{}, "-cpuflags", "0")
 	}
 }
 
