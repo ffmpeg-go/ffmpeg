@@ -46,7 +46,9 @@ func encodeRandom(seed uint64, encoder, tag string, options map[string]string, p
 	width, height := 33+random.IntN(100), 33+random.IntN(100)
 	switch encoder {
 	case "h261":
-		width, height = 176, 144
+		if width, height = 176, 144; seed&2 != 0 {
+			width, height = 352, 288
+		}
 	case "wmv1", "wmv2":
 		width, height = width&^1, height&^1
 	case "rv10":

@@ -213,7 +213,7 @@ decoder,gremlin_dpcm,core,yes,todo,,libavcodec/dpcm.c,
 decoder,gsm,core,yes,todo,,libavcodec/gsmdec.c libavcodec/gsmdec_data.c libavcodec/msgsmdec.c,
 decoder,gsm_ms,core,yes,todo,,libavcodec/gsmdec.c libavcodec/gsmdec_data.c libavcodec/msgsmdec.c,
 decoder,gsm_ms_at,gpu,no,todo,,libavcodec/audiotoolboxdec.c,audiotoolbox
-decoder,h261,core,yes,todo,,libavcodec/h261dec.c libavcodec/h261data.c libavcodec/h261.c,mpegvideodec
+decoder,h261,core,yes,done,avcodec/mpegdec,libavcodec/h261dec.c libavcodec/h261data.c libavcodec/h261.c,mpegvideodec
 decoder,h263,core,yes,done,avcodec/mpegdec,libavcodec/h263dec.c libavcodec/h263.c libavcodec/ituh263dec.c libavcodec/mpeg4video.c libavcodec/mpeg4videodec.c libavcodec/h263data.c,h263dsp mpegvideodec
 decoder,h263_v4l2m2m,gpu,no,todo,,libavcodec/v4l2_m2m_dec.c,v4l2_m2m h263_v4l2_m2m
 decoder,h263i,core,yes,done,avcodec/mpegdec,libavcodec/intelh263dec.c,h263_decoder

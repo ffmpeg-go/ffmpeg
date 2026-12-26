@@ -414,6 +414,9 @@ func (d *decoder) endPicture() bool {
 	return true
 }
 
+// nextSlice implements [format].
+func (d *decoder) nextSlice(bool) bool { return false }
+
 // finish implements [format].
 func (d *decoder) finish(*avcodec.Packet) { d.repair() }
 

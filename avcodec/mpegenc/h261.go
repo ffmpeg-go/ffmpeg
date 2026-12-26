@@ -24,6 +24,7 @@ import (
 	"sync"
 
 	"github.com/avsuite-go/ffmpeg/avcodec"
+	"github.com/avsuite-go/ffmpeg/avcodec/blocks"
 	"github.com/avsuite-go/ffmpeg/avcodec/mpegtables"
 	"github.com/avsuite-go/ffmpeg/avutil"
 	"github.com/avsuite-go/ffmpeg/internal/bitio"
@@ -281,29 +282,6 @@ func (h *h261) filterPrediction(s *slice) {
 	}
 	s.setPlaces(false)
 	for _, place := range s.places[:s.blockCount] {
-		smoothBlock(s.output.pixels(place.plane, place.offset), place.stride)
-	}
-}
-
-// smoothBlock filters the rows and the columns of a block. The pixels at the edges get only one of the two filters.
-//
-// Parameters:
-//   - pixels, stride: the pixels of the block.
-func smoothBlock(pixels []byte, stride int) {
-	var sums [64]int
-	for y := range 8 {
-		row := pixels[y*stride:][:8]
-		for x, v := range row {
-			if sums[8*y+x] = 4 * int(v); y > 0 && y < 7 {
-				sums[8*y+x] = int(pixels[(y-1)*stride+x]) + 2*int(v) + int(pixels[(y+1)*stride+x])
-			}
-		}
-	}
-	for y := range 8 {
-		row, sum := pixels[y*stride:][:8], sums[8*y:][:8]
-		row[0], row[7] = byte((sum[0]+2)>>2), byte((sum[7]+2)>>2)
-		for x := 1; x < 7; x++ {
-			row[x] = byte((sum[x-1] + 2*sum[x] + sum[x+1] + 8) >> 4)
-		}
+		blocks.SmoothPrediction(s.output.pixels(place.plane, place.offset), place.stride)
 	}
 }

@@ -50,6 +50,7 @@ var kinds = []streamKind{
 	mpeg4Kind("DX50", "DivX503b1393p"),
 	mpeg4Kind("UMP4", "none"),
 	noiseKind("yuv420p 30x81 12 8c598188", "yuv420p 93x81 12 66773bdc", "yuv420p 78x52 12 72aad22f"),
+	encodedKind("h261", "H261", map[string]string{"flags": "+loop"}, "yuv420p 176x144 12 3c3986e3", "yuv420p 176x144 12 59f8e0f3", "yuv420p 352x288 12 9cebb71a"),
 	encodedKind("msmpeg4v2", "MP42", nil, "yuv420p 43x104 12 6a426d78", "yuv420p 86x112 12 8dc073d0", "yuv420p 51x34 12 e496de03"),
 	encodedKind("msmpeg4", "DIV3", nil, "yuv420p 43x104 12 8bf98dc8", "yuv420p 86x112 12 089ac3da", "yuv420p 51x34 12 e073a703"),
 	encodedKind("rv10", "RV10", nil, "yuv420p 32x96 12 9776e8e3", "yuv420p 80x112 8 0c7c0ad7", "yuv420p 48x32 12 b8036a28"),

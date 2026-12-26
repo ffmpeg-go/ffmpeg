@@ -34,6 +34,7 @@ func init() {
 		open           func(*avcodec.Parameters, *avutil.Options) (avcodec.Decoder, error)
 	}{
 		{"flv", "FLV / Sorenson Spark / Sorenson H.263 (Flash Video)", avcodec.FLV1, openFlash},
+		{"h261", "H.261", avcodec.H261, openH261},
 		{"h263", "H.263 / H.263-1996, H.263+ / H.263-1998 / H.263 version 2", avcodec.H263, openH263},
 		{"h263i", "Intel H.263", "h263i", openIntel},
 		{"h263p", "H.263 / H.263-1996, H.263+ / H.263-1998 / H.263 version 2", avcodec.H263P, openH263},
