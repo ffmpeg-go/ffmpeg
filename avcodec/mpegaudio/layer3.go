@@ -269,7 +269,7 @@ func (d *frameDecoder[T, O]) startBuffer(data []byte, count, begin int) (first i
 	rest := data[min(d.bits.Position()>>3, len(data)):]
 	l.extra = copy(l.buffer[l.size:], rest)
 	l.packet, l.inBuffer = d.bits, true
-	d.bits = newSource(l.buffer[:l.size+l.extra])
+	d.bits = newSource(l.buffer[:l.size+l.extra], l.size+l.extra)
 	available := l.size * 8
 	for ; first < count && available>>3 < begin; first++ {
 		for c := range d.header.Channels {

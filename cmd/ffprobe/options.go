@@ -110,7 +110,7 @@ var values = map[string]func(c *commandLine, value string) error{
 		}
 		specifier, rest, err := cmdutil.ParseSpecifier(value)
 		if err == nil && rest != "" {
-			err = fmt.Errorf("trailing garbage at the end of a stream specifier: %s", rest)
+			err = fmt.Errorf("Trailing garbage at the end of a stream specifier: %s", rest)
 		}
 		c.streams = &specifier
 		return err

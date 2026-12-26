@@ -58,5 +58,6 @@ import (
 	_ "github.com/ffmpeg-go/ffmpeg/avformat/ogg"
 	_ "github.com/ffmpeg-go/ffmpeg/avformat/pcm"
 	_ "github.com/ffmpeg-go/ffmpeg/avformat/rawvideo"
+	_ "github.com/ffmpeg-go/ffmpeg/avformat/spdif"
 	_ "github.com/ffmpeg-go/ffmpeg/avformat/wav"
 )

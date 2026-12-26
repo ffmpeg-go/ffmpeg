@@ -61,12 +61,40 @@ type frameDecoder[T number, O output] struct {
 	layer3      layer3[T]
 }
 
+// Flush implements [avcodec.Flusher].
+func (d *frameDecoder[T, O]) Flush() {
+	d.synthesis = [maxChannels]synthesis[T]{}
+	d.layer3.memory = [maxChannels][bands][bandFrequencies]T{}
+	d.layer3.size = 0
+	d.rounding.error = 0
+}
+
+// outputFrame makes the frames of a decoder.
+type outputFrame struct {
+	parameters avcodec.Parameters
+	frame      avutil.Frame
+}
+
+// Parameters returns the format of the frames.
+func (o *outputFrame) Parameters() *avcodec.Parameters { return &o.parameters }
+
+// allocate prepares the frame for the samples of a packet. The parameters give its format and its size.
+//
+// Parameters:
+//   - packet: the packet.
+func (o *outputFrame) allocate(packet *avcodec.Packet) *avutil.Frame {
+	f, p := &o.frame, &o.parameters
+	f.SampleFormat, f.SampleRate, f.Layout, f.Samples = p.SampleFormat, p.SampleRate, p.Layout, p.FrameSize
+	f.PTS, f.Duration, f.Key = packet.PTS, packet.Duration, true
+	f.AllocateAudio()
+	return f
+}
+
 // decoder converts packets to frames.
 type decoder[T number, O output] struct {
 	frameDecoder[T, O]
-	parameters avcodec.Parameters
-	frame      avutil.Frame
-	outputs    [maxChannels][]O
+	outputFrame
+	outputs [maxChannels][]O
 }
 
 // newDecoder returns the function that makes a decoder.
@@ -75,15 +103,12 @@ type decoder[T number, O output] struct {
 //   - f: the functions for the type of the numbers.
 func newDecoder[T number, O output](f *functions[T, O]) func(*avcodec.Parameters, *avutil.Options) (avcodec.Decoder, error) {
 	return func(stream *avcodec.Parameters, _ *avutil.Options) (avcodec.Decoder, error) {
-		d := &decoder[T, O]{parameters: *stream}
+		d := &decoder[T, O]{outputFrame: outputFrame{parameters: *stream}}
 		d.functions, d.adu = f, stream.ID == MP3ADU
 		d.parameters.SampleFormat = f.format
 		return d, nil
 	}
 }
-
-// Parameters returns the format of the frames.
-func (d *decoder[T, O]) Parameters() *avcodec.Parameters { return &d.parameters }
 
 // Decode makes a frame from one packet.
 func (d *decoder[T, O]) Decode(packet *avcodec.Packet, emit func(*avutil.Frame) error) error {
@@ -121,7 +146,7 @@ func (d *decoder[T, O]) Decode(packet *avcodec.Packet, emit func(*avutil.Frame) 
 	if p.BitRate == 0 {
 		p.BitRate = int64(header.BitRate)
 	}
-	blocks, err := d.decodeFrame(data)
+	blocks, err := d.decodeFrame(data, len(data))
 	if err != nil {
 		if len(data) < len(packet.Data) && !d.adu {
 			return nil // Other data in the packet can be good. FFmpeg also ignores this error.
@@ -130,11 +155,8 @@ func (d *decoder[T, O]) Decode(packet *avcodec.Packet, emit func(*avutil.Frame) 
 	}
 	p.SampleRate, p.Layout, p.FrameSize = header.SampleRate, avutil.DefaultLayout(header.Channels), header.Samples()
 
-	f := &d.frame
+	f := d.allocate(packet)
 	defer f.Release()
-	f.SampleFormat, f.SampleRate, f.Layout, f.Samples = p.SampleFormat, p.SampleRate, p.Layout, p.FrameSize
-	f.PTS, f.Duration, f.Key = packet.PTS, packet.Duration, true
-	f.AllocateAudio()
 	for c := range header.Channels {
 		d.outputs[c] = avutil.View[O](f.Data[c])
 	}
@@ -145,9 +167,10 @@ func (d *decoder[T, O]) Decode(packet *avcodec.Packet, emit func(*avutil.Frame) 
 // decodeFrame decodes a packet to samples of the frequency bands. The result is the number of blocks with 32 samples.
 //
 // Parameters:
-//   - data: the packet, with the header.
-func (d *frameDecoder[T, O]) decodeFrame(data []byte) (int, error) {
-	d.bits = newSource(data[HeaderSize:])
+//   - data: the packet, with the header. More frames can follow.
+//   - size: the number of bytes in the frame.
+func (d *frameDecoder[T, O]) decodeFrame(data []byte, size int) (int, error) {
+	d.bits = newSource(data[HeaderSize:], size-HeaderSize)
 	if d.header.Protected {
 		d.bits.Skip(16) // FFmpeg shows a message if the checksum is not correct, and it decodes the frame.
 	}
@@ -159,7 +182,7 @@ func (d *frameDecoder[T, O]) decodeFrame(data []byte) (int, error) {
 		d.decodeLayer2()
 		return 36, nil
 	}
-	return d.decodeLayer3(data[HeaderSize:])
+	return d.decodeLayer3(data[HeaderSize:size])
 }
 
 // synthesize converts the samples of the frequency bands to the output samples.
@@ -195,8 +218,34 @@ type source struct {
 // newSource makes a source.
 //
 // Parameters:
-//   - data: the data.
-func newSource(data []byte) source { return source{bitio.NewReader(data), 8 * len(data)} }
+//   - data: the data. It can continue after the end of the frame, because the last code of a frame can be too long. FFmpeg
+//     also uses the data that follows for this code.
+//   - size: the number of bytes in the frame.
+func newSource(data []byte, size int) source { return source{bitio.NewReader(data), 8 * size} }
+
+// Bits reads an unsigned number.
+//
+// Parameters:
+//   - n: the number of bits, from 0 to 32.
+func (s *source) Bits(n int) uint32 {
+	v := s.Reader.Bits(n)
+	s.limit()
+	return v
+}
+
+// Bit reads one bit.
+func (s *source) Bit() uint32 {
+	v := s.Reader.Bit()
+	s.limit()
+	return v
+}
+
+// limit goes back if the position is too far after the end.
+func (s *source) limit() {
+	if s.Reader.Position() > s.size+8 {
+		s.SetPosition(s.size + 8)
+	}
+}
 
 // Position returns the number of bits before the next one.
 func (s *source) Position() int { return min(s.Reader.Position(), s.size+8) }

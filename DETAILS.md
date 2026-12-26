@@ -42,7 +42,7 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avutil` | Buffers, frames, sample formats, pixel formats, channel layouts, times and metadata |
 | `avcodec` | The interfaces for decoders, encoders, parsers and bitstream filters, and their registries |
 | `avcodec/bsf` | The bitstream filters that operate on all codecs, the filters for subtitles, and the filters that change H.264, HEVC and VVC packets to units with start codes or find their headers |
-| `avcodec/pcm`, `avcodec/flac`, `avcodec/mpegaudio`, `avcodec/rawvideo` | The codecs. `mpegaudio` has the decoders for MP1, MP2 and MP3, and the MP2 encoders |
+| `avcodec/pcm`, `avcodec/flac`, `avcodec/mpegaudio`, `avcodec/rawvideo` | The codecs. `mpegaudio` has the decoders for MP1, MP2, MP3 and MP3 in MPEG-4 (up to 8 channels), and the MP2 encoders |
 | `avcodec/ac3` | The decoders and the encoders for AC-3 and E-AC-3, with floating-point and fixed-point numbers, the parser, and the bitstream filter `eac3_core` |
 | `avcodec/aac` | The decoders for AAC, HE-AAC and USAC (xHE-AAC) with floating-point numbers, the decoders for AAC and HE-AAC with fixed-point numbers, the decoder for LATM, the encoder for AAC, the parsers, and the bitstream filter `aac_adtstoasc` |
 | `avcodec/vorbis` | The encoder, the decoder and the parser for Vorbis |
@@ -66,6 +66,7 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avformat/iamf`, `avutil/iamf` | Immersive audio (IAMF): the demuxer and the muxer, and the description of the audio elements and the mixes. The MP4 demuxer and muxer use the same reader and writer |
 | `avformat/mpegts` | MPEG transport streams (`.ts`, `.m2ts`) with their programs and tables |
 | `avformat/elementary` | Files that contain only one video stream, such as `.h264`, `.hevc`, `.m4v`, `.mjpeg` and `.obu`, and files with DVB subtitles or teletext |
+| `avformat/spdif` | IEC 61937 streams for S/PDIF and HDMI cables, with AC-3, E-AC-3, DTS, AAC, MPEG audio or TrueHD. The demuxer for WAV files uses it for files whose samples are such a stream |
 | `avformat/ivf` | IVF files with VP8, VP9 or AV1 video |
 | `avformat/isom` | The parts that MP4 and Matroska have in common: the codes of the codecs, the configuration records of H.264, HEVC, VVC, EVC, LCEVC, AV1, VP9, APV and Dolby Vision, the palettes of QuickTime, the channels, the languages, and the descriptors of MPEG-4 |
 | `avformat/raw` | A demuxer for files that contain only the packets of one codec. The parser of the codec finds the packets |

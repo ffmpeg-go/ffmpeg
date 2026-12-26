@@ -331,8 +331,8 @@ decoder,mp3_mediacodec,gpu,no,todo,,libavcodec/mediacodecdec.c,mediacodec mpegau
 decoder,mp3adu,core,yes,done,avcodec/mpegaudio,libavcodec/mpegaudiodec_fixed.c,mpegaudio
 decoder,mp3adufloat,core,yes,done,avcodec/mpegaudio,libavcodec/mpegaudiodec_float.c,mpegaudio
 decoder,mp3float,core,yes,done,avcodec/mpegaudio,libavcodec/mpegaudiodec_float.c,mpegaudio
-decoder,mp3on4,core,yes,todo,,libavcodec/mpegaudiodec_fixed.c,mpegaudio mpeg4audio
-decoder,mp3on4float,core,yes,todo,,libavcodec/mpegaudiodec_float.c,mpegaudio mpeg4audio
+decoder,mp3on4,core,yes,done,avcodec/mpegaudio,libavcodec/mpegaudiodec_fixed.c,mpegaudio mpeg4audio
+decoder,mp3on4float,core,yes,done,avcodec/mpegaudio,libavcodec/mpegaudiodec_float.c,mpegaudio mpeg4audio
 decoder,mpc7,core,yes,todo,,libavcodec/mpc7.c libavcodec/mpc.c,bswapdsp mpegaudiodsp
 decoder,mpc8,core,yes,todo,,libavcodec/mpc8.c libavcodec/mpc.c,mpegaudiodsp
 decoder,mpeg1_cuvid,gpu,no,todo,,libavcodec/cuviddec.c,cuvid
@@ -1193,7 +1193,7 @@ demuxer,smjpeg,core,yes,todo,,libavformat/smjpegdec.c libavformat/smjpeg.c,
 demuxer,smush,core,yes,todo,,libavformat/smush.c,
 demuxer,sol,core,yes,todo,,libavformat/sol.c libavformat/pcm.c,
 demuxer,sox,core,yes,todo,,libavformat/soxdec.c libavformat/pcm.c,
-demuxer,spdif,core,yes,todo,,libavformat/spdif.c libavformat/spdifdec.c,adts_header
+demuxer,spdif,core,yes,done,avformat/spdif,libavformat/spdif.c libavformat/spdifdec.c,adts_header
 demuxer,srt,core,yes,todo,,libavformat/srtdec.c libavformat/subtitles.c,
 demuxer,stl,core,yes,todo,,libavformat/stldec.c libavformat/subtitles.c,
 demuxer,str,core,yes,todo,,libavformat/psxstr.c,
@@ -1411,7 +1411,7 @@ muxer,segment,core,yes,todo,,libavformat/segment.c,
 muxer,smjpeg,core,yes,todo,,libavformat/smjpegenc.c libavformat/smjpeg.c,
 muxer,smoothstreaming,core,yes,todo,,libavformat/smoothstreamingenc.c,ismv_muxer
 muxer,sox,core,yes,todo,,libavformat/soxenc.c libavformat/rawenc.c,
-muxer,spdif,core,yes,todo,,libavformat/spdif.c libavformat/spdifenc.c libavformat/dca_sample_rate_tab.c,adts_header
+muxer,spdif,core,yes,done,avformat/spdif,libavformat/spdif.c libavformat/spdifenc.c libavformat/dca_sample_rate_tab.c,adts_header
 muxer,spx,core,yes,done,avformat/ogg,,ogg_muxer
 muxer,srt,core,yes,todo,,libavformat/srtenc.c,
 muxer,stream_segment,core,yes,todo,,libavformat/segment.c,

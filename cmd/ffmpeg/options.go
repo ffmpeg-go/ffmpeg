@@ -610,7 +610,7 @@ func parseArguments(arguments []string) (*commandLine, error) {
 		if err == nil && o.scope&forStream != 0 {
 			var rest string
 			if given.specifier, rest, err = cmdutil.ParseSpecifier(specifier); err == nil && rest != "" {
-				err = fmt.Errorf("trailing garbage at the end of a stream specifier: %s", rest)
+				err = fmt.Errorf("Trailing garbage at the end of a stream specifier: %s", rest)
 			}
 		} else if err == nil && o.scope&forMetadata != 0 {
 			given.target, err = parseMetadataTarget(specifier)

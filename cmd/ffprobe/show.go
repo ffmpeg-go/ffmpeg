@@ -172,6 +172,9 @@ func (p *probe) showFrame(w *textformat.Writer, frame *avutil.Frame, packet *avc
 	dts, position, size := int64(avutil.NoTimestamp), int64(-1), 0
 	if packet != nil {
 		dts, position, size = packet.DTS, packet.Position, len(packet.Data)
+		if dts != avutil.NoTimestamp {
+			dts += frame.Removed
+		}
 	}
 	w.Begin("frame")
 	defer w.End()
