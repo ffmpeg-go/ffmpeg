@@ -50,23 +50,20 @@ const (
 
 // frameDecoder decodes the frames of one stream. T is the type of the numbers and O is the type of the output samples.
 type frameDecoder[T number, O output] struct {
-	*functions[T, O]
+	Synthesis[T, O]
 	header Header
 	adu    bool // Each packet has all its data.
 	bits   source
 
 	bandSamples [maxChannels][36][bands]T
-	synthesis   [maxChannels]synthesis[T]
-	rounding    rounding
 	layer3      layer3[T]
 }
 
 // Flush implements [avcodec.Flusher].
 func (d *frameDecoder[T, O]) Flush() {
-	d.synthesis = [maxChannels]synthesis[T]{}
+	d.Synthesis.Reset()
 	d.layer3.memory = [maxChannels][bands][bandFrequencies]T{}
 	d.layer3.size = 0
-	d.rounding.error = 0
 }
 
 // outputFrame makes the frames of a decoder.
@@ -192,21 +189,8 @@ func (d *frameDecoder[T, O]) decodeFrame(data []byte, size int) (int, error) {
 //   - blocks: the number of blocks with 32 samples.
 func (d *frameDecoder[T, O]) synthesize(outputs [][]O, blocks int) {
 	for c, dst := range outputs {
-		s := &d.synthesis[c]
-		for i := range blocks {
-			buffer := (*[bands + 512]T)(s.buffer[s.offset:])
-			d.transform(buffer, &d.bandSamples[c][i])
-			copy(buffer[512:], buffer[:bands]) // Thus the window does not need the start of the buffer again.
-			d.window((*[bands]O)(dst[bands*i:]), buffer, &d.rounding)
-			s.offset = (s.offset - bands) & 511
-		}
+		d.Synthesize(c, dst, d.bandSamples[c][:blocks])
 	}
-}
-
-// synthesis is the memory of the synthesis filter for one channel.
-type synthesis[T number] struct {
-	buffer [2 * 512]T
-	offset int
 }
 
 // source reads the bits of a frame. As in FFmpeg, its position does not go past the end by more than 8 bits.
