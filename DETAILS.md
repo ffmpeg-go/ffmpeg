@@ -63,6 +63,7 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avcodec/nal`, `avcodec/mpeg4audio` | The parts of these streams that the containers need: units with start codes (H.264, HEVC, VVC), and the configuration of AAC |
 | `avcodec/h264` | The decoder for H.264 also has the profiles with 10 bits, 4:2:2 and 4:4:4, and fields. [The H.264 decoder](#the-h264-decoder) describes its parts. The parser, the syntax of the headers and the filters are in the same package |
 | `avcodec/vp9` | The decoder for VP9 with all profiles: 8, 10 and 12 bits, and the formats 4:2:0, 4:2:2, 4:4:0, 4:4:4 and RGB. [The VP9 decoder](#the-vp9-decoder) describes its parts |
+| `avcodec/mpegenc` | The encoders for MPEG-1, MPEG-2 and MPEG-4 video. [The MPEG video encoders](#the-mpeg-video-encoders) describes their parts |
 | `avcodec/conceal` | The repair of pictures that have damaged or lost macroblocks. A decoder gives its data through the interface `conceal.Codec` |
 | `avcodec/sei` | The messages in a video stream that become side data of frames, such as captions, HDR data and stereo 3D |
 | `avcodec/h264`, `avcodec/hevc`, `avcodec/vvc`, `avcodec/mpegvideo`, `avcodec/mpeg4video`, `avcodec/h263`, `avcodec/h261`, `avcodec/mjpeg` | The parsers of these video codecs. If the port has no decoder for a codec, the parser also finds the properties of a stream (size, pixel format, colors, frame rate). `avcodec/h264`, `avcodec/hevc`, `avcodec/vvc` and `avcodec/mpegvideo` also have the syntax of all headers for `avcodec/cbs`, and the bitstream filters `h264_metadata`, `hevc_metadata`, `vvc_metadata` and `mpeg2_metadata`. Other bitstream filters in these packages are `h264_redundant_pps`, `imxdump`, `mpeg4_unpack_bframes`, `mjpeg2jpeg`, `mjpegadump`, `jpegapp` and `media100_to_mjpegb` |
@@ -308,6 +309,25 @@ The type `decoder` divides a packet into frames, reads the headers and keeps the
 | `loopfilter.go` | Finds the edges of the transform blocks and filters them |
 
 `kernels.go` has the table of the functions with vector code. The option `threads` sets the number of cores. The decoder uses one goroutine for each column of tiles and one for the loop filter. The number of goroutines does not change the output. A narrow video has only one column of tiles.
+
+### The MPEG video encoders
+
+The encoders for MPEG-1, MPEG-2 and MPEG-4 have almost all steps in common. The type `encoder` has the state of the stream, and the type `slice` has the state of a group of macroblock rows. The interface `format` contains the steps that are different for each format: the headers, the macroblocks and the tables of code lengths. `mpeg12` and `mpeg4` implement it. These are the steps for each picture:
+
+| File | Function |
+| --- | --- |
+| `options.go`, `encoder.go` | Read the options, examine if the format permits them, and prepare the tables |
+| `pipeline.go` | Keeps the pictures that wait, selects the type and the order of the pictures, and does the steps below |
+| `search.go`, `estimate.go`, `motion.go` | Find the motion vectors, and select the possible types for each macroblock |
+| `rate.go` | Selects the quantizers for the bit rate, and reads and writes the statistics for two passes |
+| `move.go`, `transform.go`, `compare.go` | Move blocks, calculate the transforms, and calculate the difference between blocks |
+| `quantize.go`, `trellis.go` | Quantize the coefficients. With `-trellis 1`, the encoder finds the levels with the best relation between the size and the error |
+| `macroblock.go` | Encodes the macroblocks. With `-mbd`, it compares the results of all possible types |
+| `mpeg12.go`, `h263.go`, `mpeg4.go` | Write the headers and the macroblocks |
+
+`kernels_simd_amd64.go` and `transform_simd_amd64.go` have the vector code.
+
+The option `threads` sets the number of cores, and `slices` sets the number of slices. The usual number of slices is the number of threads. Each slice uses one goroutine. The number of slices changes the output, but the number of threads does not.
 
 ### The picture scaler
 
@@ -814,6 +834,18 @@ This table shows the same times for VP9, on one core of a 2.3 GHz Intel Xeon.
 
 The vector code calculates the samples between two samples approximately 30 times faster than the plain code. It filters the edges of the blocks 5 to 8 times faster, and calculates the 32x32 transform 5 times faster.
 
+This table shows the time to encode 50 frames of 1280x720 video with 5 Mbit/s, on one core of a 2.1 GHz Intel Xeon. The values are the median time of 3 runs, in milliseconds.
+
+| Encoder and options | C version, assembly code | C version, C code | Port, vector code | Port, plain Go |
+| --- | ---: | ---: | ---: | ---: |
+| `mpeg1video` | 155 | 389 | 613 | 1190 |
+| `mpeg2video` | 150 | 386 | 650 | 1168 |
+| `mpeg4 -bf 2` | 297 | 1153 | 1571 | 3815 |
+| `mpeg4 -bf 2 -flags +qpel` | 949 | 3401 | 4970 | 11601 |
+| `mpeg4 -bf 2 -flags +mv4+aic -mbd rd -trellis 1` | 2208 | 2732 | 3212 | 5712 |
+
+The benchmark `BenchmarkKernels` measures each function that has vector code.
+
 If the program changes between SSE and AVX instructions, a function can become 10 times slower. Go uses SSE instructions to copy or to clear an array. Thus do not put vectors in an array or in a structure, and do not copy an array in a function with 256-bit vectors.
 
 A vector shift by a variable number of bits is very slow in Go 1.27, because it mixes SSE and AVX instructions. Use `ShiftRight` with a vector of shifts. This change made the scaler 3 to 7 times faster.
@@ -837,7 +869,7 @@ These parts give an error:
 - Options for components that are not in the port yet, such as subtitles.
 - The types of devices, because their modules are not in the port yet. The options and the filters for devices are ready.
 - The hash functions MurmurHash3 and RIPEMD in the checksum muxers.
-- The options `-stereo3d` and `-dump_attachment` of `ffmpeg`.
+- The options `-stereo3d`, `-dump_attachment` and `-force_key_frames` of `ffmpeg`.
 - The conversion of channels that have a custom order. The formats can read and write these channel layouts.
 - Some tools of USAC (xHE-AAC): the codec for speech, the time warping, the enhanced spectral band replication, and the replication with a ratio that is not 2:1. The fixed-point decoder does not decode USAC. FFmpeg has the same limits.
 
@@ -859,6 +891,12 @@ These parts have a different behaviour:
 - If a VP9 stream has coefficients that are too large for the format, the assembly code and the C code of FFmpeg give different samples. The port agrees with the C code (`-cpuflags 0`).
 - If a VP9 block uses a reference with a size that is not permitted, FFmpeg adds its coefficients to a subsequent block. The port removes them.
 - The VP9 decoder does not export the quantizers (`-export_side_data venc_params`).
+- The MPEG video encoders agree with the C code of FFmpeg (`-cpuflags 0`). The assembly code of FFmpeg rounds the transforms and the quantizers differently.
+- With more than one slice, FFmpeg gives a different result each time for some options of the MPEG video encoders: `-last_pred`, `-quantizer_noise_shaping 2` with `-trellis` and B-pictures, and in some conditions `-mbd rd` with interlaced motion. The port always gives the result of one thread for these options.
+- If an interlaced MPEG-2 picture has an odd number of macroblock rows, FFmpeg encodes the memory after the picture for the rows that are not visible. The port repeats the last rows.
+- With `-flags +gray` and `-mbd rd`, FFmpeg compares colors that come from an older picture. The port does not have this defect, thus it can select different types.
+- If a small MPEG-2 picture needs many filler bytes for a constant bit rate, FFmpeg stops with an error, because its memory for the packet is too small. The port writes the packet.
+- The MPEG video encoders have only the usual transforms. If `-dct` or `-idct` selects a different one, the command shows a warning and uses the usual one.
 - If a frame of MPEG audio or AC-3 is too short for its contents, the decoder reads zeros. FFmpeg reads the bytes that are in the memory after the frame.
 - FFmpeg does not calculate the windows for USAC frames of 768 samples, and thus its output has gaps. This program calculates them.
 - If the samples are much too loud (for example 6 times the full scale), the AC-3 encoders limit some mantissas. FFmpeg writes numbers with too many bits, which damage the data before them.
@@ -994,6 +1032,8 @@ Each container has the tests from `internal/formattest`: it writes a file and re
 The ADPCM codecs have the files `testdata/decoders.txt` and `testdata/encoders.txt`. Each line is one codec with its parameters, and the checksum that FFmpeg gives for a constant input. The two C programs in `internal/codectest/testdata` calculate these checksums with the libraries of FFmpeg. To compare again, compile them and set `DECODE_REFERENCE` and `ENCODE_REFERENCE` to their paths.
 
 A decoder for video has the test streams in its directory `testdata`, and the file `decoded.txt` with the checksum of the frames for each stream. `codectest.CheckVideoList` examines them. If `FFMPEG_REFERENCE` is set, it also decodes the streams with the C version and compares all samples. The tests of H.264 also make random streams with a mixture of fields, frames and all types of motion. VP9 has no format for streams without a container, and thus its test streams are IVF files. The tests of VP9 make frames with correct headers and random data, which use all sizes, formats and types of prediction. `scripts/fate.sh` with the targets `fate-h264` and `fate-vp9` examines the official conformance streams.
+
+An encoder for video has the checksums of its streams in the package. The tests in `cmd/ffmpeg/encoder_reference_test.go` compare its packets with the C version for approximately 250 groups of options, and compare full files and the statistics of the first pass. These tests use one thread and the C code of FFmpeg. The options of the FATE group `vsynth` are in this list.
 
 To look for bad input that causes a failure, run a fuzz test. For example: `go test ./avformat/wav -fuzz FuzzDemuxer -fuzztime 1m -fuzzminimizetime 1x`. Without the last option, the fuzzer uses most of the time to make its files smaller.
 

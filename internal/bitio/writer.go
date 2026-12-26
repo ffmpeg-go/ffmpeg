@@ -100,6 +100,30 @@ func (w *Writer) Append(data []byte) {
 	}
 }
 
+// Join writes all bits of a different writer. That writer does not change.
+//
+// Parameters:
+//   - source: the different writer.
+func (w *Writer) Join(source *Writer) {
+	data := source.data
+	for ; len(data) >= 8; data = data[8:] {
+		w.Bits64(64, binary.BigEndian.Uint64(data))
+	}
+	for _, b := range data {
+		w.Bits(8, uint32(b))
+	}
+	w.Bits64(source.count, source.bits)
+}
+
+// Truncate removes all bits after a position.
+//
+// Parameters:
+//   - size: the number of bytes that stay. The writer must have that number of bytes.
+func (w *Writer) Truncate(size int) {
+	w.data = w.Bytes()[:size]
+	w.bits, w.count = 0, 0
+}
+
 // LittleWriter writes bits, and starts with the lowest bit of each byte. The zero value is ready to use.
 type LittleWriter struct{ pending }
 

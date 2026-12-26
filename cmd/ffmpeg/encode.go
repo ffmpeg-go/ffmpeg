@@ -21,6 +21,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"os"
 	"slices"
 
 	"github.com/ffmpeg-go/ffmpeg/avcodec"
@@ -39,6 +40,7 @@ type encodedStream struct {
 	encoder    avcodec.Encoder // It is nil before the first frame.
 	frameBase  avutil.Rational // The time base of the frames and of the packets from the encoder.
 	frameQueue int             // The number of the stream in the queue before the encoders.
+	statistics *os.File        // Gets the statistics of the first pass. It is nil if there is no such pass.
 	flushed    bool
 }
 
@@ -101,7 +103,7 @@ func newEncodedStream(base streamBase, codec string, input *inputStream, graph *
 // setEncoderTag adds the metadata that shows which encoder made the stream.
 func (s *encodedStream) setEncoderTag() {
 	program := avcodec.Version
-	if _, given := s.options.text("flags"); given || s.file.options.bitExact() {
+	if s.options.codecFlags().Has(avcodec.FlagBitExact) || s.file.options.bitExact() {
 		program = "Lavc"
 	}
 	s.target.Metadata.Set("encoder", program+" "+s.descriptor.Name)
@@ -212,6 +214,16 @@ func (s *encodedStream) videoOptions(g *outputOptions, input *inputStream) (err 
 			return fmt.Errorf("Invalid frame size: %s", text)
 		}
 	}
+	if g.video = s.descriptor.VideoSupport; o.flag("force_fps", false) {
+		g.video.FrameRates = nil
+	}
+	var wanted avcodec.Parameters
+	corrections := o.streamCorrections([]string{"colorspace", "color_range", "alpha_mode", "chroma_sample_location"})
+	wanted.Apply(corrections)
+	if err := corrections.Err(); err != nil {
+		return err
+	}
+	g.color = wanted.Color
 	if text, given := o.text("pix_fmt"); given {
 		if text != "" && text[0] == '+' {
 			g.noConversion, text = true, text[1:]
@@ -289,8 +301,10 @@ func (s *encodedStream) open(p avfilter.Properties, first *avutil.Frame) error {
 		PixelFormat: p.PixelFormat, Width: p.Width, Height: p.Height, SampleAspect: p.SampleAspect,
 		FrameRate: p.FrameRate, Color: p.Color, BitsPerRawSample: rawBits,
 	}
+	s.setAspect(&frames)
 	if p.Type == avcodec.Video {
-		frames.FieldOrder = fieldOrder(s.descriptor.ID, first)
+		usesFields := first.Interlaced || s.options.codecFlags()&(avcodec.FlagFieldTransform|avcodec.FlagFieldMotion) != 0
+		frames.FieldOrder = fieldOrder(s.descriptor.ID, usesFields, first.TopFieldFirst)
 	}
 	if !s.descriptor.AnyFrameSize {
 		frames.FrameSize = first.Samples
@@ -301,6 +315,13 @@ func (s *encodedStream) open(p avfilter.Properties, first *avutil.Frame) error {
 		frames.Device = s.file.conversion.devices.forCodec(&s.descriptor.Descriptor)
 	}
 	options := s.options.forCodec(&s.descriptor.Descriptor, s.file.options)
+	flags := s.encoderFlags()
+	if err := s.setPass(options, &flags); err != nil {
+		return err
+	}
+	if slices.Contains(s.descriptor.Options, "flags") {
+		options.Set("flags", flags)
+	}
 	var err error
 	if s.encoder, err = avcodec.OpenEncoder(s.descriptor, &frames, p.TimeBase, options); err != nil {
 		if frames.Pool != nil && len(s.descriptor.Devices) == 0 {
@@ -327,20 +348,72 @@ func (s *encodedStream) open(p avfilter.Properties, first *avutil.Frame) error {
 	return s.setReady(p.TimeBase)
 }
 
+// encoderFlags returns the option "flags" for the encoder. It contains the flags that the format of the file needs.
+func (s *encodedStream) encoderFlags() string {
+	flags, _ := s.options.text("flags")
+	if s.file.format.GlobalHeader {
+		flags += "+global_header"
+	}
+	return flags
+}
+
+// setPass opens the file with the statistics if the user selected one of two passes.
+//
+// Parameters:
+//   - options: gets the options of the pass.
+//   - flags: gets the flags of the pass.
+func (s *encodedStream) setPass(options *avutil.Options, flags *string) error {
+	const first, second = 1, 2
+	pass := s.options.integer("pass", 0)
+	if pass&(first|second) == 0 || s.target.Type != avcodec.Video {
+		return nil
+	}
+	prefix, given := s.options.text("passlogfile")
+	if !given {
+		prefix = "ffmpeg2pass"
+	}
+	index := s.index
+	for _, f := range s.file.conversion.outputs {
+		if f == s.file {
+			break
+		}
+		index += len(f.streams)
+	}
+	path := fmt.Sprintf("%s-%d.log", prefix, index)
+	if pass&second != 0 {
+		*flags += "+pass2"
+		text, err := os.ReadFile(path)
+		if err != nil {
+			return fmt.Errorf("Error reading log file '%s' for pass-2 encoding: %w", path, err)
+		}
+		options.Set("stats", string(text))
+	}
+	if pass&first != 0 {
+		*flags += "+pass1"
+		file, err := os.Create(path)
+		if err != nil {
+			return fmt.Errorf("Cannot write log file '%s' for pass-1 encoding: %w", path, err)
+		}
+		s.statistics = file
+	}
+	return nil
+}
+
 // fieldOrder returns the order of the fields that FFmpeg writes for an encoder.
 //
 // Parameters:
 //   - id: the codec.
-//   - first: the first frame.
-func fieldOrder(id avcodec.ID, first *avutil.Frame) avcodec.FieldOrder {
+//   - usesFields: true if the stream is interlaced.
+//   - topFirst: true if the top field of the first frame is first.
+func fieldOrder(id avcodec.ID, usesFields, topFirst bool) avcodec.FieldOrder {
 	switch {
-	case !first.Interlaced:
+	case !usesFields:
 		return avcodec.FieldProgressive
-	case id == avcodec.MJPEG && first.TopFieldFirst:
+	case id == avcodec.MJPEG && topFirst:
 		return avcodec.FieldTopTop
 	case id == avcodec.MJPEG:
 		return avcodec.FieldBottomBottom
-	case first.TopFieldFirst:
+	case topFirst:
 		return avcodec.FieldTopBottom
 	}
 	return avcodec.FieldBottomTop
@@ -433,6 +506,9 @@ func (s *encodedStream) encode(frame *avutil.Frame) error {
 	if d := s.file.duration; d != unlimited && avutil.CompareTimes(frame.PTS, s.frameBase, d, avutil.Microseconds) >= 0 {
 		return errFinished
 	}
+	if s.target.Type == avcodec.Video {
+		frame.Picture = avutil.PictureUnknown // The encoder selects the type.
+	}
 	return s.encoder.Encode(frame, s.writeEncoded)
 }
 
@@ -441,9 +517,22 @@ func (s *encodedStream) encode(frame *avutil.Frame) error {
 // Parameters:
 //   - p: the packet.
 func (s *encodedStream) writeEncoded(p *avcodec.Packet) error {
+	if err := s.writeStatistics(); err != nil {
+		return err
+	}
 	own := p.Take()
 	own.TimeBase = s.frameBase
 	return s.write(own)
+}
+
+// writeStatistics writes the results of the last picture to the file for the second pass.
+func (s *encodedStream) writeStatistics() error {
+	source, hasStatistics := s.encoder.(avcodec.StatisticsEncoder)
+	if s.statistics == nil || !hasStatistics {
+		return nil
+	}
+	_, err := s.statistics.WriteString(source.Statistics())
+	return err
 }
 
 // finish implements [graphReceiver].
@@ -470,6 +559,11 @@ func (s *encodedStream) flush() error {
 	}
 	if err := s.encoder.Encode(nil, s.writeEncoded); err != nil {
 		return err
+	}
+	if s.statistics != nil {
+		if err := s.statistics.Close(); err != nil {
+			return err
+		}
 	}
 	return s.write(nil)
 }
@@ -510,13 +604,7 @@ func newCopiedStream(base streamBase, input *inputStream) (*copiedStream, error)
 			s.target.Tag = 0
 		}
 	}
-	given := map[string]string{}
-	for _, name := range avcodec.StreamOptions {
-		if value, found := base.options.text(name); found {
-			given[name] = value
-		}
-	}
-	corrections := avutil.NewOptions(given)
+	corrections := base.options.streamCorrections(avcodec.StreamOptions)
 	s.target.Apply(corrections)
 	if err := corrections.Err(); err != nil {
 		return nil, err
