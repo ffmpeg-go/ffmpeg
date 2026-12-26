@@ -52,6 +52,9 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avcodec/aac` | The decoders for AAC, HE-AAC and USAC (xHE-AAC) with floating-point numbers, the decoders for AAC and HE-AAC with fixed-point numbers, the decoder for LATM, the encoder for AAC, the parsers, and the bitstream filter `aac_adtstoasc` |
 | `avcodec/adpcm` | The ADPCM decoders and encoders, for WAV and QuickTime files and for many games. `internal/adpcm` has the parts that all of them use. A codec is an entry in a table, and it gives only the functions that are different |
 | `avcodec/adx`, `avcodec/g722`, `avcodec/g726` | The decoders and the encoders for ADX, G.722 and G.726, and the parser for ADX |
+| `avcodec/alac`, `avcodec/tta`, `avcodec/ape`, `avcodec/wavpack` | The decoders for the lossless formats ALAC, True Audio, Monkey's Audio and WavPack. `ape` reads all versions of its format. `wavpack` also reads hybrid files, floating-point samples and DSD |
+| `avcodec/mlp` | The decoders for MLP and Dolby TrueHD, the parser, and the bitstream filter `truehd_core` |
+| `avcodec/dsd` | The decoders for DSD, the format of the Super Audio CD |
 | `avcodec/vorbis` | The encoder, the decoder and the parser for Vorbis |
 | `avcodec/opus` | The encoder, the decoder and the parser for Opus, and the filter that changes the gain. The encoder uses only CELT. The files with `silk` contain the method for voices, and the files with `celt` the method for music. The type `celtFrame` contains the parts of CELT that a decoder and an encoder have in common |
 | `avcodec/vp3`, `avcodec/vpx`, `avcodec/dirac` | The parsers and the headers of these codecs, which the containers need. `avcodec/vpx` also has the syntax of all headers for `avcodec/cbs`, and the bitstream filters for VP9 |
@@ -115,6 +118,8 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `internal/pixels` | The parts that picture filters have in common: rows, fields, tables of values, and lists of formats |
 | `internal/bitio` | Readers and writers for single bits, tables for variable-length codes, and Golomb codes |
 | `internal/adpcm` | The ADPCM decoder without the details of the formats, the steps of a sample, and the trellis search of the encoders |
+| `internal/audiodec` | The base of the audio decoders: it makes the frames, divides the packets and registers the codecs |
+| `internal/dsd` | Conversion of DSD to PCM |
 | `internal/audiodsp` | The windows and the functions for groups of samples that several audio codecs use |
 | `internal/lfg` | The random numbers of FFmpeg, which the decoders use as noise |
 | `internal/lpc` | Linear prediction: the search for the coefficients that predict the next sample |
@@ -178,6 +183,8 @@ The type `avformat.Output` has the work that all muxers have in common. It puts 
 4. A decoder does not remove samples. `avcodec.OpenDecoder` does this, from the fields `SkipStart` and `SkipEnd` of the packets.
 5. If a decoder writes samples with fewer bits than their format, set `BitsPerRawSample` and `Frame.RawBits`.
 6. If more than one decoder can decode a codec, set `Preferred` for the decoder that FFmpeg uses by default.
+
+Most decoders do not need all of these steps. They embed `audiodec.Base` from `internal/audiodec` and register with `audiodec.Register`. The decoder gives `Base.Run` a function that decodes the start of a packet and returns the number of bytes that it used. If a packet is always one frame, use `audiodec.Whole`. The function gets its memory from `Base.NewFrame`. `audiodec.Planes` returns the samples of each channel.
 
 A demuxer for a format with ID3v2 tags uses `id3.WithTags`. A muxer that writes pictures before the audio embeds `cover.Queue`, which keeps the audio until all pictures are there.
 
@@ -589,6 +596,17 @@ This table compares the ADPCM codecs without a container. The values are nanosec
 
 The option `-trellis` makes the search of an encoder better but much slower. With `-trellis 5`, `adpcm_ima_wav` uses 1140 ns for each sample in the C version and 1650 ns in the port.
 
+This table compares the lossless decoders in the same way, for 16-bit stereo sound. The C version uses its assembly code. Vector code helps only the long filters of Monkey's Audio.
+
+| Decoder | C version | Port, vector code | Port, plain Go |
+| --- | ---: | ---: | ---: |
+| `alac` | 25 | 34 | 36 |
+| `tta` | 17 | 30 | 33 |
+| `wavpack` | 21 | 30 | 31 |
+| `truehd` | 26 | 25 | 32 |
+| `ape`, level "normal" | 46 | 64 | 70 |
+| `ape`, level "extra high" | 78 | 100 | 241 |
+
 The C version starts several threads and sends each packet through them. The audio packets are small, so this has a large effect. Do not expect the same difference for complex codecs. The C version is faster when the resampler or the scaler does most of the work, because its assembly code is faster than the vector code of the port.
 
 The Ogg demuxer reads 600 MB/s and the muxer writes 400 MB/s on one core, with packets of 1,000 bytes in the memory. The NUT demuxer reads 4 GB/s and the muxer writes 300 MB/s, with packets that have a mean size of 1,500 bytes. The CAF demuxer reads 7 GB/s and the muxer writes 480 MB/s, with packets that have a mean size of 4,000 bytes.
@@ -935,6 +953,8 @@ These parts have a different behaviour:
 - FFmpeg does not calculate the windows for USAC frames of 768 samples, and thus its output has gaps. This program calculates them.
 - If the samples are much too loud (for example 6 times the full scale), the AC-3 encoders limit some mantissas. FFmpeg writes numbers with too many bits, which damage the data before them.
 - If the data of a DTS Express stream ends too early, FFmpeg reads some bits after the end. The port reads zeros.
+- The decoders for DSD, and for DSD in WavPack files, always give PCM samples. FFmpeg also has a sample format for DSD, which a program can select.
+- The decoders for TTA, WavPack, Monkey's Audio, MLP and TrueHD do not compare the checksums of the samples. FFmpeg shows a message if such a checksum is not correct, but it does not change the samples.
 - The MP3 encoder makes the same files as LAME, if the C compiler does not change the order of floating-point operations. With `-ffast-math`, which LAME selects for some compilers, the C library makes files that are a little different.
 - If the bit rate for AAC is too low for a frame and the option `-bt 0` is set, the encoder writes a larger frame. FFmpeg does not stop its search in this case.
 - In an expression, a minus sign before `while`, `taylor` or `root` changes the sign of the result. FFmpeg ignores it.
@@ -1072,6 +1092,10 @@ The tests in `cmd/ffmpeg` and `cmd/ffprobe` run the port and the C program with 
 Each container has the tests from `internal/formattest`: it writes a file and reads it again, reads damaged files, and measures the speed.
 
 The ADPCM codecs have the files `testdata/decoders.txt` and `testdata/encoders.txt`. Each line is one codec with its parameters, and the checksum that FFmpeg gives for a constant input. The two C programs in `internal/codectest/testdata` calculate these checksums with the libraries of FFmpeg. To compare again, compile them and set `DECODE_REFERENCE` and `ENCODE_REFERENCE` to their paths.
+
+The other audio decoders have small recorded streams in their directory `testdata`. A file `.stream` contains the format of the stream and its packets, and a file `.sum` contains the checksum of the samples from FFmpeg. Thus the test of a decoder does not need a demuxer. `scripts/make-recordings.sh` makes these files from artificial sound with the encoders of FFmpeg and the C program `internal/codectest/testdata/record.c`. If FFmpeg has no encoder for a codec, the test uses random packets, as for ADPCM.
+
+`record.c` can also record the audio of any file that FFmpeg can read. To compare the decoders with these files, put them in one directory. Then run `AUDIO_RECORDINGS=directory go test ./internal/components -run Recordings`. If a stream is different, the test shows the first sample that is different. Each decoder agrees with the C version for all of its FATE samples in this test.
 
 A decoder for video has the test streams in its directory `testdata`, and the file `decoded.txt` with the checksum of the frames for each stream. `codectest.CheckVideoList` examines them. If `FFMPEG_REFERENCE` is set, it also decodes the streams with the C version and compares all samples. The tests of H.264 also make random streams with a mixture of fields, frames and all types of motion. VP9 has no format for streams without a container, and thus its test streams are IVF files. The tests of VP9 make frames with correct headers and random data, which use all sizes, formats and types of prediction. `scripts/fate.sh` with the targets `fate-h264` and `fate-vp9` examines the official conformance streams.
 
