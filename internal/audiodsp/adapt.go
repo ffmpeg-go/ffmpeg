@@ -1,0 +1,39 @@
+// Lossless audio DSP utils
+// Copyright (c) 2007 Loren Merritt
+//
+// This file is part of ffmpeg-go.
+//
+// ffmpeg-go is free software; you can redistribute it and/or
+// modify it under the terms of the GNU Lesser General Public
+// License as published by the Free Software Foundation; either
+// version 2.1 of the License, or (at your option) any later version.
+//
+// ffmpeg-go is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+// Lesser General Public License for more details.
+
+// Ported to Go from libavcodec/lossless_audiodsp.c in FFmpeg 9.1.
+
+package audiodsp
+
+import "github.com/ffmpeg-go/ffmpeg/internal/kernel"
+
+// Adapt calculates the sum of the products of two slices, and then changes the first one. Adaptive filters of lossless codecs use
+// it. The parameters are:
+//   - weights: the function multiplies them by the samples. Then it adds the steps to them.
+//   - samples, steps: they have the same length as the weights, or are longer.
+//   - direction: 1 to add the steps, -1 to subtract them, or 0.
+var Adapt = kernel.New(adapt)
+
+// adapt is the plain version of [Adapt].
+//
+// Parameters: refer to Adapt.
+func adapt(weights, samples, steps []int16, direction int16) (sum int32) {
+	samples, steps = samples[:len(weights)], steps[:len(weights)]
+	for i, w := range weights {
+		sum += int32(w) * int32(samples[i])
+		weights[i] = w + direction*steps[i]
+	}
+	return sum
+}

@@ -90,6 +90,16 @@ type (
 		frameProperty
 		Code int64
 	}
+	// FrameICCProfile contains the ICC profile with the colors of the picture.
+	FrameICCProfile struct {
+		frameProperty
+		Data string
+	}
+	// FrameGainMap has the parameters of a gain map.
+	FrameGainMap struct {
+		frameProperty
+		GainMap
+	}
 )
 
 // FrameDataName implements [avutil.FrameData].
@@ -127,3 +137,9 @@ func (FramePanScan) FrameDataName() string { return "AVPanScan" }
 
 // FrameDataName implements [avutil.FrameData].
 func (FrameGroupTimecode) FrameDataName() string { return "GOP timecode" }
+
+// FrameDataName implements [avutil.FrameData].
+func (FrameICCProfile) FrameDataName() string { return "ICC profile" }
+
+// FrameDataName implements [avutil.FrameData].
+func (FrameGainMap) FrameDataName() string { return "Gain map parameters" }
