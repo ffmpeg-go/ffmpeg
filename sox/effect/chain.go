@@ -37,6 +37,9 @@ type Config struct {
 
 	// Warn gets the messages of the effects. It can be nil.
 	Warn func(message string)
+
+	// Report gets the text that is the result of effects such as "stats". It can be nil.
+	Report io.Writer
 }
 
 // Reader is a source of samples.
@@ -57,6 +60,7 @@ type Chain struct {
 	config Config
 	signal Signal
 	stages []*stage
+	random Random
 
 	// swap is the space for samples that must go to a different order.
 	swap []int32
@@ -124,7 +128,13 @@ func (c *Chain) Add(name string, args ...string) error {
 		return fmt.Errorf("%s: %w", name, err)
 	}
 
-	context := &Context{In: c.signal, Out: c.signal, Wanted: c.config.Wanted, name: name, warn: c.config.Warn}
+	context := &Context{
+		In: c.signal, Out: c.signal, Wanted: c.config.Wanted, Report: c.config.Report, Random: &c.random,
+		name: name, warn: c.config.Warn,
+	}
+	if context.Report == nil {
+		context.Report = io.Discard
+	}
 	context.Out.Precision = 32
 	if d.Gain {
 		context.Out.Headroom = nil
@@ -140,7 +150,7 @@ func (c *Chain) Add(name string, args ...string) error {
 	if out.Channels > c.config.BufferSize {
 		return fmt.Errorf("%s: %d channels are too many for the buffer", name, out.Channels)
 	}
-	if out.Length == in.Length && in.Length != UnknownLength {
+	if !context.keepLength && out.Length == in.Length && in.Length != UnknownLength {
 		out.Length = in.Length / int64(in.Channels) * int64(out.Channels)
 		if out.Rate != in.Rate {
 			out.Length = int64(float64(float64(out.Length)/in.Rate*out.Rate) + .5)

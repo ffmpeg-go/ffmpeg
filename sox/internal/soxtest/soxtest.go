@@ -15,6 +15,7 @@ package soxtest
 
 import (
 	"bytes"
+	"context"
 	"encoding/binary"
 	"fmt"
 	"io"
@@ -23,9 +24,11 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/ffmpeg-go/ffmpeg/sox/effect"
 )
@@ -53,6 +56,13 @@ type Case struct {
 
 	// Tolerance is the maximum difference of a sample. The samples have 32 bits.
 	Tolerance int64
+
+	report io.Writer // Gets the text of the effects.
+}
+
+// name returns the name of the subtest.
+func (c Case) name() string {
+	return fmt.Sprintf("%s/%d_%d_%d", c.Effects, c.Rate, c.Channels, c.Frames)
 }
 
 // defaults returns the case with values for the fields that are zero.
@@ -113,7 +123,7 @@ func Compare(t *testing.T, cases []Case) {
 	}
 	for _, c := range cases {
 		c := c.defaults()
-		t.Run(fmt.Sprintf("%s/%d_%d_%d", c.Effects, c.Rate, c.Channels, c.Frames), func(t *testing.T) {
+		t.Run(c.name(), func(t *testing.T) {
 			t.Parallel()
 			in := c.Input()
 			got, chain := Run(t, c, in)
@@ -127,6 +137,73 @@ func Compare(t *testing.T, cases []Case) {
 			}
 		})
 	}
+}
+
+// CompareReports tests that the port and the C version write the same text about a sound.
+//
+// Parameters:
+//   - t: the current test.
+//   - tolerance: the maximum relative difference of the numbers.
+//   - cases: the comparisons. Each one is a subtest.
+func CompareReports(t *testing.T, tolerance float64, cases []Case) {
+	program := os.Getenv(EnvSoX)
+	if program == "" {
+		t.Skipf("%s is not set. Run \"make sox-reference\" to build the C version.", EnvSoX)
+	}
+	for _, c := range cases {
+		c := c.defaults()
+		t.Run(c.name(), func(t *testing.T) {
+			t.Parallel()
+			in := c.Input()
+			args := append(append(c.inputArguments(writeInput(t, in)), "-n"), slices.Concat(Split(c.Effects)...)...)
+			want, err := exec.CommandContext(t.Context(), program, args...).CombinedOutput()
+			if err != nil {
+				t.Fatalf("%v\n%s", err, want)
+			}
+			compareText(t, Report(t, c, in), string(warning.ReplaceAll(want, nil)), tolerance)
+		})
+	}
+}
+
+// warning matches the messages of the C version that are not a part of a report.
+var warning = regexp.MustCompile(`(?m)^\S*sox_ng (WARN|FAIL|INFO).*\n`)
+
+// compareText compares two texts word by word, and stops the test at the first difference.
+//
+// Parameters:
+//   - t: the current test.
+//   - got, want: the texts.
+//   - tolerance: the maximum relative difference of the numbers.
+func compareText(t *testing.T, got, want string, tolerance float64) {
+	t.Helper()
+	if got == want {
+		return
+	}
+	gotLines, wantLines := strings.Split(got, "\n"), strings.Split(want, "\n")
+	if len(gotLines) != len(wantLines) {
+		t.Fatalf("got %d lines, want %d\n%.2000s\nwant\n%.2000s", len(gotLines), len(wantLines), got, want)
+	}
+	for i, line := range gotLines {
+		a, b := strings.Fields(line), strings.Fields(wantLines[i])
+		if !slices.EqualFunc(a, b, func(a, b string) bool {
+			x, err1 := strconv.ParseFloat(strings.Trim(a, ","), 64)
+			y, err2 := strconv.ParseFloat(strings.Trim(b, ","), 64)
+			return a == b || err1 == nil && err2 == nil && math.Abs(x-y) <= tolerance*max(math.Abs(y), 1)
+		}) || tolerance == 0 {
+			t.Fatalf("line %d:\ngot  %.300q\nwant %.300q", i+1, line, wantLines[i])
+		}
+	}
+}
+
+// Report sends samples through the effects of the port and returns the text that they write.
+//
+// Parameters: refer to [Run].
+func Report(tb testing.TB, c Case, in []int32) string {
+	tb.Helper()
+	var text strings.Builder
+	c.report = &text
+	Run(tb, c, in)
+	return text.String()
 }
 
 // Benchmark measures the effects with a stereo sound of ten seconds. It also measures the C version if it is available.
@@ -216,7 +293,9 @@ func runC(t *testing.T, program string, c Case, in []int32, out effect.Signal) (
 		args = append(args, e...)
 	}
 	var stderr bytes.Buffer
-	cmd := exec.CommandContext(t.Context(), program, args...)
+	ctx, cancel := context.WithTimeout(t.Context(), time.Minute) // Some errors of the C version are loops without an end.
+	defer cancel()
+	cmd := exec.CommandContext(ctx, program, args...)
 	cmd.Stderr = &stderr
 	data, err := cmd.Output()
 	if err != nil {
@@ -282,7 +361,7 @@ func NewChain(tb testing.TB, c Case, length int64) *effect.Chain {
 	tb.Helper()
 	c = c.defaults()
 	signal := effect.Signal{Rate: float64(c.Rate), Channels: c.Channels, Precision: 32, Length: length}
-	chain, err := effect.NewChain(signal, effect.Config{Wanted: signal, BufferSize: c.BufferSize})
+	chain, err := effect.NewChain(signal, effect.Config{Wanted: signal, BufferSize: c.BufferSize, Report: c.report})
 	if err != nil {
 		tb.Fatal(err)
 	}

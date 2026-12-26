@@ -38,7 +38,14 @@ const maxSamples = 1 << 56
 //   - text: the text.
 //   - rate: the sample rate.
 func ParseSamples(text string, rate float64) (samples int64, rest string, err error) {
-	return parseSum(text, rate, 0, '+')
+	return parseSum(text, rate, 0, '+', 't')
+}
+
+// ParseCount is the same as [ParseSamples], but a number without a unit is a number of samples.
+//
+// Parameters: refer to ParseSamples.
+func ParseCount(text string, rate float64) (samples int64, rest string, err error) {
+	return parseSum(text, rate, 0, '+', 's')
 }
 
 // parseSum adds the parts of a length to a number of samples. A negative sum becomes zero.
@@ -48,11 +55,12 @@ func ParseSamples(text string, rate float64) (samples int64, rest string, err er
 //   - rate: the sample rate.
 //   - sum: the number of samples at the start.
 //   - sign: the sign of the first part.
-func parseSum(text string, rate float64, sum int64, sign byte) (samples int64, rest string, err error) {
+//   - unit: the unit of a number that has none, 't' for seconds or 's' for samples.
+func parseSum(text string, rate float64, sum int64, sign, unit byte) (samples int64, rest string, err error) {
 	for {
 		text = strings.TrimLeft(text, " ")
 		size := len(text) - len(strings.TrimLeft(text, timeLetters))
-		part, err := parsePart(text[:size], rate)
+		part, err := parsePart(text[:size], rate, unit)
 		if err != nil {
 			return 0, text, err
 		}
@@ -72,14 +80,15 @@ func parseSum(text string, rate float64, sum int64, sign byte) (samples int64, r
 // Parameters:
 //   - text: the part.
 //   - rate: the sample rate.
-func parsePart(text string, rate float64) (int64, error) {
+//   - unit: refer to [parseSum].
+func parsePart(text string, rate float64, unit byte) (int64, error) {
 	bad := fmt.Errorf("the length %q is not correct", text)
 	hasExponent := strings.Contains(text, "e")
-	isTime := !strings.HasSuffix(text, "s") || strings.Contains(text, ":") || strings.Contains(text, ".") && !hasExponent
+	isTime := strings.HasSuffix(text, "t") || strings.Contains(text, ":") || strings.Contains(text, ".") && !hasExponent ||
+		unit == 't' && !strings.HasSuffix(text, "s")
 	if !isTime || hasExponent {
-		count, isCount := strings.CutSuffix(text, "s")
-		value, rest, ok := ScanNumber(count)
-		if !ok || !isCount || rest != "" || value > maxSamples {
+		value, rest, ok := ScanNumber(strings.TrimSuffix(text, "s"))
+		if !ok || isTime || rest != "" || value > maxSamples {
 			return 0, bad
 		}
 		return int64(value + .5), nil
@@ -137,7 +146,7 @@ func ParsePosition(text string, origin byte) (Position, string, error) {
 	}
 	p := Position{text, origin}
 	length, _ := p.sign()
-	_, rest, err := parseSum(length, 0, 0, '+')
+	_, rest, err := parseSum(length, 0, 0, '+', 't')
 	p.text = text[:len(text)-len(rest)]
 	return p, rest, err
 }
@@ -192,6 +201,6 @@ func (p Position) Resolve(signal *Signal, latest int64) (int64, error) {
 		}
 	}
 	length, sign := p.sign()
-	position, _, err := parseSum(length, signal.Rate, start, sign)
+	position, _, err := parseSum(length, signal.Rate, start, sign, 't')
 	return position, err
 }

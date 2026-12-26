@@ -15,7 +15,7 @@ ffmpeg-go is a port of [FFmpeg](https://ffmpeg.org) to the Go language. Its goal
 
 The project is at an early stage. The `ffmpeg` command converts WAV, FLAC, MP3, MP2, AAC, AC-3, E-AC-3 (Dolby Digital), Vorbis and Opus files, raw PCM audio and raw video. It also reads HE-AAC and xHE-AAC files, with their tags and cover pictures. It reads and writes MP4, MOV, 3GP, Matroska, WebM, Ogg, MPEG transport stream, IVF, CAF, NUT and IAMF (immersive audio) files, and copies their streams without a change. It also shows the contents of HEIC and AVIF pictures. It can change the sample rate, the channels, the picture size and the colors, and it can apply filters. The `ffprobe` command shows information about these files. The decoders for video such as H.264 come later. The output is the same as from FFmpeg. The [parity report](parity/README.md) shows which parts of FFmpeg are complete.
 
-The project also includes a port of [SoX](https://codeberg.org/sox_ng/sox_ng), the audio tool. More than half of its effects are ready for Go programs. The [SoX page](sox/README.md) tells you more.
+The project also includes a port of [SoX](https://codeberg.org/sox_ng/sox_ng), the audio tool. Almost all of its effects are ready for Go programs. The [SoX page](sox/README.md) tells you more.
 
 ## Try it
 

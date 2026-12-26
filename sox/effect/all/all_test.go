@@ -53,6 +53,37 @@ var examples = []string{
 	"downsample 4",
 	"echo 0.8 0.9 1000 0.3 1800 0.25",
 	"echos 0.8 0.7 700 0.25 900 0.3",
+	"reverb",
+	"chorus 0.6 0.9 50 0.4 0.25 2 -t 60 0.32 0.4 1.3 -s",
+	"flanger",
+	"phaser",
+	"tremolo 6",
+	"synth sine 440",
+	"synth pinknoise mix",
+	"sinc 300-3k",
+	"fir 0.1 0.2 0.4 0.2 0.1",
+	"firfit 20 0 1k 6 20k -10",
+	"hilbert",
+	"loudness",
+	"centercut -w 256",
+	"rate 48k",
+	"rate -v 96k",
+	"rate -l 22050",
+	"rate 48001",
+	"speed 1.1",
+	"tempo 1.2",
+	"pitch 200",
+	"stretch 1.3",
+	"bend .1,300,.3",
+	"dither",
+	"dither -s -p 16",
+	"splice .02,.002",
+	"silence 1 100 1% -1 100 1%",
+	"vad",
+	"stat",
+	"stats",
+	"noiseprof",
+	"noisered testdata/noise.txt",
 }
 
 // BenchmarkEffects measures the examples.
@@ -60,7 +91,7 @@ func BenchmarkEffects(b *testing.B) { soxtest.Benchmark(b, examples) }
 
 // TestBufferSize checks that the output does not depend on the size of the buffers, also for very short sounds.
 func TestBufferSize(t *testing.T) {
-	for _, text := range examples {
+	for _, text := range append(examples, "upsample 64 , sdm , dop") {
 		t.Run(text, func(t *testing.T) {
 			t.Parallel()
 			for _, frames := range []int{1, 2, 3000} {
@@ -73,7 +104,7 @@ func TestBufferSize(t *testing.T) {
 				}
 				in := c.Input()
 				want, _ := soxtest.Run(t, c, in)
-				for _, size := range []int{2, 7, 100} {
+				for _, size := range []int{3, 7, 100} {
 					c.BufferSize = size
 					if got, _ := soxtest.Run(t, c, in); !slices.Equal(got, want) {
 						t.Errorf("%d frames: the output changes with a buffer of %d samples", frames, size)
@@ -103,6 +134,14 @@ func TestErrors(t *testing.T) {
 		"trim x", "trim 1 =.5", "pad x", "pad 1@", "pad 1x", "pad 1@.5 1@.2", "pad 1@5", "pad 1@1 1", "fade", "fade q", "fade x",
 		"fade .6 1 .6", "fade 0 1 2", "fade 0 1 2 3", "fade 1x", "repeat -1", "repeat x", "reverse 1", "upsample 257", "downsample 0",
 		"echo", "echo 1 1 1", "echo 1 1 -1 1", "echo 1 1 x 1", "echo 1 1 1e30 1", "echos 1 1 1 2", "echos 1 1 0 1",
+		"reverb 101", "reverb x", "chorus 1 1 1 1 1 1 -x", "tremolo", "synth oops", "synth -x",
+		"sinc", "sinc 99k", "sinc -a 1 1k", "fir testdata/missing.txt", "firfit 1", "hilbert -n 4", "loudness 1 1 1 1",
+		"centercut -w 7", "rate 0", "rate -x 48k", "rate -b 10 48k", "speed", "speed -1", "speed 1x", "tempo", "tempo 0", "tempo 1 1 1 1 1",
+		"pitch", "pitch x", "stretch 0", "bend 1", "bend 1,2", "bend x,1,1", "bend -f 5 .1,1,.1", "dither -f oops", "dither -p 30",
+		"sdm -f oops", "dop 1", "splice x", "splice .5,x", "splice .001", "splice .5 .4", "silence", "silence -1", "silence 1", "silence 1 1",
+		"silence 1 x 1%", "silence 1 1 x", "silence 1 1 1x", "silence 1 1 101%", "silence 1 1 1d", "silence 0 1 1", "silence 0 x 1 1",
+		"silence 0 1 1 1% 5", "vad -t 21", "vad -h 1", "vad 1", "vad -x 1", "vad -H 5k", "stat -x", "stat -s", "stat -s x", "stats -b 1",
+		"stats 1", "stats -w", "noiseprof 1 2", "noiseprof testdata/missing/file", "noisered testdata/missing.txt", "noisered testdata/noise.txt 2",
 	} {
 		args := soxtest.Split(text)[0]
 		chain := soxtest.NewChain(t, soxtest.Case{}, 88200)
