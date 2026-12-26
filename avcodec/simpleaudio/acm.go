@@ -48,10 +48,9 @@ type acm struct {
 	remaining uint64 // The number of samples for each channel that the file still has.
 	level     int    // The binary logarithm of the number of columns.
 	rows      int
-	skip      int     // The number of bits of the first byte that the last block used.
-	pending   []byte  // The data that no block used. A block starts when there is one byte for each sample.
-	block     []int32 // The matrix, one row after the other.
-	history   []int32 // The last two rows of each step of the filter bank.
+	reservoir audiodec.Reservoir // A block starts when there is one byte for each sample.
+	block     []int32            // The matrix, one row after the other.
+	history   []int32            // The last two rows of each step of the filter bank.
 	levels    [acmLevels]int32
 }
 
@@ -82,67 +81,43 @@ func newACM(stream *avcodec.Parameters, _ *avutil.Options) (avcodec.Decoder, err
 	}
 	d.block = make([]int32, d.rows<<d.level)
 	d.history = make([]int32, 2<<d.level)
+	d.reservoir = audiodec.Reservoir{Size: len(d.block), Keep: true}
 	return d, nil
 }
 
 // Flush implements [avcodec.Flusher].
-func (d *acm) Flush() { d.pending = d.pending[:0] }
+func (d *acm) Flush() { d.reservoir.Reset() }
 
 // Decode implements [avcodec.Decoder].
 func (d *acm) Decode(packet *avcodec.Packet, emit func(*avutil.Frame) error) error {
-	if packet != nil {
-		return d.Run(packet, emit, func(data []byte) (int, error) {
-			used := min(len(data), len(d.block)-len(d.pending))
-			d.pending = append(d.pending, data[:used]...)
-			if len(d.pending) < len(d.block) {
-				return len(data), nil
-			}
-			return used, d.frame(false)
-		})
-	}
-	defer d.Discard()
-	for len(d.pending) > 0 {
-		if err := d.frame(true); err != nil {
-			return err
-		}
-		if err := d.Send(emit, avutil.NoTimestamp, 0); err != nil {
-			return err
-		}
-	}
-	return nil
+	return d.reservoir.Decode(&d.Base, packet, emit, d.frame)
 }
 
-// frame decodes a block from the pending data.
+// frame decodes a block. The last block can have less data than it needs.
 //
 // Parameters:
-//   - isEnd: true if no more data follows. The block can then have less data than it needs.
-func (d *acm) frame(isEnd bool) error {
+//   - data, start: refer to [audiodec.FrameAtFunc].
+func (d *acm) frame(data []byte, start int) (position int, err error) {
 	samples := int(min(uint64(len(d.block)/d.Channels()), d.remaining))
 	d.remaining -= uint64(samples)
 	if samples == 0 {
-		return audiodec.ErrPacket
+		return 0, audiodec.ErrPacket
 	}
-	r := bitio.NewLittleReader(d.pending)
-	r.Skip(d.skip)
+	r := bitio.NewLittleReader(data)
+	r.Skip(start)
 	d.readLevels(&r)
 	if err := d.readBlock(&r); err != nil {
-		return err
+		return 0, err
 	}
 	d.filter()
-	used := r.Position() / 8
-	if d.skip = r.Position() & 7; used > len(d.pending) {
-		used, d.skip = len(d.pending), 0
-		if !isEnd {
-			d.pending = d.pending[:0]
-			return audiodec.ErrPacket
-		}
+	if position = r.Position(); d.reservoir.IsEnd {
+		position = min(position, 8*len(data))
 	}
-	d.pending = d.pending[:copy(d.pending, d.pending[used:])]
 	out := avutil.View[int16](d.NewFrame(samples).Data[0])
 	for i := range out {
 		out[i] = int16(d.block[i] >> d.level)
 	}
-	return nil
+	return position, nil
 }
 
 // readLevels calculates the table of levels. A code c has the entry acmLevels/2+c. The entries of the last block that the

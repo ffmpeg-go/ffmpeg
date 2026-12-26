@@ -63,6 +63,7 @@ import (
 	_ "github.com/avsuite-go/ffmpeg/avcodec/imc"
 	_ "github.com/avsuite-go/ffmpeg/avcodec/lame"
 	_ "github.com/avsuite-go/ffmpeg/avcodec/lcevc"
+	_ "github.com/avsuite-go/ffmpeg/avcodec/lossless"
 	_ "github.com/avsuite-go/ffmpeg/avcodec/mjpeg"
 	_ "github.com/avsuite-go/ffmpeg/avcodec/mlp"
 	_ "github.com/avsuite-go/ffmpeg/avcodec/mpeg4video"
