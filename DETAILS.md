@@ -1025,6 +1025,8 @@ This table shows the processor time for audio filters. The input is 10 minutes o
 | `afftfilt` (1 minute) | 461 | 516 |
 | `aspectralstats` (1 minute) | 307 | 311 |
 | `adrc` (1 minute) | 873 | 639 |
+| `arnndn` (30 seconds, a network with 168 neurons that have a state) | 946 | 630 |
+| `spectrumsynth` (900 pictures with 128 columns) | 1287 | 431 |
 | `apsyclip` (1 minute) | 2595 | 3700 |
 | `acontrast` | 1052 | 1393 |
 | `deesser=0.5` | 667 | 766 |
@@ -1295,13 +1297,15 @@ These parts have a different behaviour:
 - In the filters `loudnorm` and `dynaudnorm` (with the option `compress`), the last bit of some 64-bit samples can be different, because the C library does not round the power function and the error function in the same way. On ARM, this also occurs without the option `compress`, because the error function there uses fused operations.
 - With 64-bit samples, the last bit of some values from the filters `asoftclip`, `afreqshift`, `dialoguenhance` and `virtualbass` can be different, because the C library rounds its functions differently.
 - The filters `anlms`, `anlmf`, `arls`, `aap` and `anlmdn` add the values in the same order as the C code of FFmpeg. The x86 assembly code of FFmpeg uses a different order, and thus its last bits are different.
-- The filters `adrc`, `afftdn`, `afftfilt`, `afir`, `apsyclip`, `firequalizer`, `headphone`, `superequalizer`, `surround`, `aiir` and `anequalizer`, and the sources `afirsrc` and `afireqsrc`, agree with the C code of FFmpeg (`-cpuflags 0`) for 32-bit samples. For 64-bit samples, the last bit can be different, because the C library rounds the sine and the cosine differently.
+- The filters `adrc`, `afftdn`, `afftfilt`, `afir`, `apsyclip`, `arnndn`, `firequalizer`, `headphone`, `spectrumsynth`, `superequalizer`, `surround`, `aiir` and `anequalizer`, and the sources `afirsrc` and `afireqsrc`, agree with the C code of FFmpeg (`-cpuflags 0`) for 32-bit samples. For 64-bit samples, the last bit can be different, because the C library rounds the sine and the cosine differently.
 - With the option `curves`, the filter `anequalizer` draws the gain for each frequency. FFmpeg 9.1 stops with an error for this option.
 - For a band at 0 Hz or at half of the sample rate, the filter `anequalizer` uses the correct formula for the types 1 and 2. FFmpeg squares a value two times.
 - If two times the option `taps` is not a power of two, the source `afireqsrc` of FFmpeg gives incorrect coefficients, and most of them are zero. The port gives the correct coefficients.
 - In the filter `afftfilt`, the functions `real` and `imag` always read the spectrum of the input. In FFmpeg, the values of a different channel can be wrong, because the filter writes its result to the same memory.
 - The output of the filter `afwtdn` always has the same length as the input. In FFmpeg, there is no output for some very short inputs, and there are too many samples at the end of some other inputs.
 - In the filter `mcompand`, the delay is correct for more than one channel. The first samples are zeros. In FFmpeg, the channels use the same position in their buffers, and the first samples can contain any data. As in FFmpeg, the gain of a band has no effect.
+- The filter `hdcd` does not show the messages for the level `verbose`.
+- If a part of the mark is out of the picture, the source `avsynctest` of FFmpeg can write it to the next row. The port does not draw this part.
 - The filter `adrc` gives an error if the option `channels` contains an unknown name.
 - The option `map` of the filter `headphone` gives the channel for each input, in any order. In FFmpeg, this is correct only with `type=time`.
 - If the impulse responses for the filter `headphone` have different lengths, the port adds zeros at the end of the short responses. FFmpeg uses old data, or it delays the short responses.
