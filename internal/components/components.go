@@ -46,6 +46,7 @@ import (
 	_ "github.com/ffmpeg-go/ffmpeg/avfilter/source"
 	_ "github.com/ffmpeg-go/ffmpeg/avformat/aac"
 	_ "github.com/ffmpeg-go/ffmpeg/avformat/ac3"
+	_ "github.com/ffmpeg-go/ffmpeg/avformat/caf"
 	_ "github.com/ffmpeg-go/ffmpeg/avformat/checksum"
 	_ "github.com/ffmpeg-go/ffmpeg/avformat/elementary"
 	_ "github.com/ffmpeg-go/ffmpeg/avformat/file"

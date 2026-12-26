@@ -76,16 +76,21 @@ mpeg4systems: 0x01 0x02
 //
 // Parameters:
 //   - r: the reader. It is at the contents of the descriptor when the function ends.
-func ReadDescriptor(r *avformat.Reader) (kind byte, size int) {
-	kind = r.Byte()
+func ReadDescriptor(r *avformat.Reader) (kind byte, size int) { return r.Byte(), ReadLength(r) }
+
+// ReadLength reads a number that has 7 bits in each of a maximum of 4 bytes.
+//
+// Parameters:
+//   - r: the reader.
+func ReadLength(r *avformat.Reader) (length int) {
 	for range 4 {
 		c := r.Byte()
-		size = size<<7 | int(c&0x7F)
+		length = length<<7 | int(c&0x7F)
 		if c&0x80 == 0 {
 			break
 		}
 	}
-	return kind, size
+	return length
 }
 
 // ReadStreamHeader reads the start of the contents of a [StreamDescriptor].
@@ -107,6 +112,23 @@ func ReadStreamHeader(r *avformat.Reader) (code int) {
 		r.Big16()
 	}
 	return code
+}
+
+// ReadStreamDescriptor reads the description of a stream, which is the contents of an esds box after the version.
+//
+// Parameters:
+//   - r: the reader.
+//   - stream: refer to [ReadDecoderConfig].
+func ReadStreamDescriptor(r *avformat.Reader, stream *avcodec.Parameters) error {
+	if kind, _ := ReadDescriptor(r); kind == StreamDescriptor {
+		ReadStreamHeader(r)
+	} else {
+		r.Skip(2)
+	}
+	if kind, _ := ReadDescriptor(r); kind == DecoderConfig {
+		return ReadDecoderConfig(r, stream)
+	}
+	return nil
 }
 
 // ReadDecoderConfig reads the contents of a [DecoderConfig] descriptor.
