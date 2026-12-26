@@ -74,9 +74,6 @@ func (f *format) Negotiate() error {
 	return nil
 }
 
-// AcceptsAllSizes tells the link that the size of the frames can change.
-func (f *format) AcceptsAllSizes() {}
-
 // newFormat makes the filters format and noformat.
 //
 // Parameters:

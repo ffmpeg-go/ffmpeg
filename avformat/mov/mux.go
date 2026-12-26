@@ -367,9 +367,10 @@ type outputTrack struct {
 
 	palette      isom.Palette
 	hasPalette   bool
-	isAligned    bool   // The rows of raw video have a size that is a multiple of 2 bytes in the file.
-	flags        uint32 // The flags of a timecode.
-	endsWithGap  bool   // The last sample is an empty subtitle.
+	isAligned    bool        // The rows of raw video have a size that is a multiple of 2 bytes in the file.
+	flags        uint32      // The flags of a timecode.
+	endsWithGap  bool        // The last sample is an empty subtitle.
+	paragraphs   *paragraphs // The TTML paragraphs that wait, or nil.
 	cover        *avcodec.Packet
 	dolby        *dolbyInfo
 	windowsMedia windowsMediaInfo
@@ -681,13 +682,11 @@ func (m *muxer) startAudio(t *outputTrack, s *avformat.Stream) error {
 // Parameters:
 //   - t: the track.
 func (m *muxer) startSubtitle(t *outputTrack) error {
-	const fromEncoder = "lavc-ttmlenc"
-	switch {
-	case t.format.ID != "ttml":
+	if t.format.ID != "ttml" {
 		return nil
-	case len(t.format.Extradata) >= len(fromEncoder) && string(t.format.Extradata[:len(fromEncoder)]) == fromEncoder:
-		return fmt.Errorf("TTML packets that are not complete documents: %w", avutil.ErrUnsupported)
-	case t.mode != modeISM && t.format.Tag == tagTTMLISM && m.out.Strict > avutil.ComplianceUnofficial:
+	}
+	t.paragraphs = newParagraphs(t)
+	if t.mode != modeISM && t.format.Tag == tagTTMLISM && m.out.Strict > avutil.ComplianceUnofficial {
 		return errors.New("ISMV style TTML support with the 'dfxp' tag in non-ISMV formats is not officially supported. " +
 			"Add '-strict unofficial' if you want to use it")
 	}
@@ -924,6 +923,9 @@ func (m *muxer) finishTracks() error {
 // WriteTrailer implements [avformat.Muxer].
 func (m *muxer) WriteTrailer() error {
 	if err := m.finishTracks(); err != nil {
+		return err
+	}
+	if err := m.writeDocuments(); err != nil {
 		return err
 	}
 	if m.has(fragmented) && !m.has(hybridFragments) {

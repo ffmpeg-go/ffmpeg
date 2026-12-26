@@ -451,6 +451,7 @@ The command sends all frames through a filter graph, also if the user gives no f
 | `options.go`, `specifier.go` | Read the arguments, and find the options that belong to a stream |
 | `input.go`, `decode.go` | Read packets, correct their times and decode them |
 | `graph.go` | Connect decoders, filter graphs and encoders |
+| `canvas.go` | Put subtitle images on transparent pictures for a filter graph |
 | `rotation.go` | Rotate the frames as the display matrix specifies |
 | `device.go` | Open the devices, and select a device for each decoder |
 | `videosync.go` | Repeat or drop frames for a constant frame rate |
@@ -460,6 +461,8 @@ The command sends all frames through a filter graph, also if the user gives no f
 | `convert.go` | Do the work, one step at a time |
 
 The C version uses one thread for each file, decoder, graph and encoder. The port does one step at a time in one goroutine: it finds the output with the earliest time and does the work that this output needs. Thus the output is always the same. With `-shortest`, the output of the C version can be different each time.
+
+A subtitle can stop for minutes, but a filter such as `overlay` waits for the next frame of each input. Thus the type `subtitleCanvas` repeats its last picture. It gets the time of each packet of the file through the interface `clock`. The size of the pictures can change during a file. A filter that can process such frames has the method `AcceptsAllSizes`. In `avfilter/flow`, include the type `allSizes` to get this method.
 
 Some functions use more goroutines for one step. An example is the picture scaler.
 
@@ -1427,6 +1430,10 @@ The video parsers read 320 MB (H.261) to 1450 MB in each second on one core. The
 
 The headers of AV1 have many elements. The benchmark reads the headers of 60 000 temporal units in each second, and writes those of 140 000. For H.264, it reads the headers of 230 000 pictures in each second, and writes those of 340 000. For HEVC, it reads 48 000 and writes 76 000. For VVC, it reads 51 000 and writes 115 000. For MPEG-2, it reads 170 000 and writes 300 000. For VP9, it reads 860 000 frames and writes 3 000 000.
 
+The MP4 muxer needs 2 microseconds for each TTML paragraph in a file without fragments, and 18 microseconds for each fragment with a TTML document.
+
+A full HD picture with two lines of subtitle images for a filter graph needs 0.5 milliseconds. The command makes a new picture only when the subtitle changes.
+
 The decoders for subtitle images need 10 to 60 microseconds for each subtitle. The encoders need 15 to 70 microseconds. The encoder for DVD subtitles counts the pixels of each color, and this is the largest part of its time.
 
 The demuxer for TTML reads and divides 9 MB of text in each second. The time for each subtitle does not depend on the size of the file. The decoders for TTML, USF, EBU STL and TextST need 6 to 71 microseconds for each subtitle.
@@ -1701,7 +1708,6 @@ These parts give an error:
 
 - Options for components that are not in the port yet.
 - The conversion of images to text, which FFmpeg also does not have.
-- Subtitles in a filter graph, for example to put the images of a DVD on the picture.
 - The types of devices, because their modules are not in the port yet. The options and the filters for devices are ready.
 - The hash functions MurmurHash3 and RIPEMD in the checksum muxers.
 - The options `-stereo3d`, `-dump_attachment` and `-force_key_frames` of `ffmpeg`.
@@ -1968,7 +1974,9 @@ These parts of the containers have a different behaviour:
 - `ffprobe` does not show the IAMF parameters of decoded frames yet.
 - If a program seeks in an MP4 file with the option `-seek_streams_individually 0`, FFmpeg can give incorrect presentation times for the other streams. The port gives the correct times.
 - The MP4 demuxer has a limit for the number of samples if the file does not contain data for each of them, and if the input is a pipe. Thus a small damaged file cannot use all memory.
-- The MP4 muxer cannot write tracks with hints for RTP, TTML subtitles from an encoder, and encrypted VVC video yet. It gives an error.
+- The MP4 muxer cannot write tracks with hints for RTP and encrypted VVC video yet. It gives an error.
+- An MP4 file has one TTML document in each fragment, or one in the full file if it has no fragments. The type `paragraphs` in `avformat/mov` collects the paragraphs from the encoder until the muxer writes the document. If a file with fragments also has a `mov_text` stream, FFmpeg can write a TTML sample without data, and it cannot read the file again. The port writes the correct sample.
+- FFmpeg stops with an assertion if a file with `-movflags frag_every_frame` has only TTML subtitles from the encoder. The port writes the file.
 - If the MP4 muxer encrypts a file with fragments, FFmpeg can write a file that no program can read: it does not start the information about the encryption again for each fragment, and the first header does not have this information. The port writes the correct information.
 - FFmpeg also encrypts subtitles in an MP4 file, but the file does not show this. The port does not encrypt them.
 - An encrypted H.264 or HEVC packet can have a maximum of 40 units, because the size of its information is one byte. FFmpeg writes an incorrect size if there are more. The port gives an error.

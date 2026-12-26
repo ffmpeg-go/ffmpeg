@@ -64,6 +64,9 @@ func (m *muxer) WritePacket(p *avcodec.Packet) error {
 			}
 		}
 	}
+	if t.paragraphs != nil {
+		return t.paragraphs.add(p)
+	}
 	if t.mode == modeMOV && t.format.Type == avcodec.Video {
 		if err := t.convertPicture(p); err != nil {
 			return err
@@ -535,6 +538,8 @@ func (m *muxer) setTimes(t *outputTrack, sample *outputSample, p *avcodec.Packet
 //   - p: the packet.
 func (m *muxer) startTimes(t *outputTrack, sample *outputSample, p *avcodec.Packet) {
 	switch {
+	case t.start != avutil.NoTimestamp && t.paragraphs != nil:
+		// The document of a fragment already starts at the correct time.
 	case t.start != avutil.NoTimestamp && t.restarted:
 		// The new fragment does not continue the fragment before it.
 		t.end, t.editEnd, t.restarted = avutil.NoTimestamp, avutil.NoTimestamp, false

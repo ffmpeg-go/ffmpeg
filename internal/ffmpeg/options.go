@@ -127,8 +127,12 @@ func (s optionSet) forCodec(d *avcodec.Descriptor, file *fileOptions) *avutil.Op
 	return avutil.NewOptions(s.codecValues(d, file))
 }
 
-// forDecoder selects the options that a decoder reads. The parameters are those of forCodec.
-func (s optionSet) forDecoder(d *avcodec.Descriptor, file *fileOptions) *avutil.Options {
+// forDecoder selects the options that a decoder reads.
+//
+// Parameters:
+//   - d, file: refer to forCodec.
+//   - findEnds: a decoder for DVB subtitles finds the end of each subtitle, if the user did not give this option.
+func (s optionSet) forDecoder(d *avcodec.Descriptor, file *fileOptions, findEnds bool) *avutil.Options {
 	values := s.codecValues(d, file)
 	if flags, _ := s.text("flags2"); d.Type == avcodec.Audio && strings.Trim(flags, "+") == "skip_manual" {
 		values["skip_manual"] = "1"
@@ -137,7 +141,7 @@ func (s optionSet) forDecoder(d *avcodec.Descriptor, file *fileOptions) *avutil.
 		values["apply_cropping"] = "0" // The program removes the invisible parts.
 	}
 	const findEnd = "compute_edt" // The decoder for DVB subtitles waits for the end of each subtitle.
-	if _, given := values[findEnd]; !given && slices.Contains(d.Options, findEnd) {
+	if _, given := values[findEnd]; findEnds && !given && slices.Contains(d.Options, findEnd) {
 		values[findEnd] = "1" // A file with subtitles needs their durations.
 	}
 	if d.Type == avcodec.Subtitle {
@@ -214,7 +218,7 @@ var defineOptions = sync.OnceFunc(func() {
 	define(forInput|forStream, valueNumber, "itsscale display_rotation")
 	define(forInput|forStream, valueNone, "autorotate display_hflip display_vflip fix_sub_duration")
 	define(forInput|forStream, valueText, strings.Join(avcodec.SubtitleOptions, " "))
-	define(forInput|forStream, valueText, "hwaccel hwaccel_device hwaccel_output_format discard")
+	define(forInput|forStream, valueText, "hwaccel hwaccel_device hwaccel_output_format discard canvas_size")
 
 	define(forOutput, valueText, "map attach program stream_group streamid")
 	define(forOutput|forMetadata, valueText, "metadata map_metadata keep_metadata")

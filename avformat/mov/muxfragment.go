@@ -69,6 +69,9 @@ func (m *muxer) flush(force bool) error {
 	if !m.has(fragmented) {
 		return nil
 	}
+	if err := m.writeDocuments(); err != nil {
+		return err
+	}
 	m.findEnds()
 	if !m.hasMovie {
 		return m.flushFirst(force)

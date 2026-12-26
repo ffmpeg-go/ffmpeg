@@ -19,8 +19,6 @@
 package rawvideo
 
 import (
-	"fmt"
-
 	"github.com/avsuite-go/ffmpeg/avcodec"
 	"github.com/avsuite-go/ffmpeg/avutil"
 )
@@ -76,11 +74,13 @@ func (e *encoder) Encode(frame *avutil.Frame, emit func(*avcodec.Packet) error) 
 	if frame == nil {
 		return nil
 	}
-	if frame.Width != e.parameters.Width || frame.Height != e.parameters.Height || frame.PixelFormat != e.parameters.PixelFormat {
-		return fmt.Errorf("change of the frame format: %w", avutil.ErrUnsupported)
+	// The size can change, because each packet contains one complete picture.
+	size, err := avutil.ImageSize(frame.PixelFormat, frame.Width, frame.Height)
+	if err != nil {
+		return err
 	}
 	var packet avcodec.Packet
-	packet.Allocate(e.frameSize)
+	packet.Allocate(size)
 	defer packet.Release()
 	if err := frame.CopyImage(packet.Data); err != nil {
 		return err
