@@ -69,6 +69,12 @@ type memory struct {
 	nowhere
 }
 
+// NewMemoryResource makes an input for bytes in memory. A demuxer uses it for a file that is in a packet.
+//
+// Parameters:
+//   - data: the bytes.
+func NewMemoryResource(data []byte) Resource { return memory{Reader: bytes.NewReader(data)} }
+
 // Read implements [Resource].
 func (m memory) Read(p []byte) (int, error) { return m.Reader.Read(p) }
 
