@@ -34,22 +34,32 @@ func (s *strip) reset(width int) {
 	}
 }
 
+// extend copies samples to a list with 16-bit values.
+//
+// Parameters:
+//   - dst: the output.
+//   - src: the samples.
+func extend[P sample](dst []int16, src []P) {
+	dst = dst[:len(src)]
+	for i, v := range src {
+		dst[i] = int16(v)
+	}
+}
+
 // loadStripRow copies a row to a strip.
 //
 // Parameters:
-//   - s: the strip.
+//   - to: the strip.
 //   - row: the number of the row in the strip. The value is 0 for the first row above.
 //   - src: the samples, or nil if the row is outside the frame.
-func loadStripRow[P sample](s *strip, row int, src []P) {
-	dst := s.values[row*s.stride:][:s.stride]
+func (s *sampleFilter[P]) loadStripRow(to *strip, row int, src []P) {
+	dst := to.values[row*to.stride:][:to.stride]
 	if src == nil {
 		fill(dst, noSample)
 		return
 	}
 	dst[0], dst[1] = noSample, noSample
-	for x, v := range src {
-		dst[2+x] = int16(v)
-	}
+	s.kernels.extend(dst[2:], src)
 	dst[2+len(src)], dst[3+len(src)] = noSample, noSample
 }
 
@@ -151,19 +161,19 @@ func (s *sampleFilter[P]) loadStrip(plane, y int, used bool) {
 	row := func(i int) []P { return s.planes[plane][(4*y>>smallY+i)*stride:][:width] }
 	switch {
 	case y == 0:
-		loadStripRow[P](to, 0, nil)
-		loadStripRow[P](to, 1, nil)
+		s.loadStripRow(to, 0, nil)
+		s.loadStripRow(to, 1, nil)
 	case s.hasStrip[plane]:
 		copy(to.values, to.values[rows*to.stride:][:2*to.stride])
 	default:
-		loadStripRow(to, 0, row(-2))
-		loadStripRow(to, 1, row(-1))
+		s.loadStripRow(to, 0, row(-2))
+		s.loadStripRow(to, 1, row(-1))
 	}
 	for i := range rows + 2 {
 		if i >= rows && y+2 >= s.rows {
-			loadStripRow[P](to, 2+i, nil)
+			s.loadStripRow(to, 2+i, nil)
 		} else {
-			loadStripRow(to, 2+i, row(i))
+			s.loadStripRow(to, 2+i, row(i))
 		}
 	}
 }
@@ -196,12 +206,12 @@ func (s *sampleFilter[P]) filterDirection(x, y int, luma, chroma strengths) {
 		}
 		smallX, smallY := s.small(plane)
 		stride, from := s.picture.strides[plane], &s.strips[plane]
-		b := directionalBlock[P]{
+		s.block = directionalBlock[P]{
 			dst: s.planes[plane][4*y>>smallY*stride+4*x>>smallX:], stride: stride, src: from.values, start: 2*from.stride + 2 + 4*x>>smallX,
 			sourceStride: from.stride, steps: from.steps[angle:], width: 8 >> smallX, height: 8 >> smallY, strengths: used,
 			depth: uint(s.sequence.depth),
 		}
-		s.kernels.filterAlong(&b)
+		s.kernels.filterAlong(&s.block)
 	}
 }
 

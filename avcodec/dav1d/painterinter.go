@@ -66,7 +66,8 @@ func (p *samplePainter[P]) predictBlock(plane, x, y, width, height int, v vector
 			return
 		}
 	}
-	s := interpolation[P]{width: width, height: height, most: p.most}
+	s := &p.interpolation // The memory for a local variable would be slow, because the compiler does not know the called function.
+	*s = interpolation[P]{width: width, height: height, most: p.most}
 	x, y = x+int(v.x)>>(3+smallX), y+int(v.y)>>(3+smallY)
 	if position := int(v.x) << (1 - smallX) & 15; position != 0 {
 		s.across = tapsFor(kinds[1], width, position)
@@ -78,9 +79,9 @@ func (p *samplePainter[P]) predictBlock(plane, x, y, width, height int, v vector
 	}
 	s.src, s.stride = p.source(picture, plane, x, y, width, height, a)
 	if to.prepared != nil {
-		p.kernels.prepare(to.prepared, &s, &p.middle)
+		p.kernels.prepare(to.prepared, s, &p.middle)
 	} else {
-		p.kernels.interpolate(to.pix, to.stride, &s, &p.middle)
+		p.kernels.interpolate(to.pix, to.stride, s, &p.middle)
 	}
 }
 
@@ -364,7 +365,8 @@ func (p *samplePainter[P]) predictPair(b *block, planes int) {
 			}
 		}
 		to := p.to(plane, &c)
-		m := mixture[P]{
+		m := &p.mixture
+		*m = mixture[P]{
 			dst: to.pix, stride: to.stride, first: p.prepared[0][:], second: p.prepared[1][:], width: c.width, height: c.height, most: p.most,
 		}
 		if b.mix == mixAverage || b.mix == mixWeighted {
@@ -372,7 +374,7 @@ func (p *samplePainter[P]) predictPair(b *block, planes int) {
 			if b.mix == mixWeighted {
 				weight = int32(p.pairWeights[b.references[0]][b.references[1]])
 			}
-			p.kernels.average(&m, weight)
+			p.kernels.average(m, weight)
 			continue
 		}
 
@@ -386,10 +388,10 @@ func (p *samplePainter[P]) predictPair(b *block, planes int) {
 			weights = masks()[b.size].wedges[smallX+smallY][wedgeSign][b.wedge]
 		case plane == 0:
 			weights = p.weights[:]
-			p.kernels.findWeights(&m, weights)
+			p.kernels.findWeights(m, weights)
 		case plane == 1:
 			shrinkWeights(weights, c.width<<smallX, c.height<<smallY, sign, p.smallX, p.smallY)
 		}
-		p.kernels.combine(&m, weights)
+		p.kernels.combine(m, weights)
 	}
 }

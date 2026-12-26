@@ -24,6 +24,7 @@ package hevc
 
 import (
 	"encoding/binary"
+	"math"
 	_ "simd/archsimd" // The compiler can then inline the methods of the vectors.
 	"unsafe"
 
@@ -33,20 +34,31 @@ import (
 
 func init() {
 	hasAVX2 := vec.HasAVX2()
+	byteKernels.Add(vec.NameAVX2, byteVectors, hasAVX2)
+	wordKernels.Add(vec.NameAVX2, wordVectors, hasAVX2)
+	transformKernels.Add(vec.NameAVX2, invertTransformAVX2, hasAVX2)
+	addAssembly() // This is last, because the assembly code is the fastest.
+}
+
+// byteVectors has the vector functions for samples of 8 bits.
+var byteVectors = func() kernels[uint8] {
 	bytes := plainKernels[uint8]()
 	bytes.addResidual, bytes.interpolate = addResidualBytesAVX2, interpolateBytesAVX2
 	bytes.round, bytes.average = roundBytesAVX2, averageBytesAVX2
 	bytes.offsetBands, bytes.offsetEdges = offsetByteBandsAVX2, offsetByteEdgesAVX2
-	byteKernels.Add(vec.NameAVX2, bytes, hasAVX2)
+	bytes.mixWeighted, bytes.fillPlane = mixWeightedAVX2[uint8], fillPlaneAVX2[uint8]
+	return bytes
+}()
 
+// wordVectors has the vector functions for samples with more bits.
+var wordVectors = func() kernels[uint16] {
 	words := plainKernels[uint16]()
 	words.addResidual, words.interpolate = addResidualWordsAVX2, interpolateWordsAVX2
 	words.round, words.average = roundWordsAVX2, averageWordsAVX2
 	words.offsetBands, words.offsetEdges = offsetWordBandsAVX2, offsetWordEdgesAVX2
-	wordKernels.Add(vec.NameAVX2, words, hasAVX2)
-
-	transformKernels.Add(vec.NameAVX2, invertTransformAVX2, hasAVX2)
-}
+	words.mixWeighted, words.fillPlane = mixWeightedAVX2[uint16], fillPlaneAVX2[uint16]
+	return words
+}()
 
 // canRead tells if an area has complete vectors in all rows.
 //
@@ -192,6 +204,82 @@ func averageWordsAVX2(dst area[uint16], a, b *predicted, width, height int, shif
 		}
 	}
 	vec.ClearUpperHalves()
+}
+
+// storeSamples limits values to the range of a sample and writes them.
+//
+// Parameters:
+//   - dst: the output.
+//   - v: the values.
+//   - limit: the largest value of a sample.
+//   - width: the number of samples. If it is larger than 16, the function writes 16 samples.
+func storeSamples[P sample](dst []P, v, limit vec.Int16x16, width int) {
+	first := unsafe.Pointer(unsafe.SliceData(dst))
+	if unsafe.Sizeof(P(0)) == 1 {
+		pixels.StoreFewBytes(unsafe.Slice((*uint8)(first), len(dst)), pixels.LimitToBytes(v), width)
+	} else {
+		pixels.StoreWords(unsafe.Slice((*uint16)(first), len(dst)), pixels.LimitWords(v, limit), width)
+	}
+}
+
+// mixWeightedAVX2 is [mixWeighted] with vectors.
+//
+// Parameters: refer to mixWeighted.
+func mixWeightedAVX2[P sample](dst area[P], a, b *predicted, width, height int, w pairWeights, most int32) {
+	factors := vec.BroadcastInt32x8(pixels.JoinFactors(int16(w.first), int16(w.second))).AsInt16x16()
+	offset, unused, limit := vec.BroadcastInt32x8(w.offset), vec.BroadcastUint32x8(uint32(w.shift)), vec.BroadcastInt16x16(int16(most))
+	for y := range height {
+		out, first, second := dst.pix[y*dst.stride:], a[y*partStride:][:partStride], b[y*partStride:][:partStride]
+		for x := 0; x < width; x += 16 {
+			v, other := vec.LoadInt16x16(first[x:]), vec.LoadInt16x16(second[x:])
+			low := v.InterleaveLoGrouped(other).DotProductPairs(factors).Add(offset).ShiftRight(unused)
+			high := v.InterleaveHiGrouped(other).DotProductPairs(factors).Add(offset).ShiftRight(unused)
+			storeSamples(out[x:], low.SaturateToInt16ConcatGrouped(high), limit, width-x)
+		}
+	}
+	vec.ClearUpperHalves()
+}
+
+// columnNumbers has the numbers of the columns, from 1.
+var columnNumbers = [32]int16{
+	1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32,
+}
+
+// fillPlaneAVX2 is [fillPlane] with vectors.
+//
+// Parameters: refer to fillPlane.
+func fillPlaneAVX2[P sample](dst area[P], b *border[P], bits uint) {
+	size := 1 << bits
+	n, half, unused := vec.BroadcastInt16x16(int16(size)), vec.BroadcastInt32x8(int32(size)), vec.BroadcastUint32x8(uint32(bits+1))
+	right, below := int16(b[corner+1+size]), int16(b[corner-1-size])
+	limit := vec.BroadcastInt16x16(math.MaxInt16)
+	for x := 0; x < size; x += 16 {
+		// The function calculates left*(size-column) + right*column + above*(size-row) + below*row.
+		columns := vec.LoadInt16x16(columnNumbers[x:])
+		low, high := n.Sub(columns).InterleaveLoGrouped(columns), n.Sub(columns).InterleaveHiGrouped(columns)
+		above, corners := loadSamples(b[corner+1+x:]), vec.BroadcastInt16x16(below)
+		aboveLow, aboveHigh := above.InterleaveLoGrouped(corners), above.InterleaveHiGrouped(corners)
+		for y := range size {
+			sides := vec.BroadcastInt32x8(pixels.JoinFactors(int16(b[corner-1-y]), right)).AsInt16x16()
+			rows := vec.BroadcastInt32x8(pixels.JoinFactors(int16(size-1-y), int16(y+1))).AsInt16x16()
+			first := low.DotProductPairs(sides).Add(aboveLow.DotProductPairs(rows)).Add(half).ShiftRight(unused)
+			second := high.DotProductPairs(sides).Add(aboveHigh.DotProductPairs(rows)).Add(half).ShiftRight(unused)
+			storeSamples(dst.pix[y*dst.stride+x:], first.SaturateToInt16ConcatGrouped(second), limit, size-x)
+		}
+	}
+	vec.ClearUpperHalves()
+}
+
+// loadSamples reads 16 samples.
+//
+// Parameters:
+//   - src: the samples.
+func loadSamples[P sample](src []P) vec.Int16x16 {
+	first := unsafe.Pointer(unsafe.SliceData(src))
+	if unsafe.Sizeof(P(0)) == 1 {
+		return vec.LoadUint8x16(unsafe.Slice((*uint8)(first), len(src))).ExtendToUint16().BitsToInt16()
+	}
+	return vec.LoadUint16x16(unsafe.Slice((*uint16)(first), len(src))).BitsToInt16()
 }
 
 // roundUp returns the width of a block in complete vectors of 16 values.

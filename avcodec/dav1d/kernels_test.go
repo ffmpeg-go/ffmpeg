@@ -6,6 +6,7 @@
 package dav1d
 
 import (
+	"math"
 	"math/rand/v2"
 	"slices"
 	"testing"
@@ -133,6 +134,45 @@ func (c *kernelCase[P]) edges() *edgeRun[P] {
 	return r
 }
 
+// coefficients returns random coefficients for a transform, its size and its type.
+func (c *kernelCase[P]) coefficients() (values residual, size, kind int) {
+	r := c.random
+	size = r.IntN(transformSizes)
+	d := &transformDimensions[size]
+	kinds := transformTypes
+	if largest := max(d.log2Width, d.log2Height); largest > size32x32 {
+		kinds = 1
+	} else if largest == size32x32 {
+		kinds = 2
+	}
+	if kind = r.IntN(kinds); kinds == 2 {
+		kind *= identityIdentity
+	}
+	if size == size4x4 && r.IntN(8) == 0 {
+		kind = walshWalsh
+	}
+	order := scanOrders[size]
+	values.values, values.last = make([]int32, len(order)), min(r.IntN(len(order)), r.IntN(len(order)), r.IntN(len(order)))
+	for i := range values.last + 1 {
+		position := order[i]
+		switch rows := min(4<<d.log2Height, 32); transformClasses[kind] {
+		case classHorizontal:
+			position = uint16(i)
+		case classVertical:
+			position = uint16(i/(4<<d.log2Width) + i%(4<<d.log2Width)*rows)
+		}
+		// The energy of a usual block is not larger than the energy of the samples.
+		values.values[position] = int32(r.NormFloat64() * float64(c.most*4) / math.Sqrt(float64(1+i)))
+	}
+	return values, size, kind
+}
+
+// residual is the input of a transform. The last field is the number of the last coefficient in the order of the bitstream.
+type residual struct {
+	values []int32
+	last   int
+}
+
 // grain returns a random block for the film grain.
 func (c *kernelCase[P]) grain() *grainBlockOf[P] {
 	r, small := c.random, uint(c.random.IntN(2))
@@ -226,6 +266,15 @@ func testKernels[P sample](t *testing.T, all func(func(string, kernels[P]) bool)
 			e := c.edges()
 			check("edges", func(k *kernels[P], pix []P) { e.pix = pix; k.filterRun(e) })
 
+			coefficients, size, kind := c.coefficients()
+			check("transform", func(k *kernels[P], pix []P) {
+				values := slices.Clone(coefficients.values)
+				k.addTransform(pix[at:], kernelStride, values, coefficients.last, size, kind, int32(c.most), new(transformBuffer))
+				if slices.Max(values) != 0 || slices.Min(values) != 0 {
+					t.Fatalf("%s: some coefficients are not zero after the transform", name)
+				}
+			})
+
 			g, line, noise := c.grain(), randomSamples[P](random, 2*grainBlock*3+vectorPadding, c.most), new([grainBlock]int16)
 			for i := range noise {
 				noise[i] = int16(random.IntN(c.most+1) - c.most/2 - 1)
@@ -275,11 +324,27 @@ func benchmarkKernels[P sample](b *testing.B, all func(func(string, kernels[P]) 
 		edges.levels[i][0] = 30
 	}
 	grain.width, grain.lumaWidth = 16, kernelStride
+	buffer, values := new(transformBuffer), make([]int32, 32*32)
+	// transform returns a call for a transform. The first coefficients have values.
+	transform := func(k *kernels[P], size, kind, last int) func() {
+		return func() {
+			for i, position := range scanOrders[size][:last+1] {
+				values[position] = int32(100 - i%200)
+			}
+			k.addTransform(dst, kernelStride, values, last, size, kind, int32(c.most), buffer)
+		}
+	}
 	for name, k := range all {
 		for _, c := range []struct {
 			what string
 			call func()
 		}{
+			{"cosine 4x4", transform(&k, size4x4, cosineCosine, 8)},
+			{"sine 8x8", transform(&k, size8x8, sineSine, 20)},
+			{"cosine 16x16", transform(&k, size16x16, cosineCosine, 40)},
+			{"cosine 32x32", transform(&k, size32x32, cosineCosine, 100)},
+			{"cosine 64x64", transform(&k, size64x64, cosineCosine, 100)},
+			{"mean 16x16", transform(&k, size16x16, cosineCosine, 0)},
 			{"filter rows 64x64", func() { k.prepare(prepared, rowsOnly, rows) }},
 			{"filter columns 64x64", func() { k.prepare(prepared, columnsOnly, rows) }},
 			{"filter both 64x64", func() { k.interpolate(dst, kernelStride, large, rows) }},

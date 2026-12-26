@@ -524,7 +524,9 @@ The type `decoder` divides a packet into units and keeps the reference frames. T
 | `filter.go`, `deblock.go`, `directional.go`, `restoration.go` | The third stage: filter the edges of the blocks, apply the directional filter, change the width (super resolution), and apply the restoration filters |
 | `grain.go` | Adds the film grain to a copy of the frame |
 
-`kernels.go` has the table of the functions with vector code, and the files `*_vector.go` have the vector code. The transforms and the prediction from adjacent samples have only plain code.
+`kernels.go` has the table of the functions with vector code, and the files `*_vector.go` have the vector code. The prediction from adjacent samples has only plain code.
+
+The vector code has one implementation for the transforms of all sizes. `network_vector.go` makes a list of simple operations for each transform: rotations, and sums with differences. Each operation changes two vectors with one value for each column. Some lists are for blocks where only the first half, quarter or eighth of the coefficients can have values. The code uses 16-bit values. For video with 10 bits, it first examines if the coefficients are small. If they are not, or if the video has 12 bits, it uses the plain code.
 
 The option `threads` sets the number of cores, and `max_frame_delay` sets the number of frames that the decoder decodes at the same time. A frame waits for the necessary rows of its reference frames. The number of threads does not change the output.
 
@@ -619,7 +621,7 @@ To add a type of device, make a module in `gpu`:
 
 Go 1.27 enables its vector package only when `GOEXPERIMENT=simd` is set. If your program imports this library, set the variable in your own build. Without it, the library still operates, but it uses the slower plain Go code.
 
-With `make ASM=1` or `go build -tags ffasm`, a program also contains assembly code. The MPEG video encoders, the VP9 decoder, the H.264 decoder and the picture scaler use it for some functions. CI tests this level on amd64. Cgo will be a different opt-in build tag. No component uses it now.
+With `make ASM=1` or `go build -tags ffasm`, a program also contains assembly code. The MPEG video encoders, the VP9 decoder, the H.264 decoder, the HEVC decoder, the AV1 decoder and the picture scaler use it for some functions. CI tests this level on amd64. Cgo will be a different opt-in build tag. No component uses it now.
 
 ### Add an accelerated function
 
@@ -655,7 +657,7 @@ Write assembly only if a benchmark of the full command shows that the vector cod
 4. End each function with `VZEROUPPER`. The Go code that calls it has SSE instructions.
 5. Put all macros before the first function. If you do not, `go vet` reports errors that are not correct. A `TEXT` line cannot be in a macro.
 6. If a function gets a pointer to a local variable, call the assembly directly and use `//go:noescape`. A call through a variable puts the local variable on the heap. This made the trial for H.264 slower. For the same reason, a function in a table must not have pointers to small local variables as parameters. Use values.
-7. Two packages cannot share the macros of an assembly file. If two packages need the same assembly, put it in one package and export a Go function.
+7. Two packages cannot share the macros of an assembly file. If two packages need the same assembly, put it in one package and export a Go function. For example, `internal/mocomp` has the interpolation for the AV1 decoder and the HEVC decoder.
 
 `avutil/adler32` is a complete example of vector code. These are the median speeds of three methods for one CIF video frame of 152,064 bytes. The test used Go 1.27.5 on one core of a 2.1 GHz Intel Xeon with AVX-512.
 
@@ -1316,15 +1318,16 @@ This table shows the same times for HEVC. The videos are conformance streams, an
 
 With four threads, the port decodes the first video in 1007 ms. The vector code calculates the samples between two samples 10 to 25 times faster than the plain code, and calculates the transforms 4 to 10 times faster.
 
-This table shows the same times for AV1, with dav1d as the C version. The videos have 2560x1600 samples in the format 4:2:0. The values are the shortest time of 5 runs.
+This table shows the same times for AV1, with dav1d as the C version, on one core of a 2.1 GHz Intel Xeon. The videos have the format 4:2:0. The values are the shortest time of 3 runs.
 
 | Video | C version, assembly code | C version, C code | Port, vector code | Port, plain Go |
 | --- | ---: | ---: | ---: | ---: |
-| 40 frames from SVT-AV1, 8 bits | 1069 | 4085 | 3942 | 11500 |
-| 24 frames from libaom, 8 bits | 624 | 2191 | 2507 | 6161 |
-| 24 frames with film grain, 10 bits | 924 | 2541 | 2857 | 7798 |
+| 60 frames of 1920x1080 from SVT-AV1, 8 bits | 509 | 2099 | 1986 | 8479 |
+| 50 frames of 1280x720 from SVT-AV1, 8 bits | 143 | 417 | 553 | 2434 |
+| 30 frames of 1280x720 from libaom, 8 bits | 53 | 192 | 309 | 1162 |
+| 30 frames of 1280x720 from SVT-AV1, 10 bits | 124 | 598 | 461 | 1789 |
 
-With four threads, the port decodes the first video in 2111 ms. The vector code calculates the samples between two samples 8 to 20 times faster than the plain code. The directional filter is 10 times faster, and the Wiener filter is 6 to 14 times faster.
+With four threads, the port decodes the first video in 797 ms. The vector code calculates the samples between two samples 8 to 20 times faster than the plain code. The directional filter is 10 times faster, and the Wiener filter is 6 to 14 times faster. The transforms with 16 rows or more are 3 to 15 times faster.
 
 This table shows the time to encode 50 frames of 1280x720 video with 5 Mbit/s, on one core of a 2.1 GHz Intel Xeon. The values are the median time of 3 runs, in milliseconds.
 
@@ -1365,10 +1368,13 @@ This table compares the vector code with the assembly code. It shows the CPU tim
 | Encode `mpeg4 -bf 2 -flags +qpel` | 1134 | 3052 | 2265 |
 | Decode H.264, 720p, 12 Mbit/s | 542 | 1121 | 892 |
 | Decode VP9, 1080p | 350 | 726 | 567 |
+| Decode AV1, 1080p, compared with dav1d | 509 | 1986 | 1581 |
+| Decode HEVC, 1080p | 464 | 935 | 889 |
+| Decode HEVC, 720p, 10 bits | 119 | 268 | 235 |
 | Change the size of 50 frames, 1280x720 to 1920x1080 | 59 | 276 | 128 |
 | Change the size of 50 frames, 1280x720 to 640x360 | 45 | 129 | 68 |
 
-The assembly functions are up to 3 times faster than the vector functions.
+The assembly functions are up to 3 times faster than the vector functions. In the AV1 decoder and the HEVC decoder, the interpolation and the average of two predictions are up to 7 times faster.
 
 These measurements show why the port is slower than FFmpeg with its assembly code:
 

@@ -66,7 +66,7 @@ func (p *samplePainter[P]) paintIntra(t *tree, plane, x, y int, bits uint, mode 
 	hasEdges := plane == 0 && size < 32
 	switch mode {
 	case modePlane:
-		p.fillPlane(dst, border, bits)
+		p.kernels.fillPlane(dst, border, bits)
 	case modeMean:
 		fillMean(dst, border, bits, hasEdges)
 	default:
@@ -261,7 +261,7 @@ func (p *samplePainter[P]) replaceMoving(t *tree, n *neighbors, x, y, size int, 
 //   - dst: the block.
 //   - b: the adjacent samples.
 //   - bits: the logarithm of the size of the block.
-func (p *samplePainter[P]) fillPlane(dst area[P], b *border[P], bits uint) {
+func fillPlane[P sample](dst area[P], b *border[P], bits uint) {
 	size := 1 << bits
 	right, below := uint32(b[corner+1+size]), uint32(b[corner-1-size])
 	above := b[corner+1:][:size]

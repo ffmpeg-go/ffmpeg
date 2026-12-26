@@ -188,9 +188,7 @@ func (s *sampleFilter[P]) loadStripe(plane, y, end, width, height int) {
 			src = s.borders[plane][((border-1)*4+min(2+i-end, 3))*from:]
 		}
 		dst := s.stripe[(i-y+3)*(width+6):][:width+6]
-		for x, v := range src[:width] {
-			dst[3+x] = int16(v)
-		}
+		s.kernels.extend(dst[3:], src[:width])
 		fill(dst[:3], dst[3])
 		fill(dst[3+width:], dst[2+width])
 	}

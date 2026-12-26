@@ -12,6 +12,7 @@ package dav1d
 import (
 	"unsafe"
 
+	"github.com/avsuite-go/ffmpeg/internal/mocomp"
 	"github.com/avsuite-go/ffmpeg/internal/pixels"
 	"github.com/avsuite-go/ffmpeg/internal/vec"
 )
@@ -20,6 +21,7 @@ func init() {
 	hasAVX2 := vec.HasAVX2()
 	byteKernels.Add(vec.NameAVX2, vectorKernels[uint8](), hasAVX2)
 	wordKernels.Add(vec.NameAVX2, vectorKernels[uint16](), hasAVX2)
+	addAssembly() // This is last, because the assembly code is the fastest.
 }
 
 // vectorKernels returns the functions for a CPU with AVX2.
@@ -27,9 +29,10 @@ func vectorKernels[P sample]() kernels[P] {
 	k := plainKernels[P]()
 	k.interpolate, k.prepare = interpolateAVX2[P], prepareAVX2[P]
 	k.average, k.combine, k.blend, k.findWeights = averageAVX2[P], combineAVX2[P], blendAVX2[P], findWeightsAVX2[P]
-	k.filterAlong, k.findDirection = filterAlongAVX2[P], findDirectionAVX2
+	k.extend, k.filterAlong, k.findDirection = extendAVX2[P], filterAlongAVX2[P], findDirectionAVX2
 	k.wiener, k.findBoxes, k.addBoxes = wienerAVX2[P], findBoxesAVX2[P], addBoxesAVX2[P]
 	k.filterRun, k.findIndexes, k.addNoise = filterRunAVX2[P], findIndexesAVX2[P], addNoiseAVX2[P]
+	k.addTransform = addTransformAVX2[P]
 	return k
 }
 
@@ -89,34 +92,6 @@ func storeRows[P sample](dst []P, stride int, src []int16, from, width, height i
 	}
 }
 
-// tapFilter is an interpolation filter without the outer taps that are zero.
-type tapFilter struct {
-	taps  [8]int16
-	first int // The number of zero taps before the filter.
-	pairs int // The number of pairs of taps: 2, 3 or 4.
-	round int32
-	shift uint
-}
-
-// newTapFilter makes a filter. The result of the filter is (sum + round) >> shift.
-//
-// Parameters:
-//   - taps: the taps.
-//   - round, shift: the numbers for the result.
-func newTapFilter(taps *[8]int8, round int32, shift uint) tapFilter {
-	f := tapFilter{pairs: 4, round: round, shift: shift}
-	switch {
-	case taps[0]|taps[7]|taps[1]|taps[6] == 0:
-		f.first, f.pairs = 2, 2
-	case taps[0]|taps[7] == 0:
-		f.first, f.pairs = 1, 3
-	}
-	for i, v := range taps[f.first : f.first+2*f.pairs] {
-		f.taps[i] = int16(v)
-	}
-	return f
-}
-
 // filterBytes applies a filter to samples of 8 bits. The sums have a maximum of 16 bits.
 //
 // Parameters:
@@ -127,19 +102,19 @@ func newTapFilter(taps *[8]int8, round int32, shift uint) tapFilter {
 //   - step: the distance between two samples for the filter.
 //   - width, height: the size of the output.
 //   - f: the filter.
-func filterBytes(dst []int16, stride int, src []uint8, from, step, width, height int, f *tapFilter) {
-	tap := func(i int) vec.Int16x16 { return vec.BroadcastInt16x16(f.taps[i]) }
+func filterBytes(dst []int16, stride int, src []uint8, from, step, width, height int, f *mocomp.Filter) {
+	tap := func(i int) vec.Int16x16 { return vec.BroadcastInt16x16(f.Taps[i]) }
 	t0, t1, t2, t3, t4, t5, t6, t7 := tap(0), tap(1), tap(2), tap(3), tap(4), tap(5), tap(6), tap(7)
-	round, unused := vec.BroadcastInt16x16(int16(f.round)), vec.BroadcastInt16x16(1<<(16-f.shift))
+	round, unused := vec.BroadcastInt16x16(int16(f.Round)), vec.BroadcastInt16x16(1<<(16-f.Shift))
 	for y := range height {
-		in, out := src[y*from+f.first*step:], dst[y*stride:]
+		in, out := src[y*from+f.First*step:], dst[y*stride:]
 		for x := 0; x < width; x += 16 {
 			at := in[x:]
 			sum := round.Add(loadSamples(at).Mul(t0)).Add(loadSamples(at[step:]).Mul(t1))
 			sum = sum.Add(loadSamples(at[2*step:]).Mul(t2)).Add(loadSamples(at[3*step:]).Mul(t3))
-			if f.pairs > 2 {
+			if f.Pairs > 2 {
 				sum = sum.Add(loadSamples(at[4*step:]).Mul(t4)).Add(loadSamples(at[5*step:]).Mul(t5))
-				if f.pairs > 3 {
+				if f.Pairs > 3 {
 					sum = sum.Add(loadSamples(at[6*step:]).Mul(t6)).Add(loadSamples(at[7*step:]).Mul(t7))
 				}
 			}
@@ -151,14 +126,14 @@ func filterBytes(dst []int16, stride int, src []uint8, from, step, width, height
 // filterWords applies a filter to values of 16 bits.
 //
 // Parameters: refer to [filterBytes]. The output can be the same memory as the values.
-func filterWords(dst []int16, stride int, src []int16, from, step, width, height int, f *tapFilter) {
+func filterWords(dst []int16, stride int, src []int16, from, step, width, height int, f *mocomp.Filter) {
 	pair := func(i int) vec.Int16x16 {
-		return vec.BroadcastInt32x8(pixels.JoinFactors(f.taps[2*i], f.taps[2*i+1])).AsInt16x16()
+		return vec.BroadcastInt32x8(pixels.JoinFactors(f.Taps[2*i], f.Taps[2*i+1])).AsInt16x16()
 	}
 	f0, f1, f2, f3 := pair(0), pair(1), pair(2), pair(3)
-	round, unused := vec.BroadcastInt32x8(f.round), vec.BroadcastUint32x8(uint32(f.shift))
+	round, unused := vec.BroadcastInt32x8(f.Round), vec.BroadcastUint32x8(uint32(f.Shift))
 	for y := range height {
-		in, out := src[y*from+f.first*step:], dst[y*stride:]
+		in, out := src[y*from+f.First*step:], dst[y*stride:]
 		for x := 0; x < width; x += 16 {
 			at := in[x:]
 			a, b := vec.LoadInt16x16(at), vec.LoadInt16x16(at[step:])
@@ -166,10 +141,10 @@ func filterWords(dst []int16, stride int, src []int16, from, step, width, height
 			high := round.Add(a.InterleaveHiGrouped(b).DotProductPairs(f0))
 			a, b = vec.LoadInt16x16(at[2*step:]), vec.LoadInt16x16(at[3*step:])
 			low, high = low.Add(a.InterleaveLoGrouped(b).DotProductPairs(f1)), high.Add(a.InterleaveHiGrouped(b).DotProductPairs(f1))
-			if f.pairs > 2 {
+			if f.Pairs > 2 {
 				a, b = vec.LoadInt16x16(at[4*step:]), vec.LoadInt16x16(at[5*step:])
 				low, high = low.Add(a.InterleaveLoGrouped(b).DotProductPairs(f2)), high.Add(a.InterleaveHiGrouped(b).DotProductPairs(f2))
-				if f.pairs > 3 {
+				if f.Pairs > 3 {
 					a, b = vec.LoadInt16x16(at[6*step:]), vec.LoadInt16x16(at[7*step:])
 					low, high = low.Add(a.InterleaveLoGrouped(b).DotProductPairs(f3)), high.Add(a.InterleaveHiGrouped(b).DotProductPairs(f3))
 				}
@@ -184,11 +159,11 @@ func filterWords(dst []int16, stride int, src []int16, from, step, width, height
 // Parameters:
 //   - dst, stride, step, height, f: refer to [filterBytes].
 //   - s: the block.
-func filterSource[P sample](dst []int16, stride int, s *interpolation[P], step, height int, f *tapFilter) {
+func filterSource[P sample](dst []int16, stride int, s *interpolation[P], step, height int, f *mocomp.Filter) {
 	if isByte[P]() {
-		filterBytes(dst, stride, sameMemory[uint8](s.src), s.stride, step, s.width, height, f)
+		bestFilterBytes(dst, stride, sameMemory[uint8](s.src), s.stride, step, s.width, height, f)
 	} else {
-		filterWords(dst, stride, pixels.Signed(sameMemory[uint16](s.src)), s.stride, step, s.width, height, f)
+		bestFilterWords(dst, stride, pixels.Signed(sameMemory[uint16](s.src)), s.stride, step, s.width, height, f)
 	}
 }
 
@@ -206,17 +181,17 @@ func interpolateAVX2[P sample](dst []P, stride int, s *interpolation[P], rows *m
 	extra := middleBits(s.most)
 	switch {
 	case s.down == nil:
-		f := newTapFilter(s.across, 32+1<<(6-extra)>>1, 6)
+		f := mocomp.NewFilter(s.across, 32+1<<(6-extra)>>1, 6)
 		filterSource(rows[:], 128, s, 1, s.height, &f)
 	case s.across == nil:
-		f := newTapFilter(s.down, 32, 6)
+		f := mocomp.NewFilter(s.down, 32, 6)
 		filterSource(rows[:], 128, s, s.stride, s.height, &f)
 	default:
-		across, down := newTapFilter(s.across, 1<<(6-extra)>>1, 6-extra), newTapFilter(s.down, 32<<extra, 6+extra)
+		across, down := mocomp.NewFilter(s.across, 1<<(6-extra)>>1, 6-extra), mocomp.NewFilter(s.down, 32<<extra, 6+extra)
 		filterSource(rows[:], 128, s, 1, s.height+7, &across)
-		filterWords(rows[:], 128, rows[:], 128, 128, s.width, s.height, &down)
+		bestFilterWords(rows[:], 128, rows[:], 128, 128, s.width, s.height, &down)
 	}
-	storeRows(dst, stride, rows[:], 128, s.width, s.height, s.most)
+	bestStoreRows(dst, stride, rows[:], 128, s.width, s.height, s.most)
 	vec.ClearUpperHalves()
 }
 
@@ -233,14 +208,14 @@ func prepareAVX2[P sample](dst []int16, s *interpolation[P], rows *middle) {
 	round := int32(1)<<shift>>1 - bias<<shift
 	switch {
 	case s.across != nil && s.down != nil:
-		across, down := newTapFilter(s.across, 1<<shift>>1, shift), newTapFilter(s.down, 32-bias<<6, 6)
+		across, down := mocomp.NewFilter(s.across, 1<<shift>>1, shift), mocomp.NewFilter(s.down, 32-bias<<6, 6)
 		filterSource(rows[:], 128, s, 1, s.height+7, &across)
-		filterWords(dst, s.width, rows[:], 128, 128, s.width, s.height, &down)
+		bestFilterWords(dst, s.width, rows[:], 128, 128, s.width, s.height, &down)
 	case s.across != nil:
-		f := newTapFilter(s.across, round, shift)
+		f := mocomp.NewFilter(s.across, round, shift)
 		filterSource(dst, s.width, s, 1, s.height, &f)
 	case s.down != nil:
-		f := newTapFilter(s.down, round, shift)
+		f := mocomp.NewFilter(s.down, round, shift)
 		filterSource(dst, s.width, s, s.stride, s.height, &f)
 	default:
 		factor, bias := vec.BroadcastInt16x16(1<<extra), vec.BroadcastInt16x16(int16(bias))
@@ -293,6 +268,10 @@ func averageAVX2[P sample](m *mixture[P], weight int32) {
 		average(m, weight)
 		return
 	}
+	if weight == 8 {
+		addPredictions(m)
+		return
+	}
 	extra := middleBits(m.most)
 	mixer := newMixer(8<<extra+middleBias(m.most)*16, extra+4)
 	weightA, weightB := vec.BroadcastInt16x16(int16(weight)), vec.BroadcastInt16x16(int16(16-weight))
@@ -302,6 +281,24 @@ func averageAVX2[P sample](m *mixture[P], weight int32) {
 		for x := 0; x < m.width; x += 16 {
 			a, b := vec.LoadInt16x16(first[x:]), vec.LoadInt16x16(second[x:])
 			storeSamples(row[x:], mixer.mix(a, b, weightA, weightB), most, m.width-x)
+		}
+	}
+	vec.ClearUpperHalves()
+}
+
+// addPredictions is [average] with equal weights. The sums have 16 bits. A sum that is too large gives the largest sample.
+//
+// Parameters:
+//   - m: the predictions.
+func addPredictions[P sample](m *mixture[P]) {
+	extra := middleBits(m.most)
+	round, unused := vec.BroadcastInt16x16(int16(1<<extra+middleBias(m.most)*2)), vec.BroadcastInt16x16(1<<(15-extra))
+	most := vec.BroadcastInt16x16(int16(m.most))
+	for y := range m.height {
+		row, first, second := m.dst[y*m.stride:][:m.width], m.first[y*m.width:], m.second[y*m.width:]
+		for x := 0; x < m.width; x += 16 {
+			sum := vec.LoadInt16x16(first[x:]).AddSaturated(vec.LoadInt16x16(second[x:])).AddSaturated(round)
+			storeSamples(row[x:], sum.MulHigh(unused), most, m.width-x)
 		}
 	}
 	vec.ClearUpperHalves()

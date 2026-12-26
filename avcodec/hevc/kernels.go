@@ -128,6 +128,8 @@ type kernels[P sample] struct {
 	interpolate   interpolateFunc[P]
 	round         func(dst area[P], src *predicted, width, height int, shift uint, most int32)
 	average       func(dst area[P], a, b *predicted, width, height int, shift uint, most int32)
+	mixWeighted   func(dst area[P], a, b *predicted, width, height int, w pairWeights, most int32)
+	fillPlane     func(dst area[P], b *border[P], bits uint)
 	deblockLuma   edgeFunc[P]
 	deblockChroma edgeFunc[P]
 	offsetBands   func(dst, src area[P], width, height int, bands *[32]int16, depth uint)
@@ -137,8 +139,8 @@ type kernels[P sample] struct {
 // plainKernels returns the functions that operate on each CPU.
 func plainKernels[P sample]() kernels[P] {
 	return kernels[P]{
-		addResidual[P], mixLine[P], interpolate[P], roundBlock[P], averageBlocks[P], deblockLuma[P], deblockChroma[P],
-		offsetBands[P], offsetEdges[P],
+		addResidual[P], mixLine[P], interpolate[P], roundBlock[P], averageBlocks[P], mixWeighted[P], fillPlane[P],
+		deblockLuma[P], deblockChroma[P], offsetBands[P], offsetEdges[P],
 	}
 }
 

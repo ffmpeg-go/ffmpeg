@@ -84,10 +84,51 @@ func findDirectionAVX2(src []int16, stride int, extra uint) (direction int, vari
 	return largestCost(&costs)
 }
 
-// alongTap is a pair of samples of the directional filter.
+// extendAVX2 is [extend] with vectors.
+//
+// Parameters: refer to extend.
+func extendAVX2[P sample](dst []int16, src []P) {
+	dst = dst[:len(src)]
+	for len(src) >= 16 {
+		loadSamples(src).Store(dst)
+		dst, src = dst[16:], src[16:]
+	}
+	vec.ClearUpperHalves()
+	extend(dst, src)
+}
+
+// alongTap is a tap of the directional filter. The assembly code uses the positions of the fields.
 type alongTap struct {
-	step                    int
-	strength, scale, weight int16
+	step             int
+	shift            uint64 // The number of low bits to remove from the difference before it decreases the strength.
+	strength, weight int16
+}
+
+// alongTaps returns the taps of the filter for a block.
+//
+// Parameters:
+//   - list: the memory for the taps.
+func (b *directionalBlock[P]) alongTaps(list *[12]alongTap) []alongTap {
+	count := 0
+	// add puts the two taps at a distance in the list.
+	add := func(step int, weight, strength int32, shift uint) {
+		t := alongTap{step, uint64(shift), int16(strength), int16(weight)}
+		list[count] = t
+		t.step = -step
+		list[count+1] = t
+		count += 2
+	}
+	primaryShift, secondaryShift := b.shiftFor(b.primary), b.shiftFor(b.secondary)
+	for k, weight := range b.tapsAlong() {
+		if b.primary != 0 {
+			add(b.steps[2][k], weight, b.primary, primaryShift)
+		}
+		if b.secondary != 0 {
+			add(b.steps[0][k], int32(2-k), b.secondary, secondaryShift)
+			add(b.steps[4][k], int32(2-k), b.secondary, secondaryShift)
+		}
+	}
+	return list[:count]
 }
 
 // filterAlongAVX2 is [filterAlong] with vectors. A vector has two rows of the block.
@@ -95,23 +136,7 @@ type alongTap struct {
 // Parameters: refer to filterAlong.
 func filterAlongAVX2[P sample](b *directionalBlock[P]) {
 	var list [12]alongTap
-	taps := list[:0]
-	// add puts a tap in the list. The scale replaces a shift to the right, which is slow if the number of bits is not constant.
-	add := func(step int, weight, strength int32) {
-		taps = append(taps, alongTap{step, int16(strength), int16(uint16(1) << (15 - b.shiftFor(strength))), int16(weight)})
-	}
-	for k, weight := range b.tapsAlong() {
-		if b.primary != 0 {
-			add(b.steps[2][k], weight, b.primary)
-			add(-b.steps[2][k], weight, b.primary)
-		}
-		if b.secondary != 0 {
-			for _, i := range [2]int{0, 4} {
-				add(b.steps[i][k], int32(2-k), b.secondary)
-				add(-b.steps[i][k], int32(2-k), b.secondary)
-			}
-		}
-	}
+	taps := b.alongTaps(&list)
 	round := vec.BroadcastInt16x16(8)
 	for y := 0; y < b.height; y += 2 {
 		at := b.start + y*b.sourceStride
@@ -126,7 +151,8 @@ func filterAlongAVX2[P sample](b *directionalBlock[P]) {
 			low, high = low.Min(other.ToBits()), high.Max(other)
 			difference := other.Sub(v)
 			size := difference.Abs().ToBits()
-			reduction := size.AddSaturated(size).MulHigh(vec.BroadcastUint16x16(uint16(t.scale)))
+			// The multiplication replaces a shift to the right, which is slow if the number of bits is not constant.
+			reduction := size.AddSaturated(size).MulHigh(vec.BroadcastUint16x16(1 << (15 - t.shift)))
 			size = size.Min(vec.BroadcastUint16x16(uint16(t.strength)).SubSaturated(reduction))
 			sum = sum.Add(size.BitsToInt16().MulSign(difference).Mul(vec.BroadcastInt16x16(t.weight)))
 		}

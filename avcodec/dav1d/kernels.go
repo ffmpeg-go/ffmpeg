@@ -15,6 +15,7 @@ type kernels[P sample] struct {
 	combine       func(m *mixture[P], mask []uint8)
 	findWeights   func(m *mixture[P], weights []uint8)
 	blend         func(dst []P, stride int, src []P, weights []uint8, width, height, sourceStride, stepX, stepY int)
+	extend        func(dst []int16, src []P)
 	filterAlong   func(b *directionalBlock[P])
 	findDirection func(src []int16, stride int, extra uint) (direction int, variance uint32)
 	wiener        func(r *restorer, b *restorationBlock[P])
@@ -23,13 +24,14 @@ type kernels[P sample] struct {
 	filterRun     func(r *edgeRun[P])
 	findIndexes   func(b *grainBlockOf[P], src, luma []P)
 	addNoise      func(b *grainBlockOf[P], dst, src []P, noise *[grainBlock]int16)
+	addTransform  func(dst []P, stride int, coefficients []int32, last, size, kind int, most int32, buffer *transformBuffer)
 }
 
 // plainKernels returns the functions that operate on each CPU.
 func plainKernels[P sample]() kernels[P] {
 	return kernels[P]{
-		interpolate[P], prepare[P], average[P], combine[P], findWeights[P], blend[P], filterAlong[P], findDirection, wiener[P],
-		findBoxes[P], addBoxes[P], filterRun[P], findIndexes[P], addNoise[P],
+		interpolate[P], prepare[P], average[P], combine[P], findWeights[P], blend[P], extend[P], filterAlong[P], findDirection,
+		wiener[P], findBoxes[P], addBoxes[P], filterRun[P], findIndexes[P], addNoise[P], addTransform[P],
 	}
 }
 
