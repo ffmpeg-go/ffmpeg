@@ -47,6 +47,10 @@ type Flusher interface {
 type BitstreamFormat struct {
 	Parameters
 	TimeBase avutil.Rational
+
+	// These functions get the messages of a filter. The program can set them. A filter always gets functions that are not
+	// nil.
+	Info, Warn func(text string)
 }
 
 // BitstreamFilterDescriptor describes a bitstream filter.
@@ -99,7 +103,10 @@ func NewBitstreamFilter(name string, format *BitstreamFormat, options map[string
 		return nil, fmt.Errorf("the bitstream filter %s does not support the codec %s; it supports %v", name, format.ID, d.Codecs)
 	}
 	values := avutil.NewOptions(options)
+	info, warn := format.Info, format.Warn
+	format.Info, format.Warn = named(name, info), named(name, warn)
 	f, err := d.New(format, values)
+	format.Info, format.Warn = info, warn
 	// A bad option is frequently the cause of the other error. Thus report it first.
 	if optionErr := values.Err(); optionErr != nil {
 		err = optionErr
@@ -108,6 +115,18 @@ func NewBitstreamFilter(name string, format *BitstreamFormat, options map[string
 		return nil, fmt.Errorf("bitstream filter %s: %w", name, err)
 	}
 	return f, nil
+}
+
+// named returns a function that adds the name of a filter to each message.
+//
+// Parameters:
+//   - name: the name.
+//   - log: gets the messages. If it is nil, the result does nothing.
+func named(name string, log func(text string)) func(text string) {
+	if log == nil {
+		return func(string) {}
+	}
+	return func(text string) { log("[" + name + "] " + text) }
 }
 
 // ParseBitstreamFilters makes a list of bitstream filters from its description.

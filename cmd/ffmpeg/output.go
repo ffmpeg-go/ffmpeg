@@ -299,8 +299,7 @@ func (s *streamBase) openFilter() error {
 	if description == "" {
 		return nil
 	}
-	format := avcodec.BitstreamFormat{Parameters: s.target.Parameters, TimeBase: s.target.TimeBase}
-	filter, err := avcodec.ParseBitstreamFilters(description, &format)
+	filter, format, err := s.file.conversion.newFilter(description, s.target.Parameters, s.target.TimeBase)
 	if err != nil {
 		return fmt.Errorf("stream %s: %w", s.name(), err)
 	}

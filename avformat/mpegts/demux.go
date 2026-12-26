@@ -428,7 +428,7 @@ func (d *demuxer) discarded(pid int) bool {
 		if p == nil || !p.has(pid) {
 			continue
 		}
-		if public.Discard != avformat.DiscardAll {
+		if public.Discard != avcodec.DiscardAll {
 			return false
 		}
 		found = true

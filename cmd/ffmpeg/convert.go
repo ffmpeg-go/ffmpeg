@@ -20,6 +20,8 @@ package main
 import (
 	"errors"
 	"fmt"
+	"github.com/ffmpeg-go/ffmpeg/avcodec"
+	"github.com/ffmpeg-go/ffmpeg/avutil"
 	"github.com/ffmpeg-go/ffmpeg/internal/cmdutil"
 	"slices"
 	"sync/atomic"
@@ -50,6 +52,24 @@ type conversion struct {
 //   - o: the options of the file.
 func (c *conversion) warner(o *fileOptions) func(string) {
 	return func(message string) { c.log.Print(cmdutil.LogWarning, "%s: %s", o.path, message) }
+}
+
+// newFilter makes the bitstream filters from the option -bsf.
+//
+// Parameters:
+//   - description: the filters.
+//   - stream, base: the format of the packets at the input.
+//
+// The second result is the format of the packets at the output.
+func (c *conversion) newFilter(description string, stream avcodec.Parameters, base avutil.Rational) (
+	avcodec.BitstreamFilter, avcodec.BitstreamFormat, error) {
+	format := avcodec.BitstreamFormat{
+		Parameters: stream, TimeBase: base,
+		Info: func(text string) { c.log.Print(cmdutil.LogInfo, "%s", text) },
+		Warn: func(text string) { c.log.Print(cmdutil.LogWarning, "%s", text) },
+	}
+	filter, err := avcodec.ParseBitstreamFilters(description, &format)
+	return filter, format, err
 }
 
 // errorThreshold returns the largest correct change of the times between two packets, in seconds.

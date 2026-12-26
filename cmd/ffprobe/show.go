@@ -30,6 +30,7 @@ import (
 	"github.com/ffmpeg-go/ffmpeg/avcodec/hevc"
 	"github.com/ffmpeg-go/ffmpeg/avcodec/mpeg4video"
 	"github.com/ffmpeg-go/ffmpeg/avformat"
+	"github.com/ffmpeg-go/ffmpeg/avformat/isom"
 	"github.com/ffmpeg-go/ffmpeg/avutil"
 	"github.com/ffmpeg-go/ffmpeg/internal/textformat"
 )
@@ -272,7 +273,7 @@ func (p *probe) showStream(w *textformat.Writer, index int, section string) erro
 	w.StringOr("codec_type", s.Type.String(), s.Type != avcodec.Unknown, "unknown")
 	w.String("codec_tag_string", tagText(s.Tag))
 	w.String("codec_tag", fmt.Sprintf("0x%04x", s.Tag))
-	if name := avformat.CodecString(&s.Parameters); name != "" {
+	if name := isom.CodecString(&s.Parameters, s.AverageRate); name != "" {
 		w.String("mime_codec_string", name)
 	}
 	switch s.Type {

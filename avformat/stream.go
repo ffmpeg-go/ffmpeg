@@ -95,29 +95,15 @@ func ParseDisposition(text string, present Disposition) (Disposition, error) {
 	return set, o.Err()
 }
 
-// Discard tells which packets of a stream the program does not need.
-type Discard int
-
-// These are the values of [Discard].
-const (
-	DiscardNone          Discard = -16
-	DiscardDefault       Discard = 0 // Discard packets that are not useful, such as empty packets.
-	DiscardUnreferenced  Discard = 8
-	DiscardBidirectional Discard = 16
-	DiscardNonIntra      Discard = 24
-	DiscardNonKey        Discard = 32
-	DiscardAll           Discard = 48
-)
-
-// ParseDiscard reads a value of [Discard], such as "nokey".
+// ParseDiscard reads a value of [avcodec.Discard], such as "nokey".
 //
 // Parameters:
 //   - text: the text.
-func ParseDiscard(text string) (Discard, error) {
+func ParseDiscard(text string) (avcodec.Discard, error) {
 	o := avutil.NewOptions(map[string]string{"discard": text})
-	value := avutil.Choice(o, "discard", DiscardDefault, map[string]Discard{
-		"none": DiscardNone, "default": DiscardDefault, "noref": DiscardUnreferenced, "bidir": DiscardBidirectional,
-		"nointra": DiscardNonIntra, "nokey": DiscardNonKey, "all": DiscardAll,
+	value := avutil.Choice(o, "discard", avcodec.DiscardDefault, map[string]avcodec.Discard{
+		"none": avcodec.DiscardNone, "default": avcodec.DiscardDefault, "noref": avcodec.DiscardUnreferenced, "bidir": avcodec.DiscardBidirectional,
+		"nointra": avcodec.DiscardNonIntra, "nokey": avcodec.DiscardNonKey, "all": avcodec.DiscardAll,
 	})
 	return value, o.Err()
 }
@@ -149,7 +135,7 @@ type Stream struct {
 
 	Metadata    avutil.Dict
 	Disposition Disposition
-	Discard     Discard
+	Discard     avcodec.Discard
 
 	// MetadataUpdated tells that the metadata changed while the program read the file. The program can clear it.
 	MetadataUpdated bool
@@ -235,7 +221,7 @@ type Program struct {
 	PMTPID     int
 	PCRPID     int
 	PMTVersion int
-	Discard    Discard
+	Discard    avcodec.Discard
 	Streams    []int // The positions of the streams.
 	Metadata   avutil.Dict
 
@@ -264,7 +250,7 @@ func (c *Contents) AddProgram(code int) *Program {
 		}
 	}
 	p := &Program{
-		Code: code, PMTVersion: -1, Discard: DiscardNone, Start: avutil.NoTimestamp, End: avutil.NoTimestamp,
+		Code: code, PMTVersion: -1, Discard: avcodec.DiscardNone, Start: avutil.NoTimestamp, End: avutil.NoTimestamp,
 		wrap: wrapState{reference: avutil.NoTimestamp},
 	}
 	c.Programs = append(c.Programs, p)

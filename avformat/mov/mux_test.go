@@ -20,8 +20,11 @@ import (
 	"testing"
 
 	"github.com/ffmpeg-go/ffmpeg/avcodec"
+	"github.com/ffmpeg-go/ffmpeg/avcodec/av1"
+	"github.com/ffmpeg-go/ffmpeg/avcodec/cbs"
 	"github.com/ffmpeg-go/ffmpeg/avformat"
 	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/ffmpeg-go/ffmpeg/internal/cbstest"
 	"github.com/ffmpeg-go/ffmpeg/internal/formattest"
 	"github.com/ffmpeg-go/ffmpeg/internal/testmedia"
 )
@@ -171,7 +174,7 @@ func picture(count int, alpha bool) formattest.File {
 				format, _ = avutil.ParsePixelFormat("gray")
 			}
 			out.AddStream(avcodec.Parameters{
-				Type: avcodec.Video, ID: avcodec.AV1, Width: 64, Height: 48, PixelFormat: format, FrameRate: avutil.Rational{Num: 25, Den: 1}, Extradata: sequence,
+				Type: avcodec.Video, ID: avcodec.AV1, Width: 240, Height: 100, PixelFormat: format, FrameRate: avutil.Rational{Num: 25, Den: 1}, Extradata: sequence,
 			}, milliseconds)
 		}
 	}}
@@ -196,7 +199,7 @@ func TestAVIF(t *testing.T) {
 			if count > 1 {
 				want += len(file.Packets) / count
 			}
-			if len(packets) != want || in.Streams[0].ID != avcodec.AV1 || in.Streams[0].Width != 64 {
+			if len(packets) != want || in.Streams[0].ID != avcodec.AV1 || in.Streams[0].Width != 240 {
 				t.Fatalf("%d pictures, transparency %t: got %d packets and the format %+v", count, alpha, len(packets), in.Streams[0].Parameters)
 			}
 			brand := "avif"
@@ -309,5 +312,42 @@ func BenchmarkWrite(b *testing.B) {
 		nil, {"movflags=frag_keyframe"}, {"encryption_scheme=cenc-aes-ctr", "encryption_key=" + key, "encryption_kid=" + key},
 	} {
 		b.Run(strings.Join(options, " "), func(b *testing.B) { formattest.BenchmarkWrite(b, "mp4", movie(10_000, options...)) })
+	}
+}
+
+// TestEncryptedAV1 encrypts and decrypts AV1 packets. Only the data of the tiles can change.
+func TestEncryptedAV1(t *testing.T) {
+	const key = "00112233445566778899aabbccddeeff"
+	units := cbstest.AV1(t, 3, 5)
+	file := formattest.File{
+		Setup: func(out *avformat.Output) {
+			sequence := units[0][1].Data
+			out.AddStream(avcodec.Parameters{Type: avcodec.Video, ID: avcodec.AV1, Width: 64, Height: 48, Extradata: sequence}, milliseconds)
+		},
+		Options: map[string]string{"encryption_scheme": "cenc-aes-ctr", "encryption_key": key, "encryption_kid": key},
+	}
+	file.Packets = formattest.Packets(0, len(units), 40, func(i int) ([]byte, bool) { return cbs.Concatenate(units[i]), true })
+	data := formattest.Write(t, "mp4", file)
+	_, encrypted := formattest.Read(t, "mov", data, nil)
+	_, decrypted := formattest.Read(t, "mov", data, map[string]string{"decryption_key": key})
+	if len(encrypted) != len(units) || len(decrypted) != len(units) {
+		t.Fatalf("got %d and %d packets, want %d", len(encrypted), len(decrypted), len(units))
+	}
+	changed := false
+	for i, packet := range units {
+		want, err := av1.AppendStored(nil, cbs.Concatenate(packet))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !bytes.Equal(decrypted[i].Data, want) {
+			t.Errorf("packet %d is not the same after the decryption", i)
+		}
+		if len(encrypted[i].Data) != len(want) {
+			t.Errorf("packet %d: got %d encrypted bytes, want %d", i, len(encrypted[i].Data), len(want))
+		}
+		changed = changed || !bytes.Equal(encrypted[i].Data, want)
+	}
+	if !changed {
+		t.Error("the packets in the file are not encrypted")
 	}
 }

@@ -30,6 +30,7 @@ import (
 	"slices"
 
 	"github.com/ffmpeg-go/ffmpeg/avcodec"
+	"github.com/ffmpeg-go/ffmpeg/avcodec/av1"
 	"github.com/ffmpeg-go/ffmpeg/avcodec/nal"
 	"github.com/ffmpeg-go/ffmpeg/avutil"
 )
@@ -102,6 +103,8 @@ type encryptor struct {
 	encrypt   func([]byte)  // It encrypts the next bytes of the present packet.
 	unitCount int           // The number of units in the present packet.
 	start     int           // The position of the present packet in the information.
+
+	tiles *av1.TileFinder // It is nil if the codec is not AV1.
 }
 
 // newEncryptor makes the encryptor for a track.
@@ -110,10 +113,11 @@ type encryptor struct {
 //   - id: the codec.
 //   - bitExact: true to start with zero instead of a random number.
 func (e *encryptionScheme) newEncryptor(id avcodec.ID, bitExact bool) (*encryptor, error) {
+	withUnits := []avcodec.ID{avcodec.H264, avcodec.HEVC, avcodec.VVC, avcodec.AV1}
+	c := &encryptor{block: e.block, hasUnits: slices.Contains(withUnits, id)}
 	if id == avcodec.AV1 {
-		return nil, fmt.Errorf("the encryption of AV1: %w", avutil.ErrUnsupported)
+		c.tiles = av1.NewTileFinder()
 	}
-	c := &encryptor{block: e.block, hasUnits: slices.Contains([]avcodec.ID{avcodec.H264, avcodec.HEVC, "vvc"}, id)}
 	if bitExact {
 		return c, nil
 	}
@@ -143,11 +147,24 @@ func (e *encryptor) add(dst, part []byte, header, before int) []byte {
 	dst = append(dst, part...)
 	e.encrypt(dst[len(dst)-len(part)+header:])
 	if e.hasUnits {
-		e.info = binary.BigEndian.AppendUint16(e.info, uint16(header+before))
-		e.info = binary.BigEndian.AppendUint32(e.info, uint32(len(part)-header))
-		e.unitCount++
+		e.describe(header+before, len(part)-header)
 	}
 	return dst
+}
+
+// describe adds the information about a part of the present packet.
+//
+// Parameters:
+//   - clear: the number of bytes that a player can read without the key.
+//   - encrypted: the number of encrypted bytes after them.
+func (e *encryptor) describe(clear, encrypted int) {
+	for ; clear > math.MaxUint16; clear -= math.MaxUint16 {
+		e.info = append(e.info, 0xFF, 0xFF, 0, 0, 0, 0)
+		e.unitCount++
+	}
+	e.info = binary.BigEndian.AppendUint16(e.info, uint16(clear))
+	e.info = binary.BigEndian.AppendUint32(e.info, uint32(encrypted))
+	e.unitCount++
 }
 
 // end completes a packet.
@@ -193,6 +210,34 @@ func (e *encryptor) appendUnits(dst []byte, units iter.Seq[[]byte], sizeBytes in
 	return dst, e.end()
 }
 
+// appendTiles encrypts the tiles of an AV1 packet. The number of encrypted bytes in a tile must be a multiple of the block
+// size. The other bytes are at the start of the tile.
+//
+// Parameters:
+//   - dst: the function adds the result to this buffer.
+//   - data: the packet.
+func (e *encryptor) appendTiles(dst, data []byte) ([]byte, error) {
+	e.begin()
+	clear := 0 // The number of bytes after the last encrypted part.
+	err := e.tiles.Find(data, func(before, tile []byte) {
+		start := len(tile) % aes.BlockSize
+		dst = append(append(dst, before...), tile...)
+		clear += len(before) + start
+		if size := len(tile) - start; size > 0 {
+			e.encrypt(dst[len(dst)-size:])
+			e.describe(clear, size)
+			clear = 0
+		}
+	})
+	if err != nil {
+		return dst, fmt.Errorf("CENC-AV1: %w", err)
+	}
+	if clear > 0 {
+		e.describe(clear, 0)
+	}
+	return dst, e.end()
+}
+
 // appendPacket encrypts a packet of a track. The packet has the same form as in the file.
 //
 // Parameters:
@@ -207,7 +252,9 @@ func (e *encryptor) appendPacket(dst []byte, id avcodec.ID, extradata, data []by
 		position = 4
 	case id == avcodec.HEVC && len(extradata) > 21:
 		position = 21
-	case id == "vvc":
+	case id == avcodec.AV1:
+		return e.appendTiles(dst, data)
+	case id == avcodec.VVC:
 		return nil, fmt.Errorf("the encryption of VVC: %w", avutil.ErrUnsupported)
 	}
 	if position < 0 {

@@ -48,7 +48,9 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avcodec/vorbis` | The encoder, the decoder and the parser for Vorbis |
 | `avcodec/opus` | The decoder and the parser for Opus, and the filter that changes the gain. The files with `silk` contain the method for voices, and the files with `celt` the method for music. The type `celtFrame` contains the parts of CELT that a decoder and an encoder have in common |
 | `avcodec/vp3`, `avcodec/vpx`, `avcodec/dirac` | The parsers and the headers of these codecs, which the containers need |
-| `avcodec/nal`, `avcodec/av1`, `avcodec/mpeg4audio` | The parts of these streams that the containers need: units with start codes (H.264, HEVC, VVC), the units and the sequence header of AV1, and the configuration of AAC |
+| `avcodec/cbs` | The reader and the writer for coded headers, and the bitstream filters `trace_headers` and `filter_units`, which use them |
+| `avcodec/av1` | The syntax of all AV1 headers for `avcodec/cbs`, the parser, and the bitstream filters `av1_metadata`, `av1_frame_merge` and `av1_frame_split` |
+| `avcodec/nal`, `avcodec/mpeg4audio` | The parts of these streams that the containers need: units with start codes (H.264, HEVC, VVC), and the configuration of AAC |
 | `avcodec/h264`, `avcodec/hevc`, `avcodec/mpegvideo`, `avcodec/mpeg4video`, `avcodec/h263`, `avcodec/h261`, `avcodec/mjpeg` | The parsers of these video codecs. They also find the properties of a stream (size, pixel format, colors, frame rate) while the decoders are not in the port yet |
 | `avcodec/lcevc`, `avcodec/dvbsub` | The parsers for the LCEVC enhancement of a video stream and for DVB subtitles |
 | `avcodec/exif` | The EXIF metadata of pictures: it reads and writes the directories, and finds the rotation of a picture |
@@ -62,7 +64,8 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avformat/mov` | The demuxer and the muxers for MP4 and QuickTime files: the atoms, the tables of samples, fragments, edit lists, chapters, timecodes, and encryption. The muxers also write 3GP, PSP, iPod, F4V, Smooth Streaming and AVIF files. The demuxer also reads HEIF pictures. The names of the files for the muxers start with `mux` |
 | `avformat/iamf`, `avutil/iamf` | Immersive audio (IAMF): the demuxer and the muxer, and the description of the audio elements and the mixes. The MP4 demuxer and muxer use the same reader and writer |
 | `avformat/mpegts` | MPEG transport streams (`.ts`, `.m2ts`) with their programs and tables |
-| `avformat/elementary` | Files that contain only one video stream, such as `.h264`, `.hevc`, `.m4v` and `.mjpeg`, and files with DVB subtitles or teletext |
+| `avformat/elementary` | Files that contain only one video stream, such as `.h264`, `.hevc`, `.m4v`, `.mjpeg` and `.obu`, and files with DVB subtitles or teletext |
+| `avformat/ivf` | IVF files with VP8, VP9 or AV1 video |
 | `avformat/isom` | The parts that MP4 and Matroska have in common: the codes of the codecs, the configuration records of H.264, HEVC, VVC, EVC, LCEVC, AV1, VP9, APV and Dolby Vision, the palettes of QuickTime, the channels, the languages, and the descriptors of MPEG-4 |
 | `avformat/raw` | A demuxer for files that contain only the packets of one codec. The parser of the codec finds the packets |
 | `avformat/vorbiscomment` | The metadata of FLAC and Ogg files |
@@ -166,6 +169,16 @@ To add a bitstream filter:
 Information that is not in the data of a packet, such as a new color palette, is in `Packet.SideData`. Information for the full stream is in `Parameters.SideData`. The bytes are the same as in FFmpeg on a little-endian computer.
 
 Information about a decoded frame, such as the levels to mix 5.1 channels to stereo, is in `Frame.SideData`. Each type of information is a Go type that implements `avutil.FrameData`. A value does not change after it is on a frame, thus frames can share it. The `ffmpeg` command gives the levels to the filter graph, and the filter `aresample` uses them. If the levels change in a stream, the command configures the graph again.
+
+### Add the syntax of coded headers
+
+Some filters change the headers of a stream, such as its colors. The package `avcodec/cbs` reads and writes these headers:
+
+1. Write one method for each table of the specification. The method calls a function of `cbs.Coder` for each element. The coder reads or writes, and thus one description is sufficient for the two directions.
+2. Implement `cbs.Codec`: find the units in a packet, read and write one unit, and join the units.
+3. Call `cbs.Register` in an `init` function. Then `trace_headers` and `filter_units` support the codec.
+4. For a filter that changes the headers, give a function to `cbs.NewFilter`. It gets the units of each packet and changes them.
+5. Write a test with `internal/cbstest`. Its generator makes correct units with random elements. The test writes and reads these units, and compares each element with the output of `trace_headers` in FFmpeg.
 
 ### Add a filter
 
@@ -484,6 +497,8 @@ The benchmark of the IAMF demuxer reads 8,000 packets in 9 ms. The benchmark of 
 
 The video parsers read 320 MB (H.261) to 1450 MB in each second on one core. The H.264 parser reads 400 MB in each second.
 
+The headers of AV1 have many elements. The benchmark reads the headers of 60 000 temporal units in each second, and writes those of 140 000.
+
 ## Differences from FFmpeg
 
 These parts give an error:
@@ -526,14 +541,16 @@ These parts of the containers have a different behaviour:
 - FFmpeg uses its DV demuxer to find the format of DV sound in QuickTime files. The port has no DV demuxer yet, so these streams keep the codec `dvaudio`.
 - If a program seeks in an MP4 file with the option `-seek_streams_individually 0`, FFmpeg can give incorrect presentation times for the other streams. The port gives the correct times.
 - The MP4 demuxer has a limit for the number of samples if the file does not contain data for each of them, and if the input is a pipe. Thus a small damaged file cannot use all memory.
-- The MP4 muxer cannot write tracks with hints for RTP, TTML subtitles from an encoder, and encrypted AV1 and VVC video yet. It gives an error.
+- The MP4 muxer cannot write tracks with hints for RTP, TTML subtitles from an encoder, and encrypted VVC video yet. It gives an error.
 - If the MP4 muxer encrypts a file with fragments, FFmpeg can write a file that no program can read: it does not start the information about the encryption again for each fragment, and the first header does not have this information. The port writes the correct information.
 - FFmpeg also encrypts subtitles in an MP4 file, but the file does not show this. The port does not encrypt them.
 - An encrypted H.264 or HEVC packet can have a maximum of 40 units, because the size of its information is one byte. FFmpeg writes an incorrect size if there are more. The port gives an error.
 - FFmpeg writes APV packets in the fragments of an MP4 file at an incorrect position. The port writes them correctly.
 - If the output of the MP4 muxer is a pipe, FFmpeg writes an incorrect file for `hybrid_fragmented`, and it ignores `global_sidx`. The port writes a usual file with fragments for the first option, and gives an error for the second.
 - FFmpeg stops with an assertion for some streams without presentation times if the MP4 muxer uses negative offsets, for example with `-movflags cmaf`. The port writes the file.
-- The AVIF muxer needs the pixel format of the stream. If the program copies AV1 video, this format is not known yet.
+- After a seek in an AV1 file with sizes (Annex B), FFmpeg keeps the sizes from the old position and cannot read more packets. The port starts again at the new position.
+- FFmpeg reads an incorrect size for an AV1 tile that is higher than 256 superblocks. The port reads the correct size.
+- FFmpeg stops with an error when it encrypts an AV1 picture that has several groups of tiles. The port writes the picture.
 - `mpegtsraw` reads files that are shorter than 8192 bytes. FFmpeg gives an error for these files.
 
 These parts for devices have a different behaviour:
