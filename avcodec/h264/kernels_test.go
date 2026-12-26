@@ -111,6 +111,57 @@ func TestKernels(t *testing.T) {
 	}
 }
 
+// randomBlocks returns blocks with small differences.
+//
+// Parameters:
+//   - random: the source of the numbers.
+func randomBlocks(random *rand.Rand) (b blockData) {
+	largest := 1 + random.IntN(6)
+	for i := range b.counts {
+		if random.IntN(4) == 0 {
+			b.counts[i] = uint8(random.Uint32())
+		}
+		for list := range b.vectors {
+			b.references[list][i] = int32(random.IntN(3) - 1)
+			b.vectors[list][i] = vector{int16(random.IntN(2*largest) - largest), int16(random.IntN(2*largest) - largest)}
+			if random.IntN(50) == 0 {
+				b.vectors[list][i] = vector{int16(random.Uint32()), int16(random.IntN(2) - 1<<15)}
+			}
+		}
+	}
+	return b
+}
+
+// TestStrengths compares the versions of the function for the strengths.
+func TestStrengths(t *testing.T) {
+	random := rand.New(rand.NewPCG(1, 2))
+	for range 5000 {
+		b := randomBlocks(random)
+		most, hasLists := 2+2*random.IntN(2), random.IntN(2) == 0
+		var want strengthTable
+		findStrengthsPlain(&b, most, hasLists, &want)
+		for name, f := range findStrengths.All() {
+			var got strengthTable
+			if f(&b, most, hasLists, &got); got != want {
+				t.Fatalf("%s: the strengths are %d, and not %d", name, got, want)
+			}
+		}
+	}
+}
+
+// BenchmarkStrengths measures the speed of all versions.
+func BenchmarkStrengths(b *testing.B) {
+	blocks := randomBlocks(rand.New(rand.NewPCG(1, 2)))
+	var to strengthTable
+	for name, f := range findStrengths.All() {
+		b.Run(name, func(b *testing.B) {
+			for b.Loop() {
+				f(&blocks, 4, true, &to)
+			}
+		})
+	}
+}
+
 // BenchmarkKernels measures the speed of all versions.
 func BenchmarkKernels(b *testing.B) {
 	const stride = 64
