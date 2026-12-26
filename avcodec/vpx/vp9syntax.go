@@ -177,8 +177,8 @@ type RawVP9Frame struct {
 	Data []byte // The compressed header and the tiles.
 }
 
-// profile returns the number of the profile.
-func (h *RawVP9Frame) profile() (profile int) {
+// Profile returns the number of the profile.
+func (h *RawVP9Frame) Profile() (profile int) {
 	if h.ProfileLowBit {
 		profile++
 	}
@@ -210,7 +210,7 @@ func (h *RawVP9Frame) codeHeader(c *cbs.Coder, s *vp9Syntax) {
 	c.U(2, "frame_marker", &h.FrameMarker)
 	c.Flag("profile_low_bit", &h.ProfileLowBit)
 	c.Flag("profile_high_bit", &h.ProfileHighBit)
-	if h.profile() == 3 {
+	if h.Profile() == 3 {
 		c.Fixed(1, "reserved_zero", 0)
 	}
 	c.Flag("show_existing_frame", &h.ShowExistingFrame)
@@ -225,7 +225,7 @@ func (h *RawVP9Frame) codeHeader(c *cbs.Coder, s *vp9Syntax) {
 		h.codeInter(c, s)
 	} else {
 		codeSync(c)
-		h.RawVP9Color.code(c, h.profile())
+		h.RawVP9Color.code(c, h.Profile())
 		h.codeSize(c, s)
 		h.codeRenderSize(c)
 		c.Assume(&h.RefreshFrameFlags, 1<<refFrames-1)
@@ -280,8 +280,8 @@ func (h *RawVP9Frame) codeInter(c *cbs.Coder, s *vp9Syntax) {
 	}
 	if h.IntraOnly {
 		codeSync(c)
-		if h.profile() > 0 {
-			h.RawVP9Color.code(c, h.profile())
+		if h.Profile() > 0 {
+			h.RawVP9Color.code(c, h.Profile())
 		} else {
 			c.Assume(&h.RawVP9Color, RawVP9Color{ColorSpace: colorBT601, SubsamplingX: true, SubsamplingY: true})
 		}
