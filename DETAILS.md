@@ -52,10 +52,23 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avcodec/aac` | The decoders for AAC, HE-AAC and USAC (xHE-AAC) with floating-point numbers, the decoders for AAC and HE-AAC with fixed-point numbers, the decoder for LATM, the encoder for AAC, the parsers, and the bitstream filter `aac_adtstoasc` |
 | `avcodec/adpcm` | The ADPCM decoders and encoders, for WAV and QuickTime files and for many games. `internal/adpcm` has the parts that all of them use. A codec is an entry in a table, and it gives only the functions that are different |
 | `avcodec/adx`, `avcodec/g722`, `avcodec/g726` | The decoders and the encoders for ADX, G.722 and G.726, and the parser for ADX |
+| `avcodec/g723`, `avcodec/g728`, `avcodec/g729`, `avcodec/gsm`, `avcodec/ilbc` | The decoders for the speech codecs of telephone networks: G.723.1, G.728 (also RealAudio 28.8), G.729 (also the ACELP codec of Sipro Lab), GSM and iLBC, and the parsers for G.723.1, G.729 and GSM |
+| `avcodec/amr`, `avcodec/evrc`, `avcodec/qcelp` | The decoders for the speech codecs of mobile phones: AMR-NB, AMR-WB, EVRC and QCELP, and the parser for AMR |
+| `avcodec/speex`, `avcodec/sipr`, `avcodec/ra144`, `avcodec/truespeech`, `avcodec/wmavoice`, `avcodec/dss` | The decoders for more speech codecs: Speex, RealAudio SIPR and 14.4, TrueSpeech, Windows Media Voice and the Digital Speech Standard |
+| `avcodec/siren`, `avcodec/comfortnoise` | The decoders for Siren and MSN Siren, and for the noise in the pauses of a call (RFC 3389) |
 | `avcodec/alac`, `avcodec/tta`, `avcodec/ape`, `avcodec/wavpack` | The decoders for the lossless formats ALAC, True Audio, Monkey's Audio and WavPack. `ape` reads all versions of its format. `wavpack` also reads hybrid files, floating-point samples and DSD |
 | `avcodec/mlp` | The decoders for MLP and Dolby TrueHD, the parser, and the bitstream filter `truehd_core` |
-| `avcodec/dsd` | The decoders for DSD, the format of the Super Audio CD |
+| `avcodec/tak`, `avcodec/als`, `avcodec/ralf` | The decoders for the lossless formats TAK, MPEG-4 ALS and RealAudio Lossless, and the parser for TAK. `tak.ParseInfo` reads the properties of a stream for a demuxer |
+| `avcodec/lossless` | The decoders for rare lossless formats: A-pac, Bonk, OSQ, RKA, Shorten and WavArc |
+| `avcodec/dsd` | The decoders for DSD, the format of the Super Audio CD, and for its lossless compression, DST |
 | `avcodec/wma` | The decoders for Windows Media Audio 1 and 2, WMA Pro and WMA Lossless, the decoders for the Xbox formats XMA 1 and XMA 2, and the parser for XMA. WMA Pro, WMA Lossless and XMA have the same types for packets (`packets`) and for the division of a frame into tiles (`tiling`) |
+| `avcodec/atrac`, `avcodec/atrac9` | The decoders for ATRAC1, ATRAC3, ATRAC3+ and ATRAC9, the codecs of the MiniDisc and of the PlayStation |
+| `avcodec/cook`, `avcodec/musepack`, `avcodec/qdesign`, `avcodec/twinvq`, `avcodec/on2avc`, `avcodec/imc`, `avcodec/nellymoser` | The decoders for music codecs with transforms: Cook (RealAudio), Musepack 7 and 8, QDesign Music 1 and 2, TwinVQ and MetaSound, On2 AVC, the Intel codecs IMC and IAC, and Nellymoser. `musepack` and `qdesign` use the synthesis filter of `mpegaudio` |
+| `avcodec/sbc`, `avcodec/aptx` | The decoders for the Bluetooth codecs SBC, aptX and aptX HD, and the parser for SBC |
+| `avcodec/dolbye`, `avcodec/discpcm` | The decoder and the parser for Dolby E, and the decoders for the PCM samples of Blu-ray, DVD-Video, DVD-Audio, SMPTE 302M and LXF |
+| `avcodec/binkaudio`, `avcodec/hca`, `avcodec/dpcm`, `avcodec/simpleaudio` | The decoders for the sound of games and of old computers. `dpcm` has the codecs that keep the difference between two samples. `simpleaudio` has the codecs without parts in common, such as Interplay ACM, MACE, QOA and DFPWM |
+| `avcodec/ftr` | The decoder and the parser for FTR Voice. Each channel is an AAC stream |
+| `avcodec/wavesynth` | The decoder `ffwavesynth`, which makes sounds from a description. FFmpeg uses it for its tests |
 | `avcodec/vorbis` | The encoder, the decoder and the parser for Vorbis |
 | `avcodec/opus` | The encoder, the decoder and the parser for Opus, and the filter that changes the gain. The encoder uses only CELT. The files with `silk` contain the method for voices, and the files with `celt` the method for music. The type `celtFrame` contains the parts of CELT that a decoder and an encoder have in common |
 | `avcodec/vp3`, `avcodec/vpx`, `avcodec/dirac` | The parsers and the headers of these codecs, which the containers need. `avcodec/vpx` also has the syntax of all headers for `avcodec/cbs`, and the bitstream filters for VP9 |
@@ -77,7 +90,7 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avcodec/mjpeg` | Also has the encoder for lossless JPEG, and the headers and the Huffman codes that all JPEG encoders use |
 | `avcodec/apv`, `avcodec/lcevc` | The syntax of all headers of APV and of the LCEVC enhancement for `avcodec/cbs`, the parsers, and the bitstream filters `apv_metadata` and `lcevc_metadata`. `avcodec/lcevc` also has the merger that adds the LCEVC data to the packets of the base stream |
 | `avcodec/evc` | The headers of EVC, the parser, and the bitstream filter `evc_frame_merge` |
-| `avcodec/prores`, `avcodec/hap`, `avcodec/dv` | The bitstream filters `prores_metadata`, `hapqa_extract` and `dv_error_marker`. The package `avcodec/dv` also has the properties of all DV formats. The decoders are not in the port yet |
+| `avcodec/prores`, `avcodec/hap`, `avcodec/dv` | The bitstream filters `prores_metadata`, `hapqa_extract` and `dv_error_marker`. The package `avcodec/dv` also has the properties of all DV formats, and the decoder and the parser for the sound. The decoders for the pictures are not in the port yet |
 | `avcodec/smpte436` | Ancillary data in the form of SMPTE 436M, and the bitstream filters `eia608_to_smpte436m` and `smpte436m_to_eia608` for closed captions |
 | `avcodec/dvbsub` | The parser for DVB subtitles |
 | `avcodec/captions` | The decoders for closed captions (CEA-608 and CEA-708), teletext and emergency alerts (SCTE 18) |
@@ -132,6 +145,7 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avfilter/movie` | The filters that open a media file and decode its streams |
 | `avfilter/draw` | Rectangles, masks and text in all pixel formats |
 | `gpl/picture` | The filters for pictures that need the GPL, such as `eq` |
+| `gpl/ahx` | The decoder, the parser and the bitstream filter `ahx_to_mp2` for CRI AHX, the sound of some games. It uses the decoder of `avcodec/mpegaudio` |
 | `avutil/tx` | The transforms: FFT, MDCT, and the transforms for real numbers |
 | `avutil/hash` | The hash functions, by their FFmpeg names |
 | `avutil/eval` | The expressions in the options of the filters |
@@ -141,6 +155,8 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `internal/inflate`, `internal/lzw` | Decoders for data that is compressed with Deflate or LZW. They write directly to a picture, and they keep the correct part of damaged data as FFmpeg does |
 | `internal/half` | Changes 16-bit floating-point numbers to 32-bit numbers |
 | `internal/adpcm` | The ADPCM decoder without the details of the formats, the steps of a sample, and the trellis search of the encoders |
+| `internal/celp` | The parts that the speech codecs have in common: filters, pulses, pitch and line spectral frequencies |
+| `internal/g7221` | The parts of G.722.1 that Siren and Cook have in common: the regions, their categories and the codes |
 | `internal/audiodec` | The base of the audio decoders: it makes the frames, divides the packets and registers the codecs |
 | `internal/dsd` | Conversion of DSD to PCM |
 | `internal/audiodsp` | The windows and the functions for groups of samples that several audio codecs use |
@@ -212,7 +228,9 @@ The type `avformat.Output` has the work that all muxers have in common. It puts 
 5. If a decoder writes samples with fewer bits than their format, set `BitsPerRawSample` and `Frame.RawBits`.
 6. If more than one decoder can decode a codec, set `Preferred` for the decoder that FFmpeg uses by default.
 
-Most decoders do not need all of these steps. They embed `audiodec.Base` from `internal/audiodec` and register with `audiodec.Register`. The decoder gives `Base.Run` a function that decodes the start of a packet and returns the number of bytes that it used. If a packet is always one frame, use `audiodec.Whole`. The function gets its memory from `Base.NewFrame`. `audiodec.Planes` returns the samples of each channel.
+Most decoders do not need all of these steps. They embed `audiodec.Base` from `internal/audiodec` and register with `audiodec.Register`. The decoder gives `Base.Run` a function that decodes the start of a packet and returns the number of bytes that it used. If a packet is always one frame, use `audiodec.Whole`. The function gets its memory from `Base.NewFrame`. `audiodec.Planes` returns the samples of each channel. If a frame can start in one packet and end in a different one, use `audiodec.Reservoir`.
+
+Lossless codecs calculate many sums of products. `internal/audiodsp` has these sums with vector code: `Product16` for 16-bit samples, `Product` for 32-bit samples with a 32-bit sum, and `WideProduct` with a 64-bit sum. For unary codes, use the methods `Unary` and `Ones` of `bitio.Reader`.
 
 A demuxer for a format with ID3v2 tags uses `id3.WithTags`. A muxer that writes pictures before the audio embeds `cover.Queue`, which keeps the audio until all pictures are there.
 
@@ -675,12 +693,66 @@ This table compares the lossless decoders in the same way, for 16-bit stereo sou
 | `ape`, level "extra high" | 78 | 100 | 241 |
 | `wmalossless` | 72 | 69 | 108 |
 
-These are the values for two decoders with transforms.
+The next table has the other lossless decoders. The port uses vector code. The values depend on the file, thus some lines have a range.
+
+| Decoder | C version | Port |
+| --- | ---: | ---: |
+| `tak` | 20–25 | 27 |
+| `als` | 17–80 | 19–68 |
+| `ralf` | 19–20 | 19–27 |
+| `shorten` | 10.5 | 11.5 |
+| `osq` | 21 | 14 |
+| `rka` | 78–93 | 87–109 |
+| `dst` | 124 | 115 |
+
+These are the values for two decoders with transforms and with vector code.
 
 | Decoder | C version | Port, vector code | Port, plain Go |
 | --- | ---: | ---: | ---: |
 | `wmav2`, stereo | 3.9 | 7 | 16 |
 | `wmapro`, 6 channels | 3.7 | 5.9 | 13 |
+
+This table compares the other decoders with transforms or filter banks.
+
+| Decoder | C version | Port |
+| --- | ---: | ---: |
+| `atrac1` | 16–19 | 15 |
+| `atrac3` | 19–35 | 17–20 |
+| `atrac3plus` | 9–14 | 14–22 |
+| `cook` | 9.8–14.5 | 17–25 |
+| `mpc7` | 8.8 | 9.4 |
+| `mpc8` | 9.0 | 11 |
+| `qdm2` | 22 | 22 |
+| `qdmc` | 7.2 | 11 |
+| `imc` | 28–29 | 30–33 |
+| `nellymoser` | 9–11 | 12–14 |
+| `twinvq` | 4–6 | 10 |
+| `binkaudio_dct` | 3.3–11 | 7.3–14 |
+| `hca` | 3.5–7 | 8.5–9.8 |
+| `dolby_e` | 3.7–6.4 | 9–12 |
+| `sbc` | 22–48 | 25–40 |
+| `aptx` | 50 | 75 |
+
+This table compares the decoders for speech. Their sample rate is low (8,000 or 16,000), thus the time for each second of sound is small. These codecs use each sample to calculate the next one, so vector code does not help.
+
+| Decoder | C version | Port |
+| --- | ---: | ---: |
+| `amrnb` | 36–56 | 37 |
+| `evrc` | 113 | 101 |
+| `qcelp` | 32 | 41 |
+| `g723_1` | 52 | 44 |
+| `g729` | 135 | 137 |
+| `g728` | 137 | 181–187 |
+| `gsm` | 9.8 | 17–19 |
+| `ilbc` | 32.5 | 24 |
+| `real_144` | 15 | 17 |
+| `real_288` | 68 | 113 |
+| `truespeech` | 23.5 | 18 |
+| `siren` | 21 | 26–45 |
+| `wmavoice` | 57–89 | 128–151 |
+| `dss_sp` | 49 | 69 |
+
+The simple codecs of games need 1 ns to 14 ns for each sample.
 
 The C version starts several threads and sends each packet through them. The audio packets are small, so this has a large effect. Do not expect the same difference for complex codecs. The C version is faster when the resampler or the scaler does most of the work, because its assembly code is faster than the vector code of the port.
 
@@ -1183,6 +1255,13 @@ These parts have a different behaviour:
 - If the samples are much too loud (for example 6 times the full scale), the AC-3 encoders limit some mantissas. FFmpeg writes numbers with too many bits, which damage the data before them.
 - If the data of a DTS Express stream ends too early, FFmpeg reads some bits after the end. The port reads zeros.
 - The decoders for DSD, and for DSD in WavPack files, always give PCM samples. FFmpeg also has a sample format for DSD, which a program can select.
+- The decoders for Siren, MSN Siren, Dolby E, HCA, TAK and MPEG-4 ALS do not have the checks that FFmpeg does with the option `-err_detect`.
+- If the data of a sound frame is damaged or ends too early, some decoders of FFmpeg use memory that has no defined contents, or the bytes of an earlier frame. The port uses zeros. This applies to the decoders for EVRC, ATRAC3, MISC4 and Interplay ACM, to channels that are not in a packet of Cook or ATRAC3+, and to RKA. For damaged files of Shorten and QDesign Music 2 the samples can also be different.
+- If a Speex packet with stereo sound has more than one frame, FFmpeg writes the frames one above the other. The port writes each frame at its correct position.
+- For an incorrect packet, the decoders for Bink Audio and OSQ of FFmpeg return an error and also a frame without defined contents. The port returns only the error.
+- If a packet of A-pac has no full block, FFmpeg returns a frame without samples. The port returns no frame.
+- The decoder for On2 AVC does not calculate the wavelet transform of three window types. FFmpeg calculates it, but does not use the result.
+- The decoders for aptX give the sample format before the first frame. FFmpeg gives it with the first frame.
 - The decoders for TTA, WavPack, Monkey's Audio, MLP and TrueHD do not compare the checksums of the samples. FFmpeg shows a message if such a checksum is not correct, but it does not change the samples.
 - If a WMA stream ends in the middle of a frame, FFmpeg reads some bits after the end. These bits come from an earlier frame. The decoder for WMA Lossless reads the same bits for the samples, but reads zeros for the headers. The other WMA decoders always read zeros.
 - The decoder for WMA Lossless does not have the filter with linear prediction. FFmpeg does not have it too. The samples of a stream with this filter are not correct.
@@ -1330,7 +1409,7 @@ Each container has the tests from `internal/formattest`: it writes a file and re
 
 The ADPCM codecs have the files `testdata/decoders.txt` and `testdata/encoders.txt`. Each line is one codec with its parameters, and the checksum that FFmpeg gives for a constant input. The two C programs in `internal/codectest/testdata` calculate these checksums with the libraries of FFmpeg. To compare again, compile them and set `DECODE_REFERENCE` and `ENCODE_REFERENCE` to their paths.
 
-The other audio decoders have small recorded streams in their directory `testdata`. A file `.stream` contains the format of the stream and its packets, and a file `.sum` contains the checksum of the samples from FFmpeg. Thus the test of a decoder does not need a demuxer. `scripts/make-recordings.sh` makes these files from artificial sound with the encoders of FFmpeg and the C program `internal/codectest/testdata/record.c`. If FFmpeg has no encoder for a codec, the test uses random packets, as for ADPCM. For WMA Pro, WMA Lossless and XMA, a test makes streams from random numbers. It changes the bits that are not permitted until the decoder accepts each frame.
+The other audio decoders have small recorded streams in their directory `testdata`. A file `.stream` contains the format of the stream and its packets, and a file `.sum` contains the checksum of the samples from FFmpeg. Thus the test of a decoder does not need a demuxer. `scripts/make-recordings.sh` makes these files from artificial sound with the encoders of FFmpeg and the C program `internal/codectest/testdata/record.c`. If FFmpeg has no encoder for a codec, the test uses random packets, as for ADPCM, or streams that a small writer in the test makes. For WMA Pro, WMA Lossless and XMA, a test makes streams from random numbers. It changes the bits that are not permitted until the decoder accepts each frame.
 
 `record.c` can also record the audio of any file that FFmpeg can read. To compare the decoders with these files, put them in one directory. Then run `AUDIO_RECORDINGS=directory go test ./internal/components -run Recordings`. If a stream is different, the test shows the first sample that is different. Each decoder agrees with the C version for all of its FATE samples in this test.
 
