@@ -81,6 +81,14 @@ func (b *Base) NewFrame(samples int) *avutil.Frame {
 	return f
 }
 
+// Frame returns the present frame, or nil if there is none.
+func (b *Base) Frame() *avutil.Frame {
+	if !b.hasFrame {
+		return nil
+	}
+	return &b.frame
+}
+
 // Discard removes the present frame. A decoder uses it if it finds an error after [Base.NewFrame].
 func (b *Base) Discard() {
 	b.frame.Release()
@@ -131,6 +139,23 @@ func (b *Base) Send(emit func(*avutil.Frame) error, pts, duration int64) error {
 	b.frame.PTS, b.frame.Duration = pts, duration
 	defer b.Discard()
 	return emit(&b.frame)
+}
+
+// Until calls a function until there is a frame, or until it used all data. It is for a function that can return zero without a
+// frame, but that always makes progress.
+//
+// Parameters:
+//   - data: the data.
+//   - decode: the function.
+func (b *Base) Until(data []byte, decode FrameFunc) (used int, err error) {
+	for used < len(data) && !b.hasFrame {
+		n, err := decode(data[used:])
+		if err != nil {
+			return 0, err
+		}
+		used += n
+	}
+	return used, nil
 }
 
 // Whole changes a function that always uses the full packet to a [FrameFunc].

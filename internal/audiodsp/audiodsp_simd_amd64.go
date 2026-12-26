@@ -28,6 +28,10 @@ func init() {
 	Multiply.Add("avx2", multiplyAVX2, supported)
 	Butterfly.Add("avx2", butterflyAVX2, supported)
 	Adapt.Add("avx2", adaptAVX2, supported)
+	Adapt32.Add("avx2", adapt32AVX2, supported)
+	Product.Add("avx2", productAVX2, supported)
+	Product16.Add("avx2", product16AVX2, supported)
+	WideProduct.Add("avx2", wideProductAVX2, supported)
 }
 
 // reversed is the order of the elements that turns a vector around.
@@ -166,12 +170,89 @@ func adaptAVX2(weights, samples, steps []int16, direction int16) int32 {
 		sums = sums.Add(w.DotProductPairs(archsimd.LoadInt16x16(samples[i:])))
 		w.Add(archsimd.LoadInt16x16(steps[i:]).Mul(factor)).Store(weights[i:])
 	}
-	var parts [8]int32
-	sums.StoreArray(&parts)
-	archsimd.ClearAVXUpperBits()
-	sum := adapt(weights[i:], samples[i:], steps[i:], direction)
-	for _, v := range parts {
-		sum += v
+	return addParts(sums, adapt(weights[i:], samples[i:], steps[i:], direction))
+}
+
+// productAVX2 is the AVX2 version of [Product].
+//
+// Parameters: refer to Product.
+func productAVX2(taps, samples []int32) int32 {
+	if len(taps) < 8 {
+		return product[int32, int32](taps, samples)
 	}
+	samples = samples[:len(taps)]
+	var sums archsimd.Int32x8
+	i := 0
+	for ; i+8 <= len(taps); i += 8 {
+		sums = sums.Add(archsimd.LoadInt32x8(taps[i:]).Mul(archsimd.LoadInt32x8(samples[i:])))
+	}
+	return addParts(sums, product[int32, int32](taps[i:], samples[i:]))
+}
+
+// product16AVX2 is the AVX2 version of [Product16].
+//
+// Parameters: refer to Product.
+func product16AVX2(taps, samples []int16) int32 {
+	if len(taps) < 16 {
+		return product[int16, int32](taps, samples)
+	}
+	samples = samples[:len(taps)]
+	var sums archsimd.Int32x8
+	i := 0
+	for ; i+16 <= len(taps); i += 16 {
+		sums = sums.Add(archsimd.LoadInt16x16(taps[i:]).DotProductPairs(archsimd.LoadInt16x16(samples[i:])))
+	}
+	return addParts(sums, product[int16, int32](taps[i:], samples[i:]))
+}
+
+// wideProductAVX2 is the AVX2 version of [WideProduct].
+//
+// Parameters: refer to Product.
+func wideProductAVX2(taps, samples []int32) int64 {
+	if len(taps) < 8 {
+		return product[int32, int64](taps, samples)
+	}
+	samples = samples[:len(taps)]
+	var sums archsimd.Int64x4
+	i := 0
+	for ; i+8 <= len(taps); i += 8 {
+		// Each multiplication uses the elements with an even index.
+		a, b := archsimd.LoadInt32x8(taps[i:]), archsimd.LoadInt32x8(samples[i:])
+		sums = sums.Add(a.MulWidenEven(b))
+		sums = sums.Add(a.AsUint64x4().ShiftAllRight(32).AsInt32x8().MulWidenEven(b.AsUint64x4().ShiftAllRight(32).AsInt32x8()))
+	}
+	half := sums.GetLo().Add(sums.GetHi())
+	sum := half.GetElem(0) + half.GetElem(1)
+	archsimd.ClearAVXUpperBits()
+	return sum + product[int32, int64](taps[i:], samples[i:])
+}
+
+// addParts adds the elements of a vector to a sum.
+//
+// Parameters:
+//   - parts: the vector.
+//   - sum: the sum.
+func addParts(parts archsimd.Int32x8, sum int32) int32 {
+	half := parts.GetLo().Add(parts.GetHi())
+	half = half.ConcatAddPairs(half)
+	half = half.ConcatAddPairs(half)
+	sum += half.GetElem(0)
+	archsimd.ClearAVXUpperBits()
 	return sum
+}
+
+// adapt32AVX2 is the AVX2 version of [Adapt32].
+//
+// Parameters: refer to Adapt.
+func adapt32AVX2(weights []int16, samples []int32, steps []int16, direction int16) int32 {
+	samples, steps = samples[:len(weights)], steps[:len(weights)]
+	factor := archsimd.BroadcastInt16x8(direction)
+	var sums archsimd.Int32x8
+	i := 0
+	for ; i+8 <= len(weights); i += 8 {
+		w := archsimd.LoadInt16x8(weights[i:])
+		sums = sums.Add(w.ExtendToInt32().Mul(archsimd.LoadInt32x8(samples[i:])))
+		w.Add(archsimd.LoadInt16x8(steps[i:]).Mul(factor)).Store(weights[i:])
+	}
+	return addParts(sums, adapt(weights[i:], samples[i:], steps[i:], direction))
 }

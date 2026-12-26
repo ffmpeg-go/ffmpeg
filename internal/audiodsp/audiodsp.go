@@ -16,7 +16,7 @@
 // MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
 // Lesser General Public License for more details.
 
-// Ported to Go from libavcodec/kbdwin.c, libavutil/float_dsp.c and libavutil/fixed_dsp.c in FFmpeg 9.1.
+// Ported to Go from libavcodec/kbdwin.c, libavcodec/wma_freqs.c, libavutil/float_dsp.c and libavutil/fixed_dsp.c in FFmpeg 9.1.
 
 // Package audiodsp contains the windows and the functions for groups of samples that several audio codecs use.
 package audiodsp
@@ -230,4 +230,10 @@ func butterfly(a, b []float32) {
 	for i, v := range a {
 		a[i], b[i] = v+b[i], v-b[i]
 	}
+}
+
+// CriticalFrequencies has the highest frequency of each critical band of the human hearing, in Hz.
+var CriticalFrequencies = [25]int{
+	100, 200, 300, 400, 510, 630, 770, 920, 1080, 1270, 1480, 1720, 2000, 2320, 2700, 3150, 3700, 4400, 5300, 6400, 7700,
+	9500, 12000, 15500, 24500,
 }

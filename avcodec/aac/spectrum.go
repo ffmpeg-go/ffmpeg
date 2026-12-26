@@ -60,6 +60,10 @@ type codebook struct {
 // scaleBook contains the codes for the differences between scale factors.
 var scaleBook = bitio.MustVLC(9, bitio.Codes(scaleLengths[:], scaleCodes[:]))
 
+// ScaleBook returns the table for the difference between two scale factors, plus 60. The Windows Media Audio decoders use the same
+// codes.
+func ScaleBook() *bitio.VLC { return scaleBook }
+
 // codebooks contains the codebooks. The index is the band type minus 1.
 var codebooks = func() (books [bandEscape]codebook) {
 	// These are the forms of the pairs of codebooks: the number of coefficients, the number of values that one coefficient can
