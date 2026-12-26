@@ -156,6 +156,12 @@ func (r *readState) clearReorder() {
 //   - score: the smallest probe score that is sufficient to replace the present codec.
 func (s *Stream) ProbeCodec(score int) { s.read.probe = probeState(score) }
 
+// LimitProbe sets the largest number of packets that the program can use to find the codec. It does not increase the number.
+//
+// Parameters:
+//   - packets: the number of packets.
+func (s *Stream) LimitProbe(packets int) { s.read.probePackets = min(s.read.probePackets, packets) }
+
 // Probing tells if the program still examines the data of the stream to find its codec.
 func (s *Stream) Probing() bool { return s.read.probe > 0 }
 

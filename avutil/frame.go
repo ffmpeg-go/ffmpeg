@@ -23,6 +23,7 @@ type Frame struct {
 
 	PTS      int64 // The presentation time in the time base of the stream, or NoTimestamp.
 	Duration int64 // In the same time base.
+	Removed  int64 // The duration of the samples that a decoder removed from the start of the frame.
 
 	Key bool // True if a decoder can start with this frame.
 

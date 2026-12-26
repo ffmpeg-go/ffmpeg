@@ -53,7 +53,9 @@ type parser struct {
 // Parse implements [avcodec.FrameParser].
 func (p *parser) Parse(parent *avcodec.Parser, stream *avcodec.Parameters, data []byte) (frame []byte, used int) {
 	next, state := avcodec.NotFound, p.State
-	for i := 0; i < len(data) && next == avcodec.NotFound; {
+	// As in FFmpeg, the search for headers continues after the header of a complete frame. The result is that such a stream
+	// does not change its codec.
+	for i := 0; i < len(data) && (next == avcodec.NotFound || parent.Complete); {
 		if p.left > 0 {
 			part := min(len(data)-i, p.left)
 			i += part

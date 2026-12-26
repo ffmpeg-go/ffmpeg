@@ -84,7 +84,7 @@ func parseMetadataTarget(text string) (metadataTarget, error) {
 	case t.kind == 'g':
 	case t.kind == 's' && first == "s":
 		if t.streams, rest, err = cmdutil.ParseSpecifier(rest); err == nil && rest != "" {
-			err = fmt.Errorf("trailing garbage at the end of a stream specifier: %s", rest)
+			err = fmt.Errorf("Trailing garbage at the end of a stream specifier: %s", rest)
 		}
 	case (t.kind == 'c' || t.kind == 'p') && len(first) == 1:
 		if rest != "" {
@@ -92,8 +92,10 @@ func parseMetadataTarget(text string) (metadataTarget, error) {
 			index, _, err = cmdutil.LeadingNumber(rest)
 			t.index = int(index)
 		}
+	case t.kind == 's':
+		err = fmt.Errorf("Invalid metadata specifier %s.", text[1:])
 	default:
-		err = fmt.Errorf("Invalid metadata specifier %s.", text)
+		err = fmt.Errorf("Invalid metadata type %c.", t.kind)
 	}
 	return t, err
 }
