@@ -23,6 +23,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"unicode/utf16"
 
 	"github.com/ffmpeg-go/ffmpeg/avcodec"
 	"github.com/ffmpeg-go/ffmpeg/avutil"
@@ -332,6 +333,27 @@ func (r *Reader) LEB128() (number uint32) {
 // Tag reads a chunk identifier of 4 characters.
 func (r *Reader) Tag() string { return string(r.field(4)) }
 
+// UTF16 reads a text with 16 bits for each character. The text ends at the first zero, but the function reads all bytes.
+//
+// Parameters:
+//   - size: the number of bytes.
+//   - order: the byte order.
+func (r *Reader) UTF16(size int64, order binary.ByteOrder) (string, error) {
+	data, err := r.Bytes(size)
+	if err != nil {
+		return "", err
+	}
+	units := make([]uint16, 0, len(data)/2)
+	for ; len(data) > 1; data = data[2:] {
+		unit := order.Uint16(data)
+		if unit == 0 {
+			break
+		}
+		units = append(units, unit)
+	}
+	return string(utf16.Decode(units)), nil
+}
+
 // ReadPacket reads the data of a packet. If the input ends early, the packet is short and is marked as
 // corrupt.
 //
@@ -361,6 +383,9 @@ func (r *Reader) ReadPacket(p *avcodec.Packet, size int) error {
 			return r.err
 		}
 		return io.EOF
+	}
+	if n == 0 {
+		p.Position = -1 // As in FFmpeg, an empty packet has no position.
 	}
 	p.Corrupt = p.Corrupt || n < size
 	return nil

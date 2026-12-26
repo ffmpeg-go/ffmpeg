@@ -90,6 +90,7 @@ type demuxer struct {
 	foundData  bool     // The program found the samples.
 	nextRoot   int64    // The position of the next atom that is not in a different atom, or zero.
 
+	hasCassette   bool     // A track has DV frames that contain the sound.
 	tracks        []*track // A track with immersive audio has several streams.
 	iso           bool     // The file is an MP4 file, and not a QuickTime file.
 	quickTime     bool     // An MP4 file is also compatible with QuickTime.
@@ -436,7 +437,17 @@ func (d *demuxer) readData(t *track, p *avcodec.Packet, size int) error {
 			size = int(frame)
 		}
 	}
-	return t.reader.ReadPacket(p, size)
+	if err := t.reader.ReadPacket(p, size); err != nil || t.cassette == nil {
+		return err
+	}
+	// Replace the DV frame by the first pair of its audio channels.
+	if err := t.cassette.Split(p); err != nil {
+		return err
+	}
+	if !t.cassette.NextAudio(p) {
+		return damaged("a DV frame does not contain sound")
+	}
+	return nil
 }
 
 // readCaptions reads closed captions, and converts them to the format of the decoder. A sample contains atoms with pairs of
