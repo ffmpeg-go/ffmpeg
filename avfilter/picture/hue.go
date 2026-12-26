@@ -26,6 +26,7 @@ import (
 	"github.com/ffmpeg-go/ffmpeg/avutil"
 	"github.com/ffmpeg-go/ffmpeg/avutil/eval"
 	"github.com/ffmpeg-go/ffmpeg/internal/libm"
+	"github.com/ffmpeg-go/ffmpeg/internal/pixels"
 )
 
 func init() {
@@ -45,7 +46,7 @@ type hue struct {
 	angle, saturation, brightness *eval.Expression
 	degrees                       bool    // The unit of the angle.
 	level                         float32 // The brightness in table.
-	table                         *table
+	table                         *pixels.Table
 }
 
 // newHue makes the filter.
@@ -107,18 +108,18 @@ func (h *hue) FilterFrame(in *avfilter.Link, frame *avutil.Frame) error {
 			unit = 102.4
 		}
 		h.level = brightness
-		h.table = newTable(depth, func(v int) int {
+		h.table = pixels.NewTable(depth, func(v int) int {
 			return min(max(int(float64(v)+float64(float64(brightness)*unit)), 0), 1<<depth-1)
 		})
 	}
-	return edit(h.context, frame, func(frame *avutil.Frame) {
+	return pixels.Edit(h.context, frame, func(frame *avutil.Frame) {
 		if depth > 8 {
 			turnChroma[uint16](frame, sine, cosine)
 		} else {
 			turnChroma[uint8](frame, sine, cosine)
 		}
 		if brightness != 0 {
-			applyTables(frame, [4]*table{h.table})
+			pixels.ApplyTables(frame, [4]*pixels.Table{h.table})
 		}
 	})
 }
@@ -132,9 +133,9 @@ func turnChroma[T uint8 | uint16](frame *avutil.Frame, sine, cosine int) {
 	limit := 1<<frame.PixelFormat.Descriptor().Component[0].Depth - 1
 	middle := (limit + 1) / 2
 	offset := middle<<16 + 1<<15
-	width, height := planeSize(frame, 1)
+	width, height := pixels.PlaneSize(frame, 1)
 	for y := range height {
-		us, vs := planeRow[T](frame, 1, y, width), planeRow[T](frame, 2, y, width)
+		us, vs := pixels.PlaneRow[T](frame, 1, y, width), pixels.PlaneRow[T](frame, 2, y, width)
 		for x := range us {
 			u, v := min(int(us[x]), limit)-middle, min(int(vs[x]), limit)-middle
 			us[x] = T(min(max((cosine*u-sine*v+offset)>>16, 0), limit))

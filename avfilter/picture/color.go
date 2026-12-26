@@ -24,6 +24,7 @@ import (
 	"github.com/ffmpeg-go/ffmpeg/avutil"
 	"github.com/ffmpeg-go/ffmpeg/internal/kernel"
 	"github.com/ffmpeg-go/ffmpeg/internal/libm"
+	"github.com/ffmpeg-go/ffmpeg/internal/pixels"
 )
 
 // planarFloatRGB are the names of the RGB formats with floating-point numbers.
@@ -51,7 +52,7 @@ func init() {
 			Name: v.name, Description: v.description, Options: v.options,
 			Inputs: avfilter.VideoPads, Outputs: avfilter.VideoPads, Timeline: avfilter.GenericTimeline,
 			New: func(c *avfilter.Context, o *avutil.Options) (avfilter.Filter, error) {
-				return &colorFilter{formatFilter{c, v.formats}, v.parse(o)}, nil
+				return &colorFilter{pixels.NewFormatFilter(c, v.formats), v.parse(o)}, nil
 			},
 		})
 	}
@@ -69,13 +70,13 @@ type colorChanger interface {
 
 // colorFilter is a filter that uses a [colorChanger] for each pixel of an RGB picture.
 type colorFilter struct {
-	formatFilter
+	pixels.FormatFilter
 	colors colorChanger
 }
 
 // FilterFrame implements [avfilter.FrameFilter].
 func (f *colorFilter) FilterFrame(_ *avfilter.Link, frame *avutil.Frame) error {
-	return edit(f.context, frame, func(frame *avutil.Frame) { changePicture(frame, f.colors) })
+	return pixels.Edit(f.Context, frame, func(frame *avutil.Frame) { changePicture(frame, f.colors) })
 }
 
 // changePicture changes the color of each pixel of an RGB picture.

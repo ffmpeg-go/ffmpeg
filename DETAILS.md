@@ -100,10 +100,12 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avfilter` | The filter graph: its description, the selection of formats, and the links between the filters |
 | `avfilter/flow`, `avfilter/picture`, `avfilter/sound`, `avfilter/source` | The filters for times and formats, for pictures and for audio, and the sources |
 | `avfilter/draw` | Rectangles, masks and text in all pixel formats |
+| `gpl/picture` | The filters for pictures that need the GPL, such as `eq` |
 | `avutil/tx` | The transforms: FFT, MDCT, and the transforms for real numbers |
 | `avutil/hash` | The hash functions, by their FFmpeg names |
 | `avutil/eval` | The expressions in the options of the filters |
 | `avutil/crc` | The cyclic redundancy checks |
+| `internal/pixels` | The parts that picture filters have in common: rows, fields, tables of values, and lists of formats |
 | `internal/bitio` | Readers and writers for single bits, tables for variable-length codes, and Golomb codes |
 | `internal/adpcm` | The ADPCM decoder without the details of the formats, the steps of a sample, and the trellis search of the encoders |
 | `internal/audiodsp` | The windows and the functions for groups of samples that several audio codecs use |
@@ -117,6 +119,7 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `internal/components` | Imports all components, so that a command has them |
 | `cmd/ffmpeg`, `cmd/ffprobe` | The commands |
 | `internal/codectest` | Functions that encode and decode in the tests of the audio codecs, and comparisons with lists of results from FFmpeg |
+| `internal/filtertest` | Functions that compare a filter graph with FFmpeg |
 | `internal/testmedia` | Sounds and files for tests |
 | `internal/formattest` | Tests that all containers have in common: write and read again, damaged files, random files and benchmarks |
 | `internal/fate` | The programs that FFmpeg's test suite runs in addition to the commands |
@@ -215,19 +218,21 @@ A filter that needs its own queue has the method `Activate`. The graph calls it 
 
 A filter with more than one input embeds `avfilter.Synchronizer`. It collects the frames with the same time from all inputs, and it repeats a frame when an input has a lower frame rate. The filter `scale` is an example.
 
-A filter with more than one output uses `Context.Distribute` to send each frame to all outputs, or `Context.Route` to select one output for each frame. A picture filter that changes each value independently of its position embeds `table` in `avfilter/picture`. The filters `lut` and `negate` are examples.
+A filter with more than one output uses `Context.Distribute` to send each frame to all outputs, or `Context.Route` to select one output for each frame. A picture filter that changes each value independently of its position uses `pixels.Table`. The filters `lut` and `negate` are examples.
 
-These common parts are for more picture filters:
+If FFmpeg needs `--enable-gpl` for a filter, put the filter in `gpl/picture`, and put its graphs in `gpl/picture/reference_test.go`. A program gets these filters when it imports `github.com/ffmpeg-go/ffmpeg/gpl/picture`. The command `ffmpeg` of this repository does not have them, because the core module must not import a GPL module.
+
+These common parts are for more picture filters. The parts whose names start with `pixels` are in `internal/pixels`, and the GPL module can also use them:
 
 - `Synchronizer.StartPair` and `TakePair`: a filter with a main picture and a second picture. The filters `overlay` and `blend` are examples.
 - `eachRGBRow`: one function for packed and planar RGB formats. The filter `colorkey` is an example.
-- `formatFilter`: a filter that supports only some pixel formats.
+- `pixels.FormatFilter`: a filter that supports only some pixel formats.
 - `planeFilter`: a filter with the option `planes`, such as `gblur`.
 - `colorFilter` and `changePicture`: a filter that calculates new colors with the type `float32`. A new filter supplies only `changeColors`, which changes one row. The common part converts the integers of all RGB formats. The filter `vibrance` is an example.
 - `colorTable`: a table of colors from a file, for `lut1d` and `lut3d`.
-- `anyFormat`: a filter that supports all pixel formats, but not the ones with some flags.
-- `planeRows` and `rowSet`: a filter that moves rows or fields and does not read the values. The filters `weave` and `telecine` are examples.
-- `edit`, `drawPicture` and `replacePicture`: a filter that changes a picture in its memory, or that makes a new one. `drawPicture` does not copy the pixels first.
+- `pixels.AnyFormat`: a filter that supports all pixel formats, but not the ones with some flags.
+- `pixels.PlaneRows` and `pixels.RowSet`: a filter that moves rows or fields and does not read the values. The filters `weave` and `telecine` are examples.
+- `pixels.Edit`, `pixels.Draw` and `pixels.Replace`: a filter that changes a picture in its memory, or that makes a new one. `pixels.Draw` does not copy the pixels first.
 - `colorMap`: a table with a number for each color of a video. The filters `palettegen` and `paletteuse` use it.
 - `neighborhood`: a filter that calculates each value from the values near it. It converts the rows to 16 bits, and it adds the values outside the picture. The filters `convolution` and `erosion` are examples. A new edge filter supplies only an `edgeDetector`.
 - `deinterlacer`: a filter that makes a full picture from each field. A new filter supplies only `rowFilter`, which calculates one row.
@@ -642,6 +647,16 @@ These are the times of some picture filters for one second of 1280x720 video in 
 | `palettegen`, `rgb32` with much noise | 993 | 2108 |
 | `paletteuse=bayer`, `rgb32` | 221 | 163 |
 | `paletteuse`, `rgb32` with much noise | 1460 | 1886 |
+| `eq=1.2:0.1:1.4` | 2 | 5 |
+| `eq` with gamma | 5 | 7 |
+| `boxblur` | 114 | 79 |
+| `boxblur=20:1` | 89 | 38 |
+| `hqdn3d` | 98 | 156 |
+| `colormatrix=bt709:bt601` | 44 | 47 |
+| `phase` | 17 | 38 |
+| `interlace=lowpass=complex` | 6 | 28 |
+| `kerndeint` | 45 | 71 |
+| `kerndeint=sharp=1:twoway=1` | 34 | 74 |
 
 This table shows the processor time for audio filters. The input is 10 minutes of 48 kHz stereo audio with 16 bits, except for `loudnorm`. The times contain the conversion of the sample format.
 
@@ -754,6 +769,11 @@ These parts have a different behaviour:
 - The filter `chromashift` keeps alpha. FFmpeg does not write the alpha of the output.
 - With `edge=wrap`, the filter `rgbashift` moves alpha as it moves the colors. FFmpeg uses an incorrect row for alpha.
 - If a picture has an odd number of rows, the filter `il` keeps the last row. FFmpeg does not write this row.
+- If a picture has an odd number of rows, the filter `repeatfields` keeps the last row. FFmpeg does not copy this row.
+- The filter `boxblur` does not support floating-point formats, or formats with the two chroma values in one plane, such as `nv12`. FFmpeg permits these formats, but its result is not correct.
+- The filter `cropdetect` does not have the mode `mvedges`, because the decoders do not export motion vectors.
+- The filter `tinterlace` copies closed captions from the source frame. FFmpeg changes them to agree with the new frame rate.
+- For formats with more than 12 bits, the filter `phase` calculates its sums without an overflow.
 - The filter `lumakey` has no integer overflow for formats with 16 bits.
 - The filter `paletteuse` does not have the option `debug_kdtree`. It accepts a palette without opaque colors, which stops FFmpeg with a crash.
 - The filter `zoompan` gives the same result as the C code of FFmpeg (`-cpuflags 0`). The x86 assembly code of the scaler rounds some values differently.

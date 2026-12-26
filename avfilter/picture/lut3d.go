@@ -26,6 +26,7 @@ import (
 	"github.com/ffmpeg-go/ffmpeg/avutil"
 	"github.com/ffmpeg-go/ffmpeg/internal/kernel"
 	"github.com/ffmpeg-go/ffmpeg/internal/libm"
+	"github.com/ffmpeg-go/ffmpeg/internal/pixels"
 )
 
 func init() {
@@ -38,7 +39,7 @@ func init() {
 			method := avutil.Choice(o, "interp", curveLinear, map[string]curveMethod{
 				"nearest": curveNearest, "linear": curveLinear, "cubic": curveCubic, "cosine": curveCosine, "spline": curveSpline,
 			})
-			return &curveFilter{colorFilter: colorFilter{formatFilter{c, formats}, &curveTable{t, method}}}, err
+			return &curveFilter{colorFilter: colorFilter{pixels.NewFormatFilter(c, formats), &curveTable{t, method}}}, err
 		},
 	})
 	avfilter.Register(&avfilter.Descriptor{
@@ -47,7 +48,7 @@ func init() {
 		New: func(c *avfilter.Context, o *avutil.Options) (avfilter.Filter, error) {
 			o.NamedInt("clut", 1, 0, 1, clutNames) // As in FFmpeg, the option has no effect.
 			t, err := readColorTable(o.String("file", ""), 3)
-			return &cubeFilter{formatFilter{c, formats}, cubeTable{colorTable: t, method: parseCubeMethod(o)}}, err
+			return &cubeFilter{pixels.NewFormatFilter(c, formats), cubeTable{colorTable: t, method: parseCubeMethod(o)}}, err
 		},
 	})
 	avfilter.Register(&avfilter.Descriptor{
@@ -58,7 +59,7 @@ func init() {
 		Outputs:  avfilter.VideoPads,
 		New: func(c *avfilter.Context, o *avutil.Options) (avfilter.Filter, error) {
 			return &haldTable{
-				formatFilter: formatFilter{c, formats}, options: avfilter.ParseSyncOptions(o),
+				FormatFilter: pixels.NewFormatFilter(c, formats), options: avfilter.ParseSyncOptions(o),
 				all: o.NamedInt("clut", 1, 0, 1, clutNames) != 0, cubeTable: cubeTable{method: parseCubeMethod(o)},
 			}, nil
 		},
@@ -142,7 +143,7 @@ func (c *curveTable) changeColors(r, g, b []float32, limit float32) {
 // curveFilter is the filter lut1d. For integers, it calculates the new value of each input value only one time.
 type curveFilter struct {
 	colorFilter
-	tables [4]*table
+	tables [4]*pixels.Table
 }
 
 // ConfigureInput implements [avfilter.InputConfigurer].
@@ -162,8 +163,8 @@ func (f *curveFilter) ConfigureInput(in *avfilter.Link) error {
 	}
 	f.colors.changeColors(rows[0], rows[1], rows[2], float32(limit))
 	for i, row := range rows {
-		f.tables[i] = newTable(depth, func(v int) int {
-			return min(max(int(toInt32(float64(row[min(v, limit)]))), 0), limit)
+		f.tables[i] = pixels.NewTable(depth, func(v int) int {
+			return min(max(int(pixels.ToInt32(float64(row[min(v, limit)]))), 0), limit)
 		})
 	}
 	return nil
@@ -174,7 +175,7 @@ func (f *curveFilter) FilterFrame(in *avfilter.Link, frame *avutil.Frame) error 
 	if f.tables[0] == nil {
 		return f.colorFilter.FilterFrame(in, frame)
 	}
-	return edit(f.context, frame, func(frame *avutil.Frame) { applyTables(frame, f.tables) })
+	return pixels.Edit(f.Context, frame, func(frame *avutil.Frame) { pixels.ApplyTables(frame, f.tables) })
 }
 
 // cubeMethod tells how a [cubeTable] calculates the colors between the points.
@@ -216,13 +217,13 @@ func (c *cubeTable) ConfigureInput(in *avfilter.Link) error {
 
 // cubeFilter is the filter lut3d.
 type cubeFilter struct {
-	formatFilter
+	pixels.FormatFilter
 	cubeTable
 }
 
 // FilterFrame implements [avfilter.FrameFilter].
 func (c *cubeFilter) FilterFrame(_ *avfilter.Link, frame *avutil.Frame) error {
-	return edit(c.context, frame, func(frame *avutil.Frame) { changePicture(frame, c) })
+	return pixels.Edit(c.Context, frame, func(frame *avutil.Frame) { changePicture(frame, c) })
 }
 
 // changeColors implements [colorChanger].
@@ -432,7 +433,7 @@ func (t *cubeCell) prism(i int) float32 {
 // haldTable is the filter haldclut. The second input is a picture that has the colors of the table.
 type haldTable struct {
 	avfilter.Synchronizer
-	formatFilter
+	pixels.FormatFilter
 	cubeTable
 	options avfilter.SyncOptions
 	all     bool // Read the table again from each picture.
@@ -441,7 +442,7 @@ type haldTable struct {
 
 // ConfigureOutput implements [avfilter.OutputConfigurer].
 func (h *haldTable) ConfigureOutput(out *avfilter.Link) error {
-	main, table := h.context.Inputs[0], h.context.Inputs[1]
+	main, table := h.FormatFilter.Context.Inputs[0], h.FormatFilter.Context.Inputs[1]
 	out.Width, out.Height, out.TimeBase = main.Width, main.Height, main.TimeBase
 	width := min(table.Width, table.Height)
 	h.level = 1
@@ -452,14 +453,14 @@ func (h *haldTable) ConfigureOutput(out *avfilter.Link) error {
 		return fmt.Errorf("the size of a Hald CLUT must be the cube of an integer, and not %d", width)
 	}
 	h.colorTable = nil
-	return h.StartPair(h.context, h.options, h.apply)
+	return h.StartPair(h.FormatFilter.Context, h.options, h.apply)
 }
 
 // apply sends one picture to the output.
 func (h *haldTable) apply() error {
 	main, second := h.TakePair()
 	if second == nil {
-		return h.context.Outputs[0].Push(main)
+		return h.FormatFilter.Context.Outputs[0].Push(main)
 	}
 	if h.all || h.colorTable == nil {
 		if err := h.read(second); err != nil {
@@ -467,7 +468,7 @@ func (h *haldTable) apply() error {
 			return err
 		}
 	}
-	return edit(h.context, main, func(frame *avutil.Frame) { changePicture(frame, h) })
+	return pixels.Edit(h.FormatFilter.Context, main, func(frame *avutil.Frame) { changePicture(frame, h) })
 }
 
 // read gets the table from a picture.
@@ -497,7 +498,7 @@ func (h *haldTable) read(frame *avutil.Frame) error {
 //   - h: the filter.
 //   - frame: the picture.
 //   - limit: the largest value.
-func readHald[T value](h *haldTable, frame *avutil.Frame, limit float32) {
+func readHald[T pixels.Value](h *haldTable, frame *avutil.Frame, limit float32) {
 	size, i := h.size, 0
 	width := h.level * h.level * h.level
 	eachRGBRow(frame, func(row rgbRow[T]) {

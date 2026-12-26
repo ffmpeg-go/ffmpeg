@@ -29,6 +29,7 @@ import (
 	"github.com/ffmpeg-go/ffmpeg/avfilter"
 	"github.com/ffmpeg-go/ffmpeg/avutil"
 	"github.com/ffmpeg-go/ffmpeg/avutil/eval"
+	"github.com/ffmpeg-go/ffmpeg/internal/pixels"
 )
 
 // curveNames are the options for the points of each curve. The last curve operates on the result of the other curves.
@@ -65,7 +66,7 @@ func init() {
 			for i, preset := range curvePresets {
 				presets[preset.name] = i
 			}
-			f := &curves{formatFilter: formatFilter{c, rgbFormats}, plot: o.String("plot", ""), interpolate: naturalCurve}
+			f := &curves{FormatFilter: pixels.NewFormatFilter(c, rgbFormats), plot: o.String("plot", ""), interpolate: naturalCurve}
 			if o.NamedInt("interp", 0, 0, 1, map[string]int{"natural": 0, "pchip": 1}) == 1 {
 				f.interpolate = monotonicCurve
 			}
@@ -93,11 +94,11 @@ func init() {
 
 // curves changes each color with a table. The tables come from curves through the points of the user.
 type curves struct {
-	formatFilter
+	pixels.FormatFilter
 	points      [4]string // The points of each curve, as text.
 	plot        string    // The name of the file for Gnuplot, or an empty string.
 	interpolate interpolation
-	tables      [4]*table
+	tables      [4]*pixels.Table
 }
 
 // point is a point on a curve. The coordinates are from 0 to 1.
@@ -132,7 +133,7 @@ func (f *curves) ConfigureInput(in *avfilter.Link) error {
 		}
 	}
 	for i, graph := range graphs[:3] {
-		f.tables[i] = newTable(depth, func(v int) int { return graph[min(v, len(graph)-1)] })
+		f.tables[i] = pixels.NewTable(depth, func(v int) int { return graph[min(v, len(graph)-1)] })
 	}
 	if f.plot != "" {
 		return os.WriteFile(f.plot, plotCurves(graphs, points), 0o666)
@@ -142,7 +143,7 @@ func (f *curves) ConfigureInput(in *avfilter.Link) error {
 
 // FilterFrame implements [avfilter.FrameFilter].
 func (f *curves) FilterFrame(_ *avfilter.Link, frame *avutil.Frame) error {
-	return edit(f.context, frame, func(frame *avutil.Frame) { applyTables(frame, f.tables) })
+	return pixels.Edit(f.Context, frame, func(frame *avutil.Frame) { pixels.ApplyTables(frame, f.tables) })
 }
 
 // parsePoints reads the points of a curve.

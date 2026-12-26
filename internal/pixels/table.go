@@ -1,0 +1,114 @@
+// lookup tables for the values of a picture
+//
+// This file is part of ffmpeg-go.
+//
+// ffmpeg-go is free software; you can redistribute it and/or
+// modify it under the terms of the GNU Lesser General Public
+// License as published by the Free Software Foundation; either
+// version 2.1 of the License, or (at your option) any later version.
+//
+// ffmpeg-go is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+// Lesser General Public License for more details.
+
+// Ported to Go from libavfilter/vf_lut.c in FFmpeg 9.1.
+
+package pixels
+
+import "github.com/ffmpeg-go/ffmpeg/avutil"
+
+// Table has the new value for each value of a component. Only one of the fields has a value.
+type Table struct {
+	bytes []uint8  // For values with 8 bits.
+	words []uint16 // For values with more bits. It has 65536 elements, also if the values have fewer bits.
+}
+
+// NewTable makes a table.
+//
+// Parameters:
+//   - depth: the number of bits in a value.
+//   - f: returns the new value. The table keeps only the low bits of the result.
+func NewTable(depth int, f func(v int) int) *Table {
+	t := &Table{}
+	if depth <= 8 {
+		t.bytes = make([]uint8, 1<<8)
+	} else {
+		t.words = make([]uint16, 1<<16)
+	}
+	t.Fill(f)
+	return t
+}
+
+// Fill changes all values of a table.
+//
+// Parameters:
+//   - f: refer to [NewTable].
+func (t *Table) Fill(f func(v int) int) {
+	for i := range t.bytes {
+		t.bytes[i] = uint8(f(i))
+	}
+	for i := range t.words {
+		t.words[i] = uint16(f(i))
+	}
+}
+
+// Apply changes the values in a row.
+//
+// Parameters:
+//   - row: the row. It starts with the first value.
+//   - step: the number of bytes from one value to the next.
+func (t *Table) Apply(row []byte, step int) {
+	if t.bytes != nil {
+		lookUp(row, t.bytes, step)
+	} else {
+		lookUp(avutil.View[uint16](row), t.words, step/2)
+	}
+}
+
+// Byte returns the new value for a value with 8 bits. The table must be for this depth.
+//
+// Parameters:
+//   - v: the value.
+func (t *Table) Byte(v uint8) uint8 { return t.bytes[v] }
+
+// lookUp replaces values with the values in a table.
+//
+// Parameters:
+//   - row: the values.
+//   - table: the new values. It must have an element for each value of the type.
+//   - step: the distance between two values.
+func lookUp[T uint8 | uint16](row, table []T, step int) {
+	table = table[:1<<8]
+	if len(row) > 0 && int(^T(0)) > 1<<8 {
+		table = table[:1<<16]
+	}
+	if step == 1 {
+		for i, v := range row {
+			row[i] = table[v]
+		}
+		return
+	}
+	for i := 0; i < len(row); i += step {
+		row[i] = table[row[i]]
+	}
+}
+
+// ApplyTables changes the values of a picture.
+//
+// Parameters:
+//   - frame: the picture.
+//   - tables: the table for each component in the pixel format. If it is nil, the component does not change.
+func ApplyTables(frame *avutil.Frame, tables [4]*Table) {
+	d := frame.PixelFormat.Descriptor()
+	for i, component := range d.Component[:d.Components] {
+		if tables[i] == nil {
+			continue
+		}
+		p := component.Plane
+		width, height := PlaneSize(frame, p)
+		for y := range height {
+			tables[i].Apply(frame.Data[p][y*frame.Linesize[p]:][component.Offset:width*component.Step], component.Step)
+		}
+	}
+}

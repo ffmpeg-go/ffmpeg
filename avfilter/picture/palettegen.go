@@ -27,6 +27,7 @@ import (
 
 	"github.com/ffmpeg-go/ffmpeg/avfilter"
 	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/ffmpeg-go/ffmpeg/internal/pixels"
 )
 
 func init() {
@@ -36,7 +37,7 @@ func init() {
 		Inputs:  avfilter.VideoPads, Outputs: avfilter.VideoPads,
 		New: func(c *avfilter.Context, o *avutil.Options) (avfilter.Filter, error) {
 			g := &paletteGenerator{
-				formatFilter: formatFilter{c, "rgb32"}, limit: o.Int("max_colors", 256, 2, 256),
+				FormatFilter: pixels.NewFormatFilter(c, "rgb32"), limit: o.Int("max_colors", 256, 2, 256),
 				reserve:      o.Bool("reserve_transparent", true),
 				transparency: avutil.Option(o, "transparency_color", [4]uint8{0, 255, 0, 255}, avutil.ParseColor),
 				mode: avutil.Choice(o, "stats_mode", paletteFull, map[string]paletteMode{
@@ -66,7 +67,7 @@ const (
 // paletteGenerator counts the colors of a video and makes a palette with the median cut algorithm. The algorithm starts
 // with one group of colors. It cuts the group with the largest error into two parts until there are sufficient groups.
 type paletteGenerator struct {
-	formatFilter
+	pixels.FormatFilter
 	limit        int // The largest number of colors, without the transparent color.
 	reserve      bool
 	transparency [4]uint8
@@ -103,7 +104,7 @@ func (g *paletteGenerator) ConfigureOutput(out *avfilter.Link) error {
 // FilterFrame implements [avfilter.FrameFilter].
 func (g *paletteGenerator) FilterFrame(_ *avfilter.Link, frame *avutil.Frame) error {
 	if frame.Color.Transfer != avutil.TransferUnspecified && frame.Color.Transfer != avutil.TransferIEC6196621 {
-		g.context.Log("the input is not in sRGB, thus the colors are possibly incorrect")
+		g.Context.Log("the input is not in sRGB, thus the colors are possibly incorrect")
 	}
 	if g.previous != nil {
 		g.countChanges(g.previous, frame)
@@ -126,7 +127,7 @@ func (g *paletteGenerator) FilterFrame(_ *avfilter.Link, frame *avutil.Frame) er
 
 // RequestFrame implements [avfilter.Requester].
 func (g *paletteGenerator) RequestFrame(*avfilter.Link) error {
-	err := g.context.Inputs[0].RequestFrame()
+	err := g.Context.Inputs[0].RequestFrame()
 	if err == io.EOF && !g.done && g.mode != paletteSingle && len(g.colors) > 0 {
 		g.done = true
 		return g.send(0)
@@ -152,9 +153,9 @@ func (g *paletteGenerator) countChanges(frame, other *avutil.Frame) {
 	// Pixels near each other frequently have the same color. Thus the function keeps the last color.
 	last, lastColor := -1, uint32(0)
 	for y := range frame.Height {
-		row, compared := planeRow[uint32](frame, 0, y, frame.Width), []uint32(nil)
+		row, compared := pixels.PlaneRow[uint32](frame, 0, y, frame.Width), []uint32(nil)
 		if other != nil {
-			compared = planeRow[uint32](other, 0, y, frame.Width)
+			compared = pixels.PlaneRow[uint32](other, 0, y, frame.Width)
 		}
 		for x, color := range row {
 			if compared != nil && compared[x] == color {
@@ -182,7 +183,7 @@ func (g *paletteGenerator) send(pts int64) error {
 	g.colors, g.positions = nil, colorMap{}
 	slices.SortStableFunc(colors, func(a, b colorUse) int { return cmp.Compare(a.list, b.list) })
 	palette := g.cut(colors)
-	link := g.context.Outputs[0]
+	link := g.Context.Outputs[0]
 	out, err := link.NewVideoFrame()
 	if err != nil {
 		return err
@@ -193,16 +194,16 @@ func (g *paletteGenerator) send(pts int64) error {
 	if g.reserve {
 		extra = "(+1)"
 	}
-	g.context.Log("%d%s colors generated out of %d colors; ratio=%f", len(palette), extra, len(colors), ratio)
+	g.Context.Log("%d%s colors generated out of %d colors; ratio=%f", len(palette), extra, len(colors), ratio)
 
 	for y := range out.Height {
-		for x, row := 0, planeRow[uint32](out, 0, y, out.Width); x < len(row); x++ {
+		for x, row := 0, pixels.PlaneRow[uint32](out, 0, y, out.Width); x < len(row); x++ {
 			row[x] = palette[min(y*out.Width+x, len(palette)-1)]
 		}
 	}
 	if g.reserve {
 		c := g.transparency
-		planeRow[uint32](out, 0, 15, 16)[15] = uint32(c[0])<<16 | uint32(c[1])<<8 | uint32(c[2])
+		pixels.PlaneRow[uint32](out, 0, 15, 16)[15] = uint32(c[0])<<16 | uint32(c[1])<<8 | uint32(c[2])
 	}
 	return link.Push(out)
 }

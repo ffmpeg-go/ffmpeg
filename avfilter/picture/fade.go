@@ -23,6 +23,7 @@ import (
 
 	"github.com/ffmpeg-go/ffmpeg/avfilter"
 	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/ffmpeg-go/ffmpeg/internal/pixels"
 )
 
 func init() {
@@ -72,7 +73,7 @@ type fade struct {
 	color               [4]uint8
 	black               bool
 	state               fadeState
-	tables              [4]*table
+	tables              [4]*pixels.Table
 	targets             [4]int // The value of each component when the factor is zero.
 }
 
@@ -135,7 +136,7 @@ func (f *fade) ConfigureInput(in *avfilter.Link) error {
 		if i > first && f.targets[i] == f.targets[i-1] {
 			f.tables[i] = f.tables[i-1] // These components have the same values.
 		} else {
-			f.tables[i] = newTable(depth, fixed)
+			f.tables[i] = pixels.NewTable(depth, fixed)
 		}
 	}
 	return nil
@@ -192,10 +193,10 @@ func (f *fade) FilterFrame(in *avfilter.Link, frame *avutil.Frame) error {
 			continue
 		}
 		target, rounding := f.targets[i], 1<<15
-		if len(t.bytes) > 0 && in.PixelFormat.Descriptor().IsYUV() && i > 0 && !f.alpha {
+		if d := in.PixelFormat.Descriptor(); d.Component[0].Depth == 8 && d.IsYUV() && i > 0 && !f.alpha {
 			rounding -= 9 // FFmpeg has an incorrect digit in the constant for 8-bit chroma.
 		}
-		t.fill(func(v int) int { return ((v-target)*factor + target<<16 + rounding) >> 16 })
+		t.Fill(func(v int) int { return ((v-target)*factor + target<<16 + rounding) >> 16 })
 	}
-	return edit(f.context, frame, func(frame *avutil.Frame) { applyTables(frame, f.tables) })
+	return pixels.Edit(f.context, frame, func(frame *avutil.Frame) { pixels.ApplyTables(frame, f.tables) })
 }

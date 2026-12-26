@@ -29,6 +29,7 @@ import (
 	"github.com/ffmpeg-go/ffmpeg/avutil"
 	"github.com/ffmpeg-go/ffmpeg/internal/audiodsp"
 	"github.com/ffmpeg-go/ffmpeg/internal/kernel"
+	"github.com/ffmpeg-go/ffmpeg/internal/pixels"
 )
 
 func init() {
@@ -89,11 +90,11 @@ func init() {
 }
 
 // blurFormats are the names of the formats that the filters gblur and avgblur support.
-const blurFormats = yuvFormats8 + "yuvj411p " + yuvFormats16 + yuvAlphaFormats16 + planarRGB + grayFormats
+const blurFormats = pixels.YUVFormats8 + "yuvj411p " + pixels.YUVFormats16 + pixels.YUVAlphaFormats16 + planarRGB + pixels.GrayFormats
 
 // planeFilter is the common part of the filters that change the selected planes of a picture.
 type planeFilter struct {
-	formatFilter
+	pixels.FormatFilter
 	selected int // The bit with the index of a plane selects it.
 }
 
@@ -103,7 +104,7 @@ type planeFilter struct {
 //   - c: the filter.
 //   - o: the options.
 func newPlaneFilter(c *avfilter.Context, o *avutil.Options) planeFilter {
-	return planeFilter{formatFilter{c, blurFormats}, o.Int("planes", 15, 0, 15)}
+	return planeFilter{pixels.NewFormatFilter(c, blurFormats), o.Int("planes", 15, 0, 15)}
 }
 
 // each calls a function for each selected plane.
@@ -180,7 +181,7 @@ func (b *gaussianBlur) ConfigureInput(in *avfilter.Link) error {
 
 // FilterFrame implements [avfilter.FrameFilter].
 func (b *gaussianBlur) FilterFrame(in *avfilter.Link, frame *avutil.Frame) error {
-	return edit(b.context, frame, func(frame *avutil.Frame) {
+	return pixels.Edit(b.Context, frame, func(frame *avutil.Frame) {
 		b.each(frame, func(plane int) {
 			if in.PixelFormat.Descriptor().Component[0].Depth > 8 {
 				blurGaussian[uint16](b, frame, plane)
@@ -199,10 +200,10 @@ func (b *gaussianBlur) FilterFrame(in *avfilter.Link, frame *avutil.Frame) error
 //   - frame: the picture.
 //   - plane: the index of the plane.
 func blurGaussian[T uint8 | uint16](b *gaussianBlur, frame *avutil.Frame, plane int) {
-	width, height := planeSize(frame, plane)
+	width, height := pixels.PlaneSize(frame, plane)
 	columns, rows := b.columns[:width*height], b.rows[:width*height]
 	exchange(width, height, func(y, left, right int) {
-		for x, v := range planeRow[T](frame, plane, y, width)[left:right] {
+		for x, v := range pixels.PlaneRow[T](frame, plane, y, width)[left:right] {
 			columns[(left+x)*height+y] = float32(v)
 		}
 	})
@@ -217,7 +218,7 @@ func blurGaussian[T uint8 | uint16](b *gaussianBlur, frame *avutil.Frame, plane 
 
 	scale, limit := b.horizontal.scale*b.vertical.scale, float32(int(1)<<frame.PixelFormat.Descriptor().Component[0].Depth-1)
 	for y := range height {
-		row := planeRow[T](frame, plane, y, width)
+		row := pixels.PlaneRow[T](frame, plane, y, width)
 		for x, v := range rows[y*width:][:width] {
 			row[x] = T(math.RoundToEven(float64(min(max(v*scale, 0), limit))))
 		}
@@ -256,7 +257,7 @@ func (b *averageBlur) ConfigureInput(in *avfilter.Link) error {
 
 // FilterFrame implements [avfilter.FrameFilter].
 func (b *averageBlur) FilterFrame(in *avfilter.Link, frame *avutil.Frame) error {
-	return replacePicture(b.context, frame, func(out *avutil.Frame) {
+	return pixels.Replace(b.Context, frame, func(out *avutil.Frame) {
 		b.each(frame, func(plane int) {
 			if in.PixelFormat.Descriptor().Component[0].Depth > 8 {
 				blurAverage[uint16](b, out, frame, plane)
@@ -267,41 +268,6 @@ func (b *averageBlur) FilterFrame(in *avfilter.Link, frame *avutil.Frame) error 
 	})
 }
 
-// replacePicture sends a new picture to the output. At the start, the new picture is a copy of the input.
-//
-// Parameters:
-//   - c: the filter.
-//   - frame: the input. The function releases it.
-//   - draw: writes to the new picture.
-func replacePicture(c *avfilter.Context, frame *avutil.Frame, draw func(out *avutil.Frame)) error {
-	defer frame.Release()
-	out := frame.Share()
-	if err := out.MakeWritable(); err != nil {
-		out.Release()
-		return err
-	}
-	draw(out)
-	return c.Outputs[0].Push(out)
-}
-
-// drawPicture sends a new picture to the output. At the start, the new picture has the properties of the input, but not
-// its pixels.
-//
-// Parameters:
-//   - c: the filter.
-//   - frame: the input. The function releases it.
-//   - draw: writes all pixels of the new picture.
-func drawPicture(c *avfilter.Context, frame *avutil.Frame, draw func(out *avutil.Frame)) error {
-	defer frame.Release()
-	out, err := c.Outputs[0].NewVideoFrame()
-	if err != nil {
-		return err
-	}
-	out.CopyProperties(frame)
-	draw(out)
-	return c.Outputs[0].Push(out)
-}
-
 // blurAverage blurs one plane. It keeps the sum of each column, and it changes the sums from one row to the next.
 //
 // Parameters:
@@ -310,8 +276,8 @@ func drawPicture(c *avfilter.Context, frame *avutil.Frame, draw func(out *avutil
 //   - in: the picture.
 //   - plane: the index of the plane.
 func blurAverage[T uint8 | uint16](b *averageBlur, out, in *avutil.Frame, plane int) {
-	width, height := planeSize(in, plane)
-	row := func(y int) []T { return planeRow[T](in, plane, min(max(y, 0), height-1), width) }
+	width, height := pixels.PlaneSize(in, plane)
+	row := func(y int) []T { return pixels.PlaneRow[T](in, plane, min(max(y, 0), height-1), width) }
 	sums := make([]int, width)
 	for y := -b.height - 1; y < b.height; y++ {
 		for x, v := range row(y) {
@@ -330,7 +296,7 @@ func blurAverage[T uint8 | uint16](b *averageBlur, out, in *avutil.Frame, plane 
 		for x := range b.width {
 			sum += sums[min(x, width-1)]
 		}
-		dst := planeRow[T](out, plane, y, width)
+		dst := pixels.PlaneRow[T](out, plane, y, width)
 		for x := range dst {
 			sum += sums[min(x+b.width, width-1)]
 			if x > 0 {
@@ -362,7 +328,7 @@ func (s sharpening) shift() int { return 2 * (s.x + s.y) }
 // Negotiate implements [avfilter.Negotiator].
 func (u *unsharp) Negotiate() error {
 	u.context.SetCommon(avfilter.Formats{PixelFormats: avfilter.NewList(avfilter.PixelFormatsByName(
-		yuvFormats8 + "yuv420p9 yuv422p9 yuv444p9 yuv420p10 yuv422p10 yuv444p10 yuv440p10 yuv420p12 yuv422p12 yuv444p12 yuv440p12 " +
+		pixels.YUVFormats8 + "yuv420p9 yuv422p9 yuv444p9 yuv420p10 yuv422p10 yuv444p10 yuv440p10 yuv420p12 yuv422p12 yuv444p12 yuv440p12 " +
 			"yuv420p16 yuv422p16 yuv444p16 yuva444p9 yuva444p10 yuva444p12 yuva444p16 yuva422p9 yuva422p10 yuva422p12 yuva422p16 " +
 			"yuva420p9 yuva420p10 yuva420p16")...)})
 	return nil
@@ -370,7 +336,7 @@ func (u *unsharp) Negotiate() error {
 
 // FilterFrame implements [avfilter.FrameFilter].
 func (u *unsharp) FilterFrame(in *avfilter.Link, frame *avutil.Frame) error {
-	return replacePicture(u.context, frame, func(out *avutil.Frame) {
+	return pixels.Replace(u.context, frame, func(out *avutil.Frame) {
 		for plane := range in.PixelFormat.Descriptor().Planes() {
 			s := u.matrices[[4]int{0, 1, 1, 2}[plane]]
 			if s.amount == 0 {
@@ -409,7 +375,7 @@ func addWordsPlain(dst, a, b []uint32) {
 //   - in: the picture.
 //   - plane: the index of the plane.
 func sharpen[T uint8 | uint16](s sharpening, out, in *avutil.Frame, plane int) {
-	width, height := planeSize(in, plane)
+	width, height := pixels.PlaneSize(in, plane)
 	limit := int64(1)<<in.PixelFormat.Descriptor().Component[0].Depth - 1
 	size := width + 2*s.x
 	memory := make([]uint32, (2*s.y+1)*size)
@@ -421,7 +387,7 @@ func sharpen[T uint8 | uint16](s sharpening, out, in *avutil.Frame, plane int) {
 	shift, half := s.shift(), uint32(1)<<(s.shift()-1)
 
 	for y := -s.y; y < height+s.y; y++ {
-		src := planeRow[T](in, plane, min(max(y, 0), height-1), width)
+		src := pixels.PlaneRow[T](in, plane, min(max(y, 0), height-1), width)
 		for x := range s.x {
 			line[x], line[s.x+width+x] = uint32(src[0]), uint32(src[width-1])
 		}
@@ -438,7 +404,7 @@ func sharpen[T uint8 | uint16](s sharpening, out, in *avutil.Frame, plane int) {
 		if y < s.y {
 			continue
 		}
-		src, dst := planeRow[T](in, plane, y-s.y, width), planeRow[T](out, plane, y-s.y, width)
+		src, dst := pixels.PlaneRow[T](in, plane, y-s.y, width), pixels.PlaneRow[T](out, plane, y-s.y, width)
 		for x, blurred := range line[:width] {
 			v := int64(src[x])
 			dst[x] = T(min(max(v+(v-int64((blurred+half)>>shift))*s.amount>>16, 0), limit))

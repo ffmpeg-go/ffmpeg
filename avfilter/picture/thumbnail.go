@@ -23,6 +23,7 @@ import (
 
 	"github.com/ffmpeg-go/ffmpeg/avfilter"
 	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/ffmpeg-go/ffmpeg/internal/pixels"
 )
 
 // These are the levels of FFmpeg for messages.
@@ -193,7 +194,7 @@ func (h *histogram) count(frame *avutil.Frame) {
 func (h *histogram) countPacked(frame *avutil.Frame, d *avutil.PixelDescriptor) {
 	step, first := d.Component[0].Step, min(d.Component[0].Offset, d.Component[2].Offset)
 	for y := range frame.Height {
-		row := planeRow[uint8](frame, 0, y, frame.Width*step)
+		row := pixels.PlaneRow[uint8](frame, 0, y, frame.Width*step)
 		for ; len(row) >= step; row = row[step:] {
 			pixel := row[first:][:3]
 			h[0][pixel[0]]++
@@ -213,9 +214,9 @@ func (h *histogram) countPacked(frame *avutil.Frame, d *avutil.PixelDescriptor) 
 func countPlane[T uint8 | uint16](counts *[256]int32, frame *avutil.Frame, plane, shift int) {
 	// The adjacent pixels frequently have the same value. Two tables prevent that each addition waits for the previous one.
 	var odd [256]int32
-	width, height := planeSize(frame, plane)
+	width, height := pixels.PlaneSize(frame, plane)
 	for y := range height {
-		row := planeRow[T](frame, plane, y, width)
+		row := pixels.PlaneRow[T](frame, plane, y, width)
 		for ; len(row) >= 2; row = row[2:] {
 			counts[uint8(row[0]>>(shift&15))]++
 			odd[uint8(row[1]>>(shift&15))]++

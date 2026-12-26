@@ -31,6 +31,7 @@ import (
 	"github.com/ffmpeg-go/ffmpeg/avfilter"
 	"github.com/ffmpeg-go/ffmpeg/avutil"
 	"github.com/ffmpeg-go/ffmpeg/internal/libm"
+	"github.com/ffmpeg-go/ffmpeg/internal/pixels"
 )
 
 // debandCoupled are the formats of the filter deband in which all planes have the same size.
@@ -48,9 +49,9 @@ func init() {
 				reach: o.Int("range", 16, math.MinInt32, math.MaxInt32), direction: float32(o.Float("direction", 2*math.Pi, -2*math.Pi, 2*math.Pi)),
 				blur: o.Bool("blur", true), coupled: o.Bool("coupling", false),
 			}
-			d.formatFilter = formatFilter{c, debandCoupled}
+			d.FormatFilter = pixels.NewFormatFilter(c, debandCoupled)
 			if !d.coupled {
-				d.formats += "gray gray9 gray10 gray12 gray14 gray16 yuv422p yuv420p yuv411p yuv410p yuv440p yuvj422p yuvj420p " +
+				d.Formats += "gray gray9 gray10 gray12 gray14 gray16 yuv422p yuv420p yuv411p yuv410p yuv440p yuvj422p yuvj420p " +
 					"yuvj411p yuvj440p yuva420p yuva422p yuv420p9 yuv422p9 yuva420p9 yuva422p9 yuva420p10 yuva422p10 yuv420p12 " +
 					"yuv422p12 yuv420p14 yuv422p14 yuv420p16 yuv422p16 yuva420p16 yuva422p16"
 			}
@@ -65,7 +66,7 @@ func init() {
 // deband removes the visible steps in areas where the color changes slowly. It compares each value with four values at a
 // random distance, and it uses their mean value if the difference is small.
 type deband struct {
-	formatFilter
+	pixels.FormatFilter
 	thresholds [4]float32 // The limit for the difference in each plane, as a part of the largest value.
 	reach      int        // The largest distance. If it is negative, all distances are the same.
 	direction  float32    // The largest angle. If it is negative, all angles are the same.
@@ -98,7 +99,7 @@ func (d *deband) ConfigureInput(in *avfilter.Link) error {
 
 // FilterFrame implements [avfilter.FrameFilter].
 func (d *deband) FilterFrame(in *avfilter.Link, frame *avutil.Frame) error {
-	return replacePicture(d.context, frame, func(out *avutil.Frame) {
+	return pixels.Replace(d.Context, frame, func(out *avutil.Frame) {
 		if in.PixelFormat.Descriptor().Component[0].Depth > 8 {
 			debandPicture[uint16](d, out, frame)
 		} else {
@@ -126,7 +127,7 @@ func debandPicture[T uint8 | uint16](d *deband, out, in *avutil.Frame) {
 	planes := make([]debandPlane[T], format.Planes())
 	for i := range planes {
 		p := &planes[i]
-		p.width, p.height = planeSize(in, i)
+		p.width, p.height = pixels.PlaneSize(in, i)
 		p.data = avutil.View[T](in.Data[i])
 		p.stride = in.Linesize[i] / ((format.Component[0].Depth + 7) / 8)
 		p.threshold = int(float32(float32(int(1)<<format.Component[i].Depth-1) * d.thresholds[i]))
@@ -135,7 +136,7 @@ func debandPicture[T uint8 | uint16](d *deband, out, in *avutil.Frame) {
 		rows, means := make([][]T, len(planes)), make([]T, len(planes))
 		for y := range in.Height {
 			for i := range planes {
-				rows[i] = planeRow[T](out, i, y, in.Width)
+				rows[i] = pixels.PlaneRow[T](out, i, y, in.Width)
 			}
 			for x, offset := range d.offsets[y*in.Width:][:in.Width] {
 				change := true
@@ -156,7 +157,7 @@ func debandPicture[T uint8 | uint16](d *deband, out, in *avutil.Frame) {
 	for i := range planes {
 		p := &planes[i]
 		for y := range p.height {
-			row := planeRow[T](out, i, y, p.width)
+			row := pixels.PlaneRow[T](out, i, y, p.width)
 			for x, offset := range d.offsets[y*in.Width:][:p.width] {
 				if mean, small := p.mean(x, y, offset, d.blur); small {
 					row[x] = mean

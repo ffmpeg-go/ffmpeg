@@ -21,6 +21,7 @@ import (
 	"github.com/ffmpeg-go/ffmpeg/avfilter"
 	"github.com/ffmpeg-go/ffmpeg/avutil"
 	"github.com/ffmpeg-go/ffmpeg/avutil/eval"
+	"github.com/ffmpeg-go/ffmpeg/internal/pixels"
 	"github.com/ffmpeg-go/ffmpeg/swscale"
 )
 
@@ -31,8 +32,8 @@ func init() {
 		Inputs: avfilter.VideoPads, Outputs: avfilter.VideoPads,
 		New: func(c *avfilter.Context, o *avutil.Options) (avfilter.Filter, error) {
 			return &zoomPan{
-				formatFilter: formatFilter{c, "yuv444p yuv422p yuv420p yuv411p yuv410p yuv440p yuva444p yuva422p yuva420p " +
-					"yuvj444p yuvj440p yuvj422p yuvj420p yuvj411p gbrp gbrap gray"},
+				FormatFilter: pixels.NewFormatFilter(c, "yuv444p yuv422p yuv420p yuv411p yuv410p yuv440p yuva444p yuva422p yuva420p "+
+					"yuvj444p yuvj440p yuvj422p yuvj420p yuvj411p gbrp gbrap gray"),
 				texts: [4]string{o.String("zoom", "1"), o.String("x", "0"), o.String("y", "0"), o.String("d", "90")},
 				size:  avfilter.OptionSize(o, "s", [2]int{1280, 720}),
 				rate:  avutil.Option(o, "fps", avutil.Rational{Num: 25, Den: 1}, avutil.ParseFrameRate),
@@ -84,7 +85,7 @@ type zoomView struct{ zoom, x, y float64 }
 
 // zoomPan makes several frames from each frame of its input. Each one shows a part of the input.
 type zoomPan struct {
-	formatFilter
+	pixels.FormatFilter
 	texts            [4]string // The expressions for the zoom factor, the position and the number of frames.
 	size             [2]int
 	rate             avutil.Rational
@@ -121,10 +122,10 @@ func (z *zoomPan) Close() {
 
 // Activate implements [avfilter.Activator].
 func (z *zoomPan) Activate() error {
-	if z.context.StopIfClosed() {
+	if z.Context.StopIfClosed() {
 		return nil
 	}
-	in, out := z.context.Inputs[0], z.context.Outputs[0]
+	in, out := z.Context.Inputs[0], z.Context.Outputs[0]
 	if z.in != nil {
 		if !out.Wanted() {
 			return avfilter.ErrNotReady
@@ -141,7 +142,7 @@ func (z *zoomPan) Activate() error {
 		out.Finish(status, pts)
 		return nil
 	}
-	return z.context.ForwardRequest()
+	return z.Context.ForwardRequest()
 }
 
 // setAliases copies the values of the variables that have a second name.
@@ -153,7 +154,7 @@ func (z *zoomPan) setAliases() {
 
 // start calculates the variables that are the same for all output frames of an input frame.
 func (z *zoomPan) start() (err error) {
-	in, out := z.context.Inputs[0], z.context.Outputs[0]
+	in, out := z.Context.Inputs[0], z.Context.Outputs[0]
 	d, v := in.PixelFormat.Descriptor(), &z.values
 	v[zoomInWidth], v[zoomInHeight] = float64(z.in.Width), float64(z.in.Height)
 	v[zoomOutWidth], v[zoomOutHeight] = float64(out.Width), float64(out.Height)
@@ -169,7 +170,7 @@ func (z *zoomPan) start() (err error) {
 	v[zoomShiftX], v[zoomShiftY] = float64(int(1)<<d.ChromaShiftX), float64(int(1)<<d.ChromaShiftY)
 	z.setAliases()
 	duration, err := eval.Calculate(z.texts[3], zoomNames, v[:])
-	z.duration = toInt32(duration)
+	z.duration = pixels.ToInt32(duration)
 	v[zoomDuration] = float64(z.duration)
 	z.index = 0
 	return err
@@ -189,7 +190,7 @@ func clipOrLow(v, low, high float64) float64 {
 
 // send makes the next frame from the current frame of the input.
 func (z *zoomPan) send() error {
-	in, out := z.context.Inputs[0], z.context.Outputs[0]
+	in, out := z.Context.Inputs[0], z.Context.Outputs[0]
 	v := &z.values
 	v[zoomInTime], v[zoomOutTime] = in.PTSSeconds(z.in.PTS), out.PTSSeconds(z.pts)
 	v[zoomFrame], v[zoomOn] = float64(z.index), float64(out.FramesIn)

@@ -29,6 +29,7 @@ import (
 	"github.com/ffmpeg-go/ffmpeg/avfilter"
 	"github.com/ffmpeg-go/ffmpeg/avutil"
 	"github.com/ffmpeg-go/ffmpeg/avutil/eval"
+	"github.com/ffmpeg-go/ffmpeg/internal/pixels"
 )
 
 func init() {
@@ -45,7 +46,7 @@ func init() {
 			options = append(options, component+"h", component+"v")
 		}
 		register(name, description, append(options, "edge"), func(c *avfilter.Context, o *avutil.Options) (avfilter.Filter, error) {
-			s := &planeShift{formatFilter: formatFilter{c, formats}}
+			s := &planeShift{FormatFilter: pixels.NewFormatFilter(c, formats)}
 			for i, component := range components {
 				s.motion[planes[i]] = [2]int{o.Int(component+"h", 0, -255, 255), o.Int(component+"v", 0, -255, 255)}
 			}
@@ -53,7 +54,7 @@ func init() {
 			return s, nil
 		})
 	}
-	shift("chromashift", "Shift chroma.", yuvFormats8+"yuvj411p "+yuvFormats16+
+	shift("chromashift", "Shift chroma.", pixels.YUVFormats8+"yuvj411p "+pixels.YUVFormats16+
 		"yuva420p10 yuva422p10 yuva444p10 yuva422p12 yuva444p12 yuva420p16 yuva422p16 yuva444p16 ", []string{"cb", "cr"}, []int{1, 2})
 	shift("rgbashift", "Shift RGBA.", planarRGB, []string{"r", "g", "b", "a"}, []int{2, 0, 1, 3})
 
@@ -73,7 +74,7 @@ func init() {
 
 	names := []string{"w", "h", "x1", "y1", "x2", "y2"}
 	register("swaprect", "Swap 2 rectangular objects in video.", names, func(c *avfilter.Context, o *avutil.Options) (avfilter.Filter, error) {
-		s := &swapRectangles{anyFormat: anyFormat{c, avutil.PixelPalette | avutil.PixelHardware | avutil.PixelBitstream}}
+		s := &swapRectangles{AnyFormat: pixels.NewAnyFormat(c, avutil.PixelPalette|avutil.PixelHardware|avutil.PixelBitstream)}
 		for i, value := range []string{"w/2", "h/2", "w/2", "h/2", "0", "0"} {
 			s.texts[i] = o.String(names[i], value)
 		}
@@ -84,7 +85,7 @@ func init() {
 		Aliases: map[string]string{"h": "horizontal", "v": "vertical"}, Timeline: avfilter.GenericTimeline,
 		Inputs: avfilter.VideoPads, Outputs: avfilter.VideoPads,
 		New: func(c *avfilter.Context, o *avutil.Options) (avfilter.Filter, error) {
-			s := &scroll{formatFilter: formatFilter{c, blurFormats}}
+			s := &scroll{FormatFilter: pixels.NewFormatFilter(c, blurFormats)}
 			for i, name := range []string{"horizontal", "vertical"} {
 				s.speed[i] = float32(o.Float(name, 0, -1, 1))
 				s.position[i] = 1 - float32(o.Float(name[:1]+"pos", 0, 0, 1))
@@ -103,22 +104,22 @@ func init() {
 //   - right, down: the distance, in values and in rows. They can be negative.
 //   - wrap: if it is true, the values that leave the plane come back at the opposite side. If it is false, the values at
 //     the side fill the empty area.
-func movePlane(dst, src rowSet, size, right, down int, wrap bool) {
+func movePlane(dst, src pixels.RowSet, size, right, down int, wrap bool) {
 	if wrap {
-		start := modulo(-right*size, src.width)
-		for y := range dst.height {
-			row, to := src.row(modulo(y-down, src.height)), dst.row(y)
+		start := modulo(-right*size, src.Width)
+		for y := range dst.Height {
+			row, to := src.Row(modulo(y-down, src.Height)), dst.Row(y)
 			copy(to[copy(to, row[start:]):], row)
 		}
 		return
 	}
-	right = min(max(right*size, -src.width), src.width)
+	right = min(max(right*size, -src.Width), src.Width)
 	from, to := max(-right, 0), max(right, 0)
-	for y := range dst.height {
-		row, out := src.row(min(max(y-down, 0), src.height-1)), dst.row(y)
+	for y := range dst.Height {
+		row, out := src.Row(min(max(y-down, 0), src.Height-1)), dst.Row(y)
 		copy(out[to:], row[from:])
 		repeatValue(out[:to], row[:size])
-		repeatValue(out[src.width-from:], row[src.width-size:])
+		repeatValue(out[src.Width-from:], row[src.Width-size:])
 	}
 }
 
@@ -141,16 +142,16 @@ func valueSize(f avutil.PixelFormat) int { return (f.Descriptor().Component[0].D
 
 // planeShift moves each plane by a fixed distance.
 type planeShift struct {
-	formatFilter
+	pixels.FormatFilter
 	motion [4][2]int // The distances to the right and down.
 	wrap   bool
 }
 
 // FilterFrame implements [avfilter.FrameFilter].
 func (s *planeShift) FilterFrame(_ *avfilter.Link, frame *avutil.Frame) error {
-	src := planeRows(frame)
-	return replacePicture(s.context, frame, func(out *avutil.Frame) {
-		for i, dst := range planeRows(out) {
+	src := pixels.PlaneRows(frame)
+	return pixels.Replace(s.Context, frame, func(out *avutil.Frame) {
+		for i, dst := range pixels.PlaneRows(out) {
 			if s.motion[i] != [2]int{} {
 				movePlane(dst, src[i], valueSize(frame.PixelFormat), s.motion[i][0], s.motion[i][1], s.wrap)
 			}
@@ -160,7 +161,7 @@ func (s *planeShift) FilterFrame(_ *avfilter.Link, frame *avutil.Frame) error {
 
 // scroll moves the picture a small distance for each frame.
 type scroll struct {
-	formatFilter
+	pixels.FormatFilter
 	speed    [2]float32 // The horizontal and the vertical distance, as a part of the size of the picture.
 	position [2]float32 // The part of the picture at the top left. After the first frame, it is a number of pixels.
 	started  bool
@@ -182,9 +183,9 @@ func (s *scroll) FilterFrame(_ *avfilter.Link, frame *avutil.Frame) error {
 	s.started = true
 
 	d := frame.PixelFormat.Descriptor()
-	return drawPicture(s.context, frame, func(out *avutil.Frame) {
-		src := planeRows(frame)
-		for i, dst := range planeRows(out) {
+	return pixels.Draw(s.Context, frame, func(out *avutil.Frame) {
+		src := pixels.PlaneRows(frame)
+		for i, dst := range pixels.PlaneRows(out) {
 			left, up := whole[0], whole[1]
 			if i == 1 || i == 2 {
 				left, up = (left+1<<d.ChromaShiftX-1)>>d.ChromaShiftX, (up+1<<d.ChromaShiftY-1)>>d.ChromaShiftY
@@ -316,7 +317,7 @@ func (s *shuffleFrames) Close() {
 
 // swapRectangles exchanges two parts of the picture that have the same size.
 type swapRectangles struct {
-	anyFormat
+	pixels.AnyFormat
 	texts  [6]string // The expressions for the width, the height, and the two positions.
 	buffer []byte
 }
@@ -331,7 +332,7 @@ func (s *swapRectangles) FilterFrame(in *avfilter.Link, frame *avutil.Frame) err
 		frame.Release()
 		return err
 	}
-	return edit(s.context, frame, func(frame *avutil.Frame) { s.exchange(frame, area) })
+	return pixels.Edit(s.Context, frame, func(frame *avutil.Frame) { s.exchange(frame, area) })
 }
 
 // rectangles calculates the size and the positions.
@@ -371,7 +372,7 @@ func (s *swapRectangles) exchange(frame *avutil.Frame, area [6]int) {
 	x1, x2 := min(max(area[2], 0), frame.Width-1), min(max(area[4], 0), frame.Width-1)
 	y1, y2 := min(max(area[3], 0), frame.Height-1), min(max(area[5], 0), frame.Height-1)
 	width, height := min(area[0], frame.Width-max(x1, x2)), min(area[1], frame.Height-max(y1, y2))
-	for i, plane := range planeRows(frame) {
+	for i, plane := range pixels.PlaneRows(frame) {
 		shiftX, shiftY := 0, 0
 		if i == 1 || i == 2 {
 			shiftX, shiftY = d.ChromaShiftX, d.ChromaShiftY
@@ -382,8 +383,8 @@ func (s *swapRectangles) exchange(frame *avutil.Frame, area [6]int) {
 		}
 		size := columns * steps[i]
 		for y := range rows {
-			first := plane.row(y1>>shiftY + y)[x1>>shiftX*steps[i]:][:size]
-			second := plane.row(y2>>shiftY + y)[x2>>shiftX*steps[i]:][:size]
+			first := plane.Row(y1>>shiftY + y)[x1>>shiftX*steps[i]:][:size]
+			second := plane.Row(y2>>shiftY + y)[x2>>shiftX*steps[i]:][:size]
 			s.buffer = append(s.buffer[:0], first...)
 			copy(first, second)
 			copy(second, s.buffer)

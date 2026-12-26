@@ -24,6 +24,7 @@ import (
 	"github.com/ffmpeg-go/ffmpeg/avfilter"
 	"github.com/ffmpeg-go/ffmpeg/avutil"
 	"github.com/ffmpeg-go/ffmpeg/internal/kernel"
+	"github.com/ffmpeg-go/ffmpeg/internal/pixels"
 )
 
 func init() {
@@ -53,7 +54,7 @@ type neighborFunction = func(dst, center []uint16, around [][]uint16, threshold,
 
 // morphology is a filter that compares each value with its eight neighbors.
 type morphology struct {
-	formatFilter
+	pixels.FormatFilter
 	calculate  *kernel.Table[neighborFunction]
 	neighbors  int    // The bit with the index of a neighbor selects it. The order is from the top left to the bottom right.
 	thresholds [4]int // The largest change for each plane.
@@ -77,7 +78,7 @@ func registerMorphology(name, description string, calculate *kernel.Table[neighb
 		Name: name, Description: description, Options: options,
 		Inputs: avfilter.VideoPads, Outputs: avfilter.VideoPads, Timeline: avfilter.GenericTimeline,
 		New: func(c *avfilter.Context, o *avutil.Options) (avfilter.Filter, error) {
-			m := &morphology{formatFilter: formatFilter{c, blurFormats}, calculate: calculate, neighbors: 255}
+			m := &morphology{FormatFilter: pixels.NewFormatFilter(c, blurFormats), calculate: calculate, neighbors: 255}
 			if selectable {
 				m.neighbors = o.Int("coordinates", 255, 0, 255)
 			}
@@ -91,7 +92,7 @@ func registerMorphology(name, description string, calculate *kernel.Table[neighb
 
 // FilterFrame implements [avfilter.FrameFilter].
 func (m *morphology) FilterFrame(_ *avfilter.Link, frame *avutil.Frame) error {
-	return replacePicture(m.context, frame, func(out *avutil.Frame) {
+	return pixels.Replace(m.Context, frame, func(out *avutil.Frame) {
 		d := frame.PixelFormat.Descriptor()
 		limit := 1<<d.Component[0].Depth - 1
 		for plane, threshold := range m.thresholds[:d.Planes()] {

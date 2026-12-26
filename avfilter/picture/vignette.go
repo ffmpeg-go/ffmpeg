@@ -26,6 +26,7 @@ import (
 	"github.com/ffmpeg-go/ffmpeg/avutil/eval"
 	"github.com/ffmpeg-go/ffmpeg/internal/kernel"
 	"github.com/ffmpeg-go/ffmpeg/internal/libm"
+	"github.com/ffmpeg-go/ffmpeg/internal/pixels"
 )
 
 func init() {
@@ -35,7 +36,7 @@ func init() {
 		Inputs: avfilter.VideoPads, Outputs: avfilter.VideoPads,
 		New: func(c *avfilter.Context, o *avutil.Options) (avfilter.Filter, error) {
 			v := &vignette{
-				formatFilter: formatFilter{c, "yuv444p yuv422p yuv420p yuv411p yuv410p yuv440p rgb24 bgr24 gray"},
+				FormatFilter: pixels.NewFormatFilter(c, "yuv444p yuv422p yuv420p yuv411p yuv410p yuv440p rgb24 bgr24 gray"),
 				backward:     o.NamedInt("mode", 0, 0, 1, map[string]int{"forward": 0, "backward": 1}) == 1,
 				eachFrame:    o.NamedInt("eval", 0, 0, 1, map[string]int{"init": 0, "frame": 1}) == 1,
 				dither:       o.Bool("dither", true),
@@ -67,7 +68,7 @@ var vignetteNames = strings.Fields("w h n pts r t tb")
 
 // vignette multiplies each pixel with a factor that depends on the distance to a center, as a lens does.
 type vignette struct {
-	formatFilter
+	pixels.FormatFilter
 	expressions    [3]*eval.Expression // The angle of the lens, and the position of the center.
 	values         []float64
 	backward       bool // Remove the effect of a lens.
@@ -120,9 +121,9 @@ func (v *vignette) update(in *avfilter.Link, frame, pts, seconds float64) {
 	limit := libm.Hypot(float64(in.Width)/2, float64(in.Height)/2)
 	all := make([]float32, in.Width*in.Height)
 	for y := range in.Height {
-		row, down := all[y*in.Width:][:in.Width], toInt32((float64(y)-y0)*float64(v.scaleY))
+		row, down := all[y*in.Width:][:in.Width], pixels.ToInt32((float64(y)-y0)*float64(v.scaleY))
 		for x := range row {
-			across := toInt32((float64(x) - x0) * float64(v.scaleX))
+			across := pixels.ToInt32((float64(x) - x0) * float64(v.scaleX))
 			row[x] = v.factor(angle, libm.Hypot(float64(across), float64(down))/limit)
 		}
 	}
@@ -189,11 +190,11 @@ func (v *vignette) FilterFrame(in *avfilter.Link, frame *avutil.Frame) error {
 	if v.dither {
 		noise.scale = 1.0 / (1 << 32)
 	}
-	return edit(v.context, frame, func(frame *avutil.Frame) {
-		for i, plane := range planeRows(frame) {
+	return pixels.Edit(v.Context, frame, func(frame *avutil.Frame) {
+		for i, plane := range pixels.PlaneRows(frame) {
 			middle := min(i, 1) * 127 // The value of chroma that has no color.
-			for y := range plane.height {
-				scaleVignette.Best(plane.row(y), v.factors[i][y*plane.width:][:plane.width], middle, &noise)
+			for y := range plane.Height {
+				scaleVignette.Best(plane.Row(y), v.factors[i][y*plane.Width:][:plane.Width], middle, &noise)
 			}
 		}
 		v.seed = noise.seed
@@ -217,15 +218,9 @@ var scaleVignette = kernel.New(scaleVignettePlain)
 func scaleVignettePlain(row []uint8, factors []float32, middle int, noise *ditherNoise) {
 	for x, factor := range factors[:len(row)] {
 		scaled := float32(factor*float32(int(row[x])-middle)) + float32(middle)
-		row[x] = clipUint8(int(float64(scaled) + noise.next()))
+		row[x] = pixels.ClipUint8(int(float64(scaled) + noise.next()))
 	}
 }
-
-// clipUint8 limits a number to the range of a value with 8 bits.
-//
-// Parameters:
-//   - v: the number.
-func clipUint8(v int) uint8 { return uint8(min(max(v, 0), 255)) }
 
 // These are the constants of the generator of the noise.
 const (

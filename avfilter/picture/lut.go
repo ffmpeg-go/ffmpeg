@@ -25,11 +25,12 @@ import (
 	"github.com/ffmpeg-go/ffmpeg/avfilter"
 	"github.com/ffmpeg-go/ffmpeg/avutil"
 	"github.com/ffmpeg-go/ffmpeg/avutil/eval"
+	"github.com/ffmpeg-go/ffmpeg/internal/pixels"
 )
 
 // These are the pixel formats of the filters lut, lutyuv and lutrgb.
 const (
-	lutYUVFormats = yuvFormats8 + yuvFormats16 + "yuva444p16 yuva422p16 yuva420p16 "
+	lutYUVFormats = pixels.YUVFormats8 + pixels.YUVFormats16 + "yuva444p16 yuva422p16 yuva420p16 "
 	lutRGBFormats = "argb rgba abgr bgra rgb24 bgr24 rgb48 rgba64 gbrp gbrap gbrp9 gbrp10 gbrap10 gbrp12 gbrp14 gbrp16 gbrap12 gbrap16 "
 )
 
@@ -39,7 +40,7 @@ func init() {
 		aliases[name] = "c" + strconv.Itoa(i%4)
 	}
 	for _, v := range []struct{ name, video, formats string }{
-		{"lut", "RGB/YUV", lutRGBFormats + lutYUVFormats + grayFormats},
+		{"lut", "RGB/YUV", lutRGBFormats + lutYUVFormats + pixels.GrayFormats},
 		{"lutyuv", "YUV", lutYUVFormats},
 		{"lutrgb", "RGB", lutRGBFormats},
 	} {
@@ -48,7 +49,7 @@ func init() {
 			Options: []string{"c0", "c1", "c2", "c3"}, Aliases: aliases,
 			Inputs: avfilter.VideoPads, Outputs: avfilter.VideoPads, Timeline: avfilter.GenericTimeline,
 			New: func(c *avfilter.Context, o *avutil.Options) (avfilter.Filter, error) {
-				l := &lut{formatFilter: formatFilter{c, v.formats}}
+				l := &lut{FormatFilter: pixels.NewFormatFilter(c, v.formats)}
 				for i := range l.texts {
 					l.texts[i] = o.String("c"+strconv.Itoa(i), "clipval")
 				}
@@ -60,9 +61,9 @@ func init() {
 
 // lut changes each component with an expression.
 type lut struct {
-	formatFilter
+	pixels.FormatFilter
 	texts  [4]string
-	tables [4]*table
+	tables [4]*pixels.Table
 }
 
 // The variables of the expressions. The order must be the same as in lutNames.
@@ -105,18 +106,6 @@ func correct(context any, curve func(level float64) float64) float64 {
 	return float64(curve((v[lutClipped]-v[lutLowest])/size)*size) + v[lutLowest]
 }
 
-// toInt32 removes the fraction of a number. As in the C version on x86, the result is the smallest integer if the number
-// is too large.
-//
-// Parameters:
-//   - v: the number.
-func toInt32(v float64) int32 {
-	if !(v > math.MinInt32-1 && v < math.MaxInt32+1) {
-		return math.MinInt32
-	}
-	return int32(v)
-}
-
 // componentRange returns the smallest and the largest value of a component.
 //
 // Parameters:
@@ -146,7 +135,7 @@ func (l *lut) ConfigureInput(in *avfilter.Link) error {
 		}
 		low, high := componentRange(d, i)
 		values[lutLowest], values[lutHighest] = float64(low), float64(high)
-		l.tables[i] = newTable(d.Component[0].Depth, func(v int) int {
+		l.tables[i] = pixels.NewTable(d.Component[0].Depth, func(v int) int {
 			values[lutValue] = float64(v)
 			values[lutClipped] = float64(min(max(v, low), high))
 			values[lutNegative] = float64(min(max(low+high-v, low), high))
@@ -154,7 +143,7 @@ func (l *lut) ConfigureInput(in *avfilter.Link) error {
 			if math.IsNaN(result) {
 				err = fmt.Errorf("the result of %q for the value %d of component %d is not a number", l.texts[i], v, i)
 			}
-			return min(max(int(toInt32(result)), 0), limit)
+			return min(max(int(pixels.ToInt32(result)), 0), limit)
 		})
 		if err != nil {
 			return err
@@ -165,5 +154,5 @@ func (l *lut) ConfigureInput(in *avfilter.Link) error {
 
 // FilterFrame implements [avfilter.FrameFilter].
 func (l *lut) FilterFrame(_ *avfilter.Link, frame *avutil.Frame) error {
-	return edit(l.context, frame, func(frame *avutil.Frame) { applyTables(frame, l.tables) })
+	return pixels.Edit(l.Context, frame, func(frame *avutil.Frame) { pixels.ApplyTables(frame, l.tables) })
 }

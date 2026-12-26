@@ -21,6 +21,7 @@ import (
 	"github.com/ffmpeg-go/ffmpeg/avfilter"
 	"github.com/ffmpeg-go/ffmpeg/avutil"
 	"github.com/ffmpeg-go/ffmpeg/internal/libm"
+	"github.com/ffmpeg-go/ffmpeg/internal/pixels"
 )
 
 func init() {
@@ -28,7 +29,7 @@ func init() {
 		Name: "grayworld", Description: "Adjust white balance using LAB gray world algorithm",
 		Inputs: avfilter.VideoPads, Outputs: avfilter.VideoPads, Timeline: avfilter.GenericTimeline,
 		New: func(c *avfilter.Context, _ *avutil.Options) (avfilter.Filter, error) {
-			return &grayWorld{formatFilter: formatFilter{c, planarFloatRGB}}, nil
+			return &grayWorld{FormatFilter: pixels.NewFormatFilter(c, planarFloatRGB)}, nil
 		},
 	})
 }
@@ -36,7 +37,7 @@ func init() {
 // grayWorld removes the average color of a picture. It uses logarithms of a color space that is similar to the
 // responses of the eye.
 type grayWorld struct {
-	formatFilter
+	pixels.FormatFilter
 	labs [][3]float32 // The converted picture.
 }
 
@@ -68,12 +69,12 @@ func (m *colorMatrix) convert(c [3]float32) [3]float32 {
 func (g *grayWorld) FilterFrame(_ *avfilter.Link, frame *avutil.Frame) error {
 	switch frame.Color.Transfer {
 	case avutil.TransferUnspecified:
-		g.context.Log("Untagged transfer, assuming linear light.")
+		g.Context.Log("Untagged transfer, assuming linear light.")
 	case avutil.TransferLinear:
 	default:
-		g.context.Log("Gray world color correction works on linear light only.")
+		g.Context.Log("Gray world color correction works on linear light only.")
 	}
-	return edit(g.context, frame, func(frame *avutil.Frame) {
+	return pixels.Edit(g.Context, frame, func(frame *avutil.Frame) {
 		if frame.Color.Transfer == avutil.TransferUnspecified {
 			frame.Color.Transfer = avutil.TransferLinear
 		}

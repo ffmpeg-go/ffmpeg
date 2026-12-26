@@ -22,6 +22,7 @@ import (
 
 	"github.com/ffmpeg-go/ffmpeg/avfilter"
 	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/ffmpeg-go/ffmpeg/internal/pixels"
 )
 
 func init() {
@@ -84,7 +85,7 @@ func (k *chromaKey) ConfigureOutput(out *avfilter.Link) error {
 
 // FilterFrame implements [avfilter.FrameFilter].
 func (k *chromaKey) FilterFrame(_ *avfilter.Link, frame *avutil.Frame) error {
-	return edit(k.context, frame, func(frame *avutil.Frame) {
+	return pixels.Edit(k.context, frame, func(frame *avutil.Frame) {
 		wide := k.limit > 255
 		switch {
 		case k.hold && wide:
@@ -133,13 +134,13 @@ func (k *chromaKey) part(distance float64) float64 {
 //   - frame: the picture.
 func keyChroma[T uint8 | uint16](k *chromaKey, frame *avutil.Frame) {
 	d := frame.PixelFormat.Descriptor()
-	columns, _ := planeSize(frame, 1)
+	columns, _ := pixels.PlaneSize(frame, 1)
 	for i := range k.distances {
 		k.distances[i] = make([]float64, columns)
 	}
 	load := func(dst []float64, y int) {
 		row := y >> d.ChromaShiftY
-		u, v := planeRow[T](frame, 1, row, columns), planeRow[T](frame, 2, row, columns)
+		u, v := pixels.PlaneRow[T](frame, 1, row, columns), pixels.PlaneRow[T](frame, 2, row, columns)
 		for i := range dst {
 			dst[i] = k.distance(int(u[i]), int(v[i]))
 		}
@@ -153,7 +154,7 @@ func keyChroma[T uint8 | uint16](k *chromaKey, frame *avutil.Frame) {
 		if y+1 < frame.Height {
 			load(k.distances[2], y+1)
 		}
-		alphas := planeRow[T](frame, 3, y, frame.Width)
+		alphas := pixels.PlaneRow[T](frame, 3, y, frame.Width)
 		for x := range alphas {
 			sum := 0.0
 			for i := range 3 {
@@ -184,7 +185,7 @@ func holdChroma[T uint8 | uint16](k *chromaKey, frame *avutil.Frame) {
 	d := frame.PixelFormat.Descriptor()
 	columns := frame.Width >> d.ChromaShiftX
 	for y := range frame.Height >> d.ChromaShiftY {
-		us, vs := planeRow[T](frame, 1, y, columns), planeRow[T](frame, 2, y, columns)
+		us, vs := pixels.PlaneRow[T](frame, 1, y, columns), pixels.PlaneRow[T](frame, 2, y, columns)
 		for x, u := range us {
 			part := 1 - k.part(k.distance(int(u), int(vs[x])))
 			if part == 1 {

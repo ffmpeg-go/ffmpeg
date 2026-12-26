@@ -25,6 +25,7 @@ import (
 	"github.com/ffmpeg-go/ffmpeg/avutil/eval"
 	"github.com/ffmpeg-go/ffmpeg/internal/kernel"
 	"github.com/ffmpeg-go/ffmpeg/internal/libm"
+	"github.com/ffmpeg-go/ffmpeg/internal/pixels"
 )
 
 // transitionNames lists the transitions. The index is the number of the transition.
@@ -100,7 +101,7 @@ func (s *scene) plain(format avutil.PixelFormat, values [4]int) *avutil.Frame {
 func eachRow[T uint8 | uint16](s *scene, f func(plane, y int, dst, a, b []T)) {
 	for plane := range s.out.Data {
 		for y := range s.height {
-			f(plane, y, planeRow[T](s.out, plane, y, s.width), sceneRow[T](s, firstPicture, plane, y),
+			f(plane, y, pixels.PlaneRow[T](s.out, plane, y, s.width), sceneRow[T](s, firstPicture, plane, y),
 				sceneRow[T](s, secondPicture, plane, y))
 		}
 	}
@@ -113,7 +114,7 @@ func eachRow[T uint8 | uint16](s *scene, f func(plane, y int, dst, a, b []T)) {
 //   - picture: the index of the picture.
 //   - plane, y: the position of the row.
 func sceneRow[T uint8 | uint16](s *scene, picture, plane, y int) []T {
-	return planeRow[T](s.pictures[picture], plane, y, s.width)
+	return pixels.PlaneRow[T](s.pictures[picture], plane, y, s.width)
 }
 
 // findTransition returns the function for a transition.
@@ -385,7 +386,7 @@ func paintMixture[T uint8 | uint16](s *scene, m mixture) {
 			s.weights[x] = m.weight(x, y)
 		}
 		for plane := range s.out.Data {
-			dst := planeRow[T](s.out, plane, y, s.width)
+			dst := pixels.PlaneRow[T](s.out, plane, y, s.width)
 			a, b := sceneRow[T](s, m.a, plane, y)[:len(dst)], sceneRow[T](s, m.b, plane, y)[:len(dst)]
 			for x, weight := range s.weights[:len(dst)] {
 				dst[x] = T(mixed(float32(a[x]), float32(b[x]), weight))
@@ -490,7 +491,7 @@ func paintLayout[T uint8 | uint16](s *scene, l layout) {
 	right := min(max(l.right, left), s.width)
 	for plane := range s.out.Data {
 		for y := range s.height {
-			dst := planeRow[T](s.out, plane, y, s.width)
+			dst := pixels.PlaneRow[T](s.out, plane, y, s.width)
 			// All positions in one part of the row continue on the opposite side, or none of them.
 			show := func(picture int, shift [2]int, from, to int) {
 				if from < to {
@@ -555,7 +556,7 @@ func paintDistance[T uint8 | uint16](s *scene) {
 			}
 		}
 		for plane := range s.out.Data {
-			dst := planeRow[T](s.out, plane, y, s.width)
+			dst := pixels.PlaneRow[T](s.out, plane, y, s.width)
 			a, b := sceneRow[T](s, firstPicture, plane, y), sceneRow[T](s, secondPicture, plane, y)
 			for x := range dst {
 				v := float32(b[x])

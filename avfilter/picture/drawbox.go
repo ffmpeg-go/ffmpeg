@@ -26,6 +26,7 @@ import (
 	"github.com/ffmpeg-go/ffmpeg/avfilter"
 	"github.com/ffmpeg-go/ffmpeg/avutil"
 	"github.com/ffmpeg-go/ffmpeg/avutil/eval"
+	"github.com/ffmpeg-go/ffmpeg/internal/pixels"
 )
 
 func init() {
@@ -68,7 +69,7 @@ type lines struct {
 	x, y          int
 	width, height int // The size of the box, or of a cell of the grid.
 	thickness     int
-	tables        [4]*table
+	tables        [4]*pixels.Table
 	limit         int // The width of the frame.
 	// spans finds the pixels of a row that are in the lines.
 	spans func(l *lines, y int, draw func(from, to int))
@@ -135,7 +136,7 @@ func (l *lines) ConfigureInput(in *avfilter.Link) error {
 func (l *lines) prepare(d *avutil.PixelDescriptor) {
 	rgb := d.Flags&avutil.PixelRGB != 0
 	if l.invert {
-		inverse := newTable(8, func(v int) int { return 255 - v })
+		inverse := pixels.NewTable(8, func(v int) int { return 255 - v })
 		l.tables[0] = inverse
 		if rgb {
 			l.tables[1], l.tables[2] = inverse, inverse
@@ -154,12 +155,12 @@ func (l *lines) prepare(d *avutil.PixelDescriptor) {
 	alpha := float64(color[3]) / 255
 	if l.replace && d.HasAlpha() {
 		for i, v := range color {
-			l.tables[i] = newTable(8, func(int) int { return int(v) })
+			l.tables[i] = pixels.NewTable(8, func(int) int { return int(v) })
 		}
 		return
 	}
 	for i, v := range color[:3] {
-		l.tables[i] = newTable(8, func(old int) int {
+		l.tables[i] = pixels.NewTable(8, func(old int) int {
 			if rgb { // FFmpeg uses a different precision for these formats.
 				return int(float32((1-float32(alpha))*float32(old)) + float32(float32(alpha)*float32(v)))
 			}
@@ -218,7 +219,7 @@ func (l *lines) AcceptsAllSizes() {}
 
 // FilterFrame implements [avfilter.FrameFilter].
 func (l *lines) FilterFrame(_ *avfilter.Link, frame *avutil.Frame) error {
-	return edit(l.context, frame, func(frame *avutil.Frame) {
+	return pixels.Edit(l.context, frame, func(frame *avutil.Frame) {
 		d := frame.PixelFormat.Descriptor()
 		l.limit = frame.Width
 		for y := range frame.Height {
@@ -250,12 +251,12 @@ func (l *lines) drawSpan(frame *avutil.Frame, d *avutil.PixelDescriptor, y, from
 		}
 		row := frame.Data[c.Plane][(y>>shiftY)*frame.Linesize[c.Plane]:]
 		if shiftX == 0 {
-			t.apply(row[from*c.Step+c.Offset:to*c.Step], c.Step)
+			t.Apply(row[from*c.Step+c.Offset:to*c.Step], c.Step)
 			continue
 		}
 		for x := from; x < to; x++ {
 			v := &row[x>>shiftX]
-			*v = t.bytes[*v]
+			*v = t.Byte(*v)
 		}
 	}
 }

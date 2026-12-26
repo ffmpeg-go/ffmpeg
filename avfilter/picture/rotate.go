@@ -27,6 +27,7 @@ import (
 	"github.com/ffmpeg-go/ffmpeg/avutil"
 	"github.com/ffmpeg-go/ffmpeg/avutil/eval"
 	"github.com/ffmpeg-go/ffmpeg/internal/libm"
+	"github.com/ffmpeg-go/ffmpeg/internal/pixels"
 )
 
 func init() {
@@ -201,12 +202,12 @@ func (r *rotate) FilterFrame(in *avfilter.Link, frame *avutil.Frame) error {
 		r.drawer.Fill(out, &r.color, 0, 0, out.Width, out.Height)
 	}
 	steps := in.PixelFormat.Descriptor().PixelSteps()
-	units := int(toInt32(angle * angleUnit))
+	units := int(pixels.ToInt32(angle * angleUnit))
 	turn := rotation{sine: integerSine(units), cosine: integerSine(units + anglePi/2), smooth: r.smooth}
 	for p := range in.PixelFormat.Descriptor().Planes() {
 		dst, src := view{data: out.Data[p], stride: out.Linesize[p]}, view{data: frame.Data[p], stride: frame.Linesize[p]}
-		dst.width, dst.height = planeSize(out, p)
-		src.width, src.height = planeSize(frame, p)
+		dst.width, dst.height = pixels.PlaneSize(out, p)
+		src.width, src.height = pixels.PlaneSize(frame, p)
 		switch {
 		case rotateQuarters(dst, src, steps[p], angle):
 		case in.PixelFormat.Descriptor().Component[0].Depth > 8:
