@@ -27,6 +27,7 @@ import (
 	"github.com/ffmpeg-go/ffmpeg/avfilter"
 	"github.com/ffmpeg-go/ffmpeg/avformat"
 	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/ffmpeg-go/ffmpeg/internal/cmdutil"
 )
 
 // encodedStream is an output stream that gets frames from a filter graph and encodes them. It implements
@@ -283,13 +284,17 @@ func (s *encodedStream) open(p avfilter.Properties, rawBits, samples int) error 
 	} else {
 		frames.Device = s.file.conversion.devices.forCodec(&s.descriptor.Descriptor)
 	}
+	options := s.options.forCodec(&s.descriptor.Descriptor, s.file.options)
 	var err error
-	if s.encoder, err = avcodec.OpenEncoder(s.descriptor, &frames, p.TimeBase, s.options.forCodec(&s.descriptor.Descriptor, s.file.options)); err != nil {
+	if s.encoder, err = avcodec.OpenEncoder(s.descriptor, &frames, p.TimeBase, options); err != nil {
 		if frames.Pool != nil && len(s.descriptor.Devices) == 0 {
 			err = fmt.Errorf("%w; the frames are in a device of type %s, and the filter hwdownload can copy them to the program",
 				err, frames.Device.Type.Name)
 		}
 		return fmt.Errorf("encoder %s: %w", s.descriptor.Name, err)
+	}
+	for _, message := range options.Warnings {
+		s.file.conversion.log.Print(cmdutil.LogWarning, "encoder %s: %s", s.descriptor.Name, message)
 	}
 	tag := s.target.Tag
 	s.target.Parameters = *s.encoder.Parameters()

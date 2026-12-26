@@ -613,8 +613,8 @@ encoder,a64multi5,core,yes,todo,,libavcodec/a64multienc.c libavcodec/elbg.c,
 encoder,aac,core,yes,todo,,libavcodec/aacenc.c libavcodec/aaccoder.c libavcodec/aacenctab.c libavcodec/aacpsy.c libavcodec/aactab.c libavcodec/aacencdsp.c libavcodec/aacenc_is.c libavcodec/aacenc_tns.c libavcodec/psymodel.c libavcodec/kbdwin.c libavcodec/mpeg4audio_sample_rates.c,audio_frame_queue lpc sinewin
 encoder,aac_at,gpu,no,todo,,libavcodec/audiotoolboxenc.c,audiotoolbox audio_frame_queue
 encoder,aac_mf,gpu,no,todo,,libavcodec/mfenc.c libavcodec/mf_utils.c,mediafoundation
-encoder,ac3,core,yes,todo,,libavcodec/ac3enc_float.c libavcodec/ac3enc.c libavcodec/ac3tab.c libavcodec/ac3.c libavcodec/kbdwin.c,ac3dsp audio_frame_queue audiodsp me_cmp
-encoder,ac3_fixed,core,yes,todo,,libavcodec/ac3enc_fixed.c libavcodec/ac3enc.c libavcodec/ac3tab.c libavcodec/ac3.c libavcodec/kbdwin.c,ac3dsp audio_frame_queue audiodsp me_cmp
+encoder,ac3,core,yes,done,avcodec/ac3,libavcodec/ac3enc_float.c libavcodec/ac3enc.c libavcodec/ac3tab.c libavcodec/ac3.c libavcodec/kbdwin.c,ac3dsp audio_frame_queue audiodsp me_cmp
+encoder,ac3_fixed,core,yes,done,avcodec/ac3,libavcodec/ac3enc_fixed.c libavcodec/ac3enc.c libavcodec/ac3tab.c libavcodec/ac3.c libavcodec/kbdwin.c,ac3dsp audio_frame_queue audiodsp me_cmp
 encoder,ac3_mf,gpu,no,todo,,libavcodec/mfenc.c libavcodec/mf_utils.c,mediafoundation
 encoder,adpcm_adx,core,yes,todo,,libavcodec/adxenc.c libavcodec/adx.c,
 encoder,adpcm_argo,core,yes,todo,,libavcodec/adpcm.c libavcodec/adpcm_data.c libavcodec/adpcmenc.c,
@@ -668,7 +668,7 @@ encoder,dvbsub,core,yes,todo,,libavcodec/dvbsubenc.c,
 encoder,dvdsub,core,yes,todo,,libavcodec/dvdsubenc.c libavcodec/dvdsub.c,
 encoder,dvvideo,core,yes,todo,,libavcodec/dvenc.c libavcodec/dv.c libavcodec/dvdata.c,dvprofile fdctdsp me_cmp pixblockdsp
 encoder,dxv,core,yes,todo,,libavcodec/dxvenc.c libavcodec/hashtable.c,texturedspenc
-encoder,eac3,core,yes,todo,,libavcodec/eac3enc.c libavcodec/eac3_data.c,ac3_encoder
+encoder,eac3,core,yes,done,avcodec/ac3,libavcodec/eac3enc.c libavcodec/eac3_data.c,ac3_encoder
 encoder,exr,core,yes,todo,,libavcodec/exrenc.c libavcodec/float2half.c,zlib
 encoder,ffv1,core,yes,todo,,libavcodec/ffv1enc.c libavcodec/ffv1_parse.c libavcodec/ffv1.c,rangecoder
 encoder,ffv1_vulkan,gpu,no,todo,,libavcodec/ffv1enc.c libavcodec/ffv1.c libavcodec/ffv1_vulkan.c libavcodec/ffv1enc_vulkan.c,vulkan spirv_compiler vulkan_seg_gather

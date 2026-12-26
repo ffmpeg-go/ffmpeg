@@ -43,7 +43,7 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avcodec` | The interfaces for decoders, encoders, parsers and bitstream filters, and their registries |
 | `avcodec/bsf` | The bitstream filters that operate on all codecs, the filters for subtitles, and the filters that change H.264, HEVC and VVC packets to units with start codes or find their headers |
 | `avcodec/pcm`, `avcodec/flac`, `avcodec/mpegaudio`, `avcodec/rawvideo` | The codecs. `mpegaudio` has the decoders for MP1, MP2 and MP3, and the MP2 encoders |
-| `avcodec/ac3` | The decoders for AC-3 and E-AC-3, with floating-point and fixed-point numbers, the parser, and the bitstream filter `eac3_core` |
+| `avcodec/ac3` | The decoders and the encoders for AC-3 and E-AC-3, with floating-point and fixed-point numbers, the parser, and the bitstream filter `eac3_core` |
 | `avcodec/vorbis`, `avcodec/vp3`, `avcodec/vpx`, `avcodec/dirac` | The parsers and the headers of these codecs, which the containers need |
 | `avcodec/nal`, `avcodec/av1`, `avcodec/mpeg4audio`, `avcodec/opus` | The parts of these streams that the containers need: units with start codes (H.264, HEVC, VVC), the units and the sequence header of AV1, the configuration of AAC, and the durations of Opus packets |
 | `avcodec/h264`, `avcodec/hevc`, `avcodec/mpegvideo`, `avcodec/mpeg4video`, `avcodec/h263`, `avcodec/h261`, `avcodec/mjpeg` | The parsers of these video codecs. They also find the properties of a stream (size, pixel format, colors, frame rate) while the decoders are not in the port yet |
@@ -126,7 +126,7 @@ The type `avformat.Output` has the work that all muxers have in common. It puts 
 
 ### Add an audio codec
 
-1. List the options in the field `Options` of the descriptor. The command gives a codec only these options. The option `-q` has the name `q`, and `-b` has the name `b`.
+1. List the options in the field `Options` of the descriptor. The command gives a codec only these options. The option `-q` has the name `q`, and `-b` has the name `b`. If a codec does not use a value as the user wants, add a text to `Warnings` in the options. The command shows it.
 2. If an encoder accepts all numbers of samples in a frame, set `AnyFrameSize`. If not, set `FrameSize` in its parameters. `avcodec.OpenEncoder` then divides and joins the frames, and the times of the frames are numbers of samples. It also fills the last frame with silence, unless `SmallLastFrame` is true.
 3. If an encoder has a delay, set `InitialPadding` and use `avcodec.FrameTimes` for the times of the packets.
 4. A decoder does not remove samples. `avcodec.OpenDecoder` does this, from the fields `SkipStart` and `SkipEnd` of the packets.
@@ -330,6 +330,14 @@ This table compares the MP2 encoders for 4.5 minutes of audio at 48 kHz.
 | `mp2` | 620 | 441 | 701 |
 | `mp2fixed` | 599 | 419 | 677 |
 
+This table compares the AC-3 and E-AC-3 encoders for 5 minutes of audio at 48 kHz, with 5.1 channels.
+
+| Encoder | C version | Port, vector code | Port, plain Go |
+| --- | ---: | ---: | ---: |
+| `ac3` | 1443 | 1446 | 1990 |
+| `ac3_fixed` | 1609 | 1529 | 2057 |
+| `eac3` | 1458 | 1528 | 2251 |
+
 The C version starts several threads and sends each packet through them. The audio packets are small, so this has a large effect. Do not expect the same difference for complex codecs. The C version is faster when the resampler or the scaler does most of the work, because its assembly code is faster than the vector code of the port.
 
 The Ogg demuxer reads 600 MB/s and the muxer writes 400 MB/s on one core, with packets of 1,000 bytes in the memory.
@@ -430,6 +438,7 @@ These parts have a different behaviour:
 - The command does not find the size of a PNG picture in an audio file, because the decoder for this format is not in the port yet. FLAC files contain the size. For MP3 files, copy only the audio (`-map 0:a`).
 - H.264 streams with flexible macroblock order, which FFmpeg cannot decode, can have a different number of delayed frames (`has_b_frames`).
 - If a frame of MPEG audio or AC-3 is too short for its contents, the decoder reads zeros. FFmpeg reads the bytes that are in the memory after the frame.
+- If the samples are much too loud (for example 6 times the full scale), the AC-3 encoders limit some mantissas. FFmpeg writes numbers with too many bits, which damage the data before them.
 - In an expression, a minus sign before `while`, `taylor` or `root` changes the sign of the result. FFmpeg ignores it.
 - The functions of an expression use the package `math`. Thus the last bits of a sine can be different.
 - The filter `volume` does not use the replay gain of a file. Filters do not accept commands while they operate.

@@ -30,6 +30,9 @@ type Options struct {
 	values map[string]string
 	used   map[string]bool
 	errs   []error
+
+	// Warnings contains problems that do not stop the component. The caller shows them to the user.
+	Warnings []string
 }
 
 // NewOptions returns a set of options.
@@ -77,7 +80,19 @@ func (o *Options) String(name, value string) string {
 //   - value: the default value.
 //   - low, high: the permitted range.
 func (o *Options) Int(name string, value, low, high int) int {
+	return o.NamedInt(name, value, low, high, nil)
+}
+
+// NamedInt reads an integer option for which some values have a name.
+//
+// Parameters:
+//   - name, value, low, high: refer to [Options.Int].
+//   - names: the names and their values.
+func (o *Options) NamedInt(name string, value, low, high int, names map[string]int) int {
 	return Option(o, name, value, func(s string) (int, error) {
+		if n, ok := names[s]; ok {
+			return n, nil
+		}
 		if n, err := strconv.Atoi(s); err == nil && n >= low && n <= high {
 			return n, nil
 		}
