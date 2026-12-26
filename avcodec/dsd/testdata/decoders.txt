@@ -10,3 +10,8 @@ dsd_msbf_planar 6 1 0 - 599 = fltp 40 3960 40 23ca046537ce8fad
 dsd_lsbf_planar 1 1 0 - 200 = fltp 40 8000 0 e3eb951cf8a0075d
 dsd_lsbf_planar 2 1 0 - 384 = fltp 40 7680 0 d536fd7a48d18a1d
 dsd_lsbf_planar 6 1 0 - 599 = fltp 40 3960 40 96ae649b55496bf5
+dst 1 1 0 - 2000 rate=352800 = flt 13 61152 27 021265345301cc69
+dst 2 1 0 - 9000 rate=352800 = flt 14 65856 26 471be5128287e57a
+dst 2 1 0 - 1000 rate=44100 = flt 14 8232 26 69729e0bbbdfe7eb
+dst 6 1 0 - 9000 rate=352800 = flt 9 42336 31 4c0c287263cec077
+dst 2 1 0 - 1 rate=352800 = flt 0 0 40 cbf29ce484222325

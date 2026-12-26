@@ -1,0 +1,4 @@
+sipr 1 0 20 - 20 = flt 40 6400 0 fb5351c59141137c
+sipr 1 0 19 - 19 = flt 40 5760 0 57b88f4918366bbb
+sipr 1 0 29 - 29 = flt 40 11520 0 06eac0a4372deae7
+sipr 1 0 37 - 37 = flt 40 19200 0 aabaf41e1fcbe568
