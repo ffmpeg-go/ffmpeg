@@ -233,12 +233,7 @@ func (c *Context) ForwardRequest() error {
 // Parameters:
 //   - change: changes the copy of the frame for an output. The copies share the samples. It can be nil.
 func (c *Context) Distribute(change func(output int, frame *avutil.Frame)) error {
-	in := c.Inputs[0]
-	if !slices.ContainsFunc(c.Outputs, func(out *Link) bool { return !out.Closed() }) {
-		in.Close()
-		return nil
-	}
-	if frame := in.Next(); frame != nil {
+	return c.fanOut(func(frame *avutil.Frame) (sent bool, err error) {
 		defer frame.Release()
 		for i, out := range c.Outputs {
 			if out.Closed() {
@@ -249,10 +244,42 @@ func (c *Context) Distribute(change func(output int, frame *avutil.Frame)) error
 				change(i, copied)
 			}
 			if err := out.Push(copied); err != nil {
-				return err
+				return true, err
 			}
 		}
+		return true, nil
+	})
+}
+
+// Route is the activation of a filter with one input that sends each frame to only one output.
+//
+// Parameters:
+//   - choose: returns the index of the output. If it is negative, the function removes the frame.
+func (c *Context) Route(choose func(frame *avutil.Frame) (output int, err error)) error {
+	return c.fanOut(func(frame *avutil.Frame) (sent bool, err error) {
+		output, err := choose(frame)
+		if err != nil || output < 0 || c.Outputs[output].Closed() {
+			frame.Release()
+			return false, err
+		}
+		return true, c.Outputs[output].Push(frame)
+	})
+}
+
+// fanOut is the activation of a filter with one input and several outputs.
+//
+// Parameters:
+//   - send: sends a frame to the outputs. If the result is false, the function continues with the next frame.
+func (c *Context) fanOut(send func(frame *avutil.Frame) (sent bool, err error)) error {
+	in := c.Inputs[0]
+	if !slices.ContainsFunc(c.Outputs, func(out *Link) bool { return !out.Closed() }) {
+		in.Close()
 		return nil
+	}
+	for frame := in.Next(); frame != nil; frame = in.Next() {
+		if sent, err := send(frame); sent || err != nil {
+			return err
+		}
 	}
 	if status, pts := in.Status(); status != nil {
 		for _, out := range c.Outputs {

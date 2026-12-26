@@ -112,7 +112,9 @@ func (p listProperty[T]) reduce(c *Context) bool {
 }
 
 // layoutProperty is the property for the channel layouts.
-type layoutProperty struct{ listProperty[avutil.ChannelLayout] }
+type layoutProperty struct {
+	listProperty[avutil.ChannelLayout]
+}
 
 // compatible is [listProperty.compatible]. As in FFmpeg, it also merges the lists if one of them has all layouts. Thus the
 // first input of a filter usually selects the layout, although the input needs a conversion of a different property.

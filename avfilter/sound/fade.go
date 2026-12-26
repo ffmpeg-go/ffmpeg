@@ -81,7 +81,7 @@ var curveNames = map[string]curve{
 }
 
 // cube returns the third power of a number.
-func cube(v float64) float64 { return v * v * v }
+func cube(v float64) float64 { return float64(v * v * v) }
 
 // at returns the volume at a position on the curve. The volume is from 0 to 1.
 //
@@ -121,16 +121,16 @@ func (c curve) at(v float64) float64 {
 		if v <= 0.5 {
 			return math.Cbrt(2*v) / 2
 		}
-		return 1 - math.Cbrt(2*(1-v))/2
+		return 1 - float64(math.Cbrt(2*(1-v))/2)
 	case curveDoubleSigmoid:
 		if v <= 0.5 {
 			return cube(2*v) / 2
 		}
-		return 1 - cube(2*(1-v))/2
+		return 1 - float64(cube(2*(1-v))/2)
 	case curveLogisticSigmoid:
 		slope := 1/(1-0.787) - 1.0
 		low, high := 1/(1+libm.Exp(slope)), 1/(1+libm.Exp(-slope))
-		return (1/(1+libm.Exp(-((v-0.5)*slope*2))) - low) / (high - low)
+		return (1/(1+libm.Exp(-float64((v-0.5)*slope)*2)) - low) / (high - low)
 	case curveSinc:
 		if v >= 1 {
 			return 1

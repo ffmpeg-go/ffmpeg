@@ -213,7 +213,7 @@ func (t *tempo) advance() {
 func (t *tempo) align() bool {
 	f, last := t.present(), t.last()
 	half := t.window / 2
-	drift := int(float64(last.output+int64(half))*t.factor - float64(last.input+int64(half)))
+	drift := int(float64(float64(last.output+int64(half))*t.factor) - float64(last.input+int64(half)))
 
 	// Calculate the correlation as a product of the spectrums.
 	a, b, c := tx.ToComplex(last.spectrum), tx.ToComplex(f.spectrum), tx.ToComplex(t.product)
