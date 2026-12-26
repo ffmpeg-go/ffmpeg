@@ -213,7 +213,7 @@ func findSilence[T int16 | int32 | float32 | float64](d *silenceDetector, frame 
 //
 // Parameters:
 //   - frame: the frame.
-func channelViews[T int16 | int32 | float32 | float64](frame *avutil.Frame) (views [][]T, step int) {
+func channelViews[T int16 | int32 | int64 | float32 | float64](frame *avutil.Frame) (views [][]T, step int) {
 	planes, step := frame.SampleFormat.Planes(frame.Layout.Channels)
 	views = make([][]T, frame.Layout.Channels)
 	for c := range views {

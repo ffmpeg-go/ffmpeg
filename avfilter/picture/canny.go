@@ -294,7 +294,7 @@ type blurDetector struct {
 // Close implements [avfilter.Closer]. It shows the mean result of all frames.
 func (b *blurDetector) Close() {
 	if b.frames > 0 {
-		b.Context.Log("%s", realText("blur mean: %.7f", b.sum/float64(b.frames)))
+		b.Context.Log("%s", avutil.Format("blur mean: %.7f", b.sum/float64(b.frames)))
 	}
 }
 

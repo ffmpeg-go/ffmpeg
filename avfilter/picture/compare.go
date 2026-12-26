@@ -175,15 +175,7 @@ func (c *comparison) warnRanges(main, second *avutil.Frame) {
 //   - key: the name of the number.
 //   - value: the number.
 func note(frame *avutil.Frame, key string, value float64) {
-	frame.Metadata.Set("lavfi."+key, realText("%f", float32(value)))
-}
-
-// realText is [fmt.Sprintf] with the C names for infinity and for results that are not numbers.
-//
-// Parameters:
-//   - format, values: refer to fmt.Sprintf.
-func realText(format string, values ...any) string {
-	return strings.NewReplacer("+Inf", "inf", "-Inf", "-inf", "NaN", "nan").Replace(fmt.Sprintf(format, values...))
+	frame.Metadata.Set("lavfi."+key, avutil.Format("%f", float32(value)))
 }
 
 // countEqual returns the number of equal values in two rows.
@@ -247,7 +239,7 @@ func (m *meanScore) Close() {
 		var text strings.Builder
 		count := float64(m.frames)
 		for i, plane := range m.planes {
-			text.WriteString(realText(" %c:%f", m.letters[i], m.sums[plane]/count))
+			text.WriteString(avutil.Format(" %c:%f", m.letters[i], m.sums[plane]/count))
 		}
 		m.Context.Log("%s%s average:%f min:%f max:%f", m.Context.Type.Name, text.String(), m.sum/count, m.low, m.high)
 		m.frames = 0
@@ -347,9 +339,9 @@ func (n *noiseRatio) write(values []float64, mean float64) error {
 	for i, plane := range n.planes {
 		line.WriteString(fmt.Sprintf("mse_%c:%0.2f ", n.letters[i], values[plane]))
 	}
-	line.WriteString(realText("psnr_avg:%0.2f ", n.ratio(mean)))
+	line.WriteString(avutil.Format("psnr_avg:%0.2f ", n.ratio(mean)))
 	for i, plane := range n.planes {
-		line.WriteString(realText("psnr_%c:%0.2f ", n.letters[i], n.ratio(values[plane])))
+		line.WriteString(avutil.Format("psnr_%c:%0.2f ", n.letters[i], n.ratio(values[plane])))
 	}
 	if limit {
 		line.WriteString(fmt.Sprintf("max_avg:%.0f ", n.limit))
@@ -367,9 +359,9 @@ func (n *noiseRatio) Close() {
 		var text strings.Builder
 		count := float64(n.frames)
 		for i, plane := range n.planes {
-			text.WriteString(realText(" %c:%f", n.letters[i], n.ratio(n.sums[plane]/count)))
+			text.WriteString(avutil.Format(" %c:%f", n.letters[i], n.ratio(n.sums[plane]/count)))
 		}
-		n.Context.Log("PSNR%s %s", text.String(), realText("average:%f min:%f max:%f", n.ratio(n.sum/count), n.ratio(n.high), n.ratio(n.low)))
+		n.Context.Log("PSNR%s %s", text.String(), avutil.Format("average:%f min:%f max:%f", n.ratio(n.sum/count), n.ratio(n.high), n.ratio(n.low)))
 		n.frames = 0
 	}
 	n.closeFile()

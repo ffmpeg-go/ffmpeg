@@ -587,6 +587,58 @@ func TestMessageReference(t *testing.T) {
 	}
 }
 
+// TestStatisticsReference compares the statistics of the samples and the loudness with those of FFmpeg.
+func TestStatisticsReference(t *testing.T) {
+	// The first graph of FFmpeg gets no sound, but the filter ebur128 shows a summary for it.
+	empty := regexp.MustCompile(`\[Parsed_ebur128_\d\] Summary:\n\n  Integrated loudness:\n    I:         -70.0 LUFS\n(\n?  .*\n)*`)
+	sound := "aevalsrc='(mod(n*n,777)/777-0.5)*gt(mod(t,2),0.7)|random(0)*lt(mod(t,3),1)':s=48000:d=5"
+	for _, text := range []string{
+		"aformat=s16,astats", "aformat=s32p,astats", "aformat=flt,astats=length=0.3", "astats=reset=20", "atrim=end=0.01,astats",
+		"aformat=s64,astats=measure_perchannel=none", "volume=1e-39:precision=double,aformat=fltp,astats=length=0.001",
+		"astats=measure_perchannel=Peak_level+Min_level:measure_overall=Max_level", "aformat=s16p,astats=measure_overall=0",
+		"aformat=s16,astats=metadata=1,ametadata=print,astats=measure_overall=0:measure_perchannel=0",
+		"atrim=end=0.3,astats=metadata=1:reset=3,ametadata=print",
+	} {
+		filtertest.CompareMessages(t, sound+","+text, empty)
+	}
+	// Exact silence after sound has a loudness that is only the rounding error. Thus this sound always has some noise.
+	music := "aevalsrc='(mod(n*n,777)/777-0.5)*(0.01+gt(mod(t,2),0.7))|random(0)*(0.02+lt(mod(t,3),1))|mod(n,99)/200|mod(n,7)/9" +
+		"|random(0)-0.5|random(0)/3':c=5.1:s=44100:d=7"
+	for _, text := range []string{
+		"ebur128", "ebur128=peak=sample+true", "aformat=cl=mono,ebur128=dualmono=1:scale=LU:target=-18", "astats",
+		"ebur128=framelog=quiet", "ebur128=metadata=1:peak=true+sample,ametadata=print",
+	} {
+		filtertest.CompareMessages(t, music+","+text, empty)
+	}
+	for _, text := range []string{"ebur128=video=1", "ebur128=video=1:size=800x601:meter=18:gauge=s:scale=LU:target=-14"} {
+		t.Run(text, func(t *testing.T) {
+			// FFmpeg stops with an error at the end if no output uses the sound. Thus the test ends before.
+			graph := music + "," + text + "[v][a];[a]anullsink;[v]"
+			want := filtertest.Reference(t, graph+"null", "-frames:v", "60")
+			if got := filtertest.Run(t, graph+"trim=end_frame=60", avfilter.Formats{}); got != want {
+				t.Errorf("got\n%s\nwant\n%s", got, want)
+			}
+		})
+	}
+	filtertest.Compare(t, music+",ebur128=video=1[v][a];[v]nullsink;[a]anull", avfilter.Formats{}, "-c", "pcm_f64le")
+}
+
+// TestInformationReference compares the descriptions of frames with those of FFmpeg.
+func TestInformationReference(t *testing.T) {
+	for _, text := range []string{
+		"testsrc2=d=0.3:s=99x55,showinfo", "testsrc=d=0.2,format=yuva420p10,setfield=tff,setsar=4/3,showinfo", "testsrc2=d=0.1,format=yuv422p12be,setfield=bff,showinfo",
+		"testsrc=d=0.1,format=pal8,showinfo", "testsrc=d=0.1,format=rgb565be,showinfo", "testsrc2=d=0.1,format=nv12,settb=1/90000,setpts=PTS+0.3/TB,showinfo",
+		"testsrc2=d=0.1,format=gbrpf32,setparams=range=full:color_primaries=bt709:color_trc=bt709,showinfo", "color=d=0.1,showinfo=checksum=0", "testsrc=d=0.1,format=monow,showinfo",
+	} {
+		filtertest.CompareMessages(t, text, nil)
+	}
+	for _, text := range []string{
+		"sine=d=0.1,ashowinfo", "anullsrc=cl=5.1:d=0.1,aformat=fltp,ashowinfo", "sine=d=0.1,asetpts=NAN,ashowinfo", "aevalsrc=n/999|n/500:d=0.2,aformat=s32,asetnsamples=1000:p=0,ashowinfo",
+	} {
+		filtertest.CompareMessages(t, text, nil)
+	}
+}
+
 // TestAudioReference compares the audio filters and sources with FFmpeg.
 func TestAudioReference(t *testing.T) {
 	noise := "aevalsrc='mod(n*n,777)/777-0.5|random(0)-0.5':d=0.5"
@@ -772,6 +824,13 @@ func TestAudioReference(t *testing.T) {
 		} else {
 			graphs["pcm_f64le"] = append(graphs["pcm_f64le"], text)
 		}
+	}
+	for _, text := range []string{
+		"acrossover[a][b];[a][b]amerge", "aformat=dblp,acrossover=100 900 5000:6th:0.8:gain=-3dB 0.5 1|2dB[a][b][c][d];[a][b][c][d]amerge=4",
+		"acrossover=700|3000:order=2nd:precision=double[a][b][c];[a][b][c]amerge=3", "acrossover=50 200 999.5:16th[a][b][c][d];[a][b][c][d]amerge=4",
+		"acrossover=2000:20th:gain=2[a][b];[a][b]amerge",
+	} {
+		graphs["pcm_f64le"] = append(graphs["pcm_f64le"], noise+","+text)
 	}
 	limits := ":start_threshold=-30dB:stop_threshold=-25dB"
 	for _, options := range []string{

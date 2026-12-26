@@ -743,6 +743,10 @@ This table shows the processor time for audio filters. The input is 10 minutes o
 | `deesser=0.5` | 667 | 766 |
 | `aemphasis` | 543 | 448 |
 | `loudnorm` (1 minute) | 1183 | 1333 |
+| `astats` | 1116 | 1455 |
+| `ebur128` | 607 | 538 |
+| `ebur128=peak=true` | 1995 | 3955 |
+| `acrossover`, four bands of the 8th order | 4318 | 4538 |
 
 These are the times for the table that changes HDR video (`bt2020`, `smpte2084`) to `bt709`. The calculation uses 4 cores, and occurs one time for each stream.
 
