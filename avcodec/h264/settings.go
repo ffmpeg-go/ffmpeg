@@ -41,11 +41,8 @@ type settings struct {
 	zeroCounts  bool // Refer to slice.countsAreZero.
 }
 
-// These are the bits of the options with flags.
+// These are the bits of the option "bug".
 const (
-	flagUnaligned   = 1 << 0
-	flagShowDamaged = 1 << 3
-
 	bugAuto       = 1 << 0
 	bugZeroCounts = 1 << 16
 )
@@ -55,7 +52,7 @@ const (
 // Parameters:
 //   - o: the options.
 func readSettings(o *avutil.Options) settings {
-	flags := avutil.Flags(o, "flags", 0, map[string]int{"unaligned": flagUnaligned, "output_corrupt": flagShowDamaged})
+	flags := avcodec.ReadFlags(o)
 	bugs := avutil.Flags(o, "bug", bugAuto, map[string]int{"autodetect": bugAuto, "h264_dp_nnz": bugZeroCounts})
 	levels := map[string]int{
 		"none": int(avcodec.DiscardNone), "default": int(avcodec.DiscardDefault),
@@ -74,9 +71,9 @@ func readSettings(o *avutil.Options) settings {
 		avoidGray:   o.Bool("noref_gray", true),
 		skip:        level("skip_frame"),
 		skipPixels:  noPrediction && noTransform,
-		showDamaged: flags&flagShowDamaged != 0,
+		showDamaged: flags&avcodec.FlagOutputCorrupt != 0,
 		crop:        o.Bool("apply_cropping", true),
-		unaligned:   flags&flagUnaligned != 0,
+		unaligned:   flags&avcodec.FlagUnaligned != 0,
 		repair:      o.Bool("enable_er", true),
 		detectBugs:  bugs&bugAuto != 0,
 		zeroCounts:  bugs&bugZeroCounts != 0,
