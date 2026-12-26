@@ -42,13 +42,18 @@ const maxSilence = 2048
 
 // delay adds a different quantity of silence before each channel.
 type delay struct {
-	context *avfilter.Context
 	texts   []string // The delay of each channel.
 	all     bool     // Use the last delay for the other channels.
 	lines   []delayLine
 	padding int64 // The silence for all channels that the filter did not send yet, in samples.
 	offset  int64 // The time of this silence, in the time base of the input.
-	tail    int64 // The largest delay of a channel after the padding, in samples.
+	tail          // Its length is the largest delay of a channel after the padding.
+}
+
+// tail adds silence after the end of the input, so that a filter can send the sound that it still has.
+type tail struct {
+	context *avfilter.Context
+	length  int64 // The remaining silence in samples.
 	ended   bool
 	next    int64 // The time of the next frame.
 }
@@ -82,7 +87,7 @@ func (l *delayLine) exchange(dst, src []byte) {
 // newDelay makes the filter.
 func newDelay(c *avfilter.Context, o *avutil.Options) (avfilter.Filter, error) {
 	texts := strings.FieldsFunc(o.String("delays", ""), func(r rune) bool { return r == '|' })
-	return &delay{context: c, texts: texts, all: o.Bool("all", false), next: avutil.NoTimestamp}, nil
+	return &delay{tail: tail{context: c, next: avutil.NoTimestamp}, texts: texts, all: o.Bool("all", false)}, nil
 }
 
 // Negotiate implements [avfilter.Negotiator].
@@ -105,8 +110,8 @@ func (d *delay) ConfigureInput(in *avfilter.Link) error {
 			delays[i] = delays[i-1]
 		}
 	}
-	d.padding, d.tail = slices.Min(delays), slices.Max(delays)-slices.Min(delays)
-	if d.tail > math.MaxInt32 {
+	d.padding, d.length = slices.Min(delays), slices.Max(delays)-slices.Min(delays)
+	if d.length > math.MaxInt32 {
 		return errors.New("the delay is too long")
 	}
 	d.offset = avutil.RescaleTime(d.padding, avutil.Rational{Num: 1, Den: in.SampleRate}, in.TimeBase)
@@ -163,21 +168,30 @@ func (d *delay) Activate() error {
 		}
 		return out.Push(d.silence(&d.padding))
 	}
+	return d.activate(d.process)
+}
+
+// activate gives the next frame of the input to a function, or a frame of silence after the end of the input.
+//
+// Parameters:
+//   - process: changes a frame and sends it.
+func (t *tail) activate(process func(frame *avutil.Frame) error) error {
+	in, out := t.context.Inputs[0], t.context.Outputs[0]
 	if frame := in.Next(); frame != nil {
-		return d.process(frame)
+		return process(frame)
 	}
-	if status, pts := in.Status(); status == io.EOF && !d.ended {
-		if d.ended = true; d.next == avutil.NoTimestamp {
-			d.next = avutil.RescaleTime(pts, in.TimeBase, out.TimeBase)
+	if status, pts := in.Status(); status == io.EOF && !t.ended {
+		if t.ended = true; t.next == avutil.NoTimestamp {
+			t.next = avutil.RescaleTime(pts, in.TimeBase, out.TimeBase)
 		}
 	}
 	switch {
-	case !d.ended:
+	case !t.ended:
 		return requestFor(out, in)
-	case d.tail > 0:
-		return d.process(d.silence(&d.tail))
+	case t.length > 0:
+		return process(t.silence(&t.length))
 	}
-	out.Finish(io.EOF, d.next)
+	out.Finish(io.EOF, t.next)
 	return nil
 }
 
@@ -185,14 +199,14 @@ func (d *delay) Activate() error {
 //
 // Parameters:
 //   - remaining: the number of samples that are necessary. The function decreases it.
-func (d *delay) silence(remaining *int64) *avutil.Frame {
-	frame := d.context.Outputs[0].NewAudioFrame(int(min(*remaining, maxSilence)))
+func (t *tail) silence(remaining *int64) *avutil.Frame {
+	frame := t.context.Outputs[0].NewAudioFrame(int(min(*remaining, maxSilence)))
 	*remaining -= int64(frame.Samples)
 	for _, plane := range frame.Data {
 		frame.SampleFormat.Silence(plane)
 	}
-	frame.PTS = d.next
-	d.advance(frame.Samples)
+	frame.PTS = t.next
+	t.advance(frame.Samples)
 	return frame
 }
 
@@ -200,9 +214,9 @@ func (d *delay) silence(remaining *int64) *avutil.Frame {
 //
 // Parameters:
 //   - samples: the number of samples in the present frame.
-func (d *delay) advance(samples int) {
-	out := d.context.Outputs[0]
-	d.next += avutil.RescaleTime(int64(samples), avutil.Rational{Num: 1, Den: out.SampleRate}, out.TimeBase)
+func (t *tail) advance(samples int) {
+	out := t.context.Outputs[0]
+	t.next += avutil.RescaleTime(int64(samples), avutil.Rational{Num: 1, Den: out.SampleRate}, out.TimeBase)
 }
 
 // process delays the channels of a frame and sends it.

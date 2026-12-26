@@ -224,6 +224,16 @@ These common parts are for more picture filters:
 - `planeFilter`: a filter with the option `planes`, such as `gblur`.
 - `deinterlacer`: a filter that makes a full picture from each field. A new filter supplies only `rowFilter`, which calculates one row.
 
+These common parts are for more audio filters:
+
+- `biquad`: a filter with two poles and two zeros. A new type supplies only the functions that calculate the coefficients.
+- `dynamics` and `gainCurve`: a filter that changes the gain with the volume, such as `acompressor`. A new type supplies only the curve.
+- `tail`: a filter that sends more sound after the end of the input. The filters `adelay` and `aecho` are examples.
+- `selectChannels`: the option `channels`. `channelViews` gives access to the samples of each channel in packed and planar formats.
+- `internal/ebur128`: the measurement of the loudness according to EBU R 128.
+
+A filter that shows measurements uses `Context.Log`. The program gets the messages from the field `Log` of the graph. If the result is ready only at the end, show it in the method `Close`.
+
 To add a transition to the filter `xfade`, write its name in `transitionNames`. If the transition mixes the pictures with a factor for each position, add it to `mixtures`. If it shows a picture in a rectangle, add it to `layouts`.
 
 ### The command
@@ -597,6 +607,27 @@ These are the times of some picture filters for one second of 1280x720 video in 
 | `xfade=slideleft`, `yuv444p` | 115 | 7 |
 | `xfade=radial`, `yuv444p` | 331 | 702 |
 
+This table shows the processor time for audio filters. The input is 10 minutes of 48 kHz stereo audio with 16 bits, except for `loudnorm`. The times contain the conversion of the sample format.
+
+| Filter | C version (ms) | Port (ms) |
+| --- | ---: | ---: |
+| `equalizer`, 32-bit float | 262 | 302 |
+| `equalizer`, 64-bit float | 323 | 345 |
+| `lowpass` with `transform=zdf` | 405 | 423 |
+| `lowpass` with `blocksize=2000` | 761 | 953 |
+| `acompressor` | 786 | 923 |
+| `agate` | 788 | 937 |
+| `aecho`, one echo | 315 | 296 |
+| `compand` | 940 | 1236 |
+| `alimiter` | 797 | 1109 |
+| `dynaudnorm` | 346 | 264 |
+| `dynaudnorm=compress=5` | 752 | 1039 |
+| `silenceremove` | 609 | 618 |
+| `silenceremove` with `detection=peak` | 1069 | 1551 |
+| `silencedetect` | 473 | 498 |
+| `volumedetect` | 202 | 168 |
+| `loudnorm` (1 minute) | 1183 | 1333 |
+
 These are the times for the table that changes HDR video (`bt2020`, `smpte2084`) to `bt709`. The calculation uses 4 cores, and occurs one time for each stream.
 
 | Method | Time (ms) |
@@ -669,6 +700,8 @@ These parts have a different behaviour:
 - In an expression, a minus sign before `while`, `taylor` or `root` changes the sign of the result. FFmpeg ignores it.
 - The functions of an expression use the package `math`. Thus the last bits of a sine can be different.
 - The filter `volume` does not use the replay gain of a file. Filters do not accept commands while they operate.
+- In the filters `loudnorm` and `dynaudnorm` (with the option `compress`), the last bit of some 64-bit samples can be different, because the C library does not round the power function and the error function in the same way. On ARM, this also occurs without the option `compress`, because the error function there uses fused operations.
+- The filter `volumedetect` does not show `n_samples: 0` before the start. FFmpeg makes each graph two times and shows this message for the first one.
 - The filter `overlay` gives the same result as FFmpeg with one filter thread (`-filter_complex_threads 1`). With more threads, FFmpeg gives a different result each time when the main picture has transparency and colors at a lower resolution, because two threads use the same rows.
 - If the overlay picture is premultiplied, the filter `overlay` uses the formula in the C code of FFmpeg. The x86 assembly code of FFmpeg uses the formula for straight alpha for some formats.
 - The filters `drawbox` and `drawgrid` do not have the option `box_source`.
