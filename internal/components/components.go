@@ -33,6 +33,7 @@ import (
 	_ "github.com/avsuite-go/ffmpeg/avcodec/comfortnoise"
 	_ "github.com/avsuite-go/ffmpeg/avcodec/cook"
 	_ "github.com/avsuite-go/ffmpeg/avcodec/dca"
+	_ "github.com/avsuite-go/ffmpeg/avcodec/discpcm"
 	_ "github.com/avsuite-go/ffmpeg/avcodec/dpcm"
 	_ "github.com/avsuite-go/ffmpeg/avcodec/dsd"
 	_ "github.com/avsuite-go/ffmpeg/avcodec/dss"
