@@ -192,14 +192,14 @@ func (s *signalMeter) measure(frame *avutil.Frame, depth int) {
 	}
 }
 
-// countValues counts the values in a row.
+// countValues counts the values in a row. The last counter also counts the values that have too many bits.
 //
 // Parameters:
 //   - counts: has a counter for each value.
 //   - row: the row.
 func countValues[T uint8 | uint16](counts []int32, row []T) {
 	for _, v := range row {
-		counts[v]++
+		counts[min(int(v), len(counts)-1)]++
 	}
 }
 

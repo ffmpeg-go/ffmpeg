@@ -75,7 +75,7 @@ const (
 
 // levelCounter is the common part of the filters that show the number of pixels for each value.
 type levelCounter struct {
-	context     *avfilter.Context
+	scopeFormats
 	display     displayMode
 	logarithmic bool
 	components  int   // The components to show. Each component has one bit.
@@ -92,7 +92,7 @@ type levelCounter struct {
 //   - opacity: the default value for the opacity of the background.
 func newLevelCounter(c *avfilter.Context, o *avutil.Options, opacity float32) levelCounter {
 	return levelCounter{
-		context: c, components: o.Int("components", 7, 1, 15),
+		scopeFormats: scopeFormats{c, histogramInputs}, components: o.Int("components", 7, 1, 15),
 		display: avutil.Choice(o, "display_mode", displayStack, map[string]displayMode{
 			"overlay": displayOverlay, "parade": displayParade, "stack": displayStack, "0": displayOverlay, "1": displayParade, "2": displayStack,
 		}),
@@ -101,47 +101,10 @@ func newLevelCounter(c *avfilter.Context, o *avutil.Options, opacity float32) le
 	}
 }
 
-// histogramOutputs are the output formats for YUV and for RGB with each depth.
-var histogramOutputs = [2]map[int]string{
-	{8: "yuva444p yuv444p", 9: "yuva444p9 yuv444p9", 10: "yuva444p10 yuv444p10", 12: "yuva444p12 yuv444p12"},
-	{8: "gbrap gbrp", 9: "gbrp9", 10: "gbrp10 gbrap10", 12: "gbrp12 gbrap12"},
-}
-
-// Negotiate implements [avfilter.Negotiator]. The output has the depth of the input. Thus the filter waits until all formats of the
-// input have the same depth.
-func (l *levelCounter) Negotiate() error {
-	in := l.context.Inputs[0]
-	if in.From.PixelFormats == nil || len(in.From.PixelFormats.Values()) == 0 {
-		return avfilter.ErrAgain
-	}
-	if in.To.PixelFormats == nil {
-		in.To.PixelFormats = avfilter.NewList(avfilter.PixelFormatsByName("yuva420p yuv420p yuvj420p yuva422p yuv422p yuvj422p yuv411p yuvj411p yuv440p " +
-			"yuv410p yuva444p yuv444p yuvj444p yuv420p9 yuv422p9 yuv444p9 yuva420p9 yuva422p9 yuva444p9 yuv420p10 yuv422p10 yuv444p10 yuva420p10 " +
-			"yuva422p10 yuva444p10 yuv420p12 yuv422p12 yuv444p12 yuv440p12 yuva422p12 yuva444p12 gbrap gbrp gbrp9 gbrp10 gbrap10 gbrp12 gbrap12 gray")...)
-	}
-	outputs := ""
-	for _, f := range in.From.PixelFormats.Values() {
-		d := f.Descriptor()
-		names := histogramOutputs[bit(d.Flags&avutil.PixelRGB != 0)][d.Component[0].Depth]
-		if names == "" || outputs != "" && names != outputs {
-			return avfilter.ErrAgain
-		}
-		outputs = names
-	}
-	l.context.Outputs[0].From.PixelFormats = avfilter.NewList(avfilter.PixelFormatsByName(outputs)...)
-	return nil
-}
-
-// bit returns 1 if a condition is true.
-//
-// Parameters:
-//   - condition: the condition.
-func bit(condition bool) int {
-	if condition {
-		return 1
-	}
-	return 0
-}
+// histogramInputs are the input formats.
+const histogramInputs = "yuva420p yuv420p yuvj420p yuva422p yuv422p yuvj422p yuv411p yuvj411p yuv440p yuv410p yuva444p yuv444p yuvj444p " +
+	"yuv420p9 yuv422p9 yuv444p9 yuva420p9 yuva422p9 yuva444p9 yuv420p10 yuv422p10 yuv444p10 yuva420p10 yuva422p10 yuva444p10 " +
+	"yuv420p12 yuv422p12 yuv444p12 yuv440p12 yuva422p12 yuva444p12 gbrap gbrp gbrp9 gbrp10 gbrap10 gbrp12 gbrap12 gray"
 
 // configure prepares the counters and sets the size of the output.
 //

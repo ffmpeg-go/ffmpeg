@@ -103,6 +103,16 @@ func (l *List[T]) resolve() *List[T] {
 // Values returns the elements. It is empty if the list has all values.
 func (l *List[T]) Values() []T { return l.resolve().values }
 
+// Limit removes values from the list. All links that share the list lose these values.
+//
+// Parameters:
+//   - keep: tells if a value stays in the list.
+func (l *List[T]) Limit(keep func(v T) bool) {
+	l = l.resolve()
+	l.values = slices.DeleteFunc(slices.Clone(l.values), func(v T) bool { return !keep(v) })
+	l.scope = listed
+}
+
 // single tells if the list has only one value.
 func (l *List[T]) single() bool { return l.scope == listed && len(l.values) == 1 }
 
