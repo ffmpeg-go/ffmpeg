@@ -37,6 +37,7 @@ import (
 	"github.com/avsuite-go/ffmpeg/avcodec"
 	"github.com/avsuite-go/ffmpeg/avformat"
 	"github.com/avsuite-go/ffmpeg/avformat/rtp"
+	"github.com/avsuite-go/ffmpeg/internal/nettest"
 )
 
 // Track is one stream of the server.
@@ -55,12 +56,13 @@ type Server struct {
 	Redirects   int    // The number of connections that get a different address.
 	Short       bool   // The server says that a session ends after two seconds without a command.
 
-	listener net.Listener
-	lock     sync.Mutex // It protects the next fields.
-	commands []string
-	tunnels  map[string]*tunnel
-	open     []net.Conn
-	work     sync.WaitGroup
+	listener  net.Listener
+	groupPort int        // The first port for multicast.
+	lock      sync.Mutex // It protects the next fields.
+	commands  []string
+	tunnels   map[string]*tunnel
+	open      []net.Conn
+	work      sync.WaitGroup
 }
 
 // recorder is a resource that keeps the RTP packets of a muxer.
@@ -143,6 +145,7 @@ func Start(tb testing.TB, s *Server) *Server {
 	if s.listener, err = net.Listen("tcp4", "127.0.0.1:0"); err != nil {
 		tb.Fatal(err)
 	}
+	s.groupPort = nettest.Port(tb, "udp")
 	s.tunnels = map[string]*tunnel{}
 	s.work.Go(func() {
 		for {
@@ -402,12 +405,11 @@ func (c *client) route(uri, transport string) (string, error) {
 		return transport, nil
 	}
 	const group = "239.255.42.42"
-	groupPort := 20000 + 4*(c.listener.Addr().(*net.TCPAddr).Port%10000) // Two servers must not use the same ports.
 	host, answer := c.host, transport
 	data, report := field("client_port")
 	kind := "udp"
 	if strings.Contains(transport, "multicast") {
-		kind, host, data, report = "multicast", group, groupPort+2*index, groupPort+2*index+1
+		kind, host, data, report = "multicast", group, c.groupPort+2*index, c.groupPort+2*index+1
 		answer = fmt.Sprintf("RTP/AVP;multicast;destination=%s;port=%d-%d;ttl=1", group, data, report)
 	}
 	if refused(kind) {
@@ -440,6 +442,9 @@ func (c *client) route(uri, transport string) (string, error) {
 			return
 		}
 		if isReport {
+			// The report uses a different socket. FFmpeg reads this socket first, and then does not read the data that waits in the other.
+			const drain = 200 * time.Millisecond
+			time.Sleep(drain)
 			second.Write(packet)
 			return
 		}
