@@ -27,6 +27,7 @@ import (
 	_ "github.com/avsuite-go/ffmpeg/avcodec/atrac"
 	_ "github.com/avsuite-go/ffmpeg/avcodec/atrac9"
 	_ "github.com/avsuite-go/ffmpeg/avcodec/av1"
+	_ "github.com/avsuite-go/ffmpeg/avcodec/binkaudio"
 	_ "github.com/avsuite-go/ffmpeg/avcodec/bitmapsub"
 	_ "github.com/avsuite-go/ffmpeg/avcodec/bsf"
 	_ "github.com/avsuite-go/ffmpeg/avcodec/captions"

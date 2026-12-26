@@ -69,7 +69,7 @@ type channel struct {
 	exponentSize    int  // The index of the size of the block for which the exponents are.
 	exponents       [largestBlock]float32
 	largestExponent float32
-	highBands       [len(criticalFrequencies)]highBand
+	highBands       [len(audiodsp.CriticalFrequencies)]highBand
 	coefficients    [largestBlock]float32
 	output          [2 * largestBlock]float32 // The present frame, and the part of the next frame that is not complete.
 }

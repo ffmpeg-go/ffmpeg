@@ -13,15 +13,9 @@
 // MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
 // Lesser General Public License for more details.
 
-// Ported to Go from libavcodec/wmadata.h, libavcodec/wmadec.c and libavcodec/wma_freqs.c in FFmpeg 9.1.
+// Ported to Go from libavcodec/wmadata.h and libavcodec/wmadec.c in FFmpeg 9.1.
 
 package wma
-
-// criticalFrequencies has the highest frequency of each band, in Hz.
-var criticalFrequencies = [25]int{
-	100, 200, 300, 400, 510, 630, 770, 920, 1080, 1270, 1480, 1720, 2000, 2320, 2700, 3150, 3700, 4400, 5300, 6400, 7700,
-	9500, 12000, 15500, 24500,
-}
 
 // bands22050 has the number of coefficients in each band for 22050 Hz, for blocks of 128, 256 and 512 samples. The first
 // value is the number of bands.

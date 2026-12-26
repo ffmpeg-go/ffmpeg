@@ -121,8 +121,8 @@ decoder,avui,core,yes,todo,,libavcodec/avuidec.c,
 decoder,bethsoftvid,core,yes,todo,,libavcodec/bethsoftvideo.c,
 decoder,bfi,core,yes,todo,,libavcodec/bfi.c,
 decoder,bink,core,yes,todo,,libavcodec/bink.c libavcodec/binkdsp.c,blockdsp hpeldsp
-decoder,binkaudio_dct,core,yes,todo,,libavcodec/binkaudio.c,wma_freqs
-decoder,binkaudio_rdft,core,yes,todo,,libavcodec/binkaudio.c,wma_freqs
+decoder,binkaudio_dct,core,yes,done,avcodec/binkaudio,libavcodec/binkaudio.c,wma_freqs
+decoder,binkaudio_rdft,core,yes,done,avcodec/binkaudio,libavcodec/binkaudio.c,wma_freqs
 decoder,bintext,core,yes,todo,,libavcodec/bintext.c libavcodec/cga_data.c,
 decoder,bitpacked,core,yes,todo,,libavcodec/bitpacked_dec.c,
 decoder,bmp,core,yes,done,avcodec/still,libavcodec/bmp.c libavcodec/msrledec.c,

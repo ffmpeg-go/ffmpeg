@@ -232,7 +232,7 @@ func exponentBands(version, rate, blockBits int) (bands []int) {
 		return bands
 	}
 	block, last := 1<<blockBits, 0
-	for _, frequency := range criticalFrequencies {
+	for _, frequency := range audiodsp.CriticalFrequencies {
 		var position int
 		if version == 1 {
 			position = min((block*2*frequency+rate>>1)/rate, block)

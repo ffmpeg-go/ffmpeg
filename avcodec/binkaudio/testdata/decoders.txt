@@ -1,0 +1,14 @@
+binkaudio_rdft 1 0 0 - 4000 rate=22050 = flt 179 171840 40 0e2873413a129685
+binkaudio_rdft 2 0 0 - 7000 rate=44100 = flt 84 161280 40 fd26ebdd1d233bf5
+binkaudio_rdft 2 0 0 - 7000 rate=11025 = flt 295 141600 40 4e8729f841b15ecd
+binkaudio_rdft 2 0 0 32000000 7000 rate=22050 = flt 155 148800 40 21f997fe1f2db778
+binkaudio_rdft 1 0 0 42494b62 4400 = flt 104 199680 39 2b6012aa0ad5f3d2
+binkaudio_rdft 2 0 0 42494b62 4400 = flt 104 99840 39 49a48df54e0fa0e4
+binkaudio_rdft 1 0 0 - 40 = flt 40 76800 40 9fa4585ec1031a61
+binkaudio_rdft 1 0 0 - 3 = flt 0 0 40 cbf29ce484222325
+binkaudio_dct 1 0 0 - 4000 rate=48000 = fltp 99 190080 39 44a36552e63cb5cb
+binkaudio_dct 2 0 0 - 7000 rate=44100 = fltp 75 144000 40 b2d1eb4261327199
+binkaudio_dct 2 0 0 - 4000 rate=16000 = fltp 154 73920 39 363304ff4bd33961
+binkaudio_dct 6 0 0 - 9000 rate=32000 = fltp 40 38400 40 f02d4eb0b06eb89c
+binkaudio_dct 5 0 0 32000000 9000 rate=22050 = fltp 56 53760 38 3cbfc1d3362e93ac
+binkaudio_dct 1 0 0 42494b62 4400 rate=44100 = fltp 106 203520 40 32f67978b045e11f
