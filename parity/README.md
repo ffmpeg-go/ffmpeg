@@ -1,28 +1,5 @@
-# Parity with FFmpeg 9.1
+# Parity with FFmpeg
 
-This report is generated from [components.csv](components.csv). Do not edit it.
-Run `make parity` to update it.
+The [parity report](https://github.com/ffmpeg-go/ffmpeg/blob/parity-report/README.md) shows how many parts of FFmpeg are complete. CI writes it again after each change to the ledger on `main`.
 
-| Component | Done | In progress | Total | Built in |
-| --- | ---: | ---: | ---: | ---: |
-| decoder | 130 | 1 | 609 | 513 |
-| encoder | 66 | 0 | 273 | 175 |
-| demuxer | 64 | 4 | 371 | 363 |
-| muxer | 77 | 13 | 189 | 187 |
-| parser | 25 | 0 | 69 | 69 |
-| bsf | 53 | 0 | 55 | 55 |
-| filter | 332 | 4 | 596 | 473 |
-| protocol | 1 | 3 | 57 | 30 |
-| indev | 1 | 0 | 20 | 4 |
-| outdev | 0 | 0 | 10 | 3 |
-| hwaccel | 0 | 0 | 89 | 0 |
-| **All** | 749 | 25 | 2338 | 1872 |
-
-| Module | Done | In progress | Total | Built in |
-| --- | ---: | ---: | ---: | ---: |
-| core | 727 | 25 | 1846 | 1829 |
-| gpl | 21 | 0 | 44 | 43 |
-| x264 | 0 | 0 | 2 | 0 |
-| gpu | 0 | 0 | 303 | 0 |
-| wrappers | 1 | 0 | 143 | 0 |
-| **All** | 749 | 25 | 2338 | 1872 |
+[components.csv](components.csv) is the ledger. It has one row for each part of FFmpeg.
