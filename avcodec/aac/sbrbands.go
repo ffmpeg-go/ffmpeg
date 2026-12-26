@@ -24,7 +24,6 @@ import (
 	"slices"
 
 	"github.com/ffmpeg-go/ffmpeg/avutil"
-	"github.com/ffmpeg-go/ffmpeg/internal/bitio"
 )
 
 // replicationBands is the number of frequency bands of the filter banks. The decoder reads the low bands from the usual
@@ -386,25 +385,4 @@ func (b *bandLimits) makeLimiter(math bandMath, mode int) {
 		}
 	}
 	b.limiterSize = last
-}
-
-// read reads the parameters of the bands.
-//
-// Parameters:
-//   - r: the stream.
-//   - hasCrossover: true if the stream contains the crossover at this position.
-//
-// The result tells that more parameters are in the stream.
-func (p *spectrumParameters) read(r *bitio.Reader, hasCrossover bool) (hasMore bool) {
-	p.start, p.stop = int(r.Bits(4)), int(r.Bits(4))
-	if hasCrossover {
-		p.crossover = int(r.Bits(3))
-	}
-	r.Skip(2)
-	hasBands, hasMore := r.Flag(), r.Flag()
-	p.bandsPerPart, p.isAltered, p.noiseBands = 2, true, 2
-	if hasBands {
-		p.bandsPerPart, p.isAltered, p.noiseBands = int(r.Bits(2)), r.Flag(), int(r.Bits(2))
-	}
-	return hasMore
 }

@@ -44,7 +44,7 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avcodec/bsf` | The bitstream filters that operate on all codecs, the filters for subtitles, and the filters that change H.264, HEVC and VVC packets to units with start codes or find their headers |
 | `avcodec/pcm`, `avcodec/flac`, `avcodec/mpegaudio`, `avcodec/rawvideo` | The codecs. `mpegaudio` has the decoders for MP1, MP2 and MP3, and the MP2 encoders |
 | `avcodec/ac3` | The decoders and the encoders for AC-3 and E-AC-3, with floating-point and fixed-point numbers, the parser, and the bitstream filter `eac3_core` |
-| `avcodec/aac` | The decoders for AAC and HE-AAC with floating-point and fixed-point numbers, the decoder for LATM, the parsers, and the bitstream filter `aac_adtstoasc` |
+| `avcodec/aac` | The decoders for AAC, HE-AAC and USAC (xHE-AAC) with floating-point numbers, the decoders for AAC and HE-AAC with fixed-point numbers, the decoder for LATM, the parsers, and the bitstream filter `aac_adtstoasc` |
 | `avcodec/vorbis`, `avcodec/vp3`, `avcodec/vpx`, `avcodec/dirac` | The parsers and the headers of these codecs, which the containers need |
 | `avcodec/nal`, `avcodec/av1`, `avcodec/mpeg4audio`, `avcodec/opus` | The parts of these streams that the containers need: units with start codes (H.264, HEVC, VVC), the units and the sequence header of AV1, the configuration of AAC, and the durations of Opus packets |
 | `avcodec/h264`, `avcodec/hevc`, `avcodec/mpegvideo`, `avcodec/mpeg4video`, `avcodec/h263`, `avcodec/h261`, `avcodec/mjpeg` | The parsers of these video codecs. They also find the properties of a stream (size, pixel format, colors, frame rate) while the decoders are not in the port yet |
@@ -346,6 +346,8 @@ This table compares the decoders for HE-AAC files of 7 minutes at 44.1 kHz, with
 | `aac`, HE-AAC v2 | 547 | 913 | 1659 |
 | `aac_fixed`, HE-AAC v2 | 1319 | 1353 | 1845 |
 
+For a USAC file without spectral band replication, the C version uses 281 ms, the vector code 230 ms, and plain Go 268 ms.
+
 This table compares the MP2 encoders for 4.5 minutes of audio at 48 kHz.
 
 | Encoder | C version | Port, vector code | Port, plain Go |
@@ -456,7 +458,7 @@ These parts give an error:
 - WAV files with codecs other than PCM.
 - The options `-stereo3d`, `-dump_attachment` and `-stream_group` of `ffmpeg`.
 - The conversion of channels that have a custom order. The formats can read and write these channel layouts.
-- USAC (xHE-AAC). The AAC decoders do not support this format yet.
+- Some tools of USAC (xHE-AAC): the codec for speech, the time warping, the enhanced spectral band replication, and the replication with a ratio that is not 2:1. The fixed-point decoder does not decode USAC. FFmpeg has the same limits.
 
 These parts have a different behaviour:
 
@@ -466,6 +468,7 @@ These parts have a different behaviour:
 - The command does not find the size of a PNG picture in an audio file, because the decoder for this format is not in the port yet. FLAC files contain the size. For MP3 files, copy only the audio (`-map 0:a`).
 - H.264 streams with flexible macroblock order, which FFmpeg cannot decode, can have a different number of delayed frames (`has_b_frames`).
 - If a frame of MPEG audio or AC-3 is too short for its contents, the decoder reads zeros. FFmpeg reads the bytes that are in the memory after the frame.
+- FFmpeg does not calculate the windows for USAC frames of 768 samples, and thus its output has gaps. This program calculates them.
 - If the samples are much too loud (for example 6 times the full scale), the AC-3 encoders limit some mantissas. FFmpeg writes numbers with too many bits, which damage the data before them.
 - In an expression, a minus sign before `while`, `taylor` or `root` changes the sign of the result. FFmpeg ignores it.
 - The functions of an expression use the package `math`. Thus the last bits of a sine can be different.

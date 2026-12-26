@@ -77,6 +77,33 @@ type envelopes struct {
 	shapes        [maxEnvelopes]uint8
 }
 
+// replicationHeader contains the parameters that do not change in most frames.
+type replicationHeader struct {
+	spectrum      spectrumParameters
+	limiterMode   int  // Refer to bandLimits.makeLimiter.
+	limiterGain   int  // The number of the largest gain.
+	hasFineGains  bool // Each band has its own gain. If it is false, a group of bands has one gain.
+	hasSharpGains bool // The gains can change suddenly.
+}
+
+// readOptions reads the parameters after the range of the bands. If the stream does not contain them, they have their usual
+// values.
+//
+// Parameters:
+//   - r: the stream.
+func (h *replicationHeader) readOptions(r *bitio.Reader) {
+	hasBands, hasGains := r.Flag(), r.Flag()
+	p := &h.spectrum
+	p.bandsPerPart, p.isAltered, p.noiseBands = 2, true, 2
+	if hasBands {
+		p.bandsPerPart, p.isAltered, p.noiseBands = int(r.Bits(2)), r.Flag(), int(r.Bits(2))
+	}
+	h.limiterMode, h.limiterGain, h.hasFineGains, h.hasSharpGains = 2, 2, true, true
+	if hasGains {
+		h.limiterMode, h.limiterGain, h.hasFineGains, h.hasSharpGains = int(r.Bits(2)), int(r.Bits(2)), r.Flag(), r.Flag()
+	}
+}
+
 // replicationStream reads the data for spectral band replication of one element.
 type replicationStream struct {
 	math bandMath
@@ -88,18 +115,14 @@ type replicationStream struct {
 	isReset   bool        // The bands are different from those of the last frame.
 	isSaved   bool        // The first entries of bands.start and bands.count are from the last frame.
 
-	spectrum      spectrumParameters
-	bands         bandLimits
-	isCoarse      bool
-	limiterMode   int  // Refer to bandLimits.makeLimiter.
-	limiterGain   int  // The number of the largest gain.
-	hasFineGains  bool // Each band has its own gain. If it is false, a group of bands has one gain.
-	hasSharpGains bool // The gains can change suddenly.
-	isCoupled     bool // The second channel contains the balance of the two channels.
-	isUSAC        bool
-	hasShapes     bool // The envelopes contain shapes for USAC.
-	channels      [2]envelopes
-	stereo        stereoStream
+	replicationHeader
+	bands     bandLimits
+	isCoarse  bool
+	isCoupled bool // The second channel contains the balance of the two channels.
+	isUSAC    bool
+	hasShapes bool // The envelopes contain shapes for USAC.
+	channels  [2]envelopes
+	stereo    stereoStream
 }
 
 // errReplication shows that the data for the spectral band replication is not correct.
@@ -173,30 +196,77 @@ func (s *replicationStream) readExtension(r bitio.Reader, size int, kind element
 //   - isUSAC: true for the format of USAC, in which a part of the parameters is at a different position.
 func (s *replicationStream) readHeader(r *bitio.Reader, isUSAC bool) {
 	s.isStarted, s.hasData, s.isUSAC = true, false, isUSAC
-	last, lastMode := s.spectrum, s.limiterMode
+	last, p := s.replicationHeader, &s.spectrum
 	if !isUSAC {
 		s.isCoarse = r.Flag()
 	}
-	hasMore := s.spectrum.read(r, !isUSAC)
-	s.limiterMode, s.limiterGain, s.hasFineGains, s.hasSharpGains = 2, 2, true, true
-	if hasMore {
-		s.limiterMode, s.limiterGain, s.hasFineGains, s.hasSharpGains = int(r.Bits(2)), int(r.Bits(2)), r.Flag(), r.Flag()
+	p.start, p.stop = int(r.Bits(4)), int(r.Bits(4))
+	if !isUSAC {
+		p.crossover = int(r.Bits(3))
 	}
-	s.compareHeader(&last, lastMode)
+	r.Skip(2)
+	s.readOptions(r)
+	s.compareHeader(&last)
 }
 
 // compareHeader finds the effects of new parameters.
 //
 // Parameters:
 //   - last: the parameters before the change.
-//   - lastMode: the mode of the limiter before the change.
-func (s *replicationStream) compareHeader(last *spectrumParameters, lastMode int) {
-	if s.spectrum != *last {
+func (s *replicationStream) compareHeader(last *replicationHeader) {
+	if s.spectrum != last.spectrum {
 		s.isReset = true
 	}
-	if s.limiterMode != lastMode && !s.isReset {
+	if s.limiterMode != last.limiterMode && !s.isReset {
 		s.bands.makeLimiter(s.math, s.limiterMode)
 	}
+}
+
+// readUSAC reads the data for one frame of USAC. After an error, the replication stops until the next parameters.
+//
+// Parameters:
+//   - r: the stream.
+//   - usual: the parameters in the configuration. A frame can select them.
+//   - isPair: true for two channels.
+//   - isIndependent: true if the frame does not use the data of the last frame.
+//   - rate: the output sample rate.
+func (s *replicationStream) readUSAC(r *bitio.Reader, usual *replicationHeader, isPair, isIndependent bool, rate int) error {
+	s.isReset, s.isUSAC, s.rate, s.kind = false, true, rate, singleElement
+	if isPair {
+		s.kind = pairElement
+	}
+	hasOptions := isIndependent || r.Flag()
+	hasHeader := isIndependent || hasOptions && r.Flag()
+	if hasOptions {
+		s.isCoarse, s.spectrum.crossover = r.Flag(), int(r.Bits(4))
+		r.Skip(1) // The method to make the high bands smoother.
+	}
+	if hasHeader {
+		if r.Flag() {
+			last := s.replicationHeader
+			s.replicationHeader = *usual
+			s.spectrum.crossover = last.spectrum.crossover
+			s.compareHeader(&last)
+		} else {
+			s.readHeader(r, true)
+		}
+		s.isStarted = true
+	}
+	s.keepRange()
+	s.isSaved = true
+	if s.isReset {
+		s.resetBands()
+	}
+	s.hasData = true
+	read := s.readSingle
+	if isPair {
+		read = s.readPair
+	}
+	err := read(r, usualSlots, isIndependent)
+	if err != nil {
+		s.turnOff()
+	}
+	return err
 }
 
 // resetBands calculates the limits of the bands. If this is not possible, it stops the replication.
@@ -441,6 +511,7 @@ func (e *envelopes) copyTimes(from *envelopes) {
 //   - e: the data of the channel.
 //   - isIndependent: true if the first level cannot use the last frame. Only USAC has these frames.
 func (s *replicationStream) readCoding(r *bitio.Reader, e *envelopes, isIndependent bool) {
+	isIndependent = isIndependent && s.isUSAC // The function turnOff can clear isUSAC before this function.
 	for _, list := range [2][]bool{e.isTimeCoded[:e.count], e.isNoiseInTime[:e.noiseCount]} {
 		for i := range list {
 			list[i] = (i > 0 || !isIndependent) && r.Flag()
@@ -491,15 +562,15 @@ func (s *replicationStream) readLevels(r *bitio.Reader, channel int) error {
 	overTime, overBands := replicationBooks[book], replicationBooks[book+1]
 	isOdd := s.bands.counts[1] & 1
 	for i := range e.count {
-		last, levels := &e.levels[i], e.levels[i+1][:s.bands.counts[e.resolutions[i+1]]]
-		for j := range levels {
+		last, levels, first := &e.levels[i], &e.levels[i+1], 0
+		if !e.isTimeCoded[i] {
+			// USAC has this level also after an error, when there are no bands.
+			levels[0], first = uint8(step*int(r.Bits(size))), 1
+		}
+		for j := first; j < s.bands.counts[e.resolutions[i+1]]; j++ {
 			var level int
 			switch from, to := e.resolutions[i], e.resolutions[i+1]; {
 			case !e.isTimeCoded[i]:
-				if j == 0 {
-					levels[0] = uint8(step * int(r.Bits(size)))
-					continue
-				}
 				level = int(levels[j-1]) + step*int(r.VLC(overBands))
 			case from == to:
 				level = int(last[j]) + step*int(r.VLC(overTime))
@@ -533,16 +604,15 @@ func (s *replicationStream) readNoise(r *bitio.Reader, channel int) error {
 		overTime, overBands, step = replicationBooks[noiseTimeBalance], replicationBooks[bandBalanceCoarse], 2
 	}
 	for i := range e.noiseCount {
-		last, levels := &e.noiseLevels[i], e.noiseLevels[i+1][:s.bands.noiseCount]
-		for j := range levels {
+		last, levels, first := &e.noiseLevels[i], &e.noiseLevels[i+1], 0
+		if !e.isNoiseInTime[i] {
+			levels[0], first = uint8(step*int(r.Bits(5))), 1
+		}
+		for j := first; j < s.bands.noiseCount; j++ {
 			var level int
-			switch {
-			case e.isNoiseInTime[i]:
+			if e.isNoiseInTime[i] {
 				level = int(last[j]) + step*int(r.VLC(overTime))
-			case j == 0:
-				levels[0] = uint8(step * int(r.Bits(5)))
-				continue
-			default:
+			} else {
 				level = int(levels[j-1]) + step*int(r.VLC(overBands))
 			}
 			if levels[j] = uint8(level); levels[j] > largestNoise {

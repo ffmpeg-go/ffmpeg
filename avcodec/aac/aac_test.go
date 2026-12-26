@@ -275,6 +275,11 @@ func FuzzDecode(f *testing.F) {
 		f.Add([]byte(nil), packed[0])
 		f.Add(s.config(), frames[0])
 	}
+	for _, tt := range usacCases {
+		s := tt.open(8, 6)
+		config := s.config()
+		f.Add(config, s.frames(1)[0])
+	}
 	f.Fuzz(func(t *testing.T, extradata, data []byte) {
 		for _, name := range []string{"aac", "aac_fixed", "aac_latm"} {
 			descriptor, err := avcodec.DecoderByName(name)
@@ -307,17 +312,31 @@ func BenchmarkDecode(b *testing.B) {
 			names = []string{"aac_latm"}
 		}
 		for _, name := range names {
-			b.Run(syntheticCases[i].name+" "+name, func(b *testing.B) {
-				d := openDecoder(b, name, nil, nil)
-				b.ReportAllocs()
-				for b.Loop() {
-					for _, data := range packets {
-						if err := d.Decode(&avcodec.Packet{Data: data}, func(*avutil.Frame) error { return nil }); err != nil {
-							b.Fatal(err)
-						}
-					}
-				}
-			})
+			b.Run(syntheticCases[i].name+" "+name, func(b *testing.B) { benchmarkDecoder(b, name, nil, packets) })
+		}
+	}
+	for _, i := range []int{1, 6} {
+		s := usacCases[i].open(8, 7)
+		config := s.config()
+		b.Run("USAC "+usacCases[i].name, func(b *testing.B) { benchmarkDecoder(b, "aac", config, s.frames(8)) })
+	}
+}
+
+// benchmarkDecoder measures a decoder.
+//
+// Parameters:
+//   - b: the benchmark.
+//   - name: the name of the decoder.
+//   - extradata: the configuration of the stream, or nil.
+//   - packets: the packets.
+func benchmarkDecoder(b *testing.B, name string, extradata []byte, packets [][]byte) {
+	d := openDecoder(b, name, extradata, nil)
+	b.ReportAllocs()
+	for b.Loop() {
+		for _, data := range packets {
+			if err := d.Decode(&avcodec.Packet{Data: data}, func(*avutil.Frame) error { return nil }); err != nil {
+				b.Fatal(err)
+			}
 		}
 	}
 }

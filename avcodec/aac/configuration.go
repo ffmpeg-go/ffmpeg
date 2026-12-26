@@ -140,24 +140,37 @@ func (d *decoder[T]) readExtradata(data []byte) error {
 	if c.config.Object != mpeg4audio.None {
 		d.present.config = c.config
 	}
+	d.present.usac = nil
 	if err != nil {
 		return err
 	}
-	return d.configure(c.placements, globalHeader)
+	if err := d.configure(c.placements, globalHeader); err != nil || c.usac == nil {
+		return err
+	}
+	d.present.usac, d.parameters.SampleRate = c.usac, c.config.ExtensionRate
+	d.resetUSAC()
+	return nil
 }
 
 // rateLimits contains the lowest sample rate for each table of bands.
 var rateLimits = [...]int{92017, 75132, 55426, 46009, 37566, 27713, 23004, 18783, 13856, 11502, 9391}
 
+// nearestRate returns the number of the table of bands for a sample rate.
+//
+// Parameters:
+//   - rate: the sample rate.
+func nearestRate(rate int) int {
+	if index := slices.IndexFunc(rateLimits[:], func(limit int) bool { return rate >= limit }); index >= 0 {
+		return index
+	}
+	return len(rateLimits)
+}
+
 // guessConfig makes a configuration from the information in the file format.
 func (d *decoder[T]) guessConfig() {
 	p := &d.parameters
-	index := slices.IndexFunc(rateLimits[:], func(limit int) bool { return p.SampleRate >= limit })
-	if index < 0 {
-		index = len(rateLimits)
-	}
 	c := &d.present.config
-	c.RateIndex, c.Channels, c.SBR, c.PS = index, p.Layout.Channels, mpeg4audio.Unknown, mpeg4audio.Unknown
+	c.RateIndex, c.Channels, c.SBR, c.PS = nearestRate(p.SampleRate), p.Layout.Channels, mpeg4audio.Unknown, mpeg4audio.Unknown
 	c.ChannelConfig = mpeg4audio.ChannelConfig(p.Layout.Channels)
 	if list, err := defaultPlacement(c.ChannelConfig, d.isStrict); err == nil {
 		d.configure(list, globalHeader) // The channel configurations have few channels, so there is no error.

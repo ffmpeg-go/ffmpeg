@@ -377,6 +377,7 @@ func readLayers(r *bitio.Reader, list []placement, count int) []placement {
 type streamConfig struct {
 	config     mpeg4audio.Config
 	placements []placement
+	usac       *usacConfig // It is nil for the other formats.
 }
 
 // readStreamConfig reads the configuration of a stream.
@@ -402,6 +403,9 @@ func readStreamConfig(r *bitio.Reader, alignment int, isExtended, isStrict bool)
 		return s, err
 	case mpeg4audio.ERAACELD:
 		err = s.readEnhanced(r, isStrict)
+		return s, err
+	case mpeg4audio.USAC:
+		err = s.readUSAC(r, isStrict)
 		return s, err
 	}
 	return s, fmt.Errorf("the MPEG-4 audio object type %d is not supported: %w", c.Object, avutil.ErrUnsupported)

@@ -60,6 +60,7 @@ type decoder[T number] struct {
 	isStrict       bool
 	isCoded        bool // Keep the order of the channels in the stream.
 	forcedDualMono dualMono
+	targetLevel    int // The loudness of the output of USAC in decibels, or zero for no change.
 
 	present, last outputConfig
 	elements      [lowElement + 1][maxElements]*element[T]
@@ -71,6 +72,7 @@ type decoder[T number] struct {
 	quantized [1024]int32
 	samples   [1024]T
 	found     int  // The number of elements before the present one.
+	isKey     bool // The decoder can start at the frame.
 	hasAudio  bool // The frame has a channel that is not a coupling channel.
 	delay     int  // The delay of the encoder that the decoder found, or zero.
 	dualMono  dualMono
@@ -108,9 +110,9 @@ func newDecoderOf[T number](stream *avcodec.Parameters, options *avutil.Options)
 		isCoded:    options.NamedInt("channel_order", 0, 0, 1, map[string]int{"default": 0, "coded": 1}) == 1,
 		forcedDualMono: dualMono(options.NamedInt("dual_mono_mode", int(automatic), int(automatic), int(onlySecond),
 			map[string]int{"auto": int(automatic), "main": int(onlyFirst), "sub": int(onlySecond), "both": int(both)})),
-		noise: 0x1f2e3d4c,
+		targetLevel: int(options.Int("target_level", 0, -70, 0)),
+		noise:       0x1f2e3d4c,
 	}
-	options.Int("target_level", 0, -70, 0) // This has an effect only on USAC.
 	d.parameters.SampleFormat = avutil.SampleFloatPlanar
 	if isFixed[T]() {
 		d.parameters.SampleFormat = avutil.SampleS32Planar
@@ -137,6 +139,9 @@ func (d *decoder[T]) updatePreroll() {
 	frame, frames := 1024, 1
 	if c.ShortFrames {
 		frame = 960
+		if c.Object == mpeg4audio.USAC {
+			frame = 768
+		}
 	}
 	if isLowDelay(c.Object) {
 		frame /= 2
@@ -181,6 +186,7 @@ func (d *decoder[T]) Flush() {
 			}
 		}
 	}
+	d.resetUSAC()
 }
 
 // Decode makes a frame from each frame in a packet. The frames after the first one have no time.
@@ -221,7 +227,7 @@ func (d *decoder[T]) emit(pts, duration int64, samples int, emit func(*avutil.Fr
 		return fmt.Errorf("the sample rate or the number of channels is not known: %w", avutil.ErrInvalidData)
 	}
 	f := &d.frame
-	f.PTS, f.Duration, f.Key = pts, duration, true
+	f.PTS, f.Duration, f.Key = pts, duration, d.isKey
 	f.SampleFormat, f.SampleRate, f.Layout, f.Samples = p.SampleFormat, p.SampleRate, p.Layout, samples
 	f.AllocateAudio()
 	defer f.Release()
@@ -264,11 +270,14 @@ func (d *decoder[T]) decodePacket(packet *avcodec.Packet, data []byte) (int, err
 //
 // The result is the number of samples in each channel.
 func (d *decoder[T]) decodeFrame() (int, error) {
-	d.found = 0
-	if c := &d.present.config; c.Object >= mpeg4audio.ERAACLC && c.Object != mpeg4audio.USAC {
+	d.found, d.isKey = 0, true
+	decode := d.decodeUsual
+	if object := d.present.config.Object; object == mpeg4audio.USAC {
+		decode = d.decodeUSAC
+	} else if object >= mpeg4audio.ERAACLC {
 		return d.decodeResilient()
 	}
-	samples, err := d.decodeUsual()
+	samples, err := decode()
 	if err != nil {
 		d.goBack()
 	}
@@ -346,15 +355,24 @@ func (d *decoder[T]) decodeUsual() (int, error) {
 		d.updatePreroll()
 		d.present.certainty = locked
 	}
-	if d.dualMono != both && singles == 2 && d.present.outputLayout == avutil.Stereo {
-		switch first, second := d.outputs[0], d.outputs[1]; d.dualMono {
-		case onlyFirst:
-			second.output = first.output
-		case onlySecond:
-			first.output = second.output
-		}
-	}
+	d.chooseLanguage(singles)
 	return samples, nil
+}
+
+// chooseLanguage copies one of two separate channels to the other channel, if the packet or the options select it.
+//
+// Parameters:
+//   - singles: the number of separate channels in the frame.
+func (d *decoder[T]) chooseLanguage(singles int) {
+	if d.dualMono == both || singles != 2 || d.present.outputLayout != avutil.Stereo {
+		return
+	}
+	switch first, second := d.outputs[0], d.outputs[1]; d.dualMono {
+	case onlyFirst:
+		second.output = first.output
+	case onlySecond:
+		first.output = second.output
+	}
 }
 
 // readElements reads all elements of a frame.
