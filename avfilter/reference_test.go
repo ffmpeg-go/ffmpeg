@@ -1095,7 +1095,7 @@ func TestEquationReference(t *testing.T) {
 	for _, text := range []string{
 		"yuv420p,geq=lum(X+5*sin(Y/9)\\,Y)", "yuv422p10,geq=p(W-X\\,Y/3):cb(X\\,Y)+N*9:128+T*100", "yuva444p,geq=lum=p(X\\,Y):a=X*2",
 		"yuva420p,geq=lum(X\\,H-Y)", "gbrp,geq=r=g(X\\,Y)*SW:b=b(X/2\\,Y/2)", "gbrap12,geq=g=255:i=n", "gbrpf32,geq=r=p(X+0.3\\,Y*1.01)", "gray16,geq=p(X-7.5\\,Y+3.25):i=nearest",
-		"yuv444p,geq=lum=(psum(X+5\\,Y+5)-psum(X-5\\,Y+5)-psum(X+5\\,Y-5)+psum(X-5\\,Y-5))/100:cb=psum(X\\,Y)/(X+1)/(Y+1):cr=psum(X*2-9\\,Y*2-9)/9999",
+		"yuv444p,geq=lum=(psum(X+5\\,Y+5)-psum(X-5\\,Y+5)-psum(X+5\\,Y-5)+psum(X-5\\,Y-5))/100:cb=psum(X\\,Y)/(X+1)/(Y+1):cr=abs(psum(X*2-9\\,Y*2-9))/9999",
 		"yuv420p,geq=random(1)*255+cr(X*SW\\,Y*SH)/9:128", "gray10,geq=st(0\\,ld(0)+1)+alpha(X\\,Y)+cb(1\\,1)", "yuv420p,geq=lum=0/0:enable=gt(t\\,0.2)",
 		"rgb24,normalize", "gbrp,normalize=0x102030:0xF0D0A0:3:0.4:0.7", "gbrap12,normalize=smoothing=20:strength=0.5", "bgra,normalize=whitept=gray:enable=gt(t\\,0.2)",
 		"rgb48,normalize=white:black:independence=0", "0rgb,normalize=smoothing=1", "gbrp9,normalize=0x010101:0x818181",
@@ -1104,10 +1104,10 @@ func TestEquationReference(t *testing.T) {
 		filtertest.Compare(t, "testsrc2=d=0.4:s=99x71,format="+text, avfilter.Formats{})
 	}
 	for _, text := range []string{
-		inputs("yuv420p", 2) + "lut2", inputs("yuv420p", 2) + "lut2=(x+y)/2:x-y:y+w", inputs("yuv444p10", 2) + "lut2=abs(x-y):c1=y/bdx:shortest=1",
+		inputs("yuv420p", 2) + "lut2", inputs("yuv420p", 2) + "lut2=(x+y)/2:max(x-y\\,0):y+w", inputs("yuv444p10", 2) + "lut2=abs(x-y):c1=y/bdx:shortest=1",
 		inputs("gbrp", 2) + "lut2=x*4+y/bdy:d=10", inputs("yuv422p10", 2) + "lut2=(x+y)/8:d=8:enable=gt(t\\,0.2)", inputs("gray", 2) + "lut2=x*y:d=16",
 		"testsrc2=d=0.2:s=99x71,format=yuv420p[a];testsrc2=d=0.2:s=99x71,hflip,format=yuv420p9[b];[a][b]lut2=(x*2+y)/2:d=9",
-		"testsrc2=d=0.2:s=99x71,format=gbrp10[a];testsrc2=d=0.2:s=99x71,hflip,format=gbrp[b];[a][b]lut2=x-y:y*x:d=8",
+		"testsrc2=d=0.2:s=99x71,format=gbrp10[a];testsrc2=d=0.2:s=99x71,hflip,format=gbrp[b];[a][b]lut2=max(x-y\\,0):min(y*x\\,65535):d=8",
 	} {
 		filtertest.Compare(t, text, avfilter.Formats{})
 	}
