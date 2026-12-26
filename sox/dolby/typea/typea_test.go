@@ -35,6 +35,18 @@ func TestEncoder(t *testing.T) {
 	tapetest.CheckEncoder(t, "dolbya", []int{44100, 48000, 96000, 192000}, points)
 }
 
+// TestService compares the effect with the values that a technician must measure in a Dolby 363 for the type A, from page 7-2 of
+// its manual. The design did not use these values. At lower sample rates, the digital filters have an error at 8 kHz.
+func TestService(t *testing.T) {
+	const level = -24
+	for rate, tolerance := range map[int]float64{44100: .8, 48000: .8, 96000: .3} {
+		encoder := tapetest.Curve(level, tolerance, map[float64]float64{80: 5.2, 800: 5, 8000: 6.9})
+		decoder := tapetest.Curve(level, tolerance, map[float64]float64{80: -8.6, 800: -8.9, 8000: -11.3})
+		t.Run("encoder", func(t *testing.T) { tapetest.CheckEncoder(t, "dolbya", []int{rate}, encoder) })
+		t.Run("decoder", func(t *testing.T) { tapetest.CheckResponse(t, "dolbya", []int{rate}, decoder) })
+	}
+}
+
 // TestOvershoot checks that a sudden sound at full scale does not become more than 2 dB louder. This is the limit for "extreme
 // transient conditions", page 10.12. The manual does not give their level.
 func TestOvershoot(t *testing.T) {
