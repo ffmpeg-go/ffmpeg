@@ -59,7 +59,7 @@ func Write(tb testing.TB, format string, f File) []byte {
 	}
 	for _, p := range f.Packets {
 		p.Rescale(bases[p.Stream], out.Streams[p.Stream].TimeBase)
-		if err := out.WritePacket(&p); err != nil {
+		if err := out.WritePacket(p.Share()); err != nil { // The caller can write the same packets again.
 			tb.Fatal(err)
 		}
 	}

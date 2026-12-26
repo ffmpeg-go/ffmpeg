@@ -67,7 +67,7 @@ func (u *unixOptions) read(o *avutil.Options) {
 	u.kind = avutil.Choice(o, "type", streamSocket, map[string]socketType{
 		"stream": streamSocket, "datagram": datagramSocket, "seqpacket": packetSocket,
 	})
-	u.timeout = microseconds(o, "rw_timeout")
+	u.timeout = Microseconds(o, "rw_timeout")
 	if u.open = time.Duration(o.Int("timeout", -1, -1, math.MaxInt32)) * time.Millisecond; u.open < 0 {
 		u.open = u.timeout
 	}

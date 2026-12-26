@@ -393,6 +393,9 @@ func (m *muxer) CheckStream(s *avformat.Stream, p *avcodec.Packet) (bool, error)
 	return true, m.out.AddFilter(s, filter, nil)
 }
 
+// ResendTables writes the tables again before the next packet. Then the data from this position is a complete file.
+func (m *muxer) ResendTables() { m.flags |= flagResendTables }
+
 // WriteTrailer implements [avformat.Muxer].
 func (m *muxer) WriteTrailer() error { return m.FlushPackets() }
 

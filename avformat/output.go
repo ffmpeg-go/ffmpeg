@@ -45,6 +45,9 @@ type Output struct {
 	// BitExact removes data that depends on the version of the program or on the date.
 	BitExact bool
 
+	// InOrder tells that the packets already have the correct order. Then WritePacket writes each packet immediately.
+	InOrder bool
+
 	// Duration is the duration of the file in microseconds if it is known before the first packet. If not, it is zero.
 	Duration int64
 
@@ -126,16 +129,16 @@ type PacketFlusher interface {
 	FlushPackets() error
 }
 
-// encoderName is the metadata tag that shows which program made the file. It has the same contents as in
+// EncoderName is the metadata tag that shows which program made the file. It has the same contents as in
 // FFmpeg, because the port must make the same files.
-const encoderName = "Lavf63.16.100"
+const EncoderName = "Lavf63.16.100"
 
 // Vendor returns the name of the program for formats that always need a name.
 func (out *Output) Vendor() string {
 	if out.BitExact {
 		return "ffmpeg"
 	}
-	return encoderName
+	return EncoderName
 }
 
 // NewOutput makes an output.
@@ -149,6 +152,10 @@ func NewOutput(resource Resource, format *MuxerDescriptor) *Output {
 	}
 	return &Output{Format: format, Writer: NewWriter(resource), Access: Access{Direction: ForWriting}, Warn: func(string) {}}
 }
+
+// Muxer returns the muxer of an output after WriteHeader. A muxer that contains a different one uses it to call the methods
+// that only some formats have.
+func (out *Output) Muxer() Muxer { return out.muxer }
 
 // AddStream adds a stream to the output.
 //
@@ -271,7 +278,7 @@ func (out *Output) WriteHeader(private map[string]string) error {
 	if out.BitExact {
 		out.Metadata.Delete("encoder")
 	} else {
-		out.Metadata.Set("encoder", encoderName)
+		out.Metadata.Set("encoder", EncoderName)
 	}
 	muxer, err := out.Format.New(out, options)
 	if err := errors.Join(options.Err(), err); err != nil {
@@ -432,7 +439,7 @@ func (out *Output) add(s *Stream, p *avcodec.Packet) error {
 	if p.DTS == avutil.NoTimestamp && !out.Format.NoTimestamps {
 		return fmt.Errorf("a packet in stream %d has no time", s.Index)
 	}
-	if out.interleaved <= 1 {
+	if out.interleaved <= 1 || out.InOrder {
 		return out.mux(p)
 	}
 	out.enqueue(s, p)

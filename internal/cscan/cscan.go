@@ -282,6 +282,16 @@ func Number(text string) int {
 	return int(int32(value))
 }
 
+// Float reads the number at the start of text, as the C function atof. The result is zero if there is no number.
+//
+// Parameters:
+//   - text: the text.
+func Float(text string) float64 {
+	text = trimSpace(text)
+	value, _ := strconv.ParseFloat(text[:decimalSize(text)], 64)
+	return value
+}
+
 // Cut returns the integer at the start of text and the text after it, as the C function strtol.
 //
 // Parameters:

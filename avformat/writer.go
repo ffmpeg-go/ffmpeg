@@ -49,11 +49,23 @@ func NewWriter(resource Resource) *Writer {
 	if resource.Seekable() {
 		size = fileBufferSize
 	}
-	packets := false
-	if p, ok := resource.(PacketResource); ok && p.MaxPacketSize() > 0 {
-		size, packets = p.MaxPacketSize(), true
+	w := &Writer{resource: resource}
+	if packet := w.PacketSize(); packet > 0 {
+		size, w.packets = packet, true
 	}
-	return &Writer{resource: resource, buffer: make([]byte, 0, size), packets: packets}
+	w.buffer = make([]byte, 0, size)
+	return w
+}
+
+// Resource returns the resource that gets the data. It is nil for a writer from [NewMemoryWriter].
+func (w *Writer) Resource() Resource { return w.resource }
+
+// PacketSize returns the largest packet if the resource sends one packet for each write operation. If not, it returns zero.
+func (w *Writer) PacketSize() int {
+	if p, ok := w.resource.(PacketResource); ok {
+		return max(p.MaxPacketSize(), 0)
+	}
+	return 0
 }
 
 // NewMemoryWriter makes a writer that keeps all bytes in memory. Contents returns them.
@@ -84,7 +96,12 @@ func (w *Writer) Size() int64 {
 func (w *Writer) Err() error { return w.err }
 
 // Close writes the remaining data and closes the resource.
-func (w *Writer) Close() error { return errors.Join(w.Flush(), w.resource.Close()) }
+func (w *Writer) Close() error {
+	if w.resource == nil {
+		return w.err
+	}
+	return errors.Join(w.Flush(), w.resource.Close())
+}
 
 // Flush sends all bytes to the resource and returns the first error.
 func (w *Writer) Flush() error {

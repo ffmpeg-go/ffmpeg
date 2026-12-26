@@ -128,7 +128,7 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avformat/caf` | Core Audio Format (CAF) files with PCM, ALAC, FLAC, AMR and other audio |
 | `avformat/avi` | The demuxer for AVI and AMV files: both types of index, OpenDML files, files that are not interleaved, palettes, DV frames and subtitles in the file |
 | `avformat/dv` | The demuxer for raw DV files, and the separation of DV frames into video and audio for the AVI and MOV demuxers |
-| `avformat/flv` | The demuxer for FLV files, live FLV streams and KUX files, with the additions of enhanced RTMP: more codecs, several tracks and HDR colors |
+| `avformat/flv` | The demuxer and the muxer for FLV files, and the demuxers for live FLV streams and KUX files, with the additions of enhanced RTMP: more codecs, several tracks and HDR colors |
 | `avformat/nut` | NUT files, with their index, synchronization points and chapters. The versions that are not final can also contain side data |
 | `avformat/isom` | The parts that MP4 and Matroska have in common: the codes of the codecs, the configuration records of H.264, HEVC, VVC, EVC, LCEVC, AV1, VP9, APV and Dolby Vision, the palettes of QuickTime, the channels, the languages, and the descriptors of MPEG-4 |
 | `avformat/raw` | A demuxer for files that contain only the packets of one codec. The parser of the codec finds the packets |
@@ -138,8 +138,19 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avformat/checksum`, `avformat/null` | Muxers for tests: they write checksums, or discard the packets |
 | `avdevice/lavfi` | An input that gets its streams from a filter graph, with the closed captions of the pictures |
 | `avformat/riff` | The codec numbers and the headers that WAV, Matroska, AVI and other formats have in common |
-| `avformat/file` | The protocols `file`, `pipe`, `fd` and `md5` |
-| `avformat/network` | The protocols `tcp`, `udp`, `unix`, `tls` and `httpproxy` |
+| `avformat/hls` | HTTP Live Streaming (`.m3u8`), input and output: live and recorded streams, with several qualities, languages and subtitles, encrypted segments, and parts for a low delay |
+| `avformat/dash` | MPEG-DASH (`.mpd`), input and output: live and recorded streams in MP4 or WebM segments. The output can also have playlists for HLS players |
+| `avformat/file` | The protocols `file`, `pipe`, `fd`, `md5` and `data` |
+| `avformat/crypto` | The protocol `crypto`, which encrypts or decrypts a different file with AES |
+| `avformat/network` | The protocols `tcp`, `udp`, `unix`, `tls`, `dtls`, `httpproxy` and `rtp`, and the error correction `prompeg` |
+| `avformat/http` | The protocols `http`, `https` and `icecast`: files on web servers, uploads, internet radio, and a server for one client |
+| `avformat/rtmp` | The protocols `rtmp`, `rtmps`, `rtmpt`, `rtmpts`, `rtmpe` and `rtmpte`: live streams to and from media servers, and a server for one client |
+| `avformat/srt` | The protocol `srt` (secure reliable transport): live streams and files over connections that lose packets, with encryption |
+| `avformat/rist` | The protocol `rist` (reliable internet stream transport): live streams with RTP over connections that lose packets, with encryption |
+| `avformat/rtp` | RTP: the muxers `rtp` and `rtp_mpegts`, the conversion of media packets to RTP packets and back, the reports about the quality of the connection, the text that describes a session (SDP), and the protocol `srtp` with encryption |
+| `avformat/rtsp` | The demuxers `rtsp`, `sdp`, `rtp` and `sap`, and the muxers `rtsp` and `sap`: network cameras, media servers, and the announcements of streams in a network |
+| `avformat/webrtc` | WebRTC: the muxer `whip`, which publishes a stream on a server, and the demuxer `whep`, which plays a stream from a server |
+| `avformat/moq` | Media over QUIC: the muxer and the demuxer `moq`, which publish and play live streams with the protocol `moqt` |
 | `swresample` | Conversion of the sample format, the sample rate and the channels, with dither |
 | `swscale` | Conversion of the size, the pixel format and the colors of pictures |
 | `avfilter` | The filter graph: its description, the selection of formats, and the links between the filters |
@@ -173,8 +184,10 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `internal/cscan` | Reads numbers and words from text by the rules of the C function `sscanf`. Subtitle files with errors thus give the same result as in FFmpeg |
 | `internal/charset` | Conversion of the text in broadcast tables and in subtitles to UTF-8. It uses the package `golang.org/x/text`, because the standard library does not have these tables of characters |
 | `internal/textformat` | The output formats of `ffprobe`: default, compact, CSV, flat, INI, JSON and XML |
+| `internal/amf` | The format AMF0, which has the metadata of FLV files and the commands of RTMP |
 | `internal/httpauth` | The passwords for HTTP and RTSP servers, with the methods Basic and Digest |
 | `internal/nettest` | The parts that the tests of the network protocols have in common |
+| `internal/rtsptest` | An RTSP server for tests. It sends the media over UDP, TCP, multicast or HTTP, and can have a password |
 | `internal/cmdutil` | The parts that the commands have in common, such as stream specifiers and messages |
 | `internal/components` | Imports all components, so that a command has them |
 | `internal/ffmpeg` | The code of the `ffmpeg` command. [The command](#the-command) describes its parts |
@@ -1341,8 +1354,179 @@ A resource can also implement these interfaces:
 |---|---|
 | `PacketResource` | The writer fills one packet of the network, and then sends it |
 | `ShortSeeker` | The reader reads and discards data for a short distance, because a new request takes more time |
+| `TimeSeeker` | The server goes to a time, and then continues to send the stream |
+| `TypedResource` | The content type from the server helps to find the format |
+| `LocatedResource` | The server gives a different address for the file. The addresses in the file start from it |
+| `TaggedResource` | The metadata of a station, such as the title of the song, goes to the metadata of the input |
 
 A protocol can use a different protocol as its transport. For example, `tls` calls `network.Dial` with a `tcp` address or an `httpproxy` address. All connections use the type `network.Stream`, which adds the context and the time limits to a `net.Conn`.
+
+The protocol `http` has these parts:
+
+- `session` sends a request. It follows redirects, gives the password, keeps the cookies, and tries again after an error.
+- `download` reads a file. It uses ranges for seek operations, and continues at the same position after the connection stops.
+- `upload` and `server` send data whose size is not known before its end.
+
+It uses `net/http` only to read the messages, because FFmpeg keeps one connection and controls when to use it again. The type `Poster` sends the requests of other protocols.
+
+A demuxer that opens many files from one server puts a `http.Shared` in the field `Shared` of its `Access`. The files then use the same cookies, and each complete file gives its connection to the next file.
+
+The demuxer `hls` has these parts:
+
+- `playlist` reads the text of a playlist. It does not open files, and thus a test or a fuzzer can call it directly.
+- `loader` opens the files. The package `internal/fetch` makes sure that a playlist from the network cannot read the files of the computer.
+- `source` joins the segments of one playlist into one stream of bytes. It adds the header segments, removes the ID3 tags, and asks for the next segment before the program needs it.
+- `stream` gives these bytes to the demuxer of the segments. It reads the playlist of a live stream again until the server ends the stream.
+- `demux` reads the playlists that the program selected, and gives the packets in the order of their times.
+- `lowlatency` reads the parts of a segment before the segment is complete. It asks the server for the next part early, and the server answers when the part is ready.
+- `encryption` decrypts the samples of the method SAMPLE-AES. The package `avformat/crypto` decrypts full segments.
+
+One processor core reads more than 400 MB of segments in each second from a local web server.
+
+The muxer `hls` divides a stream into segments. It has these parts:
+
+- `mux` has the options, and gives each packet to the variant that contains its stream.
+- `muxvariants` reads the option `var_stream_map`, which divides the streams into variants. `muxnames` makes the names of their files.
+- `muxsegment` finds the start of each segment. It gives the packets to a different muxer, which writes to memory. `Output.Nested` makes this muxer. When a segment is complete, one operation writes it.
+- `muxkeys` encrypts the segments.
+- `muxplaylist` writes the playlists, deletes the old segments, and reads the playlist from the last run.
+- `muxparts` divides the segments into parts for a low delay. `muxserver` is the web server for the players.
+
+Low-latency HLS needs a web server that keeps a request until the next part is ready. Usual web servers do not do this. Thus the muxer has a small web server, which sends only the files of the stream:
+
+```
+ffmpeg -re -i in.mp4 -c copy -f hls -hls_time 2 -hls_part_time 0.25 -hls_segment_type fmp4 \
+    -hls_flags delete_segments+independent_segments -hls_server :8080 out/live.m3u8
+```
+
+| Option | Function |
+| --- | --- |
+| `hls_part_time` | The duration of a part. The muxer adjusts it to a full number of frames. Without this option, the muxer writes no parts |
+| `hls_server` | The address of the web server, such as `:8080` or `127.0.0.1:8080`. Without this option, you can send the files to a different web server. Then the players ask for the playlist again after a fixed time |
+| `hls_server_cert`, `hls_server_key` | The files with the certificate and its key for HTTPS. Apple devices need HTTPS for a low delay |
+
+With these options, the player hls.js 1.7.5 in Chromium shows the stream with a delay of 1.0 second. The recommended smallest delay is 3 parts. At the end of the stream, the server waits until the players have the last part, for a maximum of 3 segments.
+
+The demuxer `dash` has these parts:
+
+- `presentation` reads the text of a manifest. It does not open files.
+- `track` calculates the number, the time and the address of each segment of one representation.
+- `component` waits for a segment, downloads it, and gives it to a new demuxer together with the header.
+- `demux` selects the representation with the lowest time. For a live stream, it reads the manifest again when the program needs a segment that is not in the manifest.
+
+One processor core reads more than 3000 MB of DASH segments in each second from a disk. It reads 20 MB of manifests in each second.
+
+The muxer `dash` also divides a stream into segments, but each stream has its own files. It has these parts:
+
+- `mux` has the options. When a video stream has a key frame, it completes the segments of the audio streams too.
+- `muxgroups` reads the option `adaptation_sets`. An adaptation set contains the streams from which a player can select one.
+- `muxsegment` writes the segments of one stream. In the streaming mode, it sends each fragment immediately.
+- `muxmanifest` writes the manifest. `muxplaylist` writes the playlists for HLS players.
+- `template` makes the names of the files from the templates of the manifest.
+
+One processor core writes approximately 1000 MB of DASH segments in each second.
+
+The package `internal/publish` writes and deletes the files, on the disk or on a web server. The package `internal/m3u8` writes the text of the playlists. The two muxers use both packages.
+
+One processor core writes approximately 700 MB of segments in each second, or 350 MB with encryption.
+
+The protocols for RTMP give the reader an FLV file, and they accept an FLV file from the writer. The package `avformat/rtmp` has these parts:
+
+- `message` divides messages into chunks, and joins the chunks of the other program.
+- `handshake` starts a connection. `crypt` adds the encryption of RTMPE, and `tunnel` sends the data as HTTP requests for RTMPT.
+- `session` does what the messages tell. The files `client` and `server` have the commands of the two types of program, and `login` has the passwords.
+- `player` makes the FLV file from the messages, and `publisher` makes the messages from the FLV file. When the program publishes, a goroutine also reads the messages of the server. Thus the program finds immediately that the server ended the stream.
+
+At the end of a stream, the program sends the commands that end the stream. It then closes its direction of the connection, and waits up to 1 second for the other program. Thus the server receives all data.
+
+A message of 50 000 bytes takes approximately 0.04 ms in the two directions together, with chunks of 128 bytes.
+
+The package `avformat/rtp` divides media packets into RTP packets, and joins them again. It has these parts:
+
+- `mux` writes the RTP packets of one stream, and a report about each 5 seconds. The files whose names start with `pack` have one type for each group of codecs. `payloads` has the numbers of the formats.
+- `receive` puts the packets in the correct order, and gives them to the type for their format. These types are in the files whose names start with `unpack`. `assembly` joins the parts of a frame.
+- `receiveclock` calculates the times of the media packets. It also writes the reports for the sender: how many packets are missing, and if the decoder needs a key frame.
+- `describe` writes the text that a receiver needs to understand the stream (SDP). `srtp` encrypts and decrypts packets.
+
+One processor core sends or receives more than 2000 MB of H.264 in RTP packets in each second, without the time of the network.
+
+The package `avformat/rtsp` has these parts:
+
+- `message` reads and writes the messages. `sdp` reads the text of a session. They do not open connections, and thus a fuzzer can call them directly.
+- `control` is the connection for the commands. A goroutine reads the messages, because media packets can be between them. A timer sends a command before the server stops an idle session.
+- `client` has the commands that the demuxer and the muxer have in common. It selects a transport. `tunnel` sends the commands and the media as HTTP requests, for networks that permit only HTTP.
+- `session` receives the packets of all streams, and gives each packet to the receiver of its stream. The demuxers `rtsp`, `sdp`, `rtp` and `sap` use it.
+- `play` is the demuxer `rtsp`. If no packet arrives over UDP, it starts again with TCP. `listen` lets one client send a stream to this program.
+- `mux` publishes a stream on a server. `sap` and `sapmux` find and announce streams.
+
+The package `avformat/webrtc` has these parts:
+
+- `description` makes the text that describes the streams of this program (the offer of SDP), and reads the answer of the server.
+- `stun` reads and writes the messages that find a route between two computers.
+- `link` is the connection. One UDP socket transports the messages of STUN, the handshake of DTLS and the encrypted media packets. The handshake makes the keys for the media.
+- `webrtc` sends the offer to the server with HTTP, and deletes the session at the end. The muxer and the demuxer have it in common.
+- `whip` is the muxer from FFmpeg. It sends a packet again if the server asks for it.
+- `whep` is the demuxer. It gives the decrypted packets to the package `avformat/rtsp`, which puts them in order and asks for missing packets.
+
+The muxer accepts H.264 without B-frames, and Opus with 48000 Hz and 2 channels. The demuxer receives H.264, H.265, VP8, VP9, AV1, Opus, G.722 and G.711. The first packet of each stream selects the format, because some servers put a different format in the answer. The decryption of a packet takes approximately 1.2 µs, which is sufficient for more than 5 Gbit/s.
+
+This command publishes a stream, and the next command plays it:
+
+```
+ffmpeg -re -i in.mkv -c copy -f whip http://localhost:8889/live/whip
+ffmpeg -i whep://localhost:8889/live/whep -c copy out.mkv
+```
+
+An address with `wheps://` uses HTTPS. For an address with `http://` or `https://`, use the option `-f whep`. The option `authorization` has the password (the bearer token) of the server.
+
+The package `avformat/moq` is a new program from the current drafts of the IETF, because these specifications are not complete: draft 23 of the transport (MOQT), draft 02 of the catalog (MSF) and draft 05 of the media format (LOC). The two sides must have the same version. The packages quic-go and webtransport-go give the connection. The package has these parts:
+
+- `wire`, `message` and `object` have the numbers, the control messages and the media streams.
+- `connection` opens a connection with QUIC or with WebTransport. `session` exchanges the first messages, and starts a goroutine for each stream.
+- `receive` puts the frames in the correct order. Each group of pictures arrives in its own stream, thus a lost packet delays only one group. The option `max_delay` is the longest wait for a missing frame.
+- `catalog` is the list of the tracks as JSON. `format` changes the media packets into the form of LOC and back.
+- `demux` is the demuxer, and `mux` is the muxer.
+
+These commands publish a stream and play it:
+
+```
+ffmpeg -re -i in.mkv -c copy -f moq moqt://localhost:4443/live
+ffmpeg -i moqt://localhost:4443/live -c copy out.mkv
+```
+
+The part after `#` in the address selects a different catalog, such as `moqt://localhost/live#msf:customer-room--catalog`. The options have these functions:
+
+| Option | Function |
+|---|---|
+| `transport` | `quic` (usual), or `webtransport` for servers that support only web browsers |
+| `listen` | The program is the server, and waits for one client. It needs `cert_file` and `key_file` |
+| `authorization` | The token for the server, such as `Bearer 1234`. A user and a password in the address also make a token |
+| `flow` | For the muxer: `publish` sends the tracks to the server (usual). `announce` tells the server which tracks exist, and the server asks for them |
+| `mapping` | For the muxer: `group` sends all frames from a key frame to the next one in one stream (usual). `frame` sends each frame in its own stream |
+| `live` | For the muxer: tells the players if the stream is live |
+| `timeout` | The longest time without data from the other side, in microseconds |
+
+The server MediaMTX needs `mapping=frame`, because it reads only one frame from each stream. The package supports H.264, H.265, AV1, VP8, VP9, AAC, Opus, FLAC, Vorbis, MP3, AC-3, E-AC-3, G.711 and PCM. It does not support tracks with fragmented MP4 (CMSF), and it does not send older frames to a player that starts late. Such a player starts with the next group. A session on one computer transports approximately 600 MB in each second.
+
+The package `avformat/srt` is a new program from the specification of SRT, because FFmpeg uses the library libsrt. It has these parts:
+
+- `packet` has the headers and the numbers of the packets. `greeting` has the messages before the connection is open. `keys` has the encryption.
+- `handshake` starts a connection in the modes `caller`, `listener` and `rendezvous`.
+- `sender` keeps the packets until the receiver has them. `congestion` controls its speed: a constant limit for live streams, and a search for the best speed for files.
+- `receiver` puts the packets in the correct order, and gives each packet to the reader at its time. The delay is the option `latency`.
+- `connection` has one goroutine that receives packets, and one goroutine for the work that depends on the time.
+
+One connection on one computer transports more than 60 MB in each second. The usual limit of SRT is 125 MB in each second (`maxbw`).
+
+The package `avformat/rist` is a new program from the specifications VSF TR-06-1 (simple profile) and VSF TR-06-2 (main profile), because FFmpeg uses the library librist. It has these parts:
+
+- `packet` has the packets of RTP and the messages of RTCP.
+- `tunnel` puts these packets in UDP packets. Each profile has its own type. The type for the main profile also encrypts the packets.
+- `sender` keeps the packets for the time in which a receiver can ask for them, and limits the speed (option `bandwidth`).
+- `receiver` puts the packets in the correct order, asks for missing packets, and gives each packet to the reader at its time (option `buffer`).
+- `link` has the parts that are the same for an input and an output: the other programs, the regular reports, and the time of a round trip.
+
+An address with `@` waits for a different program (`rist://@:5000`). An address without it connects to a different program (`rist://host:5000`). One connection on one computer transports more than 100 MB in each second.
 
 The first interrupt (Ctrl-C) ends the context of the inputs. The command then writes the end of the output files and closes the connections. The second interrupt stops the program immediately.
 
@@ -1350,7 +1534,9 @@ The protocol `udp` receives packets in a separate goroutine and keeps them in a 
 
 ## Parts that are not from FFmpeg
 
-FFmpeg does not have these decoders, or it needs a separate library for them. The port has the code of VLC, and for `hdmv_text_subtitle` also code of libbluray. The parity report does not count them.
+FFmpeg has no demuxer `whep`, which plays a WebRTC stream from a server. It also has no support for low-latency HLS and for Media over QUIC.
+
+FFmpeg does not have the decoders in this table, or it needs a separate library for them. The port has the code of VLC, and for `hdmv_text_subtitle` also code of libbluray. The parity report does not count them.
 
 | Decoder | Data | Input |
 | --- | --- | --- |
@@ -1395,10 +1581,49 @@ These parts give an error:
 
 - The protocol `udplite`, because the Go library does not support it.
 - A TCP server for more than one client (`listen=2`).
+- RTP packets with the formats of QuickTime (`X-QT`) and of Windows Media, and the transport RDT of RealNetworks servers.
+- The flag `custom_io` of the demuxer `sdp`.
 
 These parts have a different behaviour:
 
 - The protocol `tls` uses the Go library for encryption, and always verifies the server as a default. The option `verify=0` disables this.
+- At the end of an upload, the protocol `http` waits up to 5 seconds for the answer of the server, and reports an error status. FFmpeg does not examine the answer.
+- If a web server does not give the size of a file, the end of the connection is the end of the file. FFmpeg also shows an error.
+- The protocol `http` does not have the corrections for the servers AkamaiGHost and MediaGateway, which gave incorrect file sizes.
+- If the other program ends an RTMP stream with a command, the port ends the input without an error. FFmpeg waits for the end of the connection, and then shows an error.
+- An RTMP publisher finds an error of the server at the next write operation. FFmpeg examines the messages of the server after 10 packets.
+- If a playlist has MP3 segments with ID3 tags, the demuxer `hls` uses the time of a tag from the first frame of its segment, and keeps the title. FFmpeg uses the time some frames too early, and discards the title.
+- If a server divides the HLS segments into parts, the demuxer `hls` reads the parts and starts near the end of the stream. FFmpeg ignores the parts. The option `-low_latency 0` gives the function of FFmpeg.
+- The demuxer `dash` uses the field `startNumber` of a `SegmentList` correctly. FFmpeg does not read the first segments of such a list.
+- The demuxer `dash` waits for a segment of a live stream until the server has it. FFmpeg asks for it immediately, and goes to the next segment after an error.
+- The demuxer `dash` calculates relative addresses (`BaseURL`) as a web browser does. FFmpeg puts a slash after an address that does not have one.
+- If the program cannot read one representation of a manifest, the demuxer `dash` continues with the others. FFmpeg stops with an error.
+- The muxer `hls` keeps the flags of `mpegts_flags` in the option `hls_segment_options`. FFmpeg uses them only before the first segment.
+- For an encrypted single file, the muxer `hls` does not write the file with the extension `.tmp`, which FFmpeg does not delete.
+- If a server rejects a file, the muxers `hls` and `dash` try it again one time, and then stop with an error. FFmpeg does this only for persistent connections. The option `ignore_io_errors` continues the stream.
+- The protocol `rtmpt` always sends all data that waits in one request. Thus the option `rtmp_flush_interval` has no effect. At the end, it sends the last packets, which FFmpeg discards.
+- The protocol `rtmpe` finds the key of the server also if the server puts it in the other half of the handshake.
+- At the end of a live stream, the protocol `srt` waits until the receiver has all data. FFmpeg closes the connection immediately, and the receiver loses the last packets.
+- After the other program closes an SRT connection, the input ends without an error. FFmpeg shows an error.
+- The protocol `srt` has the option `localaddr` for the mode `rendezvous`. FFmpeg uses the address of the other computer for the local socket, and thus this mode operates only on one computer.
+- The modes of libsrt for groups of connections and for packet filters are not available. FFmpeg does not have options for them.
+- At the end of a stream, the protocol `rist` waits until the receivers have all data, and then sends the message BYE of RTCP. The input ends when it gets this message. FFmpeg loses the last packets, and its input never ends.
+- An output with the protocol `rist` waits for a receiver before it sends data. If the address has a host, the longest wait is the option `session-timeout`. FFmpeg does not wait, and loses the start.
+- The protocol `rist` sends all data slower than the option `bandwidth`. In FFmpeg, this option has an effect only on packets that it sends again.
+- The option `secret` of the protocol `rist` without the option `encryption` gives an error. FFmpeg ignores it, and sends the data without encryption.
+- The protocol `rist` does not have the login with a name (`username`), and does not change the delay automatically. If `buffer-min` and `buffer-max` are different, the delay is the mean value.
+- The muxer `whip` describes the packets that it sends again. FFmpeg does not describe them, and Chrome rejects its description.
+- If the server does not support a separate format for repeated packets, the muxer `whip` sends the same encrypted packet again.
+- The muxer `whip` compares the certificate of the server with its description, and stops if they are different.
+- At the end of a stream, the RTP muxers send the last sound packets, which FFmpeg discards.
+- An RTP receiver asks for all missing packets, a maximum of 20 times in each second. FFmpeg asks for the first 17, a maximum of 5 times.
+- The RTP receiver for VP9 uses RFC 9628. FFmpeg uses an old draft, and cannot receive VP9 from Chrome.
+- An RTP receiver ignores packets that arrive two times. FFmpeg uses them, and the picture can be damaged.
+- An RTP receiver knows MPEG audio and MPEG video also with a dynamic format number, and it sets the key frames of Theora, VP9 and VC-2.
+- With `-rtsp_flags listen`, the demuxer `rtsp` does not need the option `listen_timeout`. FFmpeg stops with an error without it.
+- After a seek operation, the demuxer `rtsp` discards the packets from the old position that are still in the network.
+- The FLV muxer gives an error for PCM and ADPCM sound with more than two channels. FFmpeg stops with a failed assertion.
+- With the options `no_metadata` and `add_keyframe_index` together, the FLV muxer writes no index. FFmpeg writes a damaged file.
 - With the option `bitrate`, the protocol `udp` waits in the write operation. FFmpeg uses a separate thread and a queue.
 - With `-re`, the command waits in the goroutine that also reads the other inputs. FFmpeg waits in the thread of the file.
 - FFmpeg shows USF subtitles in a Matroska file as a stream without a known codec.

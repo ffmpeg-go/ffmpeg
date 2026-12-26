@@ -24,6 +24,9 @@ import (
 	"io"
 	"strconv"
 	"strings"
+	"time"
+
+	"github.com/avsuite-go/ffmpeg/avutil"
 )
 
 // Resource is an open file, pipe or network connection.
@@ -52,6 +55,30 @@ type PacketResource interface {
 type ShortSeeker interface {
 	// ShortSeek returns the number of bytes for which it is faster to read the data than to do a seek operation.
 	ShortSeek() int64
+}
+
+// TimeSeeker is a stream whose server can do a seek operation to a time.
+type TimeSeeker interface {
+	// SeekToTime tells the server to continue at a time. The next data starts a new part of the file.
+	SeekToTime(time time.Duration) error
+}
+
+// TypedResource is a resource whose server gives its content type.
+type TypedResource interface {
+	// ContentType returns the type without its parameters, such as "audio/mpeg". It is empty if it is not known.
+	ContentType() string
+}
+
+// LocatedResource is a resource whose server can send the program to a different address.
+type LocatedResource interface {
+	// Location returns the address of the data. The addresses in a file are relative to it.
+	Location() string
+}
+
+// TaggedResource is a resource that gives metadata which is not in the data, such as an internet radio station.
+type TaggedResource interface {
+	// TakeMetadata returns the metadata that is new since the last call.
+	TakeMetadata() avutil.Dict
 }
 
 // NotSeekable has the methods of [Resource] that a stream of bytes does not support. Embed it in the type of the stream.

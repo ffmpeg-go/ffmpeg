@@ -55,6 +55,12 @@ type Repositioner interface {
 	Repositioned()
 }
 
+// Restarter is a demuxer that keeps information about the positions of the packets.
+type Restarter interface {
+	// Restarted tells the demuxer that the resource contains different data from its start. Refer to [Input.Restart].
+	Restarted()
+}
+
 // Exported returns the additional values that the demuxer found in the file. The list is empty for most formats.
 func (in *Input) Exported() []avcodec.ExportedValue {
 	if d, supported := in.demuxer.(avcodec.Exporter); supported {
@@ -115,6 +121,25 @@ func (in *Input) Flush() {
 		r.probePackets = in.options.probePackets
 		r.clearReorder()
 		r.skip = 0
+	}
+}
+
+// Restart prepares the input for different data from the start of its resource. The streams stay. Demuxers use it for an
+// input that they read, if its resource goes to a different time.
+func (in *Input) Restart() {
+	in.Reader.Restart()
+	in.Flush()
+	in.ForgetClock()
+	if d, ok := in.demuxer.(Restarter); ok {
+		d.Restarted()
+	}
+}
+
+// ForgetClock removes the information about times that started at zero again. Thus a time before the present time is not a
+// new start.
+func (in *Input) ForgetClock() {
+	for _, s := range in.Streams {
+		s.read.wrap.reference = avutil.NoTimestamp
 	}
 }
 

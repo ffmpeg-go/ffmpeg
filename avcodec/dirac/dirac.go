@@ -122,26 +122,13 @@ var formats = [3][3]avutil.PixelFormat{
 // headerReader reads the numbers of a header.
 type headerReader struct{ bitio.Reader }
 
-// number reads a number that has a variable size. Before each bit of the number there is a zero bit. A one bit is after
-// the last bit. The result is the largest number if the size is not correct.
-func (r *headerReader) number() uint32 {
-	value := uint32(1)
-	for !r.Flag() {
-		if value >= 1<<31 || r.Left() <= 0 {
-			return 1<<32 - 1
-		}
-		value = value<<1 | r.Bit()
-	}
-	return value - 1
-}
-
 // index reads a position in a table. It stays in 8 bits, as in the C version.
 //
 // Parameters:
 //   - present: the value if the header does not change it.
 func (r *headerReader) index(present uint8) uint8 {
 	if r.Flag() {
-		return uint8(r.number())
+		return uint8(r.InterleavedUE())
 	}
 	return present
 }
@@ -152,9 +139,9 @@ func (r *headerReader) index(present uint8) uint8 {
 //   - data: the header.
 func ReadSequenceHeader(data []byte) (h SequenceHeader, err error) {
 	r := headerReader{bitio.NewReader(data)}
-	h.Major, h.Minor = int(r.number()), int(r.number())
-	h.Profile, h.Level = int(r.number()), int(r.number())
-	format := r.number()
+	h.Major, h.Minor = int(r.InterleavedUE()), int(r.InterleavedUE())
+	h.Profile, h.Level = int(r.InterleavedUE()), int(r.InterleavedUE())
+	format := r.InterleavedUE()
 	if format >= uint32(len(presets)) {
 		return h, incorrect("video format")
 	}
@@ -166,7 +153,7 @@ func ReadSequenceHeader(data []byte) (h SequenceHeader, err error) {
 	if err := h.readSource(&r); err != nil {
 		return h, err
 	}
-	if r.number() != 0 {
+	if r.InterleavedUE() != 0 {
 		return h, incorrect("picture coding mode")
 	}
 	return h, nil
@@ -186,13 +173,13 @@ func incorrect(field string) error {
 //   - r: the header.
 func (h *SequenceHeader) readSource(r *headerReader) error {
 	if r.Flag() {
-		h.Width, h.Height = int(r.number()), int(r.number())
+		h.Width, h.Height = int(r.InterleavedUE()), int(r.InterleavedUE())
 	}
 	if h.chroma = r.index(h.chroma); h.chroma > 2 {
 		return incorrect("chroma format")
 	}
 	if r.Flag() {
-		scan := uint8(r.number())
+		scan := uint8(r.InterleavedUE())
 		if scan > 1 {
 			return incorrect("scan format")
 		}
@@ -202,17 +189,17 @@ func (h *SequenceHeader) readSource(r *headerReader) error {
 		return incorrect("frame rate")
 	}
 	if h.FrameRate = rates[h.rate]; h.rate == 0 {
-		h.FrameRate = avutil.Rational{Num: int(int32(r.number())), Den: int(int32(r.number()))}
+		h.FrameRate = avutil.Rational{Num: int(int32(r.InterleavedUE())), Den: int(int32(r.InterleavedUE()))}
 	}
 	if h.shape = r.index(h.shape); int(h.shape) >= len(shapes) {
 		return incorrect("shape of the pixels")
 	}
 	if h.Aspect = shapes[h.shape]; h.shape == 0 {
-		h.Aspect = avutil.Rational{Num: int(int32(r.number())), Den: int(int32(r.number()))}
+		h.Aspect = avutil.Rational{Num: int(int32(r.InterleavedUE())), Den: int(int32(r.InterleavedUE()))}
 	}
 	if r.Flag() {
 		for _, field := range []*int{&h.CleanWidth, &h.CleanHeight, &h.CleanLeft, &h.CleanTop} {
-			*field = int(uint16(r.number()))
+			*field = int(uint16(r.InterleavedUE()))
 		}
 	}
 	if err := h.readDepth(r); err != nil {
@@ -250,7 +237,7 @@ func (h *SequenceHeader) readDepth(r *headerReader) error {
 func (h *SequenceHeader) readColor(r *headerReader) error {
 	changed := r.Flag()
 	if changed {
-		if h.standard = uint8(r.number()); int(h.standard) >= len(standards) {
+		if h.standard = uint8(r.InterleavedUE()); int(h.standard) >= len(standards) {
 			return incorrect("color standard")
 		}
 	}
@@ -261,19 +248,19 @@ func (h *SequenceHeader) readColor(r *headerReader) error {
 		return nil
 	}
 	if r.Flag() {
-		if i := r.number(); i < 3 {
+		if i := r.InterleavedUE(); i < 3 {
 			h.Color.Primaries = standards[i].Primaries
 		}
 	}
 	if r.Flag() {
-		switch r.number() {
+		switch r.InterleavedUE() {
 		case 0:
 			h.Color.Space = avutil.SpaceBT709
 		case 1:
 			h.Color.Space = avutil.SpaceBT470BG
 		}
 	}
-	if r.Flag() && r.number() == 0 {
+	if r.Flag() && r.InterleavedUE() == 0 {
 		h.Color.Transfer = avutil.TransferBT709
 	}
 	return nil

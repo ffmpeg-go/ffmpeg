@@ -103,6 +103,41 @@ func (m *muxer) flush(force bool) error {
 	return m.out.Writer.Err()
 }
 
+// fileTimes returns the decoding time and the presentation time that a future packet will have in the file.
+//
+// Parameters:
+//   - t: the track.
+//   - p: the packet. It must have a decoding time.
+func (m *muxer) fileTimes(t *outputTrack, p *avcodec.Packet) (dts, pts int64) {
+	shift := m.out.TimeShift(t.stream)
+	dts, pts = p.DTS+shift, p.PTS
+	if pts != avutil.NoTimestamp {
+		pts += shift
+	}
+	if t.shift != avutil.NoTimestamp {
+		dts += t.shift
+	}
+	return dts, pts
+}
+
+// SetFragmentEnd gives the first packet after the present fragment, before the program ends the fragment. Thus the duration
+// of the last sample is exact. The program must write the packet after that.
+//
+// Parameters:
+//   - next: the packet. Its times are in the time base of the stream.
+func (m *muxer) SetFragmentEnd(next *avcodec.Packet) {
+	t := m.tracks[next.Stream]
+	last := len(t.samples) - 1
+	if !m.has(fragmented) || next.DTS == avutil.NoTimestamp || last < 0 || t.start == avutil.NoTimestamp {
+		return
+	}
+	dts, pts := m.fileTimes(t, next)
+	if duration := dts - t.start; dts > t.samples[last].dts && duration >= 0 && duration < t.duration {
+		t.setEnd(next, dts, pts)
+		t.endExact = true
+	}
+}
+
 // findEnds finds the durations of the last samples of the tracks.
 func (m *muxer) findEnds() {
 	for _, t := range m.tracks[:m.streams] {
@@ -111,14 +146,7 @@ func (m *muxer) findEnds() {
 		}
 		// The queue can already have the next packet.
 		if p := m.out.NextQueued(t.stream.Index); p != nil {
-			shift := m.out.TimeShift(t.stream)
-			dts, pts := p.DTS+shift, p.PTS
-			if pts != avutil.NoTimestamp {
-				pts += shift
-			}
-			if t.shift != avutil.NoTimestamp {
-				dts += t.shift
-			}
+			dts, pts := m.fileTimes(t, p)
 			t.setEnd(p, dts, pts)
 		}
 	}

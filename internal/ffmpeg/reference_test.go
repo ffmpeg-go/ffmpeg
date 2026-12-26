@@ -17,6 +17,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"io/fs"
 	"math"
 	"os"
 	"os/exec"
@@ -31,12 +32,34 @@ import (
 
 // comparison is a conversion that the port and the C version of FFmpeg do with the same input.
 type comparison struct {
-	args    string // The arguments. Spaces separate them.
-	out     string // The name of the output file, or empty to compare the standard output.
+	args    string // The arguments. Spaces separate them. The program changes the character U+2420 to a space.
+	out     string // The name of the output file, or empty to compare the standard output. A period selects all files.
 	stdin   string // The name of the input file for the standard input, or empty.
 	failure bool   // True if the C version must fail.
 	plain   bool   // True to use only the C code of the C version, because its vector code gives different results.
 	ignore  string // The start of the text lines that can be different, or empty.
+}
+
+// allFiles returns the names and the contents of the files in a directory and its subdirectories.
+//
+// Parameters:
+//   - t: the test.
+//   - directory: the directory.
+func allFiles(t *testing.T, directory string) (all []byte) {
+	t.Helper()
+	err := filepath.WalkDir(directory, func(path string, entry fs.DirEntry, err error) error {
+		if err != nil || entry.IsDir() {
+			return err
+		}
+		data, err := os.ReadFile(path)
+		name, _ := filepath.Rel(directory, path)
+		all = append(fmt.Appendf(all, "\n== %s: %d bytes\n", filepath.ToSlash(name), len(data)), data...)
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return all
 }
 
 // withoutLines removes lines from a text.
@@ -68,7 +91,11 @@ func compare(t *testing.T, input string, c comparison) {
 	// convert returns the output of one program.
 	convert := func(command func(testing.TB, ...string) *exec.Cmd) (data []byte, failed bool, message string) {
 		out := t.TempDir()
-		cmd := command(t, strings.Fields(strings.ReplaceAll(c.args, "OUT", out))...)
+		args := strings.Fields(strings.ReplaceAll(c.args, "OUT", out))
+		for i := range args {
+			args[i] = strings.ReplaceAll(args[i], "␠", " ")
+		}
+		cmd := command(t, args...)
 		cmd.Dir = input
 		var stderr bytes.Buffer
 		cmd.Stderr = &stderr
@@ -86,7 +113,9 @@ func compare(t *testing.T, input string, c comparison) {
 		}
 		failed = err != nil
 		if c.out != "" && !failed {
-			if data, err = os.ReadFile(filepath.Join(out, c.out)); err != nil {
+			if c.out == "." {
+				data = allFiles(t, out)
+			} else if data, err = os.ReadFile(filepath.Join(out, c.out)); err != nil {
 				t.Fatal(err)
 			}
 		}

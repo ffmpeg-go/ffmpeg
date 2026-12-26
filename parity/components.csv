@@ -947,7 +947,7 @@ demuxer,cine,core,yes,todo,,libavformat/cinedec.c,
 demuxer,codec2,core,yes,todo,,libavformat/codec2.c libavformat/pcm.c,
 demuxer,codec2raw,core,yes,todo,,libavformat/codec2.c libavformat/pcm.c,
 demuxer,concat,core,yes,todo,,libavformat/concatdec.c,
-demuxer,dash,wrappers,no,todo,,libavformat/dash.c libavformat/dashdec.c,libxml2
+demuxer,dash,core,yes,done,avformat/dash,libavformat/dash.c libavformat/dashdec.c,
 demuxer,data,core,yes,done,avformat/elementary,libavformat/rawdec.c,
 demuxer,daud,core,yes,todo,,libavformat/dauddec.c,
 demuxer,dcstr,core,yes,todo,,libavformat/dcstr.c,
@@ -999,7 +999,7 @@ demuxer,h264,core,yes,done,avformat/elementary,libavformat/h264dec.c libavformat
 demuxer,hca,core,yes,todo,,libavformat/hca.c,
 demuxer,hcom,core,yes,todo,,libavformat/hcom.c libavformat/pcm.c,
 demuxer,hevc,core,yes,done,avformat/elementary,libavformat/hevcdec.c libavformat/rawdec.c,
-demuxer,hls,core,yes,todo,,libavformat/hls.c libavformat/hls_sample_encryption.c libavformat/ac3_channel_layout_tab.c,aac_demuxer ac3_demuxer adts_header ac3_parser eac3_demuxer mov_demuxer mpegts_demuxer
+demuxer,hls,core,yes,done,avformat/hls,libavformat/hls.c libavformat/hls_sample_encryption.c libavformat/ac3_channel_layout_tab.c,aac_demuxer ac3_demuxer adts_header ac3_parser eac3_demuxer mov_demuxer mpegts_demuxer
 demuxer,hnm,core,yes,todo,,libavformat/hnm.c,
 demuxer,hxvs,core,yes,todo,,libavformat/hxvs.c,h264_parser hevc_parser
 demuxer,iamf,core,yes,done,avformat/iamf,libavformat/iamfdec.c,iamfdec
@@ -1167,17 +1167,17 @@ demuxer,roq,core,yes,todo,,libavformat/idroqdec.c,
 demuxer,rpl,core,yes,todo,,libavformat/rpl.c,
 demuxer,rsd,core,yes,todo,,libavformat/rsd.c,
 demuxer,rso,core,yes,todo,,libavformat/rsodec.c libavformat/rso.c libavformat/pcm.c,
-demuxer,rtp,core,yes,todo,,,sdp_demuxer
-demuxer,rtsp,core,yes,todo,,libavformat/rtsp.c libavformat/rtspdec.c libavformat/httpauth.c,http_protocol rtpdec
+demuxer,rtp,core,yes,done,avformat/rtsp,,sdp_demuxer
+demuxer,rtsp,core,yes,done,avformat/rtsp,libavformat/rtsp.c libavformat/rtspdec.c libavformat/httpauth.c,http_protocol rtpdec
 demuxer,s337m,core,yes,todo,,libavformat/s337m.c libavformat/spdif.c,
 demuxer,sami,core,yes,todo,,libavformat/samidec.c libavformat/subtitles.c,
-demuxer,sap,core,yes,todo,,libavformat/sapdec.c,sdp_demuxer
+demuxer,sap,core,yes,done,avformat/rtsp,libavformat/sapdec.c,sdp_demuxer
 demuxer,sbc,core,yes,todo,,libavformat/sbcdec.c libavformat/rawdec.c,
 demuxer,sbg,core,yes,todo,,libavformat/sbgdec.c,
 demuxer,scc,core,yes,done,avformat/textsub,libavformat/sccdec.c libavformat/subtitles.c,
 demuxer,scd,core,yes,todo,,libavformat/scd.c,
 demuxer,sdns,core,yes,todo,,libavformat/sdns.c,
-demuxer,sdp,core,yes,todo,,libavformat/rtsp.c,rtpdec
+demuxer,sdp,core,yes,done,avformat/rtsp,libavformat/rtsp.c,rtpdec
 demuxer,sdr2,core,yes,todo,,libavformat/sdr2.c,
 demuxer,sds,core,yes,todo,,libavformat/sdsdec.c,
 demuxer,sdx,core,yes,todo,,libavformat/sdxdec.c libavformat/pcm.c,
@@ -1287,7 +1287,7 @@ muxer,chromaprint,wrappers,no,todo,,libavformat/chromaprint.c,chromaprint
 muxer,codec2,core,yes,todo,,libavformat/codec2.c libavformat/rawenc.c,
 muxer,codec2raw,core,yes,todo,,libavformat/rawenc.c,
 muxer,crc,core,yes,done,avformat/checksum,libavformat/crcenc.c,
-muxer,dash,core,yes,todo,,libavformat/dash.c libavformat/dashenc.c libavformat/hlsplaylist.c,mp4_muxer
+muxer,dash,core,yes,done,avformat/dash,libavformat/dash.c libavformat/dashenc.c libavformat/hlsplaylist.c,mp4_muxer
 muxer,data,core,yes,done,avformat/elementary,libavformat/rawenc.c,
 muxer,daud,core,yes,todo,,libavformat/daudenc.c,pcm_rechunk_bsf
 muxer,dfpwm,core,yes,todo,,libavformat/rawenc.c,
@@ -1303,7 +1303,7 @@ muxer,fifo,core,yes,todo,,libavformat/fifo.c,threads
 muxer,filmstrip,core,yes,todo,,libavformat/filmstripenc.c libavformat/rawenc.c,
 muxer,fits,core,yes,todo,,libavformat/fitsenc.c,
 muxer,flac,core,yes,done,avformat/flac,libavformat/flacenc.c libavformat/flacenc_header.c libavformat/vorbiscomment.c,
-muxer,flv,core,yes,todo,,libavformat/flvenc.c libavformat/mpeg4audio_sample_rates.c,aac_adtstoasc_bsf iso_writer
+muxer,flv,core,yes,done,avformat/flv,libavformat/flvenc.c libavformat/mpeg4audio_sample_rates.c,aac_adtstoasc_bsf iso_writer
 muxer,framecrc,core,yes,done,avformat/checksum,libavformat/framecrcenc.c libavformat/framehash.c,
 muxer,framehash,core,yes,done,avformat/checksum,libavformat/hashenc.c libavformat/framehash.c,
 muxer,framemd5,core,yes,done,avformat/checksum,libavformat/hashenc.c libavformat/framehash.c,
@@ -1320,7 +1320,7 @@ muxer,h264,core,yes,done,avformat/elementary,libavformat/rawenc.c,
 muxer,hash,core,yes,done,avformat/checksum,libavformat/hashenc.c,
 muxer,hds,core,yes,todo,,libavformat/hdsenc.c,flv_muxer
 muxer,hevc,core,yes,done,avformat/elementary,libavformat/rawenc.c,
-muxer,hls,core,yes,todo,,libavformat/hlsenc.c libavformat/hlsplaylist.c,mov_muxer mpegts_muxer webvtt_muxer
+muxer,hls,core,yes,done,avformat/hls,libavformat/hlsenc.c libavformat/hlsplaylist.c,mov_muxer mpegts_muxer webvtt_muxer
 muxer,iamf,core,yes,done,avformat/iamf,libavformat/iamfenc.c,iamfenc
 muxer,ico,core,yes,todo,,libavformat/icoenc.c,
 muxer,ilbc,core,yes,todo,,libavformat/ilbc.c libavformat/rawenc.c,
@@ -1400,10 +1400,10 @@ muxer,rcwt,core,yes,todo,,libavformat/rcwtenc.c libavformat/subtitles.c,
 muxer,rm,core,yes,todo,,libavformat/rmenc.c libavformat/rm.c,
 muxer,roq,core,yes,todo,,libavformat/idroqenc.c libavformat/rawenc.c,
 muxer,rso,core,yes,todo,,libavformat/rsoenc.c libavformat/rso.c libavformat/rawenc.c,
-muxer,rtp,core,yes,todo,,libavformat/rtp.c libavformat/rtpenc_aac.c libavformat/rtpenc_latm.c libavformat/rtpenc_amr.c libavformat/rtpenc_av1.c libavformat/rtpenc_h261.c libavformat/rtpenc_h263.c libavformat/rtpenc_h263_rfc2190.c libavformat/rtpenc_h264_hevc.c libavformat/rtpenc_jpeg.c libavformat/rtpenc_mpv.c libavformat/rtpenc.c libavformat/rtpenc_rfc4175.c libavformat/rtpenc_vc2hq.c libavformat/rtpenc_vp8.c libavformat/rtpenc_vp9.c libavformat/rtpenc_xiph.c libavformat/golomb_tab.c libavformat/jpegtables.c libavformat/mpeg4audio_sample_rates.c,iso_writer
-muxer,rtp_mpegts,core,yes,todo,,libavformat/rtpenc_mpegts.c,mpegts_muxer rtp_muxer
-muxer,rtsp,core,yes,todo,,libavformat/rtsp.c libavformat/rtspenc.c libavformat/httpauth.c,rtp_muxer http_protocol rtp_protocol rtpenc_chain
-muxer,sap,core,yes,todo,,libavformat/sapenc.c,rtp_muxer rtp_protocol rtpenc_chain
+muxer,rtp,core,yes,done,avformat/rtp,libavformat/rtp.c libavformat/rtpenc_aac.c libavformat/rtpenc_latm.c libavformat/rtpenc_amr.c libavformat/rtpenc_av1.c libavformat/rtpenc_h261.c libavformat/rtpenc_h263.c libavformat/rtpenc_h263_rfc2190.c libavformat/rtpenc_h264_hevc.c libavformat/rtpenc_jpeg.c libavformat/rtpenc_mpv.c libavformat/rtpenc.c libavformat/rtpenc_rfc4175.c libavformat/rtpenc_vc2hq.c libavformat/rtpenc_vp8.c libavformat/rtpenc_vp9.c libavformat/rtpenc_xiph.c libavformat/golomb_tab.c libavformat/jpegtables.c libavformat/mpeg4audio_sample_rates.c,iso_writer
+muxer,rtp_mpegts,core,yes,done,avformat/rtp,libavformat/rtpenc_mpegts.c,mpegts_muxer rtp_muxer
+muxer,rtsp,core,yes,done,avformat/rtsp,libavformat/rtsp.c libavformat/rtspenc.c libavformat/httpauth.c,rtp_muxer http_protocol rtp_protocol rtpenc_chain
+muxer,sap,core,yes,done,avformat/rtsp,libavformat/sapenc.c,rtp_muxer rtp_protocol rtpenc_chain
 muxer,sbc,core,yes,todo,,libavformat/rawenc.c,
 muxer,scc,core,yes,done,avformat/textsub,libavformat/sccenc.c,
 muxer,segafilm,core,yes,todo,,libavformat/segafilmenc.c,
@@ -1436,7 +1436,7 @@ muxer,webm_chunk,core,yes,done,avformat/matroska,libavformat/webm_chunk.c,webm_m
 muxer,webm_dash_manifest,core,yes,done,avformat/matroska,libavformat/webmdashenc.c,
 muxer,webp,core,yes,todo,,libavformat/webpenc.c,
 muxer,webvtt,core,yes,done,avformat/textsub,libavformat/webvttenc.c,
-muxer,whip,core,no,todo,,libavformat/whip.c libavformat/avc.c libavformat/http.c libavformat/httpcookie.c libavformat/srtp.c,dtls_protocol rtp_muxer http_protocol
+muxer,whip,core,no,done,avformat/webrtc,libavformat/whip.c libavformat/avc.c libavformat/http.c libavformat/httpcookie.c libavformat/srtp.c,dtls_protocol rtp_muxer http_protocol
 muxer,wsaud,core,yes,todo,,libavformat/westwood_audenc.c,
 muxer,wtv,core,yes,todo,,libavformat/wtvenc.c libavformat/wtv_common.c libavformat/asf.c,mpegts_muxer riffenc
 muxer,wv,core,yes,todo,,libavformat/wvenc.c libavformat/wv.c libavformat/apetag.c libavformat/img2.c,
@@ -2167,49 +2167,49 @@ protocol,bluray,wrappers,no,todo,,libavformat/bluray.c,libbluray
 protocol,cache,core,yes,todo,,libavformat/cache.c,
 protocol,concat,core,yes,todo,,libavformat/concat.c,
 protocol,concatf,core,yes,todo,,libavformat/concat.c,
-protocol,crypto,core,yes,todo,,libavformat/crypto.c,
-protocol,data,core,yes,todo,,libavformat/data_uri.c,
-protocol,dtls,core,no,todo,,libavformat/tls.c,openssl schannel gnutls mbedtls udp_protocol
+protocol,crypto,core,yes,done,avformat/crypto,libavformat/crypto.c,
+protocol,data,core,yes,done,avformat/file,libavformat/data_uri.c,
+protocol,dtls,core,no,done,avformat/network,libavformat/tls.c,openssl schannel gnutls mbedtls udp_protocol
 protocol,fd,core,yes,in_progress,avformat/file,libavformat/file.c,
-protocol,ffrtmpcrypt,core,no,todo,,libavformat/rtmpcrypt.c libavformat/rtmpdigest.c libavformat/rtmpdh.c,gcrypt gmp openssl mbedtls tcp_protocol
-protocol,ffrtmphttp,core,yes,todo,,libavformat/rtmphttp.c,http_protocol
+protocol,ffrtmpcrypt,core,no,done,avformat/rtmp,libavformat/rtmpcrypt.c libavformat/rtmpdigest.c libavformat/rtmpdh.c,gcrypt gmp openssl mbedtls tcp_protocol
+protocol,ffrtmphttp,core,yes,done,avformat/rtmp,libavformat/rtmphttp.c,http_protocol
 protocol,file,core,yes,in_progress,avformat/file,libavformat/file.c,
 protocol,ftp,core,yes,todo,,libavformat/ftp.c,tcp_protocol
 protocol,gopher,core,yes,todo,,libavformat/gopher.c,tcp_protocol
 protocol,gophers,core,no,todo,,libavformat/gopher.c,tls_protocol
-protocol,http,core,yes,todo,,libavformat/http.c libavformat/httpauth.c libavformat/httpcookie.c,tcp_protocol
+protocol,http,core,yes,done,avformat/http,libavformat/http.c libavformat/httpauth.c libavformat/httpcookie.c,tcp_protocol
 protocol,httpproxy,core,yes,done,avformat/network,libavformat/http.c libavformat/httpauth.c libavformat/httpcookie.c,tcp_protocol
-protocol,https,core,no,todo,,libavformat/http.c libavformat/httpauth.c libavformat/httpcookie.c,tls_protocol
-protocol,icecast,core,yes,todo,,libavformat/icecast.c,http_protocol
+protocol,https,core,no,done,avformat/http,libavformat/http.c libavformat/httpauth.c libavformat/httpcookie.c,tls_protocol
+protocol,icecast,core,yes,done,avformat/http,libavformat/icecast.c,http_protocol
 protocol,ipfs_gateway,core,no,todo,,libavformat/ipfsgateway.c,https_protocol
 protocol,ipns_gateway,core,no,todo,,libavformat/ipfsgateway.c,https_protocol
 protocol,libamqp,wrappers,no,todo,,libavformat/libamqp.c,librabbitmq network
 protocol,libcurl,wrappers,no,todo,,libavformat/libcurl.c libavformat/httpcookie.c,libcurl threads network
-protocol,librist,wrappers,no,todo,,libavformat/librist.c,librist network
+protocol,librist,wrappers,no,done,avformat/rist,libavformat/librist.c,librist network
 protocol,librtmp,wrappers,no,todo,,libavformat/librtmp.c,librtmp
 protocol,librtmpe,wrappers,no,todo,,libavformat/librtmp.c,librtmp
 protocol,librtmps,wrappers,no,todo,,libavformat/librtmp.c,librtmp
 protocol,librtmpt,wrappers,no,todo,,libavformat/librtmp.c,librtmp
 protocol,librtmpte,wrappers,no,todo,,libavformat/librtmp.c,librtmp
 protocol,libsmbclient,wrappers,no,todo,,libavformat/libsmbclient.c,libsmbclient gplv3
-protocol,libsrt,wrappers,no,todo,,libavformat/libsrt.c,libsrt network
+protocol,libsrt,wrappers,no,done,avformat/srt,libavformat/libsrt.c,libsrt network
 protocol,libssh,wrappers,no,todo,,libavformat/libssh.c,libssh
 protocol,libzmq,wrappers,no,todo,,libavformat/libzmq.c,libzmq network
 protocol,md5,core,yes,done,avformat/file,libavformat/md5proto.c,
 protocol,mmsh,core,yes,todo,,libavformat/mmsh.c libavformat/mms.c libavformat/asf_tags.c,http_protocol
 protocol,mmst,core,yes,todo,,libavformat/mmst.c libavformat/mms.c libavformat/asf_tags.c,network
 protocol,pipe,core,yes,in_progress,avformat/file,libavformat/file.c,
-protocol,prompeg,core,yes,todo,,libavformat/prompeg.c,
-protocol,rtmp,core,yes,todo,,libavformat/rtmpproto.c libavformat/rtmpdigest.c libavformat/rtmppkt.c,tcp_protocol
-protocol,rtmpe,core,no,todo,,libavformat/rtmpproto.c libavformat/rtmpdigest.c libavformat/rtmppkt.c,ffrtmpcrypt_protocol
-protocol,rtmps,core,no,todo,,libavformat/rtmpproto.c libavformat/rtmpdigest.c libavformat/rtmppkt.c,tls_protocol
-protocol,rtmpt,core,yes,todo,,libavformat/rtmpproto.c libavformat/rtmpdigest.c libavformat/rtmppkt.c,ffrtmphttp_protocol
-protocol,rtmpte,core,no,todo,,libavformat/rtmpproto.c libavformat/rtmpdigest.c libavformat/rtmppkt.c,ffrtmpcrypt_protocol ffrtmphttp_protocol
-protocol,rtmpts,core,no,todo,,libavformat/rtmpproto.c libavformat/rtmpdigest.c libavformat/rtmppkt.c,ffrtmphttp_protocol https_protocol
-protocol,rtp,core,yes,todo,,libavformat/rtpproto.c libavformat/ip.c,udp_protocol
+protocol,prompeg,core,yes,done,avformat/network,libavformat/prompeg.c,
+protocol,rtmp,core,yes,done,avformat/rtmp,libavformat/rtmpproto.c libavformat/rtmpdigest.c libavformat/rtmppkt.c,tcp_protocol
+protocol,rtmpe,core,no,done,avformat/rtmp,libavformat/rtmpproto.c libavformat/rtmpdigest.c libavformat/rtmppkt.c,ffrtmpcrypt_protocol
+protocol,rtmps,core,no,done,avformat/rtmp,libavformat/rtmpproto.c libavformat/rtmpdigest.c libavformat/rtmppkt.c,tls_protocol
+protocol,rtmpt,core,yes,done,avformat/rtmp,libavformat/rtmpproto.c libavformat/rtmpdigest.c libavformat/rtmppkt.c,ffrtmphttp_protocol
+protocol,rtmpte,core,no,done,avformat/rtmp,libavformat/rtmpproto.c libavformat/rtmpdigest.c libavformat/rtmppkt.c,ffrtmpcrypt_protocol ffrtmphttp_protocol
+protocol,rtmpts,core,no,done,avformat/rtmp,libavformat/rtmpproto.c libavformat/rtmpdigest.c libavformat/rtmppkt.c,ffrtmphttp_protocol https_protocol
+protocol,rtp,core,yes,done,avformat/network,libavformat/rtpproto.c libavformat/ip.c,udp_protocol
 protocol,sctp,core,no,todo,,libavformat/sctp.c,struct_sctp_event_subscribe struct_msghdr_msg_flags network
 protocol,shared,core,yes,todo,,libavformat/shared.c,atomics_native
-protocol,srtp,core,yes,todo,,libavformat/srtpproto.c libavformat/srtp.c,rtp_protocol srtp
+protocol,srtp,core,yes,done,avformat/rtp,libavformat/srtpproto.c libavformat/srtp.c,rtp_protocol srtp
 protocol,subfile,core,yes,todo,,libavformat/subfile.c,
 protocol,tcp,core,yes,done,avformat/network,libavformat/tcp.c,network
 protocol,tee,core,yes,todo,,libavformat/teeproto.c libavformat/tee_common.c,

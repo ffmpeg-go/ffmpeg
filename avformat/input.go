@@ -42,7 +42,10 @@ type Input struct {
 	Access Access // It tells the demuxer how to open more files.
 
 	Start int64 // The time of the first packet in microseconds, or avutil.NoTimestamp if it is not known.
-	Score int   // The probe score of the format. Zero if the user selected the format.
+
+	RealStart int64 // The date of the time zero in microseconds since 1970, or avutil.NoTimestamp if it is not known.
+
+	Score int // The probe score of the format. Zero if the user selected the format.
 
 	NoHeader    bool // The demuxer can find new streams at any time.
 	MoreStreams bool // The demuxer knows that there are streams that it did not add yet.
@@ -84,6 +87,9 @@ type InputOptions struct {
 	// HeaderOnly stops the search for the stream information. Then only the properties in the header are known.
 	HeaderOnly bool
 
+	// Contained prevents that the demuxer opens more files. Use it for a file that a different file contains.
+	Contained bool
+
 	// Prepare is a function that can change the streams before the search for the stream information. It can be nil.
 	Prepare func(in *Input) error
 }
@@ -98,6 +104,9 @@ var errNoParameters = errors.New("could not find codec parameters")
 //   - options: the options.
 func OpenInput(address string, options InputOptions) (*Input, error) {
 	var resource Resource = nowhere{}
+	if options.Format == nil {
+		options.Format = demuxerForScheme(address)
+	}
 	if options.Format == nil || !options.Format.NoFile {
 		protocol, err := ProtocolOf(address)
 		if err != nil {
@@ -109,6 +118,15 @@ func OpenInput(address string, options InputOptions) (*Input, error) {
 		}
 		// The demuxer must not get the options that the protocol used.
 		options.Private = maps.Clone(options.Private)
+		// The files that the first file refers to have the same limits.
+		if options.Hints = maps.Clone(options.Hints); options.Hints == nil {
+			options.Hints = map[string]string{}
+		}
+		for _, name := range accessOptions {
+			if value, given := options.Private[name]; given {
+				options.Hints[name] = value
+			}
+		}
 		maps.DeleteFunc(options.Private, func(name, _ string) bool { return protocol.HasOption(name) })
 	}
 	in, err := NewInput(resource, address, options)
@@ -120,11 +138,29 @@ func OpenInput(address string, options InputOptions) (*Input, error) {
 
 // access returns the way to open the files of the input.
 func (o *InputOptions) access() Access {
-	a := Access{Direction: ForReading, Context: o.Context, Warn: o.Warn, Options: maps.Clone(o.Hints)}
+	a := Access{Direction: ForReading, Context: o.Context, Warn: o.Warn, Options: maps.Clone(o.Hints), Closed: o.Contained}
 	if a.Options == nil {
 		a.Options = map[string]string{}
 	}
 	maps.Copy(a.Options, o.Private)
+	return a
+}
+
+// InnerAccess returns the way to open the addresses that the input contains. They have the same limits as an address that the protocol of the
+// input opens.
+//
+// Parameters:
+//   - options: more options for the protocols, or nil.
+func (in *Input) InnerAccess(options map[string]string) *Access {
+	a := in.Access.With(ForReading, options)
+	if a.Warn = in.Warn; a.Context == nil {
+		a.Context = context.Background()
+	}
+	if a.Allowed == "" && a.Options["protocol_whitelist"] == "" {
+		if p, err := ProtocolOf(in.Address); err == nil {
+			a.Allowed = p.Allowed
+		}
+	}
 	return a
 }
 
@@ -137,7 +173,7 @@ func (o *InputOptions) access() Access {
 func NewInput(resource Resource, name string, options InputOptions) (*Input, error) {
 	in := &Input{
 		Format: options.Format, Address: name, Reader: NewReader(resource), Warn: options.Warn,
-		Access: options.access(), Start: avutil.NoTimestamp, length: avutil.NoTimestamp,
+		Access: options.access(), Start: avutil.NoTimestamp, RealStart: avutil.NoTimestamp, length: avutil.NoTimestamp,
 	}
 	if in.Warn == nil {
 		in.Warn = func(string) {}
@@ -233,21 +269,42 @@ func (in *Input) SetDataStart(position int64) { in.dataStart = position }
 // now returns the date in microseconds since 1970.
 func (in *Input) now() int64 { return time.Now().UnixMicro() }
 
-// findFormat finds the format from the start of the file. It uses more and more data until it is sure.
+// findFormat finds the format from the start of the file.
 //
 // Parameters:
 //   - name: the name of the file.
 //
 // The result is the format and its score.
 func (in *Input) findFormat(name string) (*DemuxerDescriptor, int) {
-	most := max(in.options.formatProbeSize, 2048)
+	contentType := ""
+	if typed, ok := in.Reader.resource.(TypedResource); ok {
+		contentType = typed.ContentType()
+	}
+	return DetectFormat(name, contentType, in.options.formatProbeSize, in.Reader.Peek, in.Warn)
+}
+
+// UsualProbeSize is the largest number of bytes that the program usually reads to find a format.
+const UsualProbeSize = 1 << 20
+
+// DetectFormat finds the format of a file. It uses more and more data until it is sure.
+//
+// Parameters:
+//   - name: the name of the file. Its extension helps to find the format.
+//   - contentType: the content type from the server, or empty.
+//   - most: the largest number of bytes to read.
+//   - peek: the function that returns the first bytes of the file. Its result is shorter at the end of the file.
+//   - warn: gets a message if the result is not sure.
+//
+// The result is the format and its score. The format is nil if it is not known.
+func DetectFormat(name, contentType string, most int, peek func(size int) []byte, warn func(string)) (*DemuxerDescriptor, int) {
+	most = max(most, 2048)
 	for size := 2048; ; size *= 2 {
-		start := in.Reader.Peek(size)
-		d, score := probe(name, start)
+		start := peek(size)
+		d, score := probe(name, contentType, start)
 		last := size >= most || len(start) < size
 		if d != nil && score > ProbeScoreRetry || last {
 			if d != nil && score <= ProbeScoreRetry {
-				in.Warn(fmt.Sprintf("Format %s detected only with low score of %d, misdetection possible!", d.Name, score))
+				warn(fmt.Sprintf("Format %s detected only with low score of %d, misdetection possible!", d.Name, score))
 			}
 			return d, score
 		}
