@@ -88,19 +88,21 @@ type Detector struct {
 // diode is the voltage of a diode that conducts.
 const diode = .55
 
+// ChargeTime is the time constant for a sudden loud sound in the control circuit of Dolby B, in seconds.
+const ChargeTime = 2.7e3 * .1e-6
+
 // NewDetector returns a detector. The parts of the circuit have the same values as in the effect "dolbyb".
 //
 // Parameters:
 //   - rate: the sample rate.
 func NewDetector(rate float64) Detector {
 	const (
-		series = 2.7e3
 		load   = 270e3
 		first  = .1e-6
 		second = .33e-6
 	)
 	part := func(resistance, capacitance float64) float64 { return min(1/(resistance*capacitance*rate), 1) }
-	return Detector{charge: part(series, first), discharge: part(load, first), transfer: part(load, second)}
+	return Detector{charge: min(1/(ChargeTime*rate), 1), discharge: part(load, first), transfer: part(load, second)}
 }
 
 // Next processes a sample.
