@@ -48,6 +48,8 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avcodec/lame` | The MP3 encoder `libmp3lame`. It is a port of LAME 3.100, and does not need the C library |
 | `avcodec/ac3` | The decoders and the encoders for AC-3 and E-AC-3, with floating-point and fixed-point numbers, the parser, and the bitstream filter `eac3_core` |
 | `avcodec/aac` | The decoders for AAC, HE-AAC and USAC (xHE-AAC) with floating-point numbers, the decoders for AAC and HE-AAC with fixed-point numbers, the decoder for LATM, the encoder for AAC, the parsers, and the bitstream filter `aac_adtstoasc` |
+| `avcodec/adpcm` | The ADPCM decoders and encoders, for WAV and QuickTime files and for many games. `internal/adpcm` has the parts that all of them use. A codec is an entry in a table, and it gives only the functions that are different |
+| `avcodec/adx`, `avcodec/g722`, `avcodec/g726` | The decoders and the encoders for ADX, G.722 and G.726, and the parser for ADX |
 | `avcodec/vorbis` | The encoder, the decoder and the parser for Vorbis |
 | `avcodec/opus` | The encoder, the decoder and the parser for Opus, and the filter that changes the gain. The encoder uses only CELT. The files with `silk` contain the method for voices, and the files with `celt` the method for music. The type `celtFrame` contains the parts of CELT that a decoder and an encoder have in common |
 | `avcodec/vp3`, `avcodec/vpx`, `avcodec/dirac` | The parsers and the headers of these codecs, which the containers need. `avcodec/vpx` also has the syntax of all headers for `avcodec/cbs`, and the bitstream filters for VP9 |
@@ -68,6 +70,7 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avcodec/wrapped` | A codec that sends a frame through the packet functions without a copy |
 | `avformat` | The interfaces for demuxers, muxers and protocols, the work that all formats have in common, and buffered input and output |
 | `avformat/wav`, `avformat/flac`, `avformat/mp3`, `avformat/ac3`, `avformat/aac`, `avformat/pcm`, `avformat/rawvideo` | The file formats |
+| `avformat/rawaudio` | Files that contain only ADX, G.722 or G.726 packets |
 | `avformat/apetag` | The APE tags at the end of audio files |
 | `avformat/ogg` | Ogg files with Vorbis, Opus, FLAC, Speex, Theora, VP8, Dirac and OGM streams |
 | `avformat/matroska` | Matroska and WebM files, WebM files in chunks, and the manifests of WebM DASH |
@@ -98,6 +101,7 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avutil/eval` | The expressions in the options of the filters |
 | `avutil/crc` | The cyclic redundancy checks |
 | `internal/bitio` | Readers and writers for single bits, tables for variable-length codes, and Golomb codes |
+| `internal/adpcm` | The ADPCM decoder without the details of the formats, the steps of a sample, and the trellis search of the encoders |
 | `internal/audiodsp` | The windows and the functions for groups of samples that several audio codecs use |
 | `internal/lfg` | The random numbers of FFmpeg, which the decoders use as noise |
 | `internal/lpc` | Linear prediction: the search for the coefficients that predict the next sample |
@@ -108,7 +112,7 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `internal/cmdutil` | The parts that the commands have in common, such as stream specifiers and messages |
 | `internal/components` | Imports all components, so that a command has them |
 | `cmd/ffmpeg`, `cmd/ffprobe` | The commands |
-| `internal/codectest` | Functions that encode and decode in the tests of the audio codecs |
+| `internal/codectest` | Functions that encode and decode in the tests of the audio codecs, and comparisons with lists of results from FFmpeg |
 | `internal/testmedia` | Sounds and files for tests |
 | `internal/formattest` | Tests that all containers have in common: write and read again, damaged files, random files and benchmarks |
 | `internal/fate` | The programs that FFmpeg's test suite runs in addition to the commands |
@@ -445,6 +449,18 @@ This table compares the methods of the AAC encoder (`-aac_coder`) for 1 minute o
 | `twoloop` | 1431 | 2044 | 2261 |
 | `nmr` | 1081 | 1590 | 2005 |
 
+This table compares the ADPCM codecs without a container. The values are nanoseconds for each sample on one core. These codecs use each result to calculate the next sample, so vector code does not help.
+
+| Codec | Decoder, C version | Decoder, port | Encoder, C version | Encoder, port |
+| --- | ---: | ---: | ---: | ---: |
+| `adpcm_ima_wav` | 4.7 | 6.7 | 14 | 17 |
+| `adpcm_ms` | 3.4 | 5.4 | 8.5 | 17 |
+| `adpcm_adx` | 6.4 | 4.8 | 20 | 28 |
+| `adpcm_g722` | 28 | 30 | 44 | 48 |
+| `adpcm_g726` | 78 | 57 | 87 | 77 |
+
+The option `-trellis` makes the search of an encoder better but much slower. With `-trellis 5`, `adpcm_ima_wav` uses 1140 ns for each sample in the C version and 1650 ns in the port.
+
 The C version starts several threads and sends each packet through them. The audio packets are small, so this has a large effect. Do not expect the same difference for complex codecs. The C version is faster when the resampler or the scaler does most of the work, because its assembly code is faster than the vector code of the port.
 
 The Ogg demuxer reads 600 MB/s and the muxer writes 400 MB/s on one core, with packets of 1,000 bytes in the memory. The NUT demuxer reads 4 GB/s and the muxer writes 300 MB/s, with packets that have a mean size of 1,500 bytes. The CAF demuxer reads 7 GB/s and the muxer writes 480 MB/s, with packets that have a mean size of 4,000 bytes.
@@ -554,7 +570,6 @@ These parts give an error:
 - Options for components that are not in the port yet, such as subtitles.
 - The types of devices, because their modules are not in the port yet. The options and the filters for devices are ready.
 - The hash functions MurmurHash3 and RIPEMD in the checksum muxers.
-- WAV files with codecs other than PCM.
 - The options `-stereo3d` and `-dump_attachment` of `ffmpeg`.
 - The conversion of channels that have a custom order. The formats can read and write these channel layouts.
 - Some tools of USAC (xHE-AAC): the codec for speech, the time warping, the enhanced spectral band replication, and the replication with a ratio that is not 2:1. The fixed-point decoder does not decode USAC. FFmpeg has the same limits.
@@ -653,6 +668,8 @@ The tests in `cmd/ffmpeg` and `cmd/ffprobe` run the port and the C program with 
 `scripts/fate.sh` runs the tests of FATE with the commands of the port. For example: `scripts/fate.sh ffmpeg-9.1 fate-suite work fate-mp3`. Some of these tests start small C programs. The packages in `internal/fate` and the program `tools/cmd/fatetest` do the same work with the port. `internal/fate/seek` tests the seeks of a demuxer, and `internal/fate/streammeta` shows the metadata of each packet and frame. Not all tests are possible now, because many of them use formats and options that are not in the port yet.
 
 Each container has the tests from `internal/formattest`: it writes a file and reads it again, reads damaged files, and measures the speed.
+
+The ADPCM codecs have the files `testdata/decoders.txt` and `testdata/encoders.txt`. Each line is one codec with its parameters, and the checksum that FFmpeg gives for a constant input. The two C programs in `internal/codectest/testdata` calculate these checksums with the libraries of FFmpeg. To compare again, compile them and set `DECODE_REFERENCE` and `ENCODE_REFERENCE` to their paths.
 
 To look for bad input that causes a failure, run a fuzz test. For example: `go test ./avformat/wav -fuzz FuzzDemuxer -fuzztime 1m -fuzzminimizetime 1x`. Without the last option, the fuzzer uses most of the time to make its files smaller.
 

@@ -496,7 +496,14 @@ func (c *commandLine) addFile(f *fileOptions, path string, scope optionScope) er
 		kind, files = "output", &c.outputs
 	}
 	for name := range f.optionSet {
-		if options[name].scope&scope == 0 {
+		if options[name].scope&scope != 0 {
+			continue
+		}
+		// An encoder and a demuxer can have options with the same name.
+		if value, given := f.text(name); given && isFormatOption(name) {
+			f.private[name] = value
+			delete(f.optionSet, name)
+		} else {
 			return fmt.Errorf("option %s cannot be applied to %s file %s; "+
 				"move this option before the file that it belongs to", name, kind, path)
 		}
