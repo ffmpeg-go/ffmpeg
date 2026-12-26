@@ -140,12 +140,14 @@ func (s *slice) compensateBlock(reference *[3]plane, mode blocks.Mode, v point, 
 func (s *slice) chromaVector(v point, isField bool) point {
 	round := func(v int) int { return v>>1 | v&1 }
 	switch {
-	case s.h263 && s.quarter && isField:
+	case s.family == familyH263 && s.quarter && isField:
 		return point{round(v.x / 2), round(v.y >> 1)}
-	case s.h263 && s.quarter:
+	case s.family == familyH263 && s.quarter:
 		return point{round(v.x / 2), round(v.y / 2)}
-	case s.h263:
+	case s.family == familyH263:
 		return point{round(v.x), round(v.y)}
+	case s.family == familyH261:
+		return v.scaleDown(4).scale(2) // The chroma moves only by full pixels.
 	case s.chromaShift == 0:
 		return point{v.x / 2, v.y}
 	}
@@ -173,6 +175,15 @@ func (s *slice) compensateParts(reference *[3]plane, mode blocks.Mode, vectors *
 			sum = sum.add(v)
 		}
 	}
+	s.compensateChroma(reference, mode, sum)
+}
+
+// compensateChroma predicts the chroma of a macroblock with four vectors.
+//
+// Parameters:
+//   - reference, mode: refer to [slice.compensate].
+//   - sum: the sum of the vectors.
+func (s *slice) compensateChroma(reference *[3]plane, mode blocks.Mode, sum point) {
 	if s.options.gray {
 		return
 	}
@@ -208,12 +219,19 @@ func (s *slice) predict() {
 	if s.noRounding && s.kind != avutil.PictureB {
 		mode = blocks.PutNoRound
 	}
+	if s.overlapsMotion {
+		s.overlapBlocks(mode)
+		return
+	}
 	if s.directions&moveForward != 0 {
 		s.compensate(0, &s.previous.planes, mode)
 		mode = blocks.Average
 	}
 	if s.directions&moveBackward != 0 {
 		s.compensate(1, &s.next.planes, mode)
+	}
+	if s.changePrediction != nil {
+		s.changePrediction(s)
 	}
 }
 
@@ -271,7 +289,11 @@ func (s *slice) setPlaces(interlaced bool) {
 	}
 	offset, stride = step(s.chromaStride, 8, interlaced && s.chromaShift == 0)
 	for i := 4; i < s.blockCount; i++ {
-		s.places[i] = blockPlace{plane: 1 + i&1, offset: offset * ((i - 4) >> 1), stride: stride}
+		part := (i - 4) >> 1 // The number of the block in its plane.
+		s.places[i] = blockPlace{plane: 1 + i&1, offset: offset * part, stride: stride}
+		if s.chromaColumnShift == 0 {
+			s.places[i].offset = offset*(part>>1) + 8*(part&1)
+		}
 	}
 }
 
@@ -293,11 +315,11 @@ func (s *slice) reconstruct() {
 		dst, b := s.output.pixels(place.plane, place.offset), &s.coefficients[i]
 		if s.intra {
 			s.unquantize.intra(s, b, i, qscale)
-			blocks.Inverse.Best(b)
+			s.inverse.Best(b)
 			blocks.Write.Best(dst, place.stride, b)
 		} else if s.lastIndex[i] >= 0 {
 			s.unquantize.inter(s, b, i, qscale)
-			blocks.Inverse.Best(b)
+			s.inverse.Best(b)
 			blocks.Add.Best(dst, place.stride, b)
 		}
 	}

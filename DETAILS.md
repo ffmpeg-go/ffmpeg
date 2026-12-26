@@ -69,10 +69,11 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avcodec/cabac` | The arithmetic decoder of HEVC |
 | `avcodec/vp9` | The decoder for VP9 with all profiles: 8, 10 and 12 bits, and the formats 4:2:0, 4:2:2, 4:4:0, 4:4:4 and RGB. [The VP9 decoder](#the-vp9-decoder) describes its parts |
 | `avcodec/blocks` | The operations on blocks of pixels that many video codecs have in common: the transform with 8x8 coefficients, and the movement of blocks by half and quarter pixels |
-| `avcodec/mpegenc` | The encoders for MPEG-1, MPEG-2 and MPEG-4 video. [The MPEG video encoders](#the-mpeg-video-encoders) describes their parts |
+| `avcodec/mpegenc` | The encoders for MPEG-1, MPEG-2 and MPEG-4 video, and for the formats with the same structure: H.261, H.263, Flash video, RealVideo 1 and 2, the MPEG-4 versions of Microsoft, WMV 1 and 2, motion JPEG, AMV and SpeedHQ. [The MPEG video encoders](#the-mpeg-video-encoders) describes their parts |
 | `avcodec/conceal` | The repair of pictures that have damaged or lost macroblocks. A decoder gives its data through the interface `conceal.Codec` |
 | `avcodec/sei` | The messages in a video stream that become side data of frames, such as captions, HDR data and stereo 3D |
 | `avcodec/h264`, `avcodec/hevc`, `avcodec/vvc`, `avcodec/mpegvideo`, `avcodec/mpeg4video`, `avcodec/h263`, `avcodec/h261`, `avcodec/mjpeg` | The parsers of these video codecs. If the port has no decoder for a codec, the parser also finds the properties of a stream (size, pixel format, colors, frame rate). `avcodec/h264`, `avcodec/hevc`, `avcodec/vvc` and `avcodec/mpegvideo` also have the syntax of all headers for `avcodec/cbs`, and the bitstream filters `h264_metadata`, `hevc_metadata`, `vvc_metadata` and `mpeg2_metadata`. Other bitstream filters in these packages are `h264_redundant_pps`, `imxdump`, `mpeg4_unpack_bframes`, `mjpeg2jpeg`, `mjpegadump`, `jpegapp` and `media100_to_mjpegb` |
+| `avcodec/mjpeg` | Also has the encoder for lossless JPEG, and the headers and the Huffman codes that all JPEG encoders use |
 | `avcodec/apv`, `avcodec/lcevc` | The syntax of all headers of APV and of the LCEVC enhancement for `avcodec/cbs`, the parsers, and the bitstream filters `apv_metadata` and `lcevc_metadata`. `avcodec/lcevc` also has the merger that adds the LCEVC data to the packets of the base stream |
 | `avcodec/evc` | The headers of EVC, the parser, and the bitstream filter `evc_frame_merge` |
 | `avcodec/prores`, `avcodec/hap`, `avcodec/dv` | The bitstream filters `prores_metadata`, `hapqa_extract` and `dv_error_marker`. The package `avcodec/dv` also has the properties of all DV formats. The decoders are not in the port yet |
@@ -363,7 +364,7 @@ The type `decoder` divides a packet into frames, reads the headers and keeps the
 
 ### The MPEG video encoders
 
-The encoders for MPEG-1, MPEG-2 and MPEG-4 have almost all steps in common. The type `encoder` has the state of the stream, and the type `slice` has the state of a group of macroblock rows. The interface `format` contains the steps that are different for each format: the headers, the macroblocks and the tables of code lengths. `mpeg12` and `mpeg4` implement it. These are the steps for each picture:
+The encoders for the MPEG formats and their relatives have almost all steps in common. The type `encoder` has the state of the stream, and the type `slice` has the state of a group of macroblock rows. The interface `format` contains the steps that are different for each format: the headers, the macroblocks and the tables of code lengths. Each format has a type that implements it, such as `mpeg12` or `microsoft`. A type can contain a different one. For example, `amv` contains `jpeg` and changes only the header. These are the steps for each picture:
 
 | File | Function |
 | --- | --- |
@@ -374,11 +375,14 @@ The encoders for MPEG-1, MPEG-2 and MPEG-4 have almost all steps in common. The 
 | `move.go`, `transform.go`, `compare.go` | Move blocks, calculate the transforms, and calculate the difference between blocks |
 | `quantize.go`, `trellis.go` | Quantize the coefficients. With `-trellis 1`, the encoder finds the levels with the best relation between the size and the error |
 | `macroblock.go` | Encodes the macroblocks. With `-mbd`, it compares the results of all possible types |
-| `mpeg12.go`, `h263.go`, `mpeg4.go` | Write the headers and the macroblocks |
+| `overlap.go` | Mixes the predictions of adjacent blocks for the option `-obmc` of H.263 |
+| `mpeg12.go`, `mpeg4.go`, `h261.go`, `h263.go`, `h263video.go`, `microsoft.go`, `jpeg.go`, `speedhq.go` | Write the headers and the macroblocks |
 
 `kernels_simd_amd64.go` and `transform_simd_amd64.go` have the vector code.
 
 The option `threads` sets the number of cores, and `slices` sets the number of slices. The usual number of slices is the number of threads. Each slice uses one goroutine. The number of slices changes the output, but the number of threads does not.
+
+Some formats have no slices, such as WMV 1 and motion JPEG. For motion JPEG, each goroutine keeps the codes of its rows, and the encoder joins them. Thus motion JPEG can use many cores, and the output stays the same. The encoder calculates new Huffman codes for each picture, unless you use `-huffman default` or more than one slice.
 
 ### The picture scaler
 
@@ -982,6 +986,22 @@ This table shows the time to encode 50 frames of 1280x720 video with 5 Mbit/s, o
 | `mpeg4 -bf 2 -flags +qpel` | 949 | 3401 | 2926 | 11601 |
 | `mpeg4 -bf 2 -flags +mv4+aic -mbd rd -trellis 1` | 2208 | 2732 | 2702 | 5712 |
 
+This table shows the same times for the related formats, on one core of a 2.8 GHz Intel Xeon.
+
+| Encoder and options | C version, assembly code | C version, C code | Port, vector code | Port, plain Go |
+| --- | ---: | ---: | ---: | ---: |
+| `h263p` | 189 | 435 | 459 | 1343 |
+| `flv` | 190 | 456 | 468 | 1382 |
+| `msmpeg4` | 208 | 486 | 511 | 1426 |
+| `wmv2` | 235 | 480 | 659 | 1569 |
+| `wmv2 -flags +loop -mbd rd -trellis 1` | 1188 | 1592 | 2404 | 3500 |
+| `mjpeg -q:v 4` | 339 | 580 | 455 | 815 |
+| `mjpeg -q:v 4 -trellis 1` | 2305 | 2387 | 2460 | 2661 |
+| `ljpeg` | 976 | 976 | 817 | 818 |
+| `speedhq -q:v 4` | 253 | 488 | 484 | 766 |
+
+The inverse transform of `wmv2` has no vector code. With more than one core, `mjpeg` is approximately 2 times faster.
+
 The benchmark `BenchmarkKernels` measures each function that has vector code.
 
 If the upper half of a vector register contains data, each change between SSE and AVX instructions is very slow. On a 2.1 GHz Intel Xeon (Emerald Rapids), it needs approximately 50 ns. Go uses SSE instructions to clear and to copy arrays. Go also restores the full registers after it stops a goroutine, and it does not clear the upper halves. Thus a function with only 128-bit vectors can be slow too. [Add an accelerated function](#add-an-accelerated-function) has the rules that prevent this. They made the MPEG-4 encoder 1.4 times faster.
@@ -1085,6 +1105,11 @@ These parts have a different behaviour:
 - If an interlaced MPEG-2 picture has an odd number of macroblock rows, FFmpeg encodes the memory after the picture for the rows that are not visible. The port repeats the last rows.
 - With `-flags +gray` and `-mbd rd`, FFmpeg compares colors that come from an older picture. The port does not have this defect, thus it can select different types.
 - If a small MPEG-2 picture needs many filler bytes for a constant bit rate, FFmpeg stops with an error, because its memory for the packet is too small. The port writes the packet.
+- FFmpeg uses incorrect memory for a part of the colors when it encodes motion JPEG or SpeedHQ with the format 4:4:4 and one of these options: `-flags +psnr`, `-mbd rd`, `-quantizer_noise_shaping`, or an option that skips pictures. This damages its pictures. The port encodes them correctly.
+- With more than one slice and `-trellis` or `-flags +psnr`, the motion JPEG encoder of FFmpeg uses the quantizers of the previous picture for some slices. The port uses the correct quantizers.
+- The encoders for motion JPEG, AMV and SpeedHQ ignore the option `-ps`. SpeedHQ gives an error for `-mpv_flags +qp_rd`. FFmpeg writes damaged streams with these options.
+- If the size of a picture is not a multiple of the size of a color sample, the lossless JPEG encoder of FFmpeg reads the memory after the picture. The port repeats the last samples.
+- The AMV encoder examines the height of the video when it opens. FFmpeg does this at the first frame.
 - The MPEG video encoders have only the usual transforms. If `-dct` or `-idct` selects a different one, the command shows a warning and uses the usual one.
 - If a frame of MPEG audio or AC-3 is too short for its contents, the decoder reads zeros. FFmpeg reads the bytes that are in the memory after the frame.
 - FFmpeg does not calculate the windows for USAC frames of 768 samples, and thus its output has gaps. This program calculates them.

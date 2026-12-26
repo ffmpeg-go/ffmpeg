@@ -17,7 +17,8 @@
 
 // Ported to Go from libavcodec/mjpeg_parser.c in FFmpeg 9.1.
 
-// Package mjpeg contains the parser for motion JPEG video.
+// Package mjpeg contains the parser for motion JPEG video, the encoder for lossless JPEG, and the headers and the Huffman codes
+// that all JPEG encoders use.
 package mjpeg
 
 import "github.com/ffmpeg-go/ffmpeg/avcodec"
