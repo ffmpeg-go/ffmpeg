@@ -20,7 +20,6 @@ package mov
 
 import (
 	"fmt"
-	"io"
 	"math"
 	"strings"
 
@@ -259,21 +258,7 @@ func (d *demuxer) readAtom(parent, a atom) (stopped bool, err error) {
 // Parameters:
 //   - size: the number of bytes.
 func (d *demuxer) bytes(size int64) ([]byte, error) {
-	if size < 0 || size > 1<<30 {
-		return nil, damaged("the size %d is not correct", size)
-	}
-
-	// A damaged file can give a large size. Thus do not allocate the memory before the data is there.
-	const block = 1 << 20
-	data := make([]byte, 0, min(size, block))
-	for int64(len(data)) < size {
-		part := d.r.Next(int(min(size-int64(len(data)), block)))
-		if len(part) == 0 {
-			return nil, io.ErrUnexpectedEOF
-		}
-		data = append(data, part...)
-	}
-	return data, nil
+	return d.r.Bytes(size)
 }
 
 // entries reads the entries of a table.

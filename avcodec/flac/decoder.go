@@ -60,7 +60,6 @@ type decoder struct {
 //   - options: the options of the decoder.
 func newDecoder(stream *avcodec.Parameters, options *avutil.Options) (avcodec.Decoder, error) {
 	d := &decoder{parameters: *stream, oldFilter: options.Bool("use_buggy_lpc", false)}
-	d.parameters.SampleFormat = avutil.SampleS16
 	if len(stream.Extradata) == 0 {
 		return d, nil
 	}

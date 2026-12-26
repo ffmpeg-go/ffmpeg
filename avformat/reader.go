@@ -21,9 +21,11 @@ import (
 	"bytes"
 	"encoding/binary"
 	"errors"
+	"fmt"
 	"io"
 
 	"github.com/ffmpeg-go/ffmpeg/avcodec"
+	"github.com/ffmpeg-go/ffmpeg/avutil"
 )
 
 // bufferSize is the size of the buffers for input, and for output that is not a file.
@@ -203,6 +205,29 @@ func (r *Reader) Read(p []byte) int {
 		done += n
 	}
 	return done
+}
+
+// Bytes reads the next bytes into new memory.
+//
+// Parameters:
+//   - size: the number of bytes. It can come from a damaged file.
+//
+// The error is not nil if the input does not have all bytes.
+func (r *Reader) Bytes(size int64) ([]byte, error) {
+	if size < 0 || size > 1<<30 {
+		return nil, fmt.Errorf("the size %d is not correct: %w", size, avutil.ErrInvalidData)
+	}
+	// A damaged file can give a large size. Thus do not allocate the memory before the data is there.
+	const block = 1 << 20
+	data := make([]byte, 0, min(size, block))
+	for int64(len(data)) < size {
+		part := r.Next(int(min(size-int64(len(data)), block)))
+		if len(part) == 0 {
+			return nil, io.ErrUnexpectedEOF
+		}
+		data = append(data, part...)
+	}
+	return data, nil
 }
 
 // SeekTo goes to a position in the input. It can go forward if the input is not seekable, because it can read
