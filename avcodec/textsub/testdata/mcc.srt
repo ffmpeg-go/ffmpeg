@@ -1,0 +1,23 @@
+1
+00:00:02,002 --> 00:00:04,338
+<font face="Monospace">{\an7}Hello pop-on♪</font>
+
+2
+00:00:04,338 --> 00:00:06,006
+<font face="Monospace">{\an7}<i>Red & italic
+</i><font color="#ff0000">Red below</font></font>
+
+3
+00:00:07,007 --> 00:00:08,008
+<font face="Monospace">{\an7}ROLL UP ONE</font>
+
+4
+00:00:08,008 --> 00:00:09,009
+<font face="Monospace">{\an7}ROLL UP ONE
+ROLL UP TW0O</font>
+
+5
+00:00:12,012 --> 00:00:12,045
+<font face="Monospace">{\an7}Paint<i> on
+</i>>> éáç÷ÑÉ</font>
+

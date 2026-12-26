@@ -74,12 +74,21 @@ func ParseTimecode(rate Rational, text string) (*Timecode, error) {
 	if start < math.MinInt32 || start > math.MaxInt32 {
 		return nil, fmt.Errorf("the timecode %q is too large", text)
 	}
-	if t.Drop {
-		total := 60*int64(hours) + int64(minutes)
-		start -= int64(t.frames/30*2) * (total - total/10)
-	}
-	t.Start = int(start)
+	t.Start = int(t.Number(int64(hours), int64(minutes), int64(seconds), int64(frames)))
 	return t, nil
+}
+
+// Number returns the number of the frame that has a timecode. It does not use the field Start.
+//
+// Parameters:
+//   - hours, minutes, seconds, frames: the parts of the timecode.
+func (t *Timecode) Number(hours, minutes, seconds, frames int64) int64 {
+	number := (hours*3600+minutes*60+seconds)*int64(t.frames) + frames
+	if t.Drop {
+		total := 60*hours + minutes
+		number -= int64(t.frames/30*2) * (total - total/10)
+	}
+	return number
 }
 
 // FramesPerSecond returns the frame rate as an integer.

@@ -1,0 +1,13 @@
+1
+00:00:01,000 --> 00:00:02,000
+<font face="Comic Sans MS" size="30" color="#563412"><u><s><i><b>bold italic</b></i></s></u>
+next line</font>
+
+2
+00:00:02,000 --> 00:00:04,000
+<font face="Comic Sans MS" size="30" color="#563412"><font color="#785634">until the next one</font></font>
+
+3
+00:00:04,000 --> 00:00:05,000
+<font face="Comic Sans MS" size="30" color="#563412"><font color="#efcdab">color</font></font>
+

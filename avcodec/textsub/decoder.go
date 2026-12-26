@@ -124,3 +124,9 @@ func positionMarkup(left, top, right, bottom int32) string {
 	}
 	return fmt.Sprintf(`{\an%d}{\pos(%d,%d)}`, alignment, int64(x)*ass.DefaultWidth/videoWidth, int64(y)*ass.DefaultHeight/videoHeight)
 }
+
+// beforeZero returns the text of a packet, which ends at the first zero byte.
+//
+// Parameters:
+//   - data: the packet.
+func beforeZero(data []byte) string { return ass.BeforeZero(string(data)) }

@@ -30,22 +30,19 @@ func init() {
 	avcodec.RegisterDecoder(&avcodec.DecoderDescriptor{
 		Descriptor: avcodec.Descriptor{Name: id, LongName: "SCTE 27 subtitles", ID: id, Type: avcodec.Subtitle},
 		New: func(stream *avcodec.Parameters, _ *avutil.Options) (avcodec.Decoder, error) {
-			return &cableDecoder{stream: *stream}, nil
+			return &cableDecoder{format: format{*stream}}, nil
 		},
 	})
 }
 
 // cableDecoder is the decoder for SCTE 27. Each packet contains a section of a table. A message is in one or more sections.
 type cableDecoder struct {
-	stream  avcodec.Parameters
+	format
 	message []byte // The parts of a message.
 	id      uint16 // The number of the message.
 	next    int    // The number of the next part.
 	start   int64  // The time of the first part.
 }
-
-// Parameters implements [avcodec.Decoder].
-func (d *cableDecoder) Parameters() *avcodec.Parameters { return &d.stream }
 
 // Decode implements [avcodec.Decoder].
 func (d *cableDecoder) Decode(p *avcodec.Packet, emit func(*avutil.Frame) error) error {

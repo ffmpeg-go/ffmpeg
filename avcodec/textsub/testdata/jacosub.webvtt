@@ -1,0 +1,11 @@
+WEBVTT
+
+00:01.000 --> 00:02.400
+Plain <b> text</b> with <i>italic</i> and <u>underlined</u>
+
+00:03.000 --> 00:04.200
+{a comment}A {another} long line
+that continues
+
+00:05.000 --> 00:07.000
+~{one} tilde  and space

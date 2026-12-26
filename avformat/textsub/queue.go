@@ -28,6 +28,7 @@ import (
 	"fmt"
 	"io"
 	"slices"
+	"strings"
 
 	"github.com/avsuite-go/ffmpeg/avcodec"
 	"github.com/avsuite-go/ffmpeg/avformat"
@@ -38,6 +39,7 @@ import (
 var (
 	milliseconds = avutil.Rational{Num: 1, Den: 1000}
 	centiseconds = avutil.Rational{Num: 1, Den: 100}
+	deciseconds  = avutil.Rational{Num: 1, Den: 10}
 )
 
 // queue is a demuxer that has all subtitles of its file in memory.
@@ -61,26 +63,69 @@ func (q *queue) add(text []byte, position, start, duration int64) *avcodec.Packe
 	return &q.subtitles[len(q.subtitles)-1]
 }
 
-// complete prepares the queue for the output. It also removes a subtitle that is equal to the subtitle before it.
+// extend adds text to the last subtitle. If there is no subtitle, the function adds a subtitle that starts at zero.
+//
+// Parameters:
+//   - text: the text.
+//
+// The result is valid until the next call.
+func (q *queue) extend(text []byte) *avcodec.Packet {
+	if len(q.subtitles) == 0 {
+		return q.add(text, -1, 0, 0)
+	}
+	last := &q.subtitles[len(q.subtitles)-1]
+	last.Data = append(last.Data, text...)
+	return last
+}
+
+// cText returns the bytes before the first zero byte, which is the end of a text in C.
+//
+// Parameters:
+//   - data: the bytes.
+func cText(data []byte) []byte {
+	text, _, _ := bytes.Cut(data, []byte{0})
+	return text
+}
+
+// hasPrefixFold tells if a text starts with a prefix. The case is not important.
+//
+// Parameters:
+//   - text: the text.
+//   - prefix: the prefix.
+func hasPrefixFold(text []byte, prefix string) bool {
+	return len(text) >= len(prefix) && strings.EqualFold(string(text[:len(prefix)]), prefix)
+}
+
+// complete prepares the queue for the output. It also removes a subtitle that is equal to the subtitle before it. As in FFmpeg,
+// it compares only the text before the first zero byte.
 //
 // Parameters:
 //   - in: gets a warning if there are such subtitles.
 func (q *queue) complete(in *avformat.Input) {
-	q.sort()
+	q.sort(byTime)
 	before := len(q.subtitles)
 	q.subtitles = slices.CompactFunc(q.subtitles, func(a, b avcodec.Packet) bool {
-		return a.PTS == b.PTS && a.Duration == b.Duration && a.Stream == b.Stream && bytes.Equal(a.Data, b.Data)
+		return a.PTS == b.PTS && a.Duration == b.Duration && a.Stream == b.Stream && bytes.Equal(cText(a.Data), cText(b.Data))
 	})
 	if removed := before - len(q.subtitles); removed > 0 {
 		in.Warn(fmt.Sprintf("Dropping %d duplicated subtitle events", removed))
 	}
 }
 
-// sort puts the subtitles into the order of time, and calculates the durations that are not known.
-func (q *queue) sort() {
-	slices.SortStableFunc(q.subtitles, func(a, b avcodec.Packet) int {
-		return cmp.Or(cmp.Compare(a.PTS, b.PTS), cmp.Compare(a.Position, b.Position))
-	})
+// byTime compares the times of two subtitles, and then their positions.
+//
+// Parameters:
+//   - a, b: the subtitles.
+func byTime(a, b avcodec.Packet) int {
+	return cmp.Or(cmp.Compare(a.PTS, b.PTS), cmp.Compare(a.Position, b.Position))
+}
+
+// sort puts the subtitles into order, and calculates the durations that are not known.
+//
+// Parameters:
+//   - compare: the function that compares two subtitles.
+func (q *queue) sort(compare func(a, b avcodec.Packet) int) {
+	slices.SortStableFunc(q.subtitles, compare)
 	for i := range q.subtitles[:max(len(q.subtitles)-1, 0)] {
 		s := &q.subtitles[i]
 		if difference := q.subtitles[i+1].PTS - s.PTS; s.Duration < 0 && difference >= 0 {
@@ -95,6 +140,7 @@ func (q *queue) ReadPacket(p *avcodec.Packet) error {
 		return io.EOF
 	}
 	*p = *q.subtitles[q.next].Share()
+	p.DTS = p.PTS // A demuxer can change the time after it adds the subtitle.
 	q.next++
 	return nil
 }
@@ -171,4 +217,19 @@ func (q *queue) search(time int64) int {
 //   - base: the time base.
 func addStream(in *avformat.Input, id avcodec.ID, base avutil.Rational) *avformat.Stream {
 	return in.AddStream(avcodec.Parameters{Type: avcodec.Subtitle, ID: id}, base)
+}
+
+// addLine adds a line of text to the last subtitle, or starts a new subtitle.
+//
+// Parameters:
+//   - line: the line without its line break.
+//   - continues: the line is a part of the last subtitle. The function ignores the other parameters.
+//   - position, start, duration: refer to [queue.add].
+func (q *queue) addLine(line []byte, continues bool, position, start, duration int64) {
+	if continues {
+		q.extend([]byte{'\n'})
+		q.extend(line)
+	} else {
+		q.add(line, position, start, duration)
+	}
 }

@@ -143,7 +143,7 @@ func openBroadcast(in *avformat.Input, _ *avutil.Options) (avformat.Demuxer, err
 		}
 	}
 	if start := broadcastOffset(header, rate); start > 0 {
-		q.sort()
+		q.sort(byTime)
 		// Some files have a time that is after the first subtitle. Such a time cannot be correct.
 		if len(q.subtitles) > 0 && q.subtitles[0].PTS >= start {
 			for i := range q.subtitles {

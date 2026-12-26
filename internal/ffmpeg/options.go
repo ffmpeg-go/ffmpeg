@@ -136,6 +136,10 @@ func (s optionSet) forDecoder(d *avcodec.Descriptor, file *fileOptions) *avutil.
 	if slices.Contains(d.Options, "apply_cropping") {
 		values["apply_cropping"] = "0" // The program removes the invisible parts.
 	}
+	const findEnd = "compute_edt" // The decoder for DVB subtitles waits for the end of each subtitle.
+	if _, given := values[findEnd]; !given && slices.Contains(d.Options, findEnd) {
+		values[findEnd] = "1" // A file with subtitles needs their durations.
+	}
 	if d.Type == avcodec.Subtitle {
 		s.copyTo(values, avcodec.SubtitleOptions)
 	}

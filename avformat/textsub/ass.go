@@ -86,7 +86,7 @@ func openASS(in *avformat.Input, _ *avutil.Options) (avformat.Demuxer, error) {
 		}
 		q.add(fmt.Appendf(nil, "%d,%d,%s", len(q.subtitles), layer, text), position, start, duration)
 	}
-	q.sort() // As in FFmpeg, equal subtitles stay in the file.
+	q.sort(byTime) // As in FFmpeg, equal subtitles stay in the file.
 	return q, nil
 }
 

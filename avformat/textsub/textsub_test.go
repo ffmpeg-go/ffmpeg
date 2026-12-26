@@ -17,6 +17,7 @@ package textsub_test
 import (
 	"bytes"
 	"encoding/binary"
+	"math/rand/v2"
 	"os"
 	"path/filepath"
 	"strings"
@@ -25,6 +26,7 @@ import (
 
 	"github.com/avsuite-go/ffmpeg/avcodec"
 	"github.com/avsuite-go/ffmpeg/avformat"
+	_ "github.com/avsuite-go/ffmpeg/avformat/file"
 	_ "github.com/avsuite-go/ffmpeg/avformat/textsub"
 	"github.com/avsuite-go/ffmpeg/avutil"
 	"github.com/avsuite-go/ffmpeg/internal/formattest"
@@ -87,8 +89,8 @@ func TestUTF16(t *testing.T) {
 // TestMuxers writes the packets of a file to a file of the same format, and reads it again.
 func TestMuxers(t *testing.T) {
 	for name, format := range subtest.All() {
-		if _, err := avformat.MuxerByName(format); err != nil || format == "ttml" {
-			continue // The demuxer for TTML divides a document into packets, but the muxer needs the full document.
+		if _, err := avformat.MuxerByName(format); err != nil || format == "ttml" || format == "mcc" {
+			continue // The muxer for TTML needs the full document, and the muxer for MCC needs options.
 		}
 		in, packets := formattest.Read(t, format, subtest.Load(t, name), nil)
 		again, copies := formattest.Read(t, format, formattest.Write(t, format, formattest.Copy(in, packets, nil)), nil)
@@ -173,5 +175,54 @@ func TestWriteTTML(t *testing.T) {
 	})
 	if string(got) != want {
 		t.Errorf("got:\n%s\nwant:\n%s", got, want)
+	}
+}
+
+// vobSub is the index of the example for [TestVobSub]. The file with the pictures has the same name.
+const vobSub = "../../avcodec/bitmapsub/testdata/pictures.idx"
+
+// TestVobSub reads the two files of VobSub subtitles.
+func TestVobSub(t *testing.T) {
+	want := string(formattest.Load(t, "vobsub.txt"))
+	if got := formattest.DescribeAddress("", vobSub, nil); got != want {
+		t.Errorf("got:\n%s\nwant:\n%s", got, want)
+	}
+}
+
+// TestDamagedVobSub reads VobSub subtitles with errors in the two files.
+func TestDamagedVobSub(t *testing.T) {
+	index, err := os.ReadFile(vobSub)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pictures, err := os.ReadFile(strings.TrimSuffix(vobSub, "idx") + "sub")
+	if err != nil {
+		t.Fatal(err)
+	}
+	name := filepath.Join(t.TempDir(), "a")
+	random := rand.New(rand.NewPCG(1, 2))
+	for range 100 {
+		for extension, file := range map[string][]byte{".idx": index, ".sub": pictures} {
+			file = bytes.Clone(file)
+			for range 4 {
+				file[random.IntN(len(file))] = byte(random.Uint32())
+			}
+			if err := os.WriteFile(name+extension, file[:len(file)-random.IntN(20)], 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		formattest.DescribeAddress("vobsub", name+".idx", nil) // The result can be an error, but there must be no crash.
+	}
+}
+
+// TestWriteMCC writes captions with their time code. The correct file is from the C version, without the comments.
+func TestWriteMCC(t *testing.T) {
+	source := subtest.Load(t, "example.mcc")
+	in, packets := formattest.Read(t, "mcc", source, nil)
+	got := formattest.Write(t, "mcc", formattest.Copy(in, packets, map[string]string{
+		"override_time_code_rate": "30000/1001", "creation_time": "2020-02-03T10:20:30",
+	}))
+	if !bytes.Equal(got, source) {
+		t.Errorf("got:\n%s\nwant:\n%s", got, source)
 	}
 }

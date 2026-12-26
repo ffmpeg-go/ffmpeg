@@ -1,0 +1,13 @@
+1
+00:00:01,000 --> 00:00:02,400
+{\an8}Plain <b> text</b> with <i>italic</i> and <u>underlined</u>
+
+2
+00:00:03,000 --> 00:00:04,200
+{\an5}{a comment}A {another} long line
+that continues
+
+3
+00:00:05,000 --> 00:00:07,000
+~{one} tilde  and space
+

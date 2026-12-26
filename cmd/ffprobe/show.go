@@ -46,6 +46,20 @@ func integerOrMissing(w *textformat.Writer, key string, value int64) {
 	w.StringOr(key, fmt.Sprint(value), value != 0, "N/A")
 }
 
+// showSide writes a side of the video for a subtitle, or "N/A" if it is zero.
+//
+// Parameters:
+//   - w: the output.
+//   - key: the name of the field.
+//   - value: the number of pixels.
+func showSide(w *textformat.Writer, key string, value int) {
+	if value != 0 {
+		w.Integer(key, int64(value))
+	} else {
+		w.Missing(key, "N/A")
+	}
+}
+
 // bitRate writes a number of bits in one second, or "N/A" if it is zero.
 //
 // Parameters:
@@ -326,8 +340,8 @@ func (p *probe) showStream(w *textformat.Writer, index int, section string) erro
 		w.Integer("initial_padding", int64(s.InitialPadding))
 		w.Integer("seek_preroll", int64(s.SeekPreroll))
 	case avcodec.Subtitle:
-		integerOrMissing(w, "width", int64(s.Width))
-		integerOrMissing(w, "height", int64(s.Height))
+		showSide(w, "width", s.Width)
+		showSide(w, "height", s.Height)
 	}
 	if e, found := avcodec.DecoderAs[avcodec.Exporter](s.decoder); found && p.private {
 		for _, v := range e.Exported() {
