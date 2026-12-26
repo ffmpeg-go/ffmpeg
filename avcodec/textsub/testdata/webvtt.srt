@@ -1,0 +1,13 @@
+1
+00:00:01,000 --> 00:00:02,500
+A <b>bold</b> and <i>italic</i> line
+<escaped> & more\hspace
+
+2
+00:00:03,000 --> 00:00:04,000
+Karaoke in three parts
+
+3
+01:00:05,000 --> 01:00:06,000
+basetext <u>under</u>
+

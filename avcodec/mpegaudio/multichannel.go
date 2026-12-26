@@ -27,9 +27,9 @@ import (
 )
 
 func init() {
-	d := avcodec.Descriptor{Name: "mp3on4float", LongName: "MP3onMP4", ID: MP3On4, Type: avcodec.Audio}
-	avcodec.RegisterDecoder(&avcodec.DecoderDescriptor{Descriptor: d, Preferred: true, New: newMultichannelDecoder(&floatFunctions)})
-	d.Name = "mp3on4"
+	d := avcodec.Descriptor{Name: "mp3on4float", LongName: "MP3onMP4", ID: MP3On4, Type: avcodec.Audio, Preferred: true}
+	avcodec.RegisterDecoder(&avcodec.DecoderDescriptor{Descriptor: d, New: newMultichannelDecoder(&floatFunctions)})
+	d.Name, d.Preferred = "mp3on4", false
 	avcodec.RegisterDecoder(&avcodec.DecoderDescriptor{Descriptor: d, New: newMultichannelDecoder(&fixedFunctions)})
 }
 

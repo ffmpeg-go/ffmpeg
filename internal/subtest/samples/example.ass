@@ -1,0 +1,23 @@
+[Script Info]
+; An example for the tests
+ScriptType: v4.00+
+PlayResX: 640
+PlayResY: 480
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Default,Arial,16,&Hffffff,&Hffffff,&H0,&H0,0,0,0,0,100,100,0,0,1,1,0,2,10,10,10,0
+Style: Loud,Times New Roman,40,&H0000ff00,&Hffffff,&H0,&H0,-1,-1,-1,0,100,100,0,0,1,1,0,8,10,10,10,0
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:03.00,0:00:04.00,Loud,Bob,0,0,0,,The second subtitle comes first in the file
+Dialogue: 0,0:00:01.00,0:00:02.50,Default,,0,0,0,,{\b1}Bold {\i1}and italic{\b0} text{\i0}\Nin two lines\hwith{\u1} a space
+Dialogue: 1,0:00:04.00,0:00:06.00,Default,,0,0,0,,{\an8\c&H0000FF&\fs30\fnCourier}Red{\r} normal {\rLoud}loud{\k20}ka{\k30}ra
+Comment: 0,0:00:05.00,0:00:06.00,Default,,0,0,0,,This is not a subtitle
+Dialogue: 0,0:00:07.00,0:00:07.00,Default,,0,0,0,,No duration
+Dialogue: 0,0:00:08.00,0:00:09.00,Default,,0,0,0,,{\pos(10,20)}1 < 2 & 3 > 2, {comment}done
+Dialogue: 0,0:00:08.00,0:00:09.00,Default,,0,0,0,,{\pos(10,20)}1 < 2 & 3 > 2, {comment}done
+
+[Fonts]
+fontname: example.ttf

@@ -61,7 +61,9 @@ func (s *stream) openDecoder() (err error) {
 		return fmt.Errorf("the decoder %s cannot decode %s", s.descriptor.Name, s.ID)
 	}
 	own := maps.Clone(s.options)
-	maps.DeleteFunc(own, func(name, _ string) bool { return !slices.Contains(s.descriptor.Options, name) })
+	maps.DeleteFunc(own, func(name, _ string) bool {
+		return !slices.Contains(s.descriptor.Options, name) && (s.Type != avcodec.Subtitle || !slices.Contains(avcodec.SubtitleOptions, name))
+	})
 	s.decoder, err = avcodec.OpenDecoder(s.descriptor, &s.Parameters, s.TimeBase, avutil.NewOptions(own))
 	return err
 }

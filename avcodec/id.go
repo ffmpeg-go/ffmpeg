@@ -78,6 +78,7 @@ const (
 	SubRip      ID = "subrip"
 	ASS         ID = "ass"
 	WebVTT      ID = "webvtt"
+	Text        ID = "text"
 	MovText     ID = "mov_text"
 	DVDSubtitle ID = "dvd_subtitle"
 	DVBSubtitle ID = "dvb_subtitle"
