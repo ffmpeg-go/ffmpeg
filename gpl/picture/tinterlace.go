@@ -24,6 +24,7 @@ import (
 	"github.com/avsuite-go/ffmpeg/avfilter"
 	"github.com/avsuite-go/ffmpeg/avfilter/draw"
 	"github.com/avsuite-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/internal/captions"
 	"github.com/avsuite-go/ffmpeg/internal/pixels"
 )
 
@@ -93,6 +94,7 @@ type interlacer struct {
 	timeBase      avutil.Rational // The time base of the calculated times.
 	drawer        *draw.Drawer    // For the black field.
 	current, next *avutil.Frame   // The two frames, or nil.
+	captions      *captions.Queue
 }
 
 // doublesHeight tells if the output has two times the height of the input.
@@ -118,9 +120,11 @@ func (t *interlacer) ConfigureOutput(out *avfilter.Link) (err error) {
 		t.timeBase.Den *= 2
 		out.FrameRate, out.TimeBase = in.FrameRate.Mul(double), in.TimeBase.Mul(half)
 	case interlaceMergeDouble:
+		out.FrameRate = in.FrameRate
 	default:
 		out.FrameRate, out.TimeBase = in.FrameRate.Mul(half), in.TimeBase.Mul(double)
 	}
+	t.captions = captions.NewQueue(out.FrameRate)
 	// FFmpeg uses the time base of the frame rate only for some usual rates.
 	switch out.TimeBase {
 	case avutil.Rational{Num: 1, Den: 25}, avutil.Rational{Num: 1, Den: 30}, avutil.Rational{Num: 1001, Den: 30000}:
@@ -144,6 +148,7 @@ func (t *interlacer) Close() {
 
 // FilterFrame implements [avfilter.FrameFilter].
 func (t *interlacer) FilterFrame(in *avfilter.Link, frame *avutil.Frame) error {
+	t.captions.Take(frame)
 	if t.current != nil {
 		t.current.Release()
 	}
@@ -173,6 +178,7 @@ func (t *interlacer) FilterFrame(in *avfilter.Link, frame *avutil.Frame) error {
 		t.Context.Log("video is already interlaced, adjusting framerate only")
 		out := t.current.Share()
 		out.PTS /= 2
+		t.captions.Give(out)
 		return link.Push(out)
 	}
 	top := t.mode == interlaceInterleaveTop
@@ -201,6 +207,7 @@ func (t *interlacer) send(out *avutil.Frame) error {
 	if link.FrameRate.Num > 0 {
 		out.Duration = avutil.RescaleTime(1, link.FrameRate.Inverse(), link.TimeBase)
 	}
+	t.captions.Give(out)
 	return link.Push(out)
 }
 
@@ -270,6 +277,7 @@ func (t *interlacer) double() error {
 	if out.PTS != avutil.NoTimestamp {
 		out.PTS = avutil.RescaleTime(2*out.PTS, t.timeBase, t.Context.Outputs[0].TimeBase)
 	}
+	t.captions.Give(out)
 	if err := t.Context.Outputs[0].Push(out); err != nil {
 		return err
 	}

@@ -195,3 +195,12 @@ func TestPostProcessReference(t *testing.T) {
 		filtertest.Compare(t, source+text, avfilter.Formats{}, "-cpuflags", "0")
 	}
 }
+
+// TestCodecTesterReference compares all patterns of the filter mptestsrc.
+func TestCodecTesterReference(t *testing.T) {
+	filtertest.Compare(t, "mptestsrc=m=3,trim=end_frame=35", avfilter.Formats{})
+	filtertest.Compare(t, "mptestsrc=r=10:d=0.95:t=ring1:m=300", avfilter.Formats{})
+	for _, name := range []string{"dc_luma", "freq_chroma", "amp_luma", "cbp", "mv", "ring2"} {
+		filtertest.Compare(t, "mptestsrc=t="+name+",trim=end_frame=33", avfilter.Formats{})
+	}
+}

@@ -1703,7 +1703,7 @@ filter,bwdif,core,yes,done,avfilter/picture,libavfilter/vf_bwdif.c libavfilter/b
 filter,bwdif_cuda,gpu,no,todo,,libavfilter/vf_bwdif_cuda.c libavfilter/yadif_common.c libavfilter/cuda/load_helper.c,ffnvcodec cuda_nvcc cuda_llvm
 filter,bwdif_vulkan,gpu,no,todo,,libavfilter/vf_bwdif_vulkan.c libavfilter/yadif_common.c libavfilter/vulkan.c libavfilter/vulkan_filter.c,vulkan spirv_compiler
 filter,cas,core,yes,done,avfilter/picture,libavfilter/vf_cas.c,
-filter,ccrepack,core,yes,todo,,libavfilter/vf_ccrepack.c,
+filter,ccrepack,core,yes,done,avfilter/flow,libavfilter/vf_ccrepack.c,
 filter,cellauto,core,yes,done,avfilter/source,libavfilter/vsrc_cellauto.c,
 filter,channelmap,core,yes,done,avfilter/sound,libavfilter/af_channelmap.c,
 filter,channelsplit,core,yes,done,avfilter/sound,libavfilter/af_channelsplit.c,
@@ -1929,7 +1929,7 @@ filter,monochrome,core,yes,done,avfilter/picture,libavfilter/vf_monochrome.c,
 filter,morpho,core,yes,done,avfilter/picture,libavfilter/vf_morpho.c libavfilter/framesync.c,
 filter,movie,core,yes,done,avfilter/movie,libavfilter/src_movie.c,avcodec avformat
 filter,mpdecimate,gpl,yes,done,gpl/picture,libavfilter/vf_mpdecimate.c,gpl pixelutils
-filter,mptestsrc,gpl,yes,todo,,libavfilter/vsrc_mptestsrc.c,gpl
+filter,mptestsrc,gpl,yes,done,gpl/picture,libavfilter/vsrc_mptestsrc.c,gpl
 filter,msad,core,yes,done,avfilter/picture,libavfilter/vf_identity.c libavfilter/framesync.c,scene_sad
 filter,multiply,core,yes,done,avfilter/picture,libavfilter/vf_multiply.c libavfilter/framesync.c,
 filter,negate,core,yes,done,avfilter/picture,libavfilter/vf_negate.c,lut_filter
@@ -1964,7 +1964,7 @@ filter,pal75bars,core,yes,done,avfilter/source,libavfilter/vsrc_testsrc.c,
 filter,palettegen,core,yes,done,avfilter/picture,libavfilter/vf_palettegen.c libavfilter/palette.c,
 filter,paletteuse,core,yes,done,avfilter/picture,libavfilter/vf_paletteuse.c libavfilter/framesync.c libavfilter/palette.c,
 filter,pan,core,yes,done,avfilter/sound,libavfilter/af_pan.c,swresample
-filter,perlin,core,yes,todo,,libavfilter/vsrc_perlin.c libavfilter/perlin.c,
+filter,perlin,core,yes,done,avfilter/source,libavfilter/vsrc_perlin.c libavfilter/perlin.c,
 filter,perms,core,yes,done,avfilter/picture,libavfilter/f_perms.c,
 filter,perspective,gpl,yes,done,gpl/picture,libavfilter/vf_perspective.c,gpl
 filter,phase,gpl,yes,done,gpl/picture,libavfilter/vf_phase.c,gpl

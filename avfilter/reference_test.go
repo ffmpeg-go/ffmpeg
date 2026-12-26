@@ -1855,6 +1855,7 @@ func TestPatternSourceReference(t *testing.T) {
 		"life=f=" + cells + ":s=20x18", "life=" + cells + ":mold=20",
 		"cellauto=seed=3", "cellauto=s=77x40:seed=9:rule=30:stitch=0:start_full=0:scroll=0", "cellauto=p=@@ @ @:s=50x20:rule=18:full=0", "cellauto=p=@  @ @@@:scroll=0", "cellauto=" + row + ":rule=90:s=33x9",
 		"sierpinski=seed=1", "sierpinski=s=99x77:seed=4:jump=3", "sierpinski=s=99x77:seed=4:jump=5:type=triangle",
+		"perlin=random_mode=ken:s=99x77:r=10", "perlin=s=99x77:r=2:octaves=5:persistence=0.7:xscale=300.5:yscale=0.3:tscale=70:random_mode=seed:seed=7",
 		"gradients=seed=1:c0=red:c1=blue:s=160x120", "gradients=seed=2:c0=red:c1=blue@0.3:c2=white:c3=0x102030:n=4:s=99x55:t=radial:speed=0.3,format=rgba64", "gradients=seed=3:c0=red:c1=blue:t=circular:s=99x55:d=0.2",
 		"gradients=seed=5:c0=yellow:c1=blue:t=square:s=99x55:speed=1,format=gbrapf32",
 	} {
