@@ -26,6 +26,7 @@ import (
 	"math"
 	"slices"
 	"strings"
+	"sync/atomic"
 
 	"github.com/ffmpeg-go/ffmpeg/avcodec"
 	"github.com/ffmpeg-go/ffmpeg/avutil"
@@ -113,16 +114,16 @@ func newEncoder(frames *avcodec.Parameters, o *avutil.Options) (avcodec.Encoder,
 		p.VideoDelay = 2
 	}
 
-	// The other goroutines of the encoder start after this function, thus only this function needs to collect messages.
-	collect := true
+	// The goroutines of the encoder can also send messages, but the program reads the warnings only one time after the start.
+	var started atomic.Bool
 	e.settings.LogLevel = x264.LogDebug // With a lower level, x264 does not measure the quality.
 	e.settings.Log = func(level x264.LogLevel, message string) {
-		if collect && level == x264.LogWarning {
+		if level == x264.LogWarning && !started.Load() {
 			e.warnings(message)
 		}
 	}
 	e.encoder, err = x264.NewEncoder(e.settings)
-	collect = false
+	started.Store(true)
 	if err != nil {
 		return nil, err
 	}
