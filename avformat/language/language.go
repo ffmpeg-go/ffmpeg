@@ -70,13 +70,11 @@ var languages = func() map[string][3]string {
 			}
 		}
 	}
-	// These short codes are not in use now.
-	for old, code := range map[string]string{"in": "ind", "iw": "heb", "ji": "yid", "jw": "jav", "mo": "rum"} {
-		names := m[code]
-		names[Short] = old
-		m[old] = names
+	// FFmpeg has these codes at the end of its table, after which old codes follow that are not in the alphabetical sequence.
+	// Thus its binary search does not find them. The result must be the same here.
+	for _, code := range []string{"yo", "za", "zh", "zu"} {
+		delete(m, code)
 	}
-	m["sh"] = [3]string{Short: "sh"}
 	return m
 }()
 

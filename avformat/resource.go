@@ -144,6 +144,22 @@ func (m memory) Size() int64 { return m.Reader.Size() }
 //   - pattern: the address with "%d" or "%0Nd" at the position of the number. Two percent signs are one percent sign.
 //   - number: the number of the file.
 func NumberedAddress(pattern string, number int64) (string, error) {
+	return numberedAddress(pattern, number, false)
+}
+
+// RepeatedAddress does the same as [NumberedAddress], but the pattern can contain the number many times.
+//
+// Parameters: refer to [NumberedAddress].
+func RepeatedAddress(pattern string, number int64) (string, error) {
+	return numberedAddress(pattern, number, true)
+}
+
+// numberedAddress puts a number into a pattern.
+//
+// Parameters:
+//   - pattern, number: refer to [NumberedAddress].
+//   - repeat: true if the pattern can contain the number many times.
+func numberedAddress(pattern string, number int64, repeat bool) (string, error) {
 	var address strings.Builder
 	found, incorrect := false, fmt.Errorf("%q is not a pattern with one number, such as name%%03d", pattern)
 	for rest := pattern; rest != ""; {
@@ -160,7 +176,7 @@ func NumberedAddress(pattern string, number int64) (string, error) {
 		switch {
 		case kind == '%':
 			address.WriteByte('%')
-		case kind == 'd' && !found:
+		case kind == 'd' && (repeat || !found):
 			found = true
 			width, err := strconv.ParseInt("0"+digits, 10, 32)
 			if err != nil {

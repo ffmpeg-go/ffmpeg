@@ -25,6 +25,7 @@ import (
 	"math"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/avsuite-go/ffmpeg/avcodec"
 	"github.com/avsuite-go/ffmpeg/avutil"
@@ -127,6 +128,32 @@ type StreamChecker interface {
 type PacketFlusher interface {
 	// FlushPackets writes the data that the muxer has.
 	FlushPackets() error
+}
+
+// Interleaver is a muxer that has its own order for the packets of different streams.
+type Interleaver interface {
+	// PreparePacket changes a packet, such as its times, before it goes into the queue.
+	PreparePacket(p *avcodec.Packet)
+	// Before tells if packet a must be before packet b in the file. The packets are from the queue.
+	Before(a, b *avcodec.Packet) bool
+}
+
+// UnitMuxer is an [Interleaver] for a format that has units with a packet of each stream. At the end of the file, the output
+// removes the units that are not complete.
+type UnitMuxer interface {
+	Interleaver
+	// StartsUnit tells if a packet from the queue is the first one of a unit.
+	StartsUnit(p *avcodec.Packet) bool
+}
+
+// FrameMuxer is a muxer that accepts frames without compression.
+type FrameMuxer interface {
+	// WriteFrame writes a frame.
+	//
+	// Parameters:
+	//   - stream: the position of the stream.
+	//   - f: the frame. The function does not keep it.
+	WriteFrame(stream int, f *avutil.Frame) error
 }
 
 // EncoderName is the metadata tag that shows which program made the file. It has the same contents as in
@@ -439,7 +466,9 @@ func (out *Output) add(s *Stream, p *avcodec.Packet) error {
 	if p.DTS == avutil.NoTimestamp && !out.Format.NoTimestamps {
 		return fmt.Errorf("a packet in stream %d has no time", s.Index)
 	}
-	if out.interleaved <= 1 || out.InOrder {
+	if i, ok := out.muxer.(Interleaver); ok {
+		i.PreparePacket(p)
+	} else if out.interleaved <= 1 || out.InOrder {
 		return out.mux(p)
 	}
 	out.enqueue(s, p)
@@ -586,6 +615,9 @@ func (out *Output) enqueue(s *Stream, p *avcodec.Packet) {
 // Parameters:
 //   - a, b: the packets.
 func (out *Output) before(a, b *avcodec.Packet) bool {
+	if i, ok := out.muxer.(Interleaver); ok {
+		return i.Before(a, b)
+	}
 	sa, sb := out.Streams[a.Stream], out.Streams[b.Stream]
 	c := avutil.CompareTimes(a.DTS, sa.TimeBase, b.DTS, sb.TimeBase)
 	if out.audioPreload > 0 && (sa.Type == avcodec.Audio) != (sb.Type == avcodec.Audio) {
@@ -638,6 +670,51 @@ func (out *Output) writeQueued() error {
 	out.Streams[p.Stream].write.queued--
 	defer p.Release()
 	return out.mux(p)
+}
+
+// removeUnits removes the packets of units that are not complete, if the format has units. It keeps the packets that end the
+// present unit, with a maximum of one for each stream that has packets.
+func (out *Output) removeUnits() {
+	m, ok := out.muxer.(UnitMuxer)
+	if !ok {
+		return
+	}
+	filled := 0
+	for _, s := range out.Streams {
+		if s.write.queued > 0 {
+			filled++
+		}
+	}
+	end := slices.IndexFunc(out.queue, func(p waitingPacket) bool { return m.StartsUnit(p.Packet) })
+	if end < 0 || end > filled {
+		end = min(filled, len(out.queue))
+	}
+	for _, p := range out.queue[end:] {
+		out.Streams[p.Stream].write.queued--
+		p.Release()
+	}
+	out.queue = out.queue[:end]
+}
+
+// WriteFrame writes a frame without compression. Only some formats support this. The function does not change the order of the frames.
+//
+// Parameters:
+//   - stream: the position of the stream.
+//   - f: the frame. Its time must be in the time base of the stream.
+func (out *Output) WriteFrame(stream int, f *avutil.Frame) error {
+	m, ok := out.muxer.(FrameMuxer)
+	if !ok {
+		return fmt.Errorf("format %s does not support frames without compression", out.Format.Name)
+	}
+	s := out.Streams[stream]
+	if err := out.completeTimes(s, &avcodec.Packet{Stream: stream, PTS: f.PTS, DTS: f.PTS, Duration: f.Duration}); err != nil {
+		return err
+	}
+	if err := m.WriteFrame(stream, f); err != nil {
+		return err
+	}
+	s.Frames++
+	return out.flushIfNecessary()
 }
 
 // mux corrects the times of a packet and gives it to the muxer.
@@ -718,7 +795,10 @@ func (out *Output) FlushPackets() error {
 }
 
 // Close completes the file and closes it. If WriteHeader was not successful, it only closes the file.
-func (out *Output) Close() error {
+func (out *Output) Close() error { return errors.Join(out.Finish(), out.Writer.Close()) }
+
+// Finish completes the file, but does not close it. If WriteHeader was not successful, it does nothing.
+func (out *Output) Finish() error {
 	var err error
 	if out.muxer != nil {
 		for _, s := range out.Streams {
@@ -726,7 +806,12 @@ func (out *Output) Close() error {
 				err = cmp.Or(err, out.filter(s, nil))
 			}
 		}
-		for err == nil && len(out.queue) > 0 {
+		for trimmed := false; err == nil && len(out.queue) > 0; {
+			if !trimmed && !out.canWrite() {
+				out.removeUnits()
+				trimmed = true
+				continue
+			}
 			err = out.writeQueued()
 		}
 		err = errors.Join(err, out.muxer.WriteTrailer())
@@ -735,7 +820,7 @@ func (out *Output) Close() error {
 		p.Release()
 	}
 	out.queue = nil
-	return errors.Join(err, out.Writer.Close())
+	return err
 }
 
 // RawMuxer writes only the data of the packets. Formats without a header use it. Other muxers can embed it
@@ -757,17 +842,25 @@ func (m *RawMuxer) WritePacket(p *avcodec.Packet) error {
 // WriteTrailer does nothing.
 func (m *RawMuxer) WriteTrailer() error { return nil }
 
-// NormalizeCreationTime changes the creation time in the metadata to the usual form with the time zone UTC.
-func (out *Output) NormalizeCreationTime() {
-	const key = "creation_time"
-	text, found := out.Metadata.Get(key)
+// creationKey is the name of the creation time in the metadata.
+const creationKey = "creation_time"
+
+// CreationTime returns the creation time from the metadata. The second result is false if there is no correct time.
+func (out *Output) CreationTime() (time.Time, bool) {
+	text, found := out.Metadata.Get(creationKey)
 	if !found {
-		return
+		return time.Time{}, false
 	}
 	date, err := avutil.ParseDate(text)
 	if err != nil {
-		out.Warn("Failed to parse " + key + " " + text)
-		return
+		out.Warn("Failed to parse " + creationKey + " " + text)
 	}
-	out.Metadata.Set(key, avutil.FormatDate(date))
+	return date, err == nil
+}
+
+// NormalizeCreationTime changes the creation time in the metadata to the usual form with the time zone UTC.
+func (out *Output) NormalizeCreationTime() {
+	if date, found := out.CreationTime(); found {
+		out.Metadata.Set(creationKey, avutil.FormatDate(date))
+	}
 }

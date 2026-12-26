@@ -255,3 +255,16 @@ func BenchmarkRead(b *testing.B) {
 }
 
 func BenchmarkWrite(b *testing.B) { formattest.BenchmarkWrite(b, "matroska", movie(2000)) }
+
+// TestTimestamps writes the list of the times of the packets.
+func TestTimestamps(t *testing.T) {
+	got := formattest.Write(t, "mkvtimestamp_v2", formattest.File{
+		Setup: func(out *avformat.Output) {
+			out.AddStream(avcodec.Parameters{Type: avcodec.Video, ID: avcodec.VP8, Width: 16, Height: 16}, avutil.Rational{Num: 1, Den: 25})
+		},
+		Packets: formattest.Packets(0, 3, 1, func(int) ([]byte, bool) { return []byte{0}, true }),
+	})
+	if want := "# timecode format v2\n0\n40\n80\n"; string(got) != want {
+		t.Errorf("got %q, want %q", got, want)
+	}
+}

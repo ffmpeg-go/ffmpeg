@@ -31,6 +31,7 @@ func init() {
 		Descriptor: avcodec.Descriptor{
 			Name: string(idVIMA), LongName: "LucasArts VIMA audio", ID: idVIMA, Type: avcodec.Audio,
 		},
+		ChannelsFromData: true,
 		New: func(stream *avcodec.Parameters, _ *avutil.Options) (avcodec.Decoder, error) {
 			d := &vimaDecoder{stream: *stream}
 			d.stream.SampleFormat = avutil.SampleS16

@@ -264,3 +264,90 @@ func TestNUTAgainstFFmpeg(t *testing.T) {
 	all = append(all, comparison{args: "-i raw.nut -c copy -syncpoints none OUT/out.nut", out: "out.nut", failure: true})
 	compareAll(t, input, all)
 }
+
+// TestStudioMuxersAgainstFFmpeg compares the files of the muxers for GXF, WTV, SWF and MXF with those of FFmpeg.
+func TestStudioMuxersAgainstFFmpeg(t *testing.T) {
+	for _, c := range []struct {
+		archive, format  string   // The package with the test files, and the name of the muxer.
+		options, failure []string // The options for files that both versions must write, and for files that they must refuse.
+	}{
+		{"gxf", "gxf", []string{"-i two.gxf -map 0", "-i pal.gxf -map 0", "-i m1.gxf -map 0", "-i mj.gxf -map 0", "-i order.gxf", "-i long.ts",
+			"-i two.gxf -metadata timecode=1:2:3:4"}, []string{"-i two.gxf -map 0:1 -map 0:0", "-i two.gxf -metadata timecode=33:2:3:4"}},
+		{"wtv", "wtv", []string{"-i all.wtv -map 0", "-i plain.wtv -metadata comment=A -metadata artist=\u00FC", "-i mp1a.wtv", "-i stream2late.wtv", "-i long.ts", "-i long.wav"},
+			[]string{"-i subs.wtv -map 0:4", "-i long.wav -c opus -strict -2"}},
+		{"swf", "swf", []string{"-i e.swf", "-i 128x96.avi", "-i 128x96.avi -i e.swf"}, []string{"-i long.wav -c copy", "-i long.wav -c opus -strict -2"}},
+		{"mxf", "mxf", []string{
+			"-i mpeg2.mov -map 0", "-i fields.mov -map 0 -metadata timecode=10:09:08;02", "-i d10.mov -map 0", "-i h264.mp4", "-i captions.mov -map 0",
+			"-i ancillary.mxf -map 0", "-i mpeg2.mov -i sound.wav -map 0:v -map 1", "-i mpeg2.mov -metadata reel_name=A -metadata comment_b=\u00FC -store_user_comments 0",
+			"-i mpeg2.mov -metadata timecode=33:2:3:4", "-i mpeg2.mov -metadata creation_time=2011-03-04T05:06:07.123456Z -signal_standard smpte274m",
+		}, []string{"-i sound.wav", "-i mpeg2.mov -map 0:a -map 0:v"}},
+		{"mxf", "mxf_opatom", []string{"-i mpeg2.mov -map 0:v", "-i sound.wav", "-i mpeg2.mov -map 0:a:0 -mxf_audio_edit_rate 30000/1001", "-i class50.mxf", "-i class100.mxf"},
+			[]string{"-i mpeg2.mov -map 0"}},
+		{"mxf", "mxf_d10", []string{"-i d10.mov -map 0", "-i d10.mov -map 0:v -d10_channelcount 2"}, []string{"-i mpeg2.mov -map 0:v", "-i h264.mp4"}},
+		{"astc", "astc", []string{"-i a33_20_7_3.astc", "-i a65_47_8_5.astc"}, []string{"-i long.wav -c copy"}},
+		{"astc", "ktx", []string{"-i a65_47_8_5.astc", "-i k0.ktx"}, []string{"-i a33_20_4_4_4.astc", "-i a33_20_7_3.astc", "-i long.wav -c copy"}},
+		{"mpf", "jpeg_mpf", []string{
+			"-i src-e.jpg", "-i src-x.jpg",
+			"-i src-e.jpg -i src-gx.jpg -map 0 -map 1 -c copy -stream_group type=gain_map:st=1:st=0",
+			"-i src-x.jpg -i src-g.jpg -map 0 -map 1 -c copy -stream_group type=gain_map:el_index=1:st=0:st=1",
+		}, []string{"-i src-e.jpg -i src-2.jpg -map 0 -map 1 -c copy -stream_group type=gain_map:st=1:st=0", "-i long.wav -c copy"}},
+	} {
+		input := t.TempDir()
+		for name, data := range formattest.Archive(t, "../../../avformat/"+c.archive+"/testdata/files.zip") {
+			if !strings.HasSuffix(name, ".txt") {
+				write(t, input, filepath.Base(name), data)
+			}
+		}
+		write(t, input, "long.wav", testmedia.WAVE(48000, 2, testmedia.Audio(48000*4, 2)))
+		reftest.FFmpeg(t, "-f", "lavfi", "-i", "color=s=720x576:r=25", "-t", "5", "-c:v", "mpeg2video", "-g", "12", "-bf", "2", "-bitexact", filepath.Join(input, "long.ts"))
+		reftest.FFmpeg(t, "-f", "lavfi", "-i", "testsrc=s=128x96:r=25", "-t", "2", "-c:v", "flv", "-bitexact", filepath.Join(input, "128x96.avi"))
+		var all []comparison
+		add := func(list []string, failure bool) {
+			for _, options := range list {
+				from, rest, changed := strings.Cut(options, " -c ")
+				if rest = "-c " + rest; !changed {
+					rest = "-c copy"
+				}
+				all = append(all, comparison{args: from + " " + rest + " -bitexact -f " + c.format + " OUT/out." + c.format, out: "out." + c.format, failure: failure})
+			}
+		}
+		add(c.options, false)
+		add(c.failure, true)
+		compareAll(t, input, all)
+	}
+}
+
+// TestSmallMuxersAgainstFFmpeg compares the muxers for media players, terminals and test programs with the C version.
+func TestSmallMuxersAgainstFFmpeg(t *testing.T) {
+	const video, sound = "-f lavfi -i color=s=128x96:r=15:d=%s", " -f lavfi -i sine=r=22050:d=%s"
+	input := t.TempDir()
+	reftest.FFmpeg(t, "-f", "lavfi", "-i", "color=s=128x96:r=15:d=2", "-f", "lavfi", "-i", "sine=r=22050:d=2", "-block_size", "1470",
+		"-bitexact", filepath.Join(input, "in.amv"))
+	write(t, input, "in.srt", []byte("1\n00:00:00,500 --> 00:00:01,700\nHello\n\n"))
+	reftest.FFmpeg(t, "-i", filepath.Join(input, "in.srt"), "-c:s", "ttml", filepath.Join(input, "ttml.mp4"))
+	write(t, input, "in.rcv", formattest.Load(t, "../../../avformat/elementary/testdata/times.rcv"))
+	var all []comparison
+	for _, c := range []struct {
+		options, name string
+		failure       bool
+	}{
+		{"-i in.amv -c copy", "out.amv", false},
+		{"-i in.amv -itsoffset 1 -i in.amv -map 0:0 -map 1:1 -c copy", "late.amv", false},
+		{"-i in.amv -c copy -an", "video.amv", true},
+		{strings.ReplaceAll(video+sound, "%s", "1") + " -block_size 1470", "encoded.amv", false},
+		{strings.Replace(strings.Replace(video+sound, "%s", "1", 1), "%s", "3", 1) + " -block_size 1470", "sound.amv", false},
+		{strings.ReplaceAll(video+sound, "%s", "1"), "size.amv", true}, // The size of the audio packets is not correct.
+		{"-i in.rcv -c copy", "out.rcv", false},
+		{"-i in.amv -c copy", "codec.rcv", true},
+		{"-i in.amv -c copy -f mkvtimestamp_v2", "times.txt", false},
+		{"-i in.amv -an -c copy -f iterm2", "screen.txt", false},
+		{"-i in.amv -an -c copy -f iterm2 -display_width 10 -display_height 50% -keep_aspect 0 -tmux 1", "tmux.txt", false},
+		{"-i ttml.mp4 -c copy", "out.ttml", false},
+		{"-i in.srt -c copy", "codec.ttml", true},
+		{"-i in.amv -an -c copy", "codec.a64", true},
+		{"-i in.amv -c copy -f uncodedframecrc", "frames.txt", true},
+	} {
+		all = append(all, comparison{args: c.options + " -bitexact OUT/" + c.name, out: c.name, failure: c.failure, plain: true})
+	}
+	compareAll(t, input, all)
+}

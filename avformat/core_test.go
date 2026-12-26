@@ -381,3 +381,16 @@ func TestNumberedAddress(t *testing.T) {
 		}
 	}
 }
+
+// TestLine reads lines of text with different ends.
+func TestLine(t *testing.T) {
+	r := NewMemoryReader([]byte("one\ntwo\r\nthree\rfour\x00a long line\nend"))
+	for _, want := range []string{"one\n", "two\r", "three\r", "four", "a long", "end", ""} {
+		if got := r.Line(6); got != want {
+			t.Errorf("got the line %q, want %q", got, want)
+		}
+	}
+	if !r.EOF() {
+		t.Error("the reader is not at the end")
+	}
+}

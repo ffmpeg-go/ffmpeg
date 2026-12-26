@@ -35,7 +35,13 @@ var Options = []string{"raw_packet_size"}
 type Demuxer struct {
 	in        *avformat.Input
 	blockSize int
+	origin    int64 // The position from which FFmpeg reads parts of partSize bytes.
+	next      int64 // The position after the last packet.
 }
+
+// partSize is the number of bytes that FFmpeg reads at a time. A packet does not continue in the subsequent part. This is important for codecs
+// without a parser, because they get the packets as they are.
+const partSize = 32768
 
 // New makes a demuxer. The reader of the input must be at the first packet.
 //
@@ -52,8 +58,18 @@ func New(in *avformat.Input, stream *avformat.Stream, options *avutil.Options) *
 func (d *Demuxer) ReadPacket(p *avcodec.Packet) error {
 	r := d.in.Reader
 	p.Position = r.Tell()
-	size := min(r.Available(), d.blockSize) // Do not wait for a full block, because the data can come from a live stream.
+	if p.Position != d.next && d.next != 0 {
+		d.origin = p.Position // The program went to a different position.
+	}
+	size := int(min(int64(d.blockSize), partSize-(p.Position-d.origin)%partSize))
+	if r.Seekable() {
+		size = len(r.Peek(size))
+	} else {
+		size = min(size, r.Available()) // Do not wait for a full block, because the data can come from a live stream.
+	}
+	d.next = p.Position + int64(size)
 	if size == 0 {
+		r.Next(1) // Record the end of the input. A demuxer that repeats the file examines it.
 		if err := r.Err(); err != nil {
 			return err
 		}

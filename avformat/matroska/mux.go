@@ -483,13 +483,9 @@ func (m *muxer) writeInfo() {
 			e.binary(0x73A4, m.id[:])
 		}
 	}
-	if text, found := m.out.Metadata.Get("creation_time"); found {
-		if date, err := avutil.ParseDate(text); err != nil {
-			m.out.Warn("Failed to parse creation_time " + text)
-		} else {
-			const start = 978307200 // The date 2001-01-01.
-			e.uid(0x4461, uint64((date.UnixMicro()-start*1_000_000)*1000))
-		}
+	if date, found := m.out.CreationTime(); found {
+		const start = 978307200 // The date 2001-01-01.
+		e.uid(0x4461, uint64((date.UnixMicro()-start*1_000_000)*1000))
 	}
 	m.durationOffset = len(*e)
 	if !m.live {

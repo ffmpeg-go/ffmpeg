@@ -166,7 +166,8 @@ func openHD(in *avformat.Input, options *avutil.Options) (avformat.Demuxer, erro
 	d := &demuxerHD{reader: r}
 	start := int64(0)
 	for {
-		name, size := string(r.Next(8)), r.Big64()
+		name := string(r.Next(8)) // It must be a different statement, because the next operation changes the buffer.
+		size := r.Big64()
 		if r.EOF() {
 			break
 		}

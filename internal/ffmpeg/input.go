@@ -170,6 +170,7 @@ func (c *conversion) openInput(o *fileOptions) error {
 		{"ch_layout", "ch_layout", "", options.Hints},
 		{"r", "framerate", "", options.Hints},
 		{"pix_fmt", "pixel_format", "", options.Hints},
+		{"frame_size", "frame_size", "", options.Hints},
 	} {
 		value, given := o.text(translation.option)
 		// The demuxer gets the frame rate only if the user gave the format of the file.
@@ -185,12 +186,16 @@ func (c *conversion) openInput(o *fileOptions) error {
 		return err
 	}
 	c.inputs = append(c.inputs, f)
+	// The search for the start can find more streams.
+	if err := f.goToStart(); err != nil {
+		return err
+	}
 	for index, s := range f.in.Streams {
 		if err := f.addStream(s, index); err != nil {
 			return err
 		}
 	}
-	return f.goToStart()
+	return nil
 }
 
 // goToStart goes to the start time that the user gave, and calculates the offset of the times.

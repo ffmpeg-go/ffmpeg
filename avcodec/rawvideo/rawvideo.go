@@ -61,6 +61,9 @@ type encoder struct{ codec }
 func newEncoder(frames *avcodec.Parameters, _ *avutil.Options) (avcodec.Encoder, error) {
 	c, err := newCodec(frames)
 	c.parameters.ID = avcodec.RawVideo
+	if c.parameters.Tag == 0 {
+		c.parameters.Tag = Tag(frames.PixelFormat)
+	}
 	c.parameters.BitsPerCodedSample = frames.PixelFormat.Descriptor().BitsPerPixel()
 	if r := frames.FrameRate; r.Num > 0 && r.Den > 0 {
 		c.parameters.BitRate = int64(c.parameters.BitsPerCodedSample) * int64(frames.Width) * int64(frames.Height) * int64(r.Num) / int64(r.Den)

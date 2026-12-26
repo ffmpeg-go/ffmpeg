@@ -26,6 +26,7 @@ import (
 	"io"
 	"time"
 	"unicode/utf16"
+	"unicode/utf8"
 
 	"github.com/avsuite-go/ffmpeg/avcodec"
 	"github.com/avsuite-go/ffmpeg/avutil"
@@ -54,8 +55,15 @@ type Reader struct {
 //
 // Parameters:
 //   - resource: the resource, at its start.
-func NewReader(resource Resource) *Reader {
-	return &Reader{resource: resource, buffer: make([]byte, bufferSize), size: resource.Size()}
+func NewReader(resource Resource) *Reader { return NewReaderSize(resource, bufferSize) }
+
+// NewReaderSize makes a reader with a buffer that is not the usual one.
+//
+// Parameters:
+//   - resource: the resource, at its start.
+//   - size: the number of bytes in the buffer.
+func NewReaderSize(resource Resource, size int) *Reader {
+	return &Reader{resource: resource, buffer: make([]byte, size), size: resource.Size()}
 }
 
 // NewMemoryReader makes a reader for bytes in memory. Its input is seekable.
@@ -249,6 +257,9 @@ func (r *Reader) Bytes(size int64) ([]byte, error) {
 // SeekTo goes to a position in the input. It can go forward if the input is not seekable, because it can read
 // the bytes and discard them.
 //
+// A position after the end of the file is not an error, but the program cannot read there. As in FFmpeg, it is an error if the
+// position is near the data in the buffer, and then the program only goes to the last part of the file.
+//
 // Parameters:
 //   - position: the number of bytes from the start of the input.
 func (r *Reader) SeekTo(position int64) error {
@@ -261,6 +272,14 @@ func (r *Reader) SeekTo(position int64) error {
 		return nil
 	}
 	if r.Seekable() && !r.isNear(position) {
+		if size := r.Size(); size >= 0 && position > size && position >= r.position && position <= r.position+bufferSize {
+			for !r.eof && r.position < size {
+				r.next = r.end
+				r.refill()
+			}
+			r.eof = true
+			return io.EOF
+		}
 		if _, err := r.resource.Seek(position, io.SeekStart); err != nil {
 			return err
 		}
@@ -378,25 +397,109 @@ func (r *Reader) LEB128() (number uint32) {
 // Tag reads a chunk identifier of 4 characters.
 func (r *Reader) Tag() string { return string(r.field(4)) }
 
-// UTF16 reads a text with 16 bits for each character. The text ends at the first zero, but the function reads all bytes.
+// Line reads a line of text, with the character at its end. A line ends with a line feed, a carriage return, both, or a zero
+// byte.
 //
 // Parameters:
-//   - size: the number of bytes.
-//   - order: the byte order.
-func (r *Reader) UTF16(size int64, order binary.ByteOrder) (string, error) {
-	data, err := r.Bytes(size)
-	if err != nil {
-		return "", err
+//   - most: the largest number of bytes in the result. The function ignores the rest of the line.
+func (r *Reader) Line(most int) string {
+	var line []byte
+	for {
+		b := r.Byte()
+		if b != 0 && len(line) < most {
+			line = append(line, b)
+		}
+		switch b {
+		case '\r':
+			if r.Byte() != '\n' && !r.EOF() {
+				r.Skip(-1)
+			}
+			return string(line)
+		case '\n', 0:
+			return string(line)
+		}
 	}
-	units := make([]uint16, 0, len(data)/2)
-	for ; len(data) > 1; data = data[2:] {
-		unit := order.Uint16(data)
-		if unit == 0 {
+}
+
+// TextLine reads a line of text without the characters at its end. The line can have any length. A line ends with a line feed, a
+// carriage return, both, or a zero byte.
+//
+// Parameters:
+//   - escaped: true if a backslash makes the subsequent character a part of the line.
+//
+// The error is [io.EOF] if there are no more lines.
+func (r *Reader) TextLine(escaped bool) (string, error) {
+	var line []byte
+	for previous := byte(' '); ; {
+		b := r.Byte()
+		if escaped && previous == '\\' || b != '\r' && b != '\n' && b != 0 {
+			line, previous = append(line, b), b
+			continue
+		}
+		if b == '\r' && r.Byte() != '\n' && !r.EOF() {
+			r.Skip(-1)
+		}
+		if b == 0 && r.Err() != nil {
+			return "", r.Err()
+		}
+		if b == 0 && len(line) == 0 && r.EOF() {
+			return "", io.EOF
+		}
+		return string(line), nil
+	}
+}
+
+// Text reads a field with a text. The text ends at the first zero byte or at the end of the field.
+//
+// Parameters:
+//   - size: the number of bytes in the field. A negative number is the same as zero.
+//   - most: the largest number of bytes in the result. The function ignores the rest of the text.
+//
+// The result used is the number of bytes that the function read. It does not read the bytes after a zero byte.
+func (r *Reader) Text(size int64, most int) (text string, used int64) {
+	var b []byte
+	for used < size {
+		used++
+		c := r.Byte()
+		if c == 0 {
 			break
 		}
-		units = append(units, unit)
+		if len(b) < most {
+			b = append(b, c)
+		}
 	}
-	return string(utf16.Decode(units)), nil
+	return string(b), used
+}
+
+// UTF16 reads a text with 16 bits for each unit. The text ends at a zero, at a unit that is not correct, or after size bytes.
+//
+// Parameters:
+//   - size: the largest number of bytes.
+//   - order: the byte order.
+//
+// The result used is the number of bytes that the function read. It can be less than size.
+func (r *Reader) UTF16(size int64, order binary.ByteOrder) (text string, used int64) {
+	var b []byte
+	// next reads a unit. There are only zeros after the last byte.
+	next := func() rune {
+		if used += 2; used > size {
+			return 0
+		}
+		return rune(r.Uint16(order))
+	}
+	for used+1 < size {
+		c := next()
+		if utf16.IsSurrogate(c) {
+			if c = utf16.DecodeRune(c, next()); c == utf8.RuneError {
+				break
+			}
+		}
+		if c == 0 {
+			break
+		}
+		b = utf8.AppendRune(b, c)
+	}
+	return string(b), used
 }
 
 // ReadPacket reads the data of a packet. If the input ends early, the packet is short and is marked as
@@ -404,10 +507,13 @@ func (r *Reader) UTF16(size int64, order binary.ByteOrder) (string, error) {
 //
 // Parameters:
 //   - p: the packet.
-//   - size: the number of bytes.
+//   - size: the number of bytes. It can come from a damaged file, thus a negative number gives an error.
 //
 // The error is [io.EOF] if there are no more bytes, or if the program read past the end before.
 func (r *Reader) ReadPacket(p *avcodec.Packet, size int) error {
+	if size < 0 {
+		return fmt.Errorf("a packet has %d bytes: %w", size, avutil.ErrInvalidData)
+	}
 	p.Position = r.Tell()
 	usable := size
 	if size > largePacket && r.size >= 0 {

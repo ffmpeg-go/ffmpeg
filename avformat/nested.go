@@ -43,12 +43,20 @@ func (out *Output) Copy(source *Stream) *Stream {
 	s := out.AddStream(source.Parameters, source.TimeBase)
 	s.Aspect, s.Code = source.Aspect, source.Code
 	s.Metadata.Merge(&source.Metadata)
+	out.adaptTag(s)
+	return s
+}
+
+// adaptTag removes the code of the codec if it is for a different format. Then the muxer selects the code.
+//
+// Parameters:
+//   - s: the stream.
+func (out *Output) adaptTag(s *Stream) {
 	if tags := out.Format.Tags; len(tags) > 0 && tags.Codec(s.Tag) != s.ID {
 		if _, possible := tags.Tag(s.ID); possible {
-			s.Tag = 0 // The code is for a different format.
+			s.Tag = 0
 		}
 	}
-	return s
 }
 
 // StartNested writes the header of an output from [Output.Nested].

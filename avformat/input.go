@@ -94,9 +94,6 @@ type InputOptions struct {
 	Prepare func(in *Input) error
 }
 
-// errNoParameters is the error if the program did not find the properties of a stream.
-var errNoParameters = errors.New("could not find codec parameters")
-
 // OpenInput opens a media file and reads its header.
 //
 // Parameters:
@@ -104,8 +101,14 @@ var errNoParameters = errors.New("could not find codec parameters")
 //   - options: the options.
 func OpenInput(address string, options InputOptions) (*Input, error) {
 	var resource Resource = nowhere{}
+	score := ProbeScoreRetry
 	if options.Format == nil {
 		options.Format = demuxerForScheme(address)
+	}
+	if options.Format == nil {
+		if options.Format = probeName(address); options.Format != nil {
+			score = options.Format.ProbeName(address)
+		}
 	}
 	if options.Format == nil || !options.Format.NoFile {
 		protocol, err := ProtocolOf(address)
@@ -132,6 +135,8 @@ func OpenInput(address string, options InputOptions) (*Input, error) {
 	in, err := NewInput(resource, address, options)
 	if err != nil {
 		resource.Close()
+	} else if in.Format.NoFile && !in.HasFile() {
+		in.Score = score
 	}
 	return in, err
 }
@@ -260,6 +265,9 @@ func (in *Input) BitRate() int64 { return in.bitRate }
 //   - rate: the number of bits in one second.
 func (in *Input) SetBitRate(rate int64) { in.bitRate = rate }
 
+// DataStart returns the position of the first packet. It is zero until the demuxer read the header.
+func (in *Input) DataStart() int64 { return in.dataStart }
+
 // SetDataStart sets the position of the first packet. Demuxers use it if this is not the end of the header.
 //
 // Parameters:
@@ -268,6 +276,12 @@ func (in *Input) SetDataStart(position int64) { in.dataStart = position }
 
 // now returns the date in microseconds since 1970.
 func (in *Input) now() int64 { return time.Now().UnixMicro() }
+
+// HasFile tells if the program opened a file for the input. It opens no file for some formats, such as devices.
+func (in *Input) HasFile() bool {
+	_, none := in.Reader.resource.(nowhere)
+	return !none
+}
 
 // findFormat finds the format from the start of the file.
 //
@@ -300,8 +314,11 @@ func DetectFormat(name, contentType string, most int, peek func(size int) []byte
 	most = max(most, 2048)
 	for size := 2048; ; size *= 2 {
 		start := peek(size)
-		d, score := probe(name, contentType, start)
+		d, score, undecided := probe(name, contentType, start)
 		last := size >= most || len(start) < size
+		if undecided && !last {
+			continue
+		}
 		if d != nil && score > ProbeScoreRetry || last {
 			if d != nil && score <= ProbeScoreRetry {
 				warn(fmt.Sprintf("Format %s detected only with low score of %d, misdetection possible!", d.Name, score))
@@ -313,6 +330,9 @@ func DetectFormat(name, contentType string, most int, peek func(size int) []byte
 
 // ProbeSize returns the number of bytes that the program reads to find the stream information.
 func (in *Input) ProbeSize() int64 { return int64(in.options.probeSize) }
+
+// Key returns the key for encrypted data. It is empty if the user did not give it.
+func (in *Input) Key() []byte { return in.options.key }
 
 // StreamLimit returns the largest permitted number of streams.
 func (in *Input) StreamLimit() int { return in.options.maxStreams }
@@ -331,6 +351,7 @@ func (in *Input) AddStream(parameters avcodec.Parameters, timeBase avutil.Ration
 	if s.Index >= in.options.maxStreams && in.fault == nil {
 		in.fault = fmt.Errorf("the file has more than %d streams; refer to the option max_streams", in.options.maxStreams)
 	}
+	s.collectInfo() // The delay of the decoder is not reliable before the program collects this information.
 	in.Streams = append(in.Streams, s)
 	return s
 }

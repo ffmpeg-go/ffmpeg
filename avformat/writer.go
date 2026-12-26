@@ -23,6 +23,8 @@ import (
 	"fmt"
 	"io"
 	"slices"
+	"unicode/utf16"
+	"unicode/utf8"
 )
 
 // fileBufferSize is the size of the buffer for output to a file. Large blocks are faster on network drives.
@@ -36,6 +38,7 @@ type Writer struct {
 	buffer   []byte // The bytes that are not in the resource yet.
 	next     int    // The position of the next byte in the buffer.
 	start    int64  // The position in the resource of the first byte in the buffer.
+	size     int64  // The largest position that the writer wrote in the resource.
 	packets  bool   // The resource sends one packet for each write operation. The buffer has the size of a packet.
 	err      error
 }
@@ -55,6 +58,18 @@ func NewWriter(resource Resource) *Writer {
 	}
 	w.buffer = make([]byte, 0, size)
 	return w
+}
+
+// Restart continues with a different resource. The writer forgets all data before that. A muxer that divides its output into files
+// uses it, because the muxer in it can keep the writer.
+//
+// Parameters:
+//   - resource: the resource, at its start. It is nil if the writer must discard the data.
+func (w *Writer) Restart(resource Resource) {
+	if resource == nil {
+		resource = nowhere{}
+	}
+	*w = *NewWriter(resource)
 }
 
 // Resource returns the resource that gets the data. It is nil for a writer from [NewMemoryWriter].
@@ -83,14 +98,8 @@ func (w *Writer) Seekable() bool { return w.resource != nil && w.resource.Seekab
 // Tell returns the position of the next byte.
 func (w *Writer) Tell() int64 { return w.start + int64(w.next) }
 
-// Size returns the size of the output. As in FFmpeg, it does not include the bytes in the buffer if the output is
-// seekable and already has some bytes.
-func (w *Writer) Size() int64 {
-	if w.Seekable() && w.start > 0 {
-		return w.start
-	}
-	return w.Tell()
-}
+// Size returns the largest position that the writer wrote in the resource. As in FFmpeg, it does not include the bytes in the buffer.
+func (w *Writer) Size() int64 { return w.size }
 
 // Err returns the first error.
 func (w *Writer) Err() error { return w.err }
@@ -127,6 +136,7 @@ func (w *Writer) send(p []byte) {
 		_, w.err = w.resource.Write(p)
 	}
 	w.start += int64(len(p))
+	w.size = max(w.size, w.start)
 }
 
 // seekResource goes to a position in the resource. The buffer must be empty.
@@ -290,6 +300,27 @@ func (w *Writer) Big32(v uint32) { binary.BigEndian.PutUint32(w.field(4), v) }
 
 // Big64 writes a number as 8 big-endian bytes.
 func (w *Writer) Big64(v uint64) { binary.BigEndian.PutUint64(w.field(8), v) }
+
+// UTF16 writes a text with 16 bits for each unit in the little-endian order, and a zero after it. The function ignores bytes
+// that are not correct UTF-8. The result is the number of bytes.
+//
+// Parameters:
+//   - text: the text.
+func (w *Writer) UTF16(text string) int {
+	start := w.Tell()
+	for len(text) > 0 {
+		c, size := utf8.DecodeRuneInString(text)
+		text = text[size:]
+		if c == utf8.RuneError && size == 1 {
+			continue
+		}
+		for _, unit := range utf16.AppendRune(nil, c) {
+			w.Uint16(unit)
+		}
+	}
+	w.Uint16(0)
+	return int(w.Tell() - start)
+}
 
 // LEB128 writes a number with 7 bits in each byte. Refer to [Reader.LEB128].
 func (w *Writer) LEB128(v uint32) {

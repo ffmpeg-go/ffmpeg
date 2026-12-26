@@ -15,7 +15,9 @@
 
 // Ported to Go from libavformat/adxdec.c, libavformat/g722.c, libavformat/g726.c and libavformat/rawenc.c in FFmpeg 9.1.
 
-// Package rawaudio contains the demuxers and the muxers for files that contain only packets of ADX, G.722 or G.726.
+// Package rawaudio contains the demuxers and the muxers for files that contain only the packets of one audio
+// codec, sometimes after a short header. The codecs are those of telephones, Bluetooth devices, game consoles and digital
+// television.
 package rawaudio
 
 import (

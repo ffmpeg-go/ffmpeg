@@ -97,6 +97,10 @@ func (in *Input) SetNextTimes(s *Stream, time int64) {
 	}
 }
 
+// NextTime returns the decoding time that the program expects for the next packet, in the time base of the stream. It is
+// avutil.NoTimestamp if it is not known.
+func (s *Stream) NextTime() int64 { return s.read.next }
+
 // flushQueues removes the packets that wait for the caller.
 func (in *Input) flushQueues() {
 	for _, queue := range []*[]*avcodec.Packet{&in.raw, &in.parsed, &in.ahead} {
@@ -216,6 +220,22 @@ func (in *Input) SeekRange(s *Stream, low, time, high int64, flags SeekFlags) er
 	return err
 }
 
+// RescaleRange converts a time and its limits to a different time base.
+//
+// Parameters:
+//   - from, to: the time bases.
+//   - low, time, high: the time and its limits.
+func RescaleRange(from, to avutil.Rational, low, time, high int64) (int64, int64, int64) {
+	time = avutil.RescaleTime(time, from, to)
+	if low != math.MinInt64 {
+		low = avutil.RescaleTimeRounded(low, from, to, avutil.RoundUp)
+	}
+	if high != math.MaxInt64 {
+		high = avutil.RescaleTimeRounded(high, from, to, avutil.RoundDown)
+	}
+	return low, max(min(time, high), low), high // The rounding of the time can be different.
+}
+
 // seekInRange goes to a time with the method of the demuxer.
 //
 // Parameters:
@@ -225,13 +245,7 @@ func (in *Input) seekInRange(d RangeSeeker, s *Stream, low, time, high int64, fl
 	in.Flush()
 	if s == nil && len(in.Streams) == 1 {
 		s = in.Streams[0]
-		time = avutil.RescaleTime(time, avutil.Microseconds, s.TimeBase)
-		if low != math.MinInt64 {
-			low = avutil.RescaleTimeRounded(low, avutil.Microseconds, s.TimeBase, avutil.RoundUp)
-		}
-		if high != math.MaxInt64 {
-			high = avutil.RescaleTimeRounded(high, avutil.Microseconds, s.TimeBase, avutil.RoundDown)
-		}
+		low, time, high = RescaleRange(avutil.Microseconds, s.TimeBase, low, time, high)
 	}
 	if err := d.SeekRange(s, low, time, high, flags); err != nil {
 		return fmt.Errorf("seek in format %s: %w", in.Format.Name, err)
@@ -280,17 +294,20 @@ func (in *Input) seek(s *Stream, time int64, flags SeekFlags) error {
 		s = in.Streams[i]
 		time = avutil.RescaleTime(time, avutil.Microseconds, s.TimeBase)
 	}
-	in.Flush()
-	if d, ok := in.demuxer.(Seeker); ok && d.Seek(s, time, flags) == nil {
-		return nil
+	// If there is no method, the program continues with the packets that it read before.
+	if d, ok := in.demuxer.(Seeker); ok {
+		if in.Flush(); d.Seek(s, time, flags) == nil {
+			return nil
+		}
 	}
-	in.Flush()
 	if d, ok := in.demuxer.(TimeReader); ok && !in.Format.NoBinarySearch {
+		in.Flush()
 		return in.SeekBinary(d, s, time, flags)
 	}
 	if in.Format.NoGenericSeek || in.Format.NoFile {
 		return errNoPosition
 	}
+	in.Flush()
 	return in.seekGeneric(s, time, flags)
 }
 
@@ -307,6 +324,19 @@ func timeAt(d TimeReader, s *Stream, position, limit int64) (at, time int64) {
 
 // place is a position in the file and its time.
 type place struct{ position, time int64 }
+
+// SeekIndex goes to the position of a time in the index of a stream. It is for demuxers that fill the index from the header of
+// the file. The result is the number of the entry.
+//
+// Parameters:
+//   - s, time, flags: refer to Seek.
+func (in *Input) SeekIndex(s *Stream, time int64, flags SeekFlags) (int, error) {
+	i := s.Entries.Search(time, flags)
+	if i < 0 {
+		return 0, errNoPosition
+	}
+	return i, in.Reader.SeekTo(s.Entries[i].Position)
+}
 
 // SeekBinary finds a time with a binary search.
 //
@@ -463,12 +493,12 @@ func (in *Input) seekGeneric(s *Stream, time int64, flags SeekFlags) error {
 		return errNoPosition
 	}
 	if i < 0 || i == len(s.Entries)-1 {
-		start := in.dataStart
 		if n := len(s.Entries); n > 0 {
-			start = s.Entries[n-1].Position
+			if err := in.reposition(s.Entries[n-1].Position); err != nil {
+				return err
+			}
 			in.SetNextTimes(s, s.Entries[n-1].Time)
-		}
-		if err := in.reposition(start); err != nil {
+		} else if err := in.reposition(in.dataStart); err != nil {
 			return err
 		}
 		for others := 0; ; {

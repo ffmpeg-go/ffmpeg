@@ -145,3 +145,65 @@ func ParseDate(text string) (time.Time, error) {
 // Parameters:
 //   - t: the date.
 func FormatDate(t time.Time) string { return t.UTC().Format("2006-01-02T15:04:05.000000Z") }
+
+// clockFields gives the layout of Go for the fields of the function strftime in the C locale.
+var clockFields = map[byte]string{
+	'a': "Mon", 'A': "Monday", 'b': "Jan", 'h': "Jan", 'B': "January", 'c': "Mon Jan _2 15:04:05 2006", 'd': "02", 'D': "01/02/06",
+	'e': "_2", 'F': "2006-01-02", 'H': "15", 'I': "03", 'j': "002", 'm': "01", 'M': "04", 'p': "PM", 'P': "pm", 'r': "03:04:05 PM",
+	'R': "15:04", 'S': "05", 'T': "15:04:05", 'x': "01/02/06", 'X': "15:04:05", 'y': "06", 'Y': "2006", 'z': "-0700", 'Z': "MST",
+}
+
+// FormatClock writes a time with the fields of the C function strftime in the C locale.
+//
+// Parameters:
+//   - format: the text with the fields, such as "%Y-%m-%d". The function keeps a field that it does not know.
+//   - t: the time.
+func FormatClock(format string, t time.Time) string {
+	var out strings.Builder
+	year, week := t.ISOWeek()
+	for i := 0; i < len(format); i++ {
+		if format[i] != '%' || i+1 == len(format) {
+			out.WriteByte(format[i])
+			continue
+		}
+		i++
+		if layout := clockFields[format[i]]; layout != "" {
+			out.WriteString(t.Format(layout))
+			continue
+		}
+		weekday := int(t.Weekday()) // Zero for Sunday.
+		switch format[i] {
+		case '%':
+			out.WriteByte('%')
+		case 'n':
+			out.WriteByte('\n')
+		case 't':
+			out.WriteByte('\t')
+		case 'C':
+			fmt.Fprintf(&out, "%02d", t.Year()/100)
+		case 'g':
+			fmt.Fprintf(&out, "%02d", year%100)
+		case 'G':
+			fmt.Fprint(&out, year)
+		case 'k':
+			fmt.Fprintf(&out, "%2d", t.Hour())
+		case 'l':
+			fmt.Fprintf(&out, "%2d", (t.Hour()+11)%12+1)
+		case 's':
+			fmt.Fprint(&out, t.Unix())
+		case 'u':
+			fmt.Fprint(&out, (weekday+6)%7+1)
+		case 'U':
+			fmt.Fprintf(&out, "%02d", (t.YearDay()-1+7-weekday)/7)
+		case 'V':
+			fmt.Fprintf(&out, "%02d", week)
+		case 'w':
+			fmt.Fprint(&out, weekday)
+		case 'W':
+			fmt.Fprintf(&out, "%02d", (t.YearDay()-1+7-(weekday+6)%7)/7)
+		default:
+			out.WriteString(format[i-1 : i+1])
+		}
+	}
+	return out.String()
+}

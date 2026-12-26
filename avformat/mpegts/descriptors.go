@@ -28,6 +28,21 @@ import (
 	"github.com/avsuite-go/ffmpeg/avutil"
 )
 
+// ReadDescriptor reads one descriptor of a stream in a file of a different format. It ignores descriptors that are not correct.
+//
+// Parameters:
+//   - in: the input.
+//   - s: the stream.
+//   - data: the descriptor. There can be other data after it.
+func ReadDescriptor(in *avformat.Input, s *avformat.Stream, data []byte) {
+	const unknownType, noPID = 0, 0
+	after := fields(data)
+	if descriptor, contents, found := after.descriptor(); found {
+		t := programTable{d: &demuxer{in: in, identifiers: map[*avformat.Stream]int{}}}
+		t.readDescriptor(s, unknownType, noPID, descriptor, contents, after)
+	}
+}
+
 // readDescriptor reads one descriptor of a stream.
 //
 // Parameters:

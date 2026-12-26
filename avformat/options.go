@@ -18,6 +18,7 @@
 package avformat
 
 import (
+	"encoding/hex"
 	"math"
 
 	"github.com/avsuite-go/ffmpeg/avutil"
@@ -102,6 +103,7 @@ type inputOptions struct {
 	timeProbe       int   // The number of packets to read to find the first time.
 	probePackets    int   // The number of packets to read to find a codec.
 	maxStreams      int
+	key             []byte // The key for the encrypted data.
 }
 
 // indexEntrySize is the size of an index entry in FFmpeg. The option indexmem gives the size of the index in bytes.
@@ -126,6 +128,7 @@ func (i *inputOptions) read(o *avutil.Options) {
 	i.timeProbe = o.Int("max_ts_probe", 50, 0, math.MaxInt32)
 	i.probePackets = o.Int("max_probe_packets", 2500, 0, math.MaxInt32)
 	i.maxStreams = o.Int("max_streams", 1000, 0, math.MaxInt32)
+	i.key = avutil.Option(o, "cryptokey", nil, hex.DecodeString)
 }
 
 // AvoidMode tells how to prevent negative times in a file.
@@ -185,6 +188,10 @@ var (
 		new(OutputOptions).read(o)
 	})
 )
+
+// WaitForAll makes the program wait for a packet of each stream before it writes the first packet, also if the times of the
+// packets are far apart.
+func (g *OutputOptions) WaitForAll() { g.longestWait = 0 }
 
 // OptionNames returns the names of the options that a function reads.
 //

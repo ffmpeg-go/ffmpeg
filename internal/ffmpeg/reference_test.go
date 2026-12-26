@@ -155,7 +155,9 @@ func compare(t *testing.T, input string, c comparison) {
 //   - comparisons: the conversions.
 func compareAll(t *testing.T, input string, comparisons []comparison) {
 	for _, c := range comparisons {
-		t.Run(strings.ReplaceAll(c.stdin+" "+c.args, "/", "_"), func(t *testing.T) {
+		// The name of the test becomes the name of a directory. A percent sign in it is a pattern for the muxer image2.
+		name := strings.NewReplacer("/", "_", "%", "#").Replace(c.stdin + " " + c.args)
+		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			compare(t, input, c)
 		})

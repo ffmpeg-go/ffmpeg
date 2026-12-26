@@ -19,6 +19,7 @@ package avformat
 
 import (
 	"errors"
+	"fmt"
 	"math"
 	"math/bits"
 
@@ -48,6 +49,7 @@ func NewPCMDemuxer(in *Input, stream *Stream) *PCMDemuxer {
 }
 
 // PCMPacketSize returns a good size for the packets. The number of blocks in a packet is a power of two.
+// If the size of a block is not known, the result is only a usual size for a packet.
 //
 // Parameters:
 //   - p: the format of the stream.
@@ -71,6 +73,9 @@ func PCMPacketSize(p *avcodec.Parameters) int {
 func (d *PCMDemuxer) ReadPacket(p *avcodec.Packet) error {
 	size := d.PacketSize
 	if size == 0 {
+		if d.Stream.BlockAlign <= 0 {
+			return fmt.Errorf("the size of a block of audio is not known: %w", avutil.ErrInvalidData)
+		}
 		size = PCMPacketSize(&d.Stream.Parameters) // The caller can change the codec at any time.
 	}
 	err := d.In.Reader.ReadPacket(p, size)

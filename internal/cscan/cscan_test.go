@@ -12,7 +12,10 @@
 
 package cscan
 
-import "testing"
+import (
+	"math"
+	"testing"
+)
 
 // TestScan compares the results with those of sscanf in glibc.
 func TestScan(t *testing.T) {
@@ -50,5 +53,17 @@ func TestScan(t *testing.T) {
 	}
 	if word != "V4+ Styles" || letter != 'x' || number != -15 {
 		t.Errorf("got %q, %q, %v", word, letter, number)
+	}
+}
+
+// TestDecimal compares the results with those of strtod in glibc.
+func TestDecimal(t *testing.T) {
+	for text, want := range map[string]float64{" 12.5fps": 12.5, "-.5e1,": -5, "3e": 3, "1e999": math.Inf(1)} {
+		if got, found := Decimal(text); got != want || !found {
+			t.Errorf("Decimal(%q) = %v, %v, want %v", text, got, found, want)
+		}
+	}
+	if got, found := Decimal("fps 12"); got != 0 || found {
+		t.Errorf("got %v, %v for a text without a number", got, found)
 	}
 }

@@ -157,3 +157,26 @@ func TestProbeLossless(t *testing.T) {
 		}
 	}
 }
+
+const files = "files.zip"
+
+func TestRead(t *testing.T) { formattest.CheckArchive(t, files) }
+
+// TestWrite compares the files that the muxers make with the files of FFmpeg.
+func TestWrite(t *testing.T) {
+	formattest.CheckArchiveRemux(t, files, []formattest.Rewrite{
+		{File: "aptx/a.aptx", Format: "aptx", Sum: "36d925d07b946c6ad9e25271c1de48e5"},
+		{File: "aptx_hd/a.aptxhd", Format: "aptx_hd", Sum: "6b3654149745d916d2a65e241f92d8db"},
+		{File: "g723_1/a.tco", Format: "g723_1", Sum: "7437429a52f192f8516d327945ef51a3"},
+		{File: "gsm/a.gsm", Format: "gsm", Sum: "767d2a0971a96c63d52c11a2e57deaf4"},
+		{File: "a.bit", Format: "bit", Sum: "9446f40d8aa01c50d43386ddf4e1379d"},
+		{File: "ms20.lbc", Format: "ilbc", Sum: "85569eb3b91556e6810ada02d8792ef8"},
+		{File: "m0.c2", Format: "codec2", Sum: "3c4ccc7e531a2731d97091f17f60a16d"},
+		{File: "m8.c2", Format: "codec2raw", Sum: "45ab221989255b0c5d5889c94ef438cc"},
+		{File: "a.lc3", Format: "lc3", Sum: "578ad0a7f62295e2fd92ba2a0d1050ee"},
+		{File: "b.lc3", Format: "lc3", Sum: "5c089407eea96c13868cd92c9d435a9c"},
+		{File: "c.lc3", Format: "lc3", Sum: "0a207a078594613cc58686a75ba1e966"},
+	})
+}
+
+func FuzzDemuxer(f *testing.F) { formattest.FuzzArchive(f, files) }

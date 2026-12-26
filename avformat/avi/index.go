@@ -185,7 +185,6 @@ func (x *indexReader) readOld(size int64) bool {
 		if r.EOF() {
 			return false
 		}
-		const keyFlag = 0x10
 		name, key := r.Tag(), x.little32()&keyFlag != 0
 		position, length := int64(x.little32()), int(int32(x.little32()))
 		n := (int(name[0])-'0')*10 + int(name[1]) - '0'

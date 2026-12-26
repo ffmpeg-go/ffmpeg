@@ -1,0 +1,4 @@
+0,0,0,1,279,0,K__
+0,1,1,1,288,-1,K__
+0,2,2,1,285,-1,K__
+0,qoi,unknown,-99,,0,0,0,N/A,none,unknown,unspecified,unknown,25/1,25/1,1/25,N/A,N/A,0,,

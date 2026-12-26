@@ -145,7 +145,7 @@ func (c *conversion) openOutput(o *fileOptions) error {
 	if err := f.attachFiles(); err != nil {
 		return err
 	}
-	if len(f.streams) == 0 {
+	if len(f.streams) == 0 && !f.format.NoStreams {
 		return errors.New("output file does not contain any stream")
 	}
 	f.addPadding()
@@ -162,14 +162,17 @@ func (c *conversion) openOutput(o *fileOptions) error {
 	f.out.Access = avformat.Access{
 		Direction: avformat.ForWriting, Context: ctx, Options: o.protocolOptions(f.format), Warn: f.out.Warn,
 	}
-	if err := o.checkPrivate(); err != nil {
+	if err := o.checkPrivate(f.out.Warn); err != nil {
 		return err
 	}
 
-	if !f.format.NoFile {
+	_, notNumbered := avformat.NumberedAddress(path, 0)
+	if !f.format.NoFile || f.format.Sequence && notNumbered != nil {
 		if err := c.checkOverwrite(path); err != nil {
 			return err
 		}
+	}
+	if !f.format.NoFile {
 		resource, err := f.out.Access.Open(path)
 		if err != nil {
 			return err
@@ -508,7 +511,11 @@ func (s *streamBase) submit(p *avcodec.Packet) error {
 func (s *streamBase) mux(p *avcodec.Packet) error {
 	defer p.Release()
 	f := s.file
-	if f.out.Writer.Size() >= f.limit {
+	size := f.out.Writer.Size()
+	if size == 0 {
+		size = f.out.Writer.Tell()
+	}
+	if size >= f.limit {
 		f.finished = true
 		return errFinished
 	}

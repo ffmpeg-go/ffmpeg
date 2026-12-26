@@ -93,6 +93,7 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avcodec/apv`, `avcodec/lcevc` | The syntax of all headers of APV and of the LCEVC enhancement for `avcodec/cbs`, the parsers, and the bitstream filters `apv_metadata` and `lcevc_metadata`. `avcodec/lcevc` also has the merger that adds the LCEVC data to the packets of the base stream |
 | `avcodec/evc` | The headers of EVC, the parser, and the bitstream filter `evc_frame_merge` |
 | `avcodec/prores`, `avcodec/hap`, `avcodec/dv` | The bitstream filters `prores_metadata`, `hapqa_extract` and `dv_error_marker`. The package `avcodec/dv` also has the properties of all DV formats, and the decoder and the parser for the sound. The decoders for the pictures are not in the port yet |
+| `avcodec/rangecoder` | The range coder of FFV1 |
 | `avcodec/smpte436` | Ancillary data in the form of SMPTE 436M, and the bitstream filters `eia608_to_smpte436m` and `smpte436m_to_eia608` for closed captions |
 | `avcodec/dvbsub` | The parser for DVB subtitles |
 | `avcodec/captions` | The decoders for closed captions (CEA-608 and CEA-708), teletext and emergency alerts (SCTE 18) |
@@ -108,26 +109,52 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avcodec/png`, `avcodec/gif` | The decoders for PNG and APNG, and for GIF |
 | `avcodec/msrle` | The decoders for Microsoft RLE and Autodesk RLE. BMP pictures also use it |
 | `avcodec/exif` | The EXIF metadata of pictures: it reads and writes the directories, and finds the rotation of a picture |
+| `avcodec/pictureparse` | The parsers that find the pictures in a stream of BMP, DPX, CRI, GIF, HDR, JPEG 2000, JPEG XL, PNG, PNM, QOI, RW2, WebP, XBM or XWD files, one after the other |
 | `avcodec/xiph` | The three headers of Vorbis and Theora in the global header of a stream |
 | `avcodec/wrapped` | A codec that sends a frame through the packet functions without a copy |
 | `avformat` | The interfaces for demuxers, muxers and protocols, the work that all formats have in common, and buffered input and output |
 | `avformat/wav`, `avformat/flac`, `avformat/mp3`, `avformat/ac3`, `avformat/dts`, `avformat/aac`, `avformat/pcm`, `avformat/rawvideo` | The file formats |
-| `avformat/textsub` | The demuxers and the muxers for ASS, SRT and WebVTT files, and the demuxers for PJS, SubViewer 1, VPlayer, Spruce STL, EBU STL, TTML and USF files |
-| `avformat/rawaudio` | Files that contain only ADX, G.722, G.726, MLP or TrueHD packets |
+| `avformat/textsub` | The demuxers and the muxers for ASS, SRT, WebVTT and TTML files, and the demuxers for PJS, SubViewer 1, VPlayer, Spruce STL, EBU STL and USF files |
+| `avformat/rawaudio` | Files that contain only the packets of one codec: AC-4, ADX, aptX, aptX HD, Codec 2, DFPWM, G.722, G.723.1, G.726, G.728, G.729 (also BIT files), GSM, iLBC, LC3, MLP, SBC or TrueHD |
+| `avformat/gameaudio` | The audio files of game consoles and computer games: the PlayStation (ADS, MSF, MTAF, SVAG, SVS, VAG, VPK, XVAG), the GameCube, the Wii, the Dreamcast and other consoles (3DO STR, ADP, AFC, AST, DCSTR, FSB, GENH, MCA, RedSpark, RSD, SDNS), computers (ALP, APC, APM, Argonaut ASF, BRP and CVG, BOA, DERF, FWSE, KVAG, WADY, Westwood AUD, XA), and libraries that many games use (ACE, AIX, Bink Audio, HCA, MUSX). There are muxers for ALP, APM, Argonaut ASF and CVG, AST, KVAG and Westwood AUD |
+| `avformat/oma` | The demuxer and the muxer for the files of portable players and MiniDisc recorders of Sony (OMA, AA3). The demuxer also decrypts files if it knows the key |
+| `avformat/recorder` | The files of recorders, telephones, samplers and studio programs: ACT, D-Cinema audio, Ensoniq PARIS, Macintosh HCOM, NIST SPHERE, PVF, Psion WVE, QCP, Lego RSO, MIDI sample dumps (SDS, SDX), SoX and Yamaha SMAF ring tones. There are muxers for D-Cinema audio, RSO, SMAF and SoX |
+| `avformat/rareaudio` | Rare audio formats. Lossless audio: OSQ, Shorten, RK Audio, Bonk, Waveform Archiver and APAC. Lossy audio: TwinVQ (VQF), QOA and Audible audio books. Games: Microsoft xWMA, Interplay ACM, CRI AAX, Nintendo BRSTM, BFSTM and BCSTM, Konami XMD, Square Enix SCD, Funcom ISS and Pro Pinball. Speech and studio: dictation machines (DSS), NSP, AVR, WSD, Limitless Audio Format and SMPTE 337M |
+| `avformat/oldvideo` | Old and rare video formats. Computer games: Bink, Smacker, id RoQ and CIN, Interplay C93, Wing Commander III, Sierra VMD and SOL, Electronic Arts, 4X, Delphine, Westwood VQA, LucasArts SMUSH, Bethesda VID, DXA and others. Consoles: PlayStation STR, Sega FILM and SGA, Xbox XMV, GameCube THP, Playdate and Nintendo MOFLEX. Computers and programs: Autodesk FLIC, Amiga IFF, ANIM and CDXL, Deluxe Paint ANM, Microsoft Paint, Adobe Filmstrip, Silicon Graphics movies, RPL and SMJPEG. Internet, television and cameras: NSV, Vivo, Vividas, NuppelVideo, DHAV, MxPEG, Magic Lantern MLV, REDCODE R3D, SER and Phantom CINE. Television receivers and studios: TiVo, TechnoTrend PVA and Leitch LXF. Security cameras: HXVS, IFV, MVR, NC and SDR2. Discs: CD+G graphics and CRI USM. The package also reads DSDIFF audio, which has the structure of IFF. There are muxers for RoQ, FILM, SMJPEG, Filmstrip and Playdate |
+| `avformat/aiff`, `avformat/au`, `avformat/voc`, `avformat/ircam` | Files with PCM and simple compressed audio. The package `avformat/wav` also has the Wave64 format |
+| `avformat/amr`, `avformat/aea` | Speech from mobile telephones, and ATRAC1 audio from MiniDisc |
+| `avformat/ape`, `avformat/wavpack`, `avformat/tta`, `avformat/tak`, `avformat/dsf` | Files of the lossless formats Monkey's Audio, WavPack, True Audio and TAK, and DSD audio |
+| `avformat/musepack` | Musepack files of the versions 7 and 8 |
 | `avformat/apetag` | The APE tags at the end of audio files |
 | `avformat/ogg` | Ogg files with Vorbis, Opus, FLAC, Speex, Theora, VP8, Dirac and OGM streams |
-| `avformat/matroska` | Matroska and WebM files, WebM files in chunks, and the manifests of WebM DASH |
+| `avformat/matroska` | Matroska and WebM files, WebM files in chunks, and the manifests of WebM DASH. There is also a muxer for lists of times (`mkvtimestamp_v2`) |
 | `avformat/mov` | The demuxer and the muxers for MP4 and QuickTime files: the atoms, the tables of samples, fragments, edit lists, chapters, timecodes, and encryption. The muxers also write 3GP, PSP, iPod, F4V, Smooth Streaming and AVIF files. The demuxer also reads HEIF pictures. The names of the files for the muxers start with `mux` |
 | `avformat/iamf`, `avutil/iamf` | Immersive audio (IAMF): the demuxer and the muxer, and the description of the audio elements and the mixes. The MP4 demuxer and muxer use the same reader and writer |
-| `avformat/mpegps` | The demuxer for MPEG program streams: MPG files, DVDs, HD DVDs, DVD-Audio, and files of games and cameras |
+| `avformat/mpegps` | The demuxer for MPEG program streams: MPG files, DVDs, HD DVDs, DVD-Audio, and files of games and cameras. The muxers for MPG, VOB, VCD, SVCD and DVD files |
 | `avformat/mpegts` | MPEG transport streams (`.ts`, `.m2ts`) with their programs and tables |
-| `avformat/elementary` | Files that contain only one video stream, such as `.h264`, `.hevc`, `.m4v`, `.mjpeg`, `.obu`, `.evc` and `.apv`, and files with DVB subtitles or teletext. It also reads VC-1, Dirac, DNxHD, AVS and JPEG 2000 video, but a packet is a complete picture only if the parser of the codec is in the port. The file `headers.go` has the formats with a header before each picture |
+| `avformat/elementary` | Files that contain only one video stream, such as `.h264`, `.hevc`, `.m4v`, `.mjpeg`, `.obu`, `.evc` and `.apv`, and files with DVB subtitles or teletext. It also reads VC-1, Dirac, DNxHD, AVS and JPEG 2000 video, but a packet is a complete picture only if the parser of the codec is in the port. The files `headers.go` and `tests.go` have the formats with a header, such as VC-1 test files |
+| `avformat/textscreen` | The demuxers for the text screens of old computers: ANSI art (TTY), Artworx (ADF), BIN, iCEDraw (IDF) and XBIN, with their fonts, palettes and SAUCE data. The muxer `iterm2` shows pictures in a terminal |
+| `avformat/sbg` | The demuxer for the scripts of SBaGen, a program that makes binaural beats. The demuxer changes a script into a list of sine waves and noise for the decoder `wavesynth` |
+| `avformat/fits`, `avcodec/fits` | The demuxer and the muxer for FITS files, the pictures of telescopes, and the reader for the header of a picture |
+| `avformat/astc` | The demuxers and the muxers for pictures with ASTC compression: ASTC files and KTX files |
+| `avformat/mpf` | The demuxer and the muxer for JPEG files with several pictures (MPF), such as MPO files with a view for each eye, and pictures with a gain map (Ultra HDR) |
 | `avformat/yuv4mpeg` | YUV4MPEG files (`.y4m`), which contain raw video with a short text header |
 | `avformat/spdif` | IEC 61937 streams for S/PDIF and HDMI cables, with AC-3, E-AC-3, DTS, AAC, MPEG audio or TrueHD. The demuxer for WAV files uses it for files whose samples are such a stream |
 | `avformat/ivf` | IVF files with VP8, VP9 or AV1 video |
 | `avformat/caf` | Core Audio Format (CAF) files with PCM, ALAC, FLAC, AMR and other audio |
-| `avformat/avi` | The demuxer for AVI and AMV files: both types of index, OpenDML files, files that are not interleaved, palettes, DV frames and subtitles in the file |
-| `avformat/dv` | The demuxer for raw DV files, and the separation of DV frames into video and audio for the AVI and MOV demuxers |
+| `avformat/avi` | The demuxer for AVI and AMV files: both types of index, OpenDML files, files that are not interleaved, palettes, DV frames and subtitles in the file. The muxer for AVI files, also with the OpenDML index for large files, and the muxer for AMV files |
+| `avformat/wtv` | The demuxer and the muxer for WTV files, the television recordings of Windows Media Center. The file contains a small file system with the packets, the index, the metadata and a picture |
+| `avformat/gxf` | The demuxer and the muxer for GXF files, the format of the video servers of television studios. The demuxer uses the index of the file for fast seek operations |
+| `avformat/swf` | The demuxer and the 2 muxers for SWF files of the Flash Player, with video, sound, JPEG pictures and bitmaps. The demuxer also reads compressed files |
+| `avformat/mxf` | The demuxer and the 3 muxers for MXF files, the format of professional cameras, television stations and digital cinema: the metadata and the partitions, index tables, OPAtom files, reels and timecodes, HDR metadata, AES3 audio, closed captions (`-eia608_extract 1`), and data with a key that you give with `-cryptokey`. The muxers write usual files (`mxf`), files for one stream (`mxf_opatom`) and D-10 files (`mxf_d10`), with MPEG-2, H.264, AVC-Intra, DV, DNxHD, ProRes, JPEG 2000 or FFV1 video, audio, captions, a timecode and an index |
+| `avformat/asf` | The demuxer and the muxers for ASF files, which are the files of Windows Media (WMV and WMA): metadata, pictures, languages, chapters, the index, and data with a key that you give with `-cryptokey` |
+| `avformat/rm` | The demuxers for RealMedia, RealAudio and IVR files, and the muxer for RealMedia files: slices of video frames, groups of audio frames, streams with several bit rates, metadata and the index |
+| `avformat/dv` | The demuxer and the muxer for raw DV files, and the separation of DV frames into video and audio for the AVI and MOV demuxers |
+| `avformat/image2` | Pictures: a sequence of files with a number in their names, the files that agree with a pattern, and many pictures in one file or pipe. The file `formats.go` finds the format of a picture from its first bytes |
+| `avformat/concat` | A script with a list of files, which the program reads as one file: parts of files, durations, options, metadata, and one chapter for each file (`-chapter_per_file 1`) |
+| `avformat/ffmetadata` | Text files with the metadata and the chapters of a media file |
+| `avformat/gif`, `avformat/apng`, `avformat/webp`, `avformat/jpegxl` | Animated pictures. The package `avformat/jpegxl` has only a demuxer |
+| `avformat/ico`, `avformat/mpjpeg` | Icons of Windows, and JPEG pictures in the parts of an HTTP answer, as cameras in a network send them |
 | `avformat/flv` | The demuxer and the muxer for FLV files, and the demuxers for live FLV streams and KUX files, with the additions of enhanced RTMP: more codecs, several tracks and HDR colors |
 | `avformat/nut` | NUT files, with their index, synchronization points and chapters. The versions that are not final can also contain side data |
 | `avformat/isom` | The parts that MP4 and Matroska have in common: the codes of the codecs, the configuration records of H.264, HEVC, VVC, EVC, LCEVC, AV1, VP9, APV and Dolby Vision, the palettes of QuickTime, the channels, the languages, and the descriptors of MPEG-4 |
@@ -135,11 +162,14 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avformat/vorbiscomment` | The metadata of FLAC and Ogg files |
 | `avformat/id3`, `avformat/flacpicture`, `avformat/replaygain`, `avformat/language` | ID3 tags, the pictures of FLAC and Ogg files, the replay gain, and the codes of languages |
 | `avformat/cover` | The part that muxers for audio files with pictures have in common |
-| `avformat/checksum`, `avformat/null` | Muxers for tests: they write checksums, or discard the packets |
+| `avformat/checksum`, `avformat/null` | Muxers for tests: they write checksums, or discard the packets. The muxer `uncodedframecrc` gets frames from the function `Output.WriteFrame`, not packets |
 | `avdevice/lavfi` | An input that gets its streams from a filter graph, with the closed captions of the pictures |
 | `avformat/riff` | The codec numbers and the headers that WAV, Matroska, AVI and other formats have in common |
 | `avformat/hls` | HTTP Live Streaming (`.m3u8`), input and output: live and recorded streams, with several qualities, languages and subtitles, encrypted segments, and parts for a low delay |
 | `avformat/dash` | MPEG-DASH (`.mpd`), input and output: live and recorded streams in MP4 or WebM segments. The output can also have playlists for HLS players |
+| `avformat/segment` | The muxers `segment` and `stream_segment`, which divide an output into files of one format, with a list of the files |
+| `avformat/hds`, `avformat/smoothstreaming` | The muxers for HTTP Dynamic Streaming (Flash Player) and Smooth Streaming (Microsoft). They write one file for each fragment, and a manifest |
+| `avformat/tee`, `avformat/fifo` | The muxer `tee`, which sends the packets to some outputs, and the muxer `fifo`, which writes in the background and can start an output again after an error |
 | `avformat/file` | The protocols `file`, `pipe`, `fd`, `md5` and `data` |
 | `avformat/crypto` | The protocol `crypto`, which encrypts or decrypts a different file with AES |
 | `avformat/network` | The protocols `tcp`, `udp`, `unix`, `tls`, `dtls`, `httpproxy` and `rtp`, and the error correction `prompeg` |
@@ -175,6 +205,7 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `internal/audiodec` | The base of the audio decoders: it makes the frames, divides the packets and registers the codecs |
 | `internal/dsd` | Conversion of DSD to PCM |
 | `internal/audiodsp` | The windows and the functions for groups of samples that several audio codecs use |
+| `internal/audiofile` | The base of the demuxers and the muxers for audio files with one stream. A demuxer gives a function that reads the header, and the base makes the stream, the packets and the times. A muxer gives functions that write the header and the end |
 | `internal/lfg` | The random numbers of FFmpeg, which the decoders use as noise |
 | `internal/elbg` | The search for the best small set of vectors, for a list of colors or for the codebook of an encoder |
 | `internal/lpc` | Linear prediction: the search for the coefficients that predict the next sample |
@@ -182,6 +213,7 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `internal/window` | The window functions for transforms and filters |
 | `internal/libm` | Sine, cosine, exponential and Bessel functions that give the same result on all processors |
 | `internal/cscan` | Reads numbers and words from text by the rules of the C function `sscanf`. Subtitle files with errors thus give the same result as in FFmpeg |
+| `internal/jpegxl` | The headers of JPEG XL pictures and of their frames, with the entropy decoder that the ICC profile and the table of contents need. The demuxer and the parser use them |
 | `internal/charset` | Conversion of the text in broadcast tables and in subtitles to UTF-8. It uses the package `golang.org/x/text`, because the standard library does not have these tables of characters |
 | `internal/textformat` | The output formats of `ffprobe`: default, compact, CSV, flat, INI, JSON and XML |
 | `internal/amf` | The format AMF0, which has the metadata of FLV files and the commands of RTMP |
@@ -197,7 +229,7 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `internal/picturetest` | Functions that compare the decoders of pictures with FFmpeg. The pictures are in a ZIP archive |
 | `internal/filtertest` | Functions that compare a filter graph with FFmpeg |
 | `internal/testmedia` | Sounds and files for tests |
-| `internal/formattest` | Tests that all containers have in common: write and read again, damaged files, random files and benchmarks |
+| `internal/formattest` | Tests that all containers have in common: write and read again, archives with many small files, damaged files, random files and benchmarks |
 | `internal/subtest` | Small subtitle files for tests |
 | `internal/fate` | The programs that FFmpeg's test suite runs in addition to the commands |
 | `internal/mpegtest` | MPEG audio for tests |
@@ -1430,6 +1462,16 @@ The package `internal/publish` writes and deletes the files, on the disk or on a
 
 One processor core writes approximately 700 MB of segments in each second, or 350 MB with encryption.
 
+The muxers `segment`, `tee`, `fifo`, `hds` and `smoothstreaming` contain a different muxer. These functions are for all of them:
+
+- `Output.Mirror` makes an inner output with the same streams, and `Output.OpenNested` opens its file. `Forward` sends a packet to it.
+- `CheckNested` lets the inner muxer select the bitstream filters.
+- `publish.Fragmenter` has the options, the times and the deletion of the fragments for `hds` and `smoothstreaming`.
+
+The muxer `fifo` has its own goroutine, which gets the packets from a channel. If an operation is not successful, it opens the output again and continues with the same packet.
+
+The muxer `smoothstreaming` gives the MP4 muxer a virtual file. This muxer goes back to write the times of new fragments into old fragments. The virtual file puts these bytes into the correct files.
+
 The protocols for RTMP give the reader an FLV file, and they accept an FLV file from the writer. The package `avformat/rtmp` has these parts:
 
 - `message` divides messages into chunks, and joins the chunks of the other program.
@@ -1635,6 +1677,7 @@ These parts have a different behaviour:
 - With `-stream_loop`, FFmpeg cannot go to the start of a text subtitle file, and stops with an error. The port reads the file again.
 - The command does not show the chapters and the ID3 tags of a WAV file.
 - The command does not find the size of a PNG picture in an audio file, because the decoder for this format is not in the port yet. FLAC files contain the size. For MP3 files, copy only the audio (`-map 0:a`).
+- For a picture file whose decoder is not in the port yet, the command does not find the size and the pixel format. You can copy such pictures (`-c copy`) to other files with the muxers `image2`, `image2pipe`, `gif` and `apng`. The muxers `ico` and `webp` need the size.
 - H.264 streams with flexible macroblock order, which FFmpeg cannot decode, can have a different number of delayed frames (`has_b_frames`).
 - The H.264 decoder does not add film grain to the pictures. It does not export the parameters of the grain, the quantizers (`-export_side_data venc_params`) or the motion vectors.
 - The H.264 decoder ignores the messages for HDR10+ and HDR Vivid, and the messages about the use of energy.

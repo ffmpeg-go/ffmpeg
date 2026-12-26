@@ -1,0 +1,6 @@
+0,N/A,N/A,0,1124,-1,K__
+1,N/A,N/A,0,358,1164,K__
+2,N/A,N/A,0,1380,-1,K__
+0,bmp,unknown,-99,,16,16,0,N/A,none,unknown,unspecified,unknown,90000/1,0/0,1/90000,N/A,N/A,0,,
+1,png,unknown,-99,,0,0,0,N/A,none,unknown,unspecified,unknown,90000/1,0/0,1/90000,N/A,N/A,0,,
+2,bmp,unknown,-99,,16,16,0,N/A,none,unknown,unspecified,unknown,90000/1,0/0,1/90000,N/A,N/A,0,,
