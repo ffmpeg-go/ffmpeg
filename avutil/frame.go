@@ -17,7 +17,7 @@ import (
 	"slices"
 )
 
-// Frame holds decoded audio or video.
+// Frame holds decoded audio, video or subtitles.
 //
 // A video frame has a pixel format, and an audio frame has a sample format.
 type Frame struct {
@@ -56,6 +56,8 @@ type Frame struct {
 	RawBits int
 	// Padding is the number of samples at the end that are only there to fill the last frame of an encoder.
 	Padding int
+
+	Subtitle *Subtitle // It is nil for audio and video.
 
 	buffer  *Buffer
 	surface *Surface // It is nil if the frame is not in the memory of a device. Then Data is empty.

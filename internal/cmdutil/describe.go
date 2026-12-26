@@ -36,5 +36,8 @@ func Describe(p *avcodec.Parameters) string {
 	if p.Type == avcodec.Video {
 		return fmt.Sprintf("%s, %s, %dx%d", p.ID, p.PixelFormat, p.Width, p.Height)
 	}
+	if p.Type != avcodec.Audio {
+		return fmt.Sprintf("%s, %s", p.ID, p.Type)
+	}
 	return fmt.Sprintf("%s, %d Hz, %s", p.ID, p.SampleRate, p.Layout)
 }

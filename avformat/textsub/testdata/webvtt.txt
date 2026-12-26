@@ -1,0 +1,15 @@
+0,1000,1000,1500,85,230,K__
+0,3000,3000,1000,78,340,K__
+0,3605000,3605000,1000,43,430,K__
+0,webvtt,unknown,-99,,0/0,0/0,1/1000,1000,N/A,0,,
+<v Bob>A <b>bold</b> and <i>italic</i> line</v>
+&lt;escaped&gt; &amp; more&nbsp;space
+WebVTT ID: first
+WebVTT Settings: align:start position:10%
+--
+<c.yellow>Karaoke <00:00:03.250>in <00:00:03.500>three <00:00:03.750>parts</c>
+--
+<ruby>base<rt>text</rt></ruby> <u>under</u>
+WebVTT ID: last cue
+WebVTT Settings: line:0
+--

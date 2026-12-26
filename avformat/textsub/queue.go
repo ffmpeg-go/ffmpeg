@@ -1,0 +1,174 @@
+// Lists of subtitles
+// Copyright (c) 2012 Clément Bœsch
+//
+// This file is part of ffmpeg-go.
+//
+// ffmpeg-go is free software; you can redistribute it and/or
+// modify it under the terms of the GNU Lesser General Public
+// License as published by the Free Software Foundation; either
+// version 2.1 of the License, or (at your option) any later version.
+//
+// ffmpeg-go is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+// Lesser General Public License for more details.
+
+// Ported to Go from libavformat/subtitles.c in FFmpeg 9.1.
+
+// Package textsub contains the demuxers and the muxers for files with text subtitles.
+//
+// The files are small, and the subtitles can be in an incorrect order. Thus a demuxer reads the full file, and puts the
+// subtitles into the order of time.
+package textsub
+
+import (
+	"bytes"
+	"cmp"
+	"errors"
+	"fmt"
+	"io"
+	"slices"
+
+	"github.com/ffmpeg-go/ffmpeg/avcodec"
+	"github.com/ffmpeg-go/ffmpeg/avformat"
+	"github.com/ffmpeg-go/ffmpeg/avutil"
+)
+
+// These are the time bases of the formats.
+var (
+	milliseconds = avutil.Rational{Num: 1, Den: 1000}
+	centiseconds = avutil.Rational{Num: 1, Den: 100}
+)
+
+// queue is a demuxer that has all subtitles of its file in memory.
+type queue struct {
+	subtitles []avcodec.Packet
+	next      int
+}
+
+// add adds a subtitle.
+//
+// Parameters:
+//   - text: the text. The function makes a copy.
+//   - position: the position in the file.
+//   - start, duration: the times. A negative duration is not known.
+//
+// The result is valid until the next call.
+func (q *queue) add(text []byte, position, start, duration int64) *avcodec.Packet {
+	q.subtitles = append(q.subtitles, avcodec.Packet{
+		Data: bytes.Clone(text), PTS: start, DTS: start, Duration: duration, Position: position, Key: true,
+	})
+	return &q.subtitles[len(q.subtitles)-1]
+}
+
+// complete prepares the queue for the output. It also removes a subtitle that is equal to the subtitle before it.
+//
+// Parameters:
+//   - in: gets a warning if there are such subtitles.
+func (q *queue) complete(in *avformat.Input) {
+	q.sort()
+	before := len(q.subtitles)
+	q.subtitles = slices.CompactFunc(q.subtitles, func(a, b avcodec.Packet) bool {
+		return a.PTS == b.PTS && a.Duration == b.Duration && a.Stream == b.Stream && bytes.Equal(a.Data, b.Data)
+	})
+	if removed := before - len(q.subtitles); removed > 0 {
+		in.Warn(fmt.Sprintf("Dropping %d duplicated subtitle events", removed))
+	}
+}
+
+// sort puts the subtitles into the order of time, and calculates the durations that are not known.
+func (q *queue) sort() {
+	slices.SortStableFunc(q.subtitles, func(a, b avcodec.Packet) int {
+		return cmp.Or(cmp.Compare(a.PTS, b.PTS), cmp.Compare(a.Position, b.Position))
+	})
+	for i := range q.subtitles[:max(len(q.subtitles)-1, 0)] {
+		s := &q.subtitles[i]
+		if difference := q.subtitles[i+1].PTS - s.PTS; s.Duration < 0 && difference >= 0 {
+			s.Duration = difference
+		}
+	}
+}
+
+// ReadPacket implements [avformat.Demuxer].
+func (q *queue) ReadPacket(p *avcodec.Packet) error {
+	if q.next == len(q.subtitles) {
+		return io.EOF
+	}
+	*p = *q.subtitles[q.next].Share()
+	q.next++
+	return nil
+}
+
+// errNoSubtitle is the error if there is no subtitle in the range of a seek.
+var errNoSubtitle = errors.New("no subtitle has a time in the range")
+
+// SeekRange implements [avformat.RangeSeeker].
+func (q *queue) SeekRange(s *avformat.Stream, low, time, high int64, flags avformat.SeekFlags) error {
+	if flags&avformat.SeekByte != 0 {
+		return avutil.ErrUnsupported
+	}
+	if len(q.subtitles) == 0 {
+		return errNoSubtitle
+	}
+	// of tells if a subtitle belongs to the stream.
+	of := func(i int) bool { return s == nil || q.subtitles[i].Stream == s.Index }
+	found := q.search(time)
+	for i := found; i < len(q.subtitles) && q.subtitles[i].PTS < low; i++ {
+		if of(i) {
+			found = i
+		}
+	}
+	for i := found; i > 0 && q.subtitles[i].PTS > high; i-- {
+		if of(i) {
+			found = i
+		}
+	}
+	selected := q.subtitles[found].PTS
+	if selected < low || selected > high {
+		return errNoSubtitle
+	}
+	// A subtitle before this one can still be on the screen.
+	for i := found - 1; i >= 0; i-- {
+		before := &q.subtitles[i]
+		if before.Duration <= 0 || !of(i) {
+			continue
+		}
+		if before.PTS < low || before.PTS <= selected-before.Duration {
+			break
+		}
+		found = i
+	}
+	if s == nil {
+		for found > 0 && q.subtitles[found-1].PTS == q.subtitles[found].PTS {
+			found--
+		}
+	}
+	q.next = found
+	return nil
+}
+
+// search returns the position of a subtitle near a time. The list must not be empty.
+//
+// Parameters:
+//   - time: the time.
+func (q *queue) search(time int64) int {
+	first, last := 0, len(q.subtitles)-1
+	for last-first > 1 {
+		if middle := (first + last) / 2; q.subtitles[middle].PTS <= time {
+			first = middle
+		} else {
+			last = middle
+		}
+	}
+	return first
+}
+
+// addStream adds the stream of a file.
+//
+// Parameters:
+//   - in: the input.
+//   - id: the codec.
+//   - base: the time base.
+func addStream(in *avformat.Input, id avcodec.ID, base avutil.Rational) *avformat.Stream {
+	return in.AddStream(avcodec.Parameters{Type: avcodec.Subtitle, ID: id}, base)
+}

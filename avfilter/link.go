@@ -81,6 +81,9 @@ type Link struct {
 	// These are the numbers of frames that came into the link and that left it.
 	FramesIn, FramesOut int64
 
+	// These are the numbers of audio samples that came into the link and that left it.
+	SamplesIn, SamplesOut int64
+
 	// From has the formats that the source supports, and To has the formats that the destination supports. They
 	// are only for the negotiation.
 	From, To Formats
@@ -91,6 +94,7 @@ type Link struct {
 
 	queue      []*avutil.Frame
 	samples    int   // The number of samples in the queue.
+	partial    bool  // The first frame in the queue is the remaining part of a longer frame.
 	currentPTS int64 // The time of the last frame that left the queue.
 
 	wanted    bool // The destination needs a frame.
@@ -207,16 +211,16 @@ func (c *Context) Step(process func(frame *avutil.Frame) (*avutil.Frame, error),
 	return c.ForwardRequest()
 }
 
-// StopIfClosed closes the inputs of a filter if its only output gets no more frames. The result tells if this occurred.
-// Then the filter has no more work.
+// StopIfClosed closes the inputs of a filter if its outputs get no more frames. The result tells if this occurred. Then the
+// filter has no more work.
 func (c *Context) StopIfClosed() bool {
-	if status := c.Outputs[0].statusIn; status != nil {
-		for _, in := range c.Inputs {
-			in.CloseWith(status)
-		}
-		return true
+	if slices.ContainsFunc(c.Outputs, func(out *Link) bool { return !out.Closed() }) {
+		return false
 	}
-	return false
+	for _, in := range c.Inputs {
+		in.CloseWith(c.Outputs[0].statusIn)
+	}
+	return true
 }
 
 // ForwardRequest asks the inputs for frames if an output needs a frame. The error is [ErrNotReady] if no output needs
@@ -277,12 +281,11 @@ func (c *Context) Route(choose func(frame *avutil.Frame) (output int, err error)
 // Parameters:
 //   - send: sends a frame to the outputs. If the result is false, the function continues with the next frame.
 func (c *Context) fanOut(send func(frame *avutil.Frame) (sent bool, err error)) error {
-	in := c.Inputs[0]
-	if !slices.ContainsFunc(c.Outputs, func(out *Link) bool { return !out.Closed() }) {
-		in.Close()
+	if c.StopIfClosed() {
 		return nil
 	}
-	for frame := in.Next(); frame != nil; frame = in.Next() {
+	in := c.Inputs[0]
+	for frame := in.nextSized(); frame != nil; frame = in.nextSized() {
 		if sent, err := send(frame); sent || err != nil {
 			return err
 		}
@@ -355,6 +358,7 @@ func (l *Link) Push(frame *avutil.Frame) error {
 	}
 	l.blocked, l.wanted = false, false
 	l.FramesIn++
+	l.SamplesIn += int64(frame.Samples)
 	l.queue = append(l.queue, frame)
 	l.samples += frame.Samples
 	l.Dst.unblock()
@@ -513,6 +517,7 @@ func (l *Link) Next() *avutil.Frame {
 	frame := l.queue[0]
 	l.queue = slices.Delete(l.queue, 0, 1)
 	l.samples -= frame.Samples
+	l.partial = false
 	l.consume(frame)
 	return frame
 }
@@ -527,7 +532,7 @@ func (l *Link) NextSamples(least, most int) *avutil.Frame {
 		return nil
 	}
 	least = min(least, l.samples)
-	if first := l.queue[0]; first.Samples >= least && first.Samples <= most {
+	if first := l.queue[0]; !l.partial && first.Samples >= least && first.Samples <= most {
 		return l.Next()
 	}
 	// Use full frames if possible.
@@ -549,12 +554,13 @@ func (l *Link) NextSamples(least, most int) *avutil.Frame {
 	for done := 0; done < count; {
 		frame := l.queue[0]
 		n := min(frame.Samples, count-done)
+		l.partial = n < frame.Samples
 		for p := range joined.Data {
 			copy(joined.Data[p][done*size:], frame.Data[p][:n*size])
 		}
 		done += n
 		l.samples -= n
-		if n == frame.Samples {
+		if !l.partial {
 			frame.Release()
 			l.queue = slices.Delete(l.queue, 0, 1)
 		} else {
@@ -575,6 +581,7 @@ func (l *Link) consume(frame *avutil.Frame) {
 		l.Dst.Disabled = !l.enabled(frame)
 	}
 	l.FramesOut++
+	l.SamplesOut += int64(frame.Samples)
 }
 
 // Status returns the status at the destination end of the link. It is nil while the queue has frames. The time
