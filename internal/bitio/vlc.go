@@ -85,7 +85,7 @@ func Codes[L, V ~uint8 | ~uint16 | ~uint32](lengths []L, values []V) []Code {
 // Parameters:
 //   - lengths: the lengths. A negative length reserves codes that have no meaning.
 //   - symbols: the symbols, or nil if the symbol is the index.
-func CodesFromLengths[S ~int8 | ~uint8 | ~int16 | ~uint16](lengths []int8, symbols []S) []Code {
+func CodesFromLengths[S ~int8 | ~uint8 | ~int16 | ~uint16 | ~int32](lengths []int8, symbols []S) []Code {
 	var codes []Code
 	next := uint64(0) // The next code, with its first bit at bit 31.
 	for i, length := range lengths {

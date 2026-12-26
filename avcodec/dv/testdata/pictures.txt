@@ -1,0 +1,7 @@
+dvvideo/fields.nut yuv420p 720x576 1 8bddd191 0
+dvvideo/hd1080i50.nut yuv422p 1440x1080 1 7870a9d9 0
+dvvideo/hd1080i60.nut yuv422p 1280x1080 1 d9b91d63 0
+dvvideo/hd720p50.nut yuv422p 960x720 1 114fead6 0
+dvvideo/ntsc.nut yuv411p 720x480 1 a3631a71 0
+dvvideo/ntsc50.nut yuv422p 720x480 1 660a0c03 0
+dvvideo/pal411.nut yuv411p 720x576 1 435adb18 0

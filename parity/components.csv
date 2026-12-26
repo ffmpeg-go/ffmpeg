@@ -168,7 +168,7 @@ decoder,dst,core,yes,todo,,libavcodec/dstdec.c libavcodec/dsd.c,
 decoder,dvaudio,core,yes,todo,,libavcodec/dvaudiodec.c,
 decoder,dvbsub,core,yes,todo,,libavcodec/dvbsubdec.c,
 decoder,dvdsub,core,yes,todo,,libavcodec/dvdsubdec.c libavcodec/dvdsub.c,
-decoder,dvvideo,core,yes,todo,,libavcodec/dvdec.c libavcodec/dv.c libavcodec/dvdata.c,dvprofile idctdsp
+decoder,dvvideo,core,yes,done,avcodec/dv,libavcodec/dvdec.c libavcodec/dv.c libavcodec/dvdata.c,dvprofile idctdsp
 decoder,dxa,core,yes,todo,,libavcodec/dxa.c,zlib
 decoder,dxtory,core,yes,todo,,libavcodec/dxtory.c,
 decoder,dxv,core,yes,todo,,libavcodec/dxv.c,lzf texturedsp
