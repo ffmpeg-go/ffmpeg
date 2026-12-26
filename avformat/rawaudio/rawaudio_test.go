@@ -136,3 +136,24 @@ func BenchmarkWrite(b *testing.B) {
 		b.Run(f.name, func(b *testing.B) { formattest.BenchmarkWrite(b, f.name, f.file(1000)) })
 	}
 }
+
+// TestProbeLossless finds the format of MLP and TrueHD data from the positions of the headers.
+func TestProbeLossless(t *testing.T) {
+	const unitSize = 40
+	for name, mark := range map[string]byte{"mlp": 0xBB, "truehd": 0xBA, "": 0xBC} {
+		unit := make([]byte, unitSize)
+		copy(unit, []byte{0, unitSize / 2, 0, 0, 0xF8, 0x72, 0x6F, mark, 0x11, 0x1F})
+		in, err := avformat.NewInput(&testmedia.Memory{Data: bytes.Repeat(unit, 200)}, "", avformat.InputOptions{HeaderOnly: true})
+		got := ""
+		if err == nil {
+			got = in.Format.Name
+			if base := in.Streams[0].TimeBase; base != (avutil.Rational{Num: 1, Den: 96000}) {
+				t.Errorf("%s: got the time base %v", name, base)
+			}
+			in.Close()
+		}
+		if got != name {
+			t.Errorf("got the format %q, want %q (%v)", got, name, err)
+		}
+	}
+}

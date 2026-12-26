@@ -30,6 +30,7 @@ import (
 const clock = 1200000
 
 func init() {
+	options := append([]string{"framerate"}, raw.Options...)
 	for _, d := range []struct {
 		name, description string
 		extensions        []string
@@ -37,6 +38,10 @@ func init() {
 		probe             func([]byte) int
 		discontinuous     bool
 	}{
+		{name: "avs2", description: "raw AVS2-P2/IEEE1857.4", extensions: []string{"avs", "avs2"}, codec: "avs2", probe: probeAVS2},
+		{name: "cavsvideo", description: "raw Chinese AVS (Audio Video Standard)", extensions: []string{"avs"}, codec: "cavs", probe: probeCAVS},
+		{name: "dirac", description: "raw Dirac", codec: "dirac", probe: probeDirac},
+		{name: "dnxhd", description: "raw DNxHD (SMPTE VC-3)", codec: "dnxhd", probe: probeDNxHD},
 		{name: "h261", description: "raw H.261", extensions: []string{"h261"}, codec: avcodec.H261, probe: probeH261},
 		{name: "h263", description: "raw H.263", codec: avcodec.H263, probe: probeH263},
 		{
@@ -59,15 +64,22 @@ func init() {
 			name: "mjpeg", description: "raw MJPEG video", extensions: []string{"mjpg", "mjpeg", "mpo"},
 			codec: avcodec.MJPEG, probe: probeMJPEG,
 		},
+		{
+			name: "mjpeg_2000", description: "raw MJPEG 2000 video", extensions: []string{"j2k"},
+			codec: "jpeg2000", probe: probeMJPEG2000,
+		},
 		{name: "mpegvideo", description: "raw MPEG video", codec: avcodec.MPEG1Video, probe: probeMPEG},
+		{name: "vc1", description: "raw VC-1", extensions: []string{"vc1"}, codec: avcodec.VC1, probe: probeVC1},
 	} {
 		avformat.RegisterDemuxer(&avformat.DemuxerDescriptor{
-			Descriptor: avformat.Descriptor{
-				Name: d.name, LongName: d.description, Extensions: d.extensions, Options: append([]string{"framerate"}, raw.Options...),
-			},
-			Probe: d.probe, NoTimestamps: true, GenericIndex: true, Discontinuous: d.discontinuous, Open: opener(d.codec),
+			Descriptor: avformat.Descriptor{Name: d.name, LongName: d.description, Extensions: d.extensions, Options: options},
+			Probe:      d.probe, NoTimestamps: true, GenericIndex: true, Discontinuous: d.discontinuous, Open: opener(d.codec),
 		})
 	}
+	avformat.RegisterDemuxer(&avformat.DemuxerDescriptor{
+		Descriptor: avformat.Descriptor{Name: "avs3", LongName: "raw AVS3-P2/IEEE1857.10", Extensions: []string{"avs3"}, Options: options},
+		ProbeFile:  probeAVS3, NoTimestamps: true, GenericIndex: true, Open: opener("avs3"),
+	})
 	avformat.RegisterDemuxer(&avformat.DemuxerDescriptor{
 		Descriptor: avformat.Descriptor{Name: "data", LongName: "raw data", Options: raw.Options}, NoTimestamps: true, Open: openData,
 	})

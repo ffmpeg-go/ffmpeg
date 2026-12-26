@@ -1,0 +1,12 @@
+dsd_lsbf 1 1 0 - 200 = fltp 40 8000 0 e3eb951cf8a0075d
+dsd_lsbf 2 1 0 - 384 = fltp 40 7680 0 6f1616b3199175ca
+dsd_lsbf 6 1 0 - 599 = fltp 40 3960 40 db02e51684e1aa59
+dsd_msbf 1 1 0 - 200 = fltp 40 8000 0 b8548e84e0cd9429
+dsd_msbf 2 1 0 - 384 = fltp 40 7680 0 3b4357ec404d3ed9
+dsd_msbf 6 1 0 - 599 = fltp 40 3960 40 e7ecada06ab13611
+dsd_msbf_planar 1 1 0 - 200 = fltp 40 8000 0 b8548e84e0cd9429
+dsd_msbf_planar 2 1 0 - 384 = fltp 40 7680 0 8892ff099c420370
+dsd_msbf_planar 6 1 0 - 599 = fltp 40 3960 40 23ca046537ce8fad
+dsd_lsbf_planar 1 1 0 - 200 = fltp 40 8000 0 e3eb951cf8a0075d
+dsd_lsbf_planar 2 1 0 - 384 = fltp 40 7680 0 d536fd7a48d18a1d
+dsd_lsbf_planar 6 1 0 - 599 = fltp 40 3960 40 96ae649b55496bf5

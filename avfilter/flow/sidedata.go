@@ -44,7 +44,7 @@ var frameDataTypes = []struct{ option, data string }{
 	{"GOP_TIMECODE", ""},
 	{"SPHERICAL", ""},
 	{"CONTENT_LIGHT_LEVEL", "Content light level metadata"},
-	{"ICC_PROFILE", ""},
+	{"ICC_PROFILE", "ICC profile"},
 	{"S12M_TIMECODE", "SMPTE 12-1 timecode"},
 	{"DYNAMIC_HDR_PLUS", ""},
 	{"REGIONS_OF_INTEREST", "Regions Of Interest"},
@@ -67,7 +67,7 @@ var frameDataTypes = []struct{ option, data string }{
 	{"", ""}, // The gain for the reconstruction of IAMF.
 	{"", ""}, // The colors of a camera.
 	{"", "Downmix Matrix"},
-	{"GAIN_MAP_PARAMS", ""},
+	{"GAIN_MAP_PARAMS", "Gain map parameters"},
 }
 
 func init() {

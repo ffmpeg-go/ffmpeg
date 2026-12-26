@@ -570,6 +570,8 @@ var codecInfos = []CodecInfo{
 	{ID: "svcd_subtitle", Type: Subtitle, LongName: "Super Video CD subtitles", Properties: BitmapSubtitle},
 	{ID: "scte_27", Type: Subtitle, LongName: "SCTE 27 subtitles", Properties: BitmapSubtitle},
 	{ID: "scte_18", Type: Subtitle, LongName: "SCTE 18 emergency alerts", Properties: TextSubtitle},
+	{ID: "ebu_stl", Type: Subtitle, LongName: "EBU STL subtitle", Properties: TextSubtitle},
+	{ID: "usf", Type: Subtitle, LongName: "Universal Subtitle Format", Properties: TextSubtitle},
 }
 
 // These tables contain the names of the profiles of the codecs.

@@ -62,8 +62,11 @@ func (p point) scale(v int) point { return point{p.x * v, p.y * v} }
 // shift removes the lowest bits of a point.
 func (p point) shift(bits uint) point { return point{p.x >> bits, p.y >> bits} }
 
+// scaleDown divides a point and rounds to zero.
+func (p point) scaleDown(v int) point { return point{p.x / v, p.y / v} }
+
 // halve divides a point by two and rounds to zero.
-func (p point) halve() point { return point{p.x / 2, p.y / 2} }
+func (p point) halve() point { return p.scaleDown(2) }
 
 // clip limits a point to an area.
 func (p point) clip(low, high point) point {
@@ -790,6 +793,9 @@ func halfOrder(top, left, right, bottom int) [5]point {
 	}
 	return [5]point{corner, {side, 0}, {side, 1}, {0, 1}, {}}
 }
+
+// finishFull is for formats without vectors for half pixels.
+func finishFull(p *probe) { p.best = p.best.scale(2) }
 
 // finishHalf finds the best half pixel around the best position.
 func finishHalf(p *probe) {
