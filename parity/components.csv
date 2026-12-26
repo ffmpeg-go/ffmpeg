@@ -142,7 +142,7 @@ decoder,cinepak,core,yes,todo,,libavcodec/cinepak.c,
 decoder,clearvideo,core,yes,todo,,libavcodec/clearvideo.c,idctdsp
 decoder,cljr,core,yes,todo,,libavcodec/cljrdec.c,
 decoder,cllc,core,yes,todo,,libavcodec/cllc.c libavcodec/canopus.c,bswapdsp
-decoder,comfortnoise,core,yes,todo,,libavcodec/cngdec.c libavcodec/celp_filters.c,
+decoder,comfortnoise,core,yes,done,avcodec/comfortnoise,libavcodec/cngdec.c libavcodec/celp_filters.c,
 decoder,cook,core,yes,todo,,libavcodec/cook.c,audiodsp sinewin
 decoder,cpia,core,yes,todo,,libavcodec/cpia.c,
 decoder,cri,core,yes,todo,,libavcodec/cri.c,mjpeg_decoder
@@ -204,14 +204,14 @@ decoder,frwu,core,yes,todo,,libavcodec/frwu.c,
 decoder,ftr,core,yes,todo,,libavcodec/ftr.c,adts_header
 decoder,g2m,core,yes,todo,,libavcodec/g2meet.c libavcodec/elsdec.c libavcodec/mjpegdec_common.c,zlib blockdsp idctdsp jpegtables
 decoder,g723_1,core,yes,todo,,libavcodec/g723_1dec.c libavcodec/g723_1.c libavcodec/acelp_vectors.c libavcodec/celp_filters.c,celp_math
-decoder,g728,core,yes,todo,,libavcodec/g728dec.c libavcodec/celp_filters.c,
+decoder,g728,core,yes,done,avcodec/g728,libavcodec/g728dec.c libavcodec/celp_filters.c,
 decoder,g729,core,yes,todo,,libavcodec/g729dec.c libavcodec/lsp.c libavcodec/celp_filters.c libavcodec/acelp_filters.c libavcodec/acelp_pitch_delay.c libavcodec/acelp_vectors.c libavcodec/g729postfilter.c,audiodsp celp_math
 decoder,gdv,core,yes,todo,,libavcodec/gdv.c,
 decoder,gem,core,yes,todo,,libavcodec/gemdec.c,
 decoder,gif,core,yes,todo,,libavcodec/gifdec.c libavcodec/lzw.c,
 decoder,gremlin_dpcm,core,yes,todo,,libavcodec/dpcm.c,
-decoder,gsm,core,yes,todo,,libavcodec/gsmdec.c libavcodec/gsmdec_data.c libavcodec/msgsmdec.c,
-decoder,gsm_ms,core,yes,todo,,libavcodec/gsmdec.c libavcodec/gsmdec_data.c libavcodec/msgsmdec.c,
+decoder,gsm,core,yes,done,avcodec/gsm,libavcodec/gsmdec.c libavcodec/gsmdec_data.c libavcodec/msgsmdec.c,
+decoder,gsm_ms,core,yes,done,avcodec/gsm,libavcodec/gsmdec.c libavcodec/gsmdec_data.c libavcodec/msgsmdec.c,
 decoder,gsm_ms_at,gpu,no,todo,,libavcodec/audiotoolboxdec.c,audiotoolbox
 decoder,h261,core,yes,todo,,libavcodec/h261dec.c libavcodec/h261data.c libavcodec/h261.c,mpegvideodec
 decoder,h263,core,yes,todo,,libavcodec/h263dec.c libavcodec/h263.c libavcodec/ituh263dec.c libavcodec/mpeg4video.c libavcodec/mpeg4videodec.c libavcodec/h263data.c,h263dsp mpegvideodec
@@ -450,8 +450,8 @@ decoder,qpeg,core,yes,todo,,libavcodec/qpeg.c,
 decoder,qtrle,core,yes,todo,,libavcodec/qtrle.c,
 decoder,r10k,core,yes,todo,,libavcodec/r210dec.c,
 decoder,r210,core,yes,todo,,libavcodec/r210dec.c,
-decoder,ra_144,core,yes,todo,,libavcodec/ra144dec.c libavcodec/ra144.c libavcodec/celp_filters.c,audiodsp
-decoder,ra_288,core,yes,todo,,libavcodec/ra288.c libavcodec/celp_filters.c,
+decoder,ra_144,core,yes,done,avcodec/ra144,libavcodec/ra144dec.c libavcodec/ra144.c libavcodec/celp_filters.c,audiodsp
+decoder,ra_288,core,yes,done,avcodec/g728,libavcodec/ra288.c libavcodec/celp_filters.c,
 decoder,ralf,core,yes,todo,,libavcodec/ralf.c,golomb
 decoder,rasc,core,yes,todo,,libavcodec/rasc.c,inflate_wrapper
 decoder,rawvideo,core,yes,in_progress,avcodec/rawvideo,libavcodec/rawdec.c,bswapdsp
@@ -517,7 +517,7 @@ decoder,truehd,core,yes,done,avcodec/mlp,libavcodec/mlpdec.c libavcodec/mlpdsp.c
 decoder,truemotion1,core,yes,todo,,libavcodec/truemotion1.c,
 decoder,truemotion2,core,yes,todo,,libavcodec/truemotion2.c,bswapdsp
 decoder,truemotion2rt,core,yes,todo,,libavcodec/truemotion2rt.c,
-decoder,truespeech,core,yes,todo,,libavcodec/truespeech.c,bswapdsp
+decoder,truespeech,core,yes,done,avcodec/truespeech,libavcodec/truespeech.c,bswapdsp
 decoder,tscc,core,yes,todo,,libavcodec/tscc.c libavcodec/msrledec.c,inflate_wrapper
 decoder,tscc2,core,yes,todo,,libavcodec/tscc2.c,
 decoder,tta,core,yes,done,avcodec/tta,libavcodec/tta.c libavcodec/ttadata.c libavcodec/ttadsp.c,
@@ -1472,7 +1472,7 @@ parser,ftr,core,yes,todo,,libavcodec/ftr_parser.c,adts_header mpeg4audio
 parser,g723_1,core,yes,todo,,libavcodec/g723_1_parser.c,
 parser,g729,core,yes,todo,,libavcodec/g729_parser.c,
 parser,gif,core,yes,todo,,libavcodec/gif_parser.c,
-parser,gsm,core,yes,todo,,libavcodec/gsm_parser.c,
+parser,gsm,core,yes,done,avcodec/gsm,libavcodec/gsm_parser.c,
 parser,h261,core,yes,done,avcodec/h261,libavcodec/h261_parser.c,
 parser,h263,core,yes,done,avcodec/h263,libavcodec/h263_parser.c,
 parser,h264,core,yes,done,avcodec/h264,libavcodec/h264_parser.c libavcodec/h264data.c,golomb h264dsp h264parse h264_sei

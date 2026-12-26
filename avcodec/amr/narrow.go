@@ -842,7 +842,7 @@ func (c *narrow) makeNoise(dst []float32, next activity, codes *noiseCodes) {
 			setPairs(toPairs(&lsf))
 			c.energy = -16
 			if codes.energy != 0 {
-				c.energy = float32(codes.energy)/4 - 2.5
+				c.energy = float32(float32(codes.energy)/4) - 2.5
 			}
 		})
 		first := max(min(c.energy-9000./1024, 0), leastEnergy)
@@ -912,7 +912,7 @@ func (c *narrow) setDeviations() {
 		for i := range historySize {
 			mean += c.spectra[i][j]
 		}
-		mean /= historySize
+		mean = float32(mean / historySize)
 		for i := range historySize {
 			v := float32((c.spectra[i][j] - mean) * deviationScale[j])
 			size := max(v, -v)

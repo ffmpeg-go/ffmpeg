@@ -159,9 +159,9 @@ func (n *noise) average() (energy float32, mean spectrum) {
 		}
 	}
 	for j := range mean {
-		mean[j] /= historySize
+		mean[j] = float32(mean[j] / historySize)
 	}
-	return energy / historySize, mean
+	return float32(energy / historySize), mean
 }
 
 // describe prepares the state for a noise frame.

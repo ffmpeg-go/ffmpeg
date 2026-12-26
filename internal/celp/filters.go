@@ -175,6 +175,32 @@ func Dot(a, b []float32) float32 {
 	return sum
 }
 
+// Correlate compares a block with a signal at some distances. It calculates four results at the same time, because each step of a
+// sum must wait for the step before it.
+//
+// Parameters:
+//   - dst: the results of [Dot]. The number i is for the distance i.
+//   - block: the block.
+//   - signal: len(dst)-1 samples from before, and then the samples at the distance 0.
+func Correlate(dst, block, signal []float32) {
+	zero, k := len(dst)-1, 0
+	for ; k+4 <= len(dst); k += 4 {
+		var s0, s1, s2, s3 float32
+		past := signal[zero-k-3:][:len(block)+3]
+		for i, v := range block {
+			p := past[i:][:4]
+			s0 += float32(v * p[3])
+			s1 += float32(v * p[2])
+			s2 += float32(v * p[1])
+			s3 += float32(v * p[0])
+		}
+		dst[k], dst[k+1], dst[k+2], dst[k+3] = s0, s1, s2, s3
+	}
+	for ; k < len(dst); k++ {
+		dst[k] = Dot(block, signal[zero-k:])
+	}
+}
+
 // Mix calculates the weighted sum of two blocks. The blocks can be the same memory.
 //
 // Parameters:
@@ -239,4 +265,19 @@ func AddTurned(dst, src, pattern []float32, turn int, factor float32) {
 	for i := turn; i < len(src); i++ {
 		dst[i] = src[i] + float32(factor*pattern[i-turn])
 	}
+}
+
+// Clip limits a number. If the number is not valid, the result is high, as in FFmpeg.
+//
+// Parameters:
+//   - v: the number.
+//   - low, high: the limits.
+func Clip(v, low, high float32) float32 {
+	if !(v < high) {
+		v = high
+	}
+	if !(v > low) {
+		v = low
+	}
+	return v
 }

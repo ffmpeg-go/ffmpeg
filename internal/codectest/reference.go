@@ -260,7 +260,9 @@ func noisePackets(p *avcodec.Parameters, count, size int, correct func(p *avcode
 			block = p.BlockAlign
 		}
 		for start := 0; start+block <= size; start += block {
-			correct(p, data[start:start+block])
+			if correct != nil {
+				correct(p, data[start:start+block])
+			}
 		}
 		list = append(list, data)
 	}
