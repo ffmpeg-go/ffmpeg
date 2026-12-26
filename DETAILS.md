@@ -44,7 +44,7 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avcodec/bsf` | The bitstream filters that operate on all codecs, the filters for subtitles, and the filters that change H.264, HEVC and VVC packets to units with start codes or find their headers |
 | `avcodec/pcm`, `avcodec/flac`, `avcodec/mpegaudio`, `avcodec/rawvideo` | The codecs. `mpegaudio` has the decoders for MP1, MP2 and MP3, and the MP2 encoders |
 | `avcodec/ac3` | The decoders and the encoders for AC-3 and E-AC-3, with floating-point and fixed-point numbers, the parser, and the bitstream filter `eac3_core` |
-| `avcodec/aac` | The decoders for AAC, HE-AAC and USAC (xHE-AAC) with floating-point numbers, the decoders for AAC and HE-AAC with fixed-point numbers, the decoder for LATM, the parsers, and the bitstream filter `aac_adtstoasc` |
+| `avcodec/aac` | The decoders for AAC, HE-AAC and USAC (xHE-AAC) with floating-point numbers, the decoders for AAC and HE-AAC with fixed-point numbers, the decoder for LATM, the encoder for AAC, the parsers, and the bitstream filter `aac_adtstoasc` |
 | `avcodec/vorbis`, `avcodec/vp3`, `avcodec/vpx`, `avcodec/dirac` | The parsers and the headers of these codecs, which the containers need |
 | `avcodec/nal`, `avcodec/av1`, `avcodec/mpeg4audio`, `avcodec/opus` | The parts of these streams that the containers need: units with start codes (H.264, HEVC, VVC), the units and the sequence header of AV1, the configuration of AAC, and the durations of Opus packets |
 | `avcodec/h264`, `avcodec/hevc`, `avcodec/mpegvideo`, `avcodec/mpeg4video`, `avcodec/h263`, `avcodec/h261`, `avcodec/mjpeg` | The parsers of these video codecs. They also find the properties of a stream (size, pixel format, colors, frame rate) while the decoders are not in the port yet |
@@ -365,6 +365,14 @@ This table compares the AC-3 and E-AC-3 encoders for 5 minutes of audio at 48 kH
 | `ac3_fixed` | 1609 | 1529 | 2057 |
 | `eac3` | 1458 | 1528 | 2251 |
 
+This table compares the methods of the AAC encoder (`-aac_coder`) for 1 minute of audio at 48 kHz, with 2 channels. The usual method is `nmr`.
+
+| Method | C version | Port, vector code | Port, plain Go |
+| --- | ---: | ---: | ---: |
+| `fast` | 481 | 647 | 816 |
+| `twoloop` | 1408 | 2106 | 2311 |
+| `nmr` | 960 | 1739 | 2110 |
+
 The C version starts several threads and sends each packet through them. The audio packets are small, so this has a large effect. Do not expect the same difference for complex codecs. The C version is faster when the resampler or the scaler does most of the work, because its assembly code is faster than the vector code of the port.
 
 The Ogg demuxer reads 600 MB/s and the muxer writes 400 MB/s on one core, with packets of 1,000 bytes in the memory.
@@ -474,6 +482,7 @@ These parts have a different behaviour:
 - If a frame of MPEG audio or AC-3 is too short for its contents, the decoder reads zeros. FFmpeg reads the bytes that are in the memory after the frame.
 - FFmpeg does not calculate the windows for USAC frames of 768 samples, and thus its output has gaps. This program calculates them.
 - If the samples are much too loud (for example 6 times the full scale), the AC-3 encoders limit some mantissas. FFmpeg writes numbers with too many bits, which damage the data before them.
+- If the bit rate for AAC is too low for a frame and the option `-bt 0` is set, the encoder writes a larger frame. FFmpeg does not stop its search in this case.
 - In an expression, a minus sign before `while`, `taylor` or `root` changes the sign of the result. FFmpeg ignores it.
 - The functions of an expression use the package `math`. Thus the last bits of a sine can be different.
 - The filter `volume` does not use the replay gain of a file. Filters do not accept commands while they operate.

@@ -74,6 +74,23 @@ func TestAnalyze(t *testing.T) {
 	}
 }
 
+// TestReflectionFloat examines a tone with the window of Hann. Two reflection coefficients are sufficient to predict a tone.
+func TestReflectionFloat(t *testing.T) {
+	const frequency = 0.3
+	window, samples := Hann(1024), make([]float32, 1024)
+	for i := range samples {
+		if math.Abs(window[i]-window[len(window)-1-i]) > 1e-12 {
+			t.Fatalf("the window is not symmetrical at %d", i)
+		}
+		samples[i] = float32(math.Sin(frequency * float64(i)))
+	}
+	got := make([]float64, 2)
+	new(Analyzer).ReflectionFloat(got, samples, window)
+	if math.Abs(math.Abs(got[0])-math.Cos(frequency)) > 1e-3 || math.Abs(math.Abs(got[1])-1) > 1e-2 {
+		t.Errorf("got %v", got)
+	}
+}
+
 func BenchmarkAutocorrelate(b *testing.B) {
 	var a Analyzer
 	padded, windowed := a.window(4096)

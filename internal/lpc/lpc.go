@@ -22,6 +22,7 @@ import (
 	"math"
 
 	"github.com/ffmpeg-go/ffmpeg/internal/kernel"
+	"github.com/ffmpeg-go/ffmpeg/internal/libm"
 )
 
 // MinOrder and MaxOrder are the limits of the number of coefficients in a filter.
@@ -205,26 +206,34 @@ func (a *Analyzer) Reflection(dst []float64, samples []int32) {
 	reflect(dst, nil, correlation[:len(dst)+1])
 }
 
+// Hann returns the window function of Hann.
+//
+// Parameters:
+//   - n: the number of samples, which is not less than 2.
+func Hann(n int) []float64 {
+	weights := make([]float64, n)
+	for i := range n/2 + 1 {
+		// If the number is even, the last two values replace those of the step before. The rounding is not the same.
+		weights[i] = 0.5 - float64(0.5*libm.Cos(2*math.Pi*float64(i)/float64(n-1)))
+		weights[n-1-i] = weights[i]
+	}
+	return weights
+}
+
 // ReflectionFloat calculates the reflection coefficients of samples that are not integers. The result is the gain of the
 // prediction. It is not a number if the samples are zero.
 //
 // Parameters:
 //   - dst: the function fills it. Its length is the order.
 //   - samples: the samples.
-//   - hann: true to use the Hann window, or false to use all samples as they are.
-//   - cosine: the cosine function.
-func (a *Analyzer) ReflectionFloat(dst []float64, samples []float32, hann bool, cosine func(float64) float64) float64 {
+//   - weights: the window function, which has the length of the samples, or nil to use all samples as they are.
+func (a *Analyzer) ReflectionFloat(dst []float64, samples []float32, weights []float64) float64 {
 	padded, windowed := a.window(len(samples))
-	last := len(samples) - 1
-	for i := 0; i <= len(samples)/2; i++ {
-		weight := 1.0
-		if hann {
-			weight = 0.5 - float64(0.5*cosine(2*math.Pi*float64(i)/float64(last)))
-		}
-		if i <= last {
-			windowed[i] = weight * float64(samples[i])
-			windowed[last-i] = weight * float64(samples[last-i])
-		}
+	for i, v := range samples {
+		windowed[i] = float64(v)
+	}
+	for i, weight := range weights {
+		windowed[i] *= weight
 	}
 	var correlation [MaxOrder + 1]float64
 	var errors [MaxOrder]float64
