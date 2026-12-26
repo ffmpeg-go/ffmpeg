@@ -348,3 +348,26 @@ func UpdatePalette(palette *[256]uint32, packet *avcodec.Packet) bool {
 	side := packet.SideData.Get(avcodec.SidePalette)
 	return len(side) == 4*len(palette) && copy(palette[:], avutil.View[uint32](side)) > 0
 }
+
+// PlanarFormat returns the planar pixel format for a color model with separate luma and chroma. The result is
+// [avutil.PixelNone] if there is no such format.
+//
+// Parameters:
+//   - depth: the number of bits of a value.
+//   - shiftX, shiftY: the base-2 logarithms of the chroma subsampling.
+//   - alpha: true if the format has an alpha plane.
+func PlanarFormat(depth, shiftX, shiftY int, alpha bool) avutil.PixelFormat {
+	components := 3
+	if alpha {
+		components = 4
+	}
+	for _, f := range avutil.PixelFormats() {
+		d := f.Descriptor()
+		first := d.Component[0]
+		if d.IsYUV() && !d.ForcedFullRange() && d.Components == components && d.Planes() == components && first.Depth == depth &&
+			first.Shift == 0 && d.Flags&(avutil.PixelBigEndian|avutil.PixelFloat) == 0 && d.ChromaShiftX == shiftX && d.ChromaShiftY == shiftY {
+			return f
+		}
+	}
+	return avutil.PixelNone
+}

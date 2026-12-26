@@ -187,7 +187,7 @@ decoder,escape130,core,yes,todo,,libavcodec/escape130.c,
 decoder,evrc,core,yes,todo,,libavcodec/evrcdec.c libavcodec/acelp_vectors.c libavcodec/lsp.c,
 decoder,exr,core,yes,todo,,libavcodec/exr.c libavcodec/exrdsp.c libavcodec/half2float.c libavcodec/float2half.c,zlib bswapdsp
 decoder,fastaudio,core,yes,todo,,libavcodec/fastaudio.c,
-decoder,ffv1,core,yes,todo,,libavcodec/ffv1dec.c libavcodec/ffv1_parse.c libavcodec/ffv1.c,rangecoder
+decoder,ffv1,core,yes,done,avcodec/ffv1,libavcodec/ffv1dec.c libavcodec/ffv1_parse.c libavcodec/ffv1.c,rangecoder
 decoder,ffvhuff,core,yes,todo,,,huffyuv_decoder
 decoder,ffwavesynth,core,yes,todo,,libavcodec/ffwavesynth.c,
 decoder,fic,core,yes,todo,,libavcodec/fic.c,golomb
