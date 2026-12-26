@@ -1886,7 +1886,7 @@ filter,kirsch,core,yes,done,avfilter/picture,libavfilter/vf_convolution.c,
 filter,ladspa,wrappers,no,todo,,libavfilter/af_ladspa.c,ladspa libdl
 filter,lagfun,core,yes,done,avfilter/picture,libavfilter/vf_lagfun.c,
 filter,latency,core,yes,done,avfilter/sound,libavfilter/f_latency.c,
-filter,latticepal,core,yes,todo,,libavfilter/vf_latticepal.c,
+filter,latticepal,core,yes,done,avfilter/picture,libavfilter/vf_latticepal.c,
 filter,lcevc,wrappers,no,todo,,libavfilter/vf_lcevc.c,liblcevc_dec
 filter,lenscorrection,core,yes,done,avfilter/picture,libavfilter/vf_lenscorrection.c,
 filter,lensfun,wrappers,no,todo,,libavfilter/vf_lensfun.c,liblensfun version3

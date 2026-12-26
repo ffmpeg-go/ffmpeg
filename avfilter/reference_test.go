@@ -1544,6 +1544,29 @@ func TestPaletteReference(t *testing.T) {
 	}
 }
 
+// TestLatticePaletteReference compares the filter latticepal.
+func TestLatticePaletteReference(t *testing.T) {
+	const source = "testsrc2=d=0.3:s=161x121:r=10:alpha=150,format="
+	for _, text := range []string{
+		"rgb24,latticepal",
+		"bgr24,latticepal=dither=none:density=255",
+		"rgba,latticepal=dither=bayer:alpha=1",
+		"argb,latticepal=dither=blue_noise:alpha=1:density=30",
+		"rgb0,latticepal=dither=blue_noise",
+		"0bgr,latticepal=dither=bayer:density=7:max_colors=20",
+		"abgr,latticepal=density=1",
+		"bgra,latticepal=alpha=1:density=40:max_colors=60:refine=batched",
+		"rgb24,noise=alls=40:allf=t,latticepal=density=60",
+		"rgb24,noise=alls=40:allf=t,latticepal=density=33:refine=full",
+		"rgba,noise=alls=40:allf=t,latticepal=alpha=1:density=20:refine=residual",
+		"rgb24,noise=alls=40:allf=t,latticepal=density=90:refine=batched:dither=none",
+		"rgb24,latticepal=refine=residual:max_colors=17:dither=bayer",
+		"rgb24,latticepal=refine=full:max_colors=2",
+	} {
+		filtertest.Compare(t, source+text, avfilter.Formats{})
+	}
+}
+
 // TestSelectReference compares the filters zoompan and thumbnail.
 func TestSelectReference(t *testing.T) {
 	const zoom = "testsrc2=d=0.2:s=322x242:r=10,format="
