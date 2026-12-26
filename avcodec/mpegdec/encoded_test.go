@@ -49,6 +49,10 @@ func encodeRandom(seed uint64, encoder, tag string, options map[string]string, p
 		width, height = 176, 144
 	case "wmv1", "wmv2":
 		width, height = width&^1, height&^1
+	case "rv10":
+		width, height = width&^15, height&^15
+	case "rv20":
+		width, height = width&^3, height&^3
 	}
 	descriptor, err := avcodec.EncoderByName(encoder)
 	check(err)
@@ -64,9 +68,20 @@ func encodeRandom(seed uint64, encoder, tag string, options map[string]string, p
 	defer avcodec.Close(e)
 
 	clip := codectest.NewClip(descriptor.ID, tag, width, height)
-	clip.Extradata = e.Parameters().Extradata
+	switch descriptor.ID {
+	case avcodec.RV10:
+		clip.Extradata = []byte{0, 0, 0, 0, 0x10, 0, 0, 0}
+	case avcodec.RV20:
+		clip.Extradata = []byte{0, 0, 0, 0, 0x20, 0x10, 0x30, 1}
+	default:
+		clip.Extradata = e.Parameters().Extradata
+	}
 	keep := func(p *avcodec.Packet) error {
-		data := append([]byte(nil), p.Data...)
+		var data []byte
+		if descriptor.ID == avcodec.RV10 || descriptor.ID == avcodec.RV20 {
+			data = append(data, 0, 1, 0, 0, 0, 0, 0, 0, 0) // The table with one slice, which the demuxer makes.
+		}
+		data = append(data, p.Data...)
 		for range int(seed&1) * random.IntN(3) {
 			data[random.IntN(len(data))] = byte(random.Uint32())
 		}

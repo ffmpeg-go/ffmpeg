@@ -72,10 +72,10 @@ func (r repairer) TryMotion(mb int, v conceal.Vector) {
 func (r repairer) Predict(mb int, v conceal.Vector, _ int) {
 	r.forward, r.backward, r.parts = true, false, 0
 	r.vectors[0][0] = point{v.X, v.Y}
-	if r.picture == avutil.PictureB {
+	if r.current.frame.Picture == avutil.PictureB {
 		r.backward, r.vectors[0][0], r.vectors[1][0] = true, point{}, point{}
-		if r.distance != 0 {
-			r.vectors[0][0], r.vectors[1][0] = r.divideVector(r.next.vectors[0][r.blockOf(mb, 0)].point())
+		if r.current.distance != 0 {
+			r.vectors[0][0], r.vectors[1][0] = r.current.divideVector(r.next.vectors[0][r.blockOf(mb, 0)].point())
 		}
 	}
 	r.paint(mb)
@@ -121,8 +121,9 @@ func (d *decoder) repair() {
 	if !d.status.Damaged() {
 		return
 	}
+	kind := d.current.frame.Picture // The decoder can have the header of the next picture already.
 	damaged := conceal.Picture[uint8]{
-		Most: 255, HasNext: d.next != nil, Intra: d.picture == avutil.PictureI, Bidirectional: d.picture == avutil.PictureB,
+		Most: 255, HasNext: d.next != nil, Intra: kind == avutil.PictureI, Bidirectional: kind == avutil.PictureB,
 	}
 	for i := range d.current.planes {
 		p, size := &d.current.planes[i], 1
@@ -140,11 +141,11 @@ func (d *decoder) repair() {
 	}
 }
 
-// divideVector returns the vectors of a B-picture for a vector between its references.
+// divideVector returns the vectors of the B-picture for a vector between its references.
 //
 // Parameters:
 //   - v: the vector.
-func (d *decoder) divideVector(v point) (forward, backward point) {
-	pp, pb := d.distance, d.position
+func (p *shown) divideVector(v point) (forward, backward point) {
+	pp, pb := p.distance, p.position
 	return point{v.x * pb / pp, v.y * pb / pp}, point{v.x * (pb - pp) / pp, v.y * (pb - pp) / pp}
 }

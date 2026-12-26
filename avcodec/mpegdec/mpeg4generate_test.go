@@ -242,12 +242,6 @@ func (w *mpeg4Writer) addQuantizer() {
 	w.quantizer = min(max(w.quantizer+quantizerSteps[change], 1), 31)
 }
 
-// randomType is the information about a macroblock for the next parts of a slice.
-type randomType struct {
-	isSkipped, isIntra, hasQuantizer, hasFour, isGlobal, hasMeans bool
-	chroma, luma                                                  int // The blocks with coefficients.
-}
-
 // macroblock writes a macroblock.
 //
 // Parameters:
@@ -318,16 +312,6 @@ func (w *mpeg4Writer) macroblockType(mb int) (t randomType) {
 	i := w.pick(mpegtables.InterTypeCodes[:20])
 	return randomType{
 		isIntra: i&typeIntra != 0, hasFour: i&typeFour != 0, hasQuantizer: i&typeQuantizer != 0, chroma: i & 3,
-	}
-}
-
-// lumaPattern writes the pattern of the luma blocks.
-//
-// Parameters:
-//   - t: gets the pattern.
-func (w *mpeg4Writer) lumaPattern(t *randomType) {
-	if t.luma = w.pick(mpegtables.LumaPatternCodes[:]); !t.isIntra {
-		t.luma ^= 15
 	}
 }
 

@@ -99,8 +99,7 @@ type decoder struct {
 	noFlush         bool // The last picture never comes, as in FFmpeg.
 	lastPacket      avcodec.Packet
 
-	// The distances between the references, and from the previous one to the B-picture.
-	distance, position int
+	distance, position int // Refer to [shown].
 
 	// These are the properties of the current slice.
 	sliceStart           bitio.Reader
@@ -358,6 +357,7 @@ func (d *decoder) startPicture(packet *avcodec.Packet) error {
 	}
 	p.frame.Picture, p.frame.Key = d.picture, d.picture == avutil.PictureI
 	p.frame.Interlaced, p.frame.TopFieldFirst = d.hasFields, d.topFirst
+	p.distance, p.position = d.distance, d.position
 	d.replace(&d.current, p)
 	if d.picture != avutil.PictureB {
 		d.replace(&d.previous, d.next)

@@ -78,6 +78,9 @@ type shown struct {
 	fields     [][2]uint8  // The fields to which the two vectors of a macroblock refer.
 	skipped    []bool      // For MPEG-4, the macroblocks for which a B-picture between the references has no data.
 
+	// The distances between the references, and from the previous one to the B-picture.
+	distance, position int
+
 	time, duration int64
 	isDiscarded    bool // The user does not want the picture.
 }

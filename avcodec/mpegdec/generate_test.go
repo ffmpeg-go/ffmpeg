@@ -42,6 +42,12 @@ func newRandomWriter(seed uint64) *randomWriter {
 	return w
 }
 
+// randomType is the information about a macroblock for the next parts of a slice.
+type randomType struct {
+	isSkipped, isIntra, hasQuantizer, hasFour, isGlobal, hasMeans bool
+	chroma, luma                                                  int // The blocks with coefficients.
+}
+
 // chance is true one time in n.
 //
 // Parameters:
@@ -102,6 +108,16 @@ func (w *randomWriter) vector(size int) {
 	w.vectorPart(size)
 }
 
+// lumaPattern writes the pattern of the luma blocks.
+//
+// Parameters:
+//   - t: gets the pattern.
+func (w *randomWriter) lumaPattern(t *randomType) {
+	if t.luma = w.pick(mpegtables.LumaPatternCodes[:]); !t.isIntra {
+		t.luma ^= 15
+	}
+}
+
 // coefficients writes a random block.
 //
 // Parameters:
@@ -114,7 +130,10 @@ func (w *randomWriter) coefficients(codes []mpegtables.Code, runs []uint8, first
 	for left := w.random.IntN(w.rate); ; left-- {
 		isLast := left <= 0 || at > 50
 		if w.chance(8) {
-			run := w.random.IntN(min(64-at, 14))
+			run := w.random.IntN(min(63-at, 13) + 1)
+			if !isLast && at+run > 62 {
+				run-- // There must be a place for the last coefficient.
+			}
 			escape(isLast, run)
 			at += run + 1
 		} else {

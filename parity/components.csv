@@ -463,8 +463,8 @@ decoder,roq_dpcm,core,yes,todo,,libavcodec/dpcm.c,
 decoder,rpza,core,yes,todo,,libavcodec/rpza.c,
 decoder,rscc,core,yes,todo,,libavcodec/rscc.c,zlib
 decoder,rtv1,core,yes,todo,,libavcodec/rtv1.c,texturedsp
-decoder,rv10,core,yes,todo,,libavcodec/rv10.c,h263_decoder
-decoder,rv20,core,yes,todo,,libavcodec/rv10.c,h263_decoder
+decoder,rv10,core,yes,done,avcodec/mpegdec,libavcodec/rv10.c,h263_decoder
+decoder,rv20,core,yes,done,avcodec/mpegdec,libavcodec/rv10.c,h263_decoder
 decoder,rv30,core,yes,todo,,libavcodec/rv30.c libavcodec/rv34.c libavcodec/rv30dsp.c,golomb h264pred h264qpel mpegvideodec rv34dsp
 decoder,rv40,core,yes,todo,,libavcodec/rv40.c libavcodec/rv34.c libavcodec/rv40dsp.c,golomb h264pred h264qpel mpegvideodec rv34dsp
 decoder,rv60,core,yes,todo,,libavcodec/rv60dec.c libavcodec/rv60dsp.c,videodsp golomb

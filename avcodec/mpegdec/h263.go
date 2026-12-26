@@ -70,6 +70,9 @@ var bothTypes = [...]struct {
 	{kindIntra | kindPattern | kindQuantizer, mpegtables.Code{Bits: 1, Length: 8}},
 }
 
+// bothPatternCodes has the codes for the pattern of the chroma blocks in a B-picture.
+var bothPatternCodes = [4]mpegtables.Code{{Bits: 0, Length: 1}, {Bits: 2, Length: 2}, {Bits: 7, Length: 3}, {Bits: 6, Length: 3}}
+
 // These are the codes of the macroblock layer.
 var (
 	intraTypes   = sync.OnceValue(func() *bitio.VLC { return bitio.MustVLC(6, mpegtables.List(mpegtables.IntraTypeCodes[:])) })
@@ -83,9 +86,7 @@ var (
 		}
 		return bitio.MustVLC(6, mpegtables.List(codes))
 	})
-	bothPatterns = sync.OnceValue(func() *bitio.VLC {
-		return bitio.MustVLC(3, mpegtables.List([]mpegtables.Code{{Bits: 0, Length: 1}, {Bits: 2, Length: 2}, {Bits: 7, Length: 3}, {Bits: 6, Length: 3}}))
-	})
+	bothPatterns = sync.OnceValue(func() *bitio.VLC { return bitio.MustVLC(3, mpegtables.List(bothPatternCodes[:])) })
 )
 
 // quantizerSteps has the changes of the quantizer.
@@ -447,7 +448,7 @@ func (d *h263) setDirect() {
 		if hasFour {
 			at = d.at[n]
 		}
-		d.vectors[0][n], d.vectors[1][n] = d.divideVector(p.vectors[0][at].point())
+		d.vectors[0][n], d.vectors[1][n] = d.current.divideVector(p.vectors[0][at].point())
 	}
 }
 

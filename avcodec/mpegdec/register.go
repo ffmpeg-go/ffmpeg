@@ -41,6 +41,8 @@ func init() {
 		{"msmpeg4v1", "MPEG-4 part 2 Microsoft variant version 1", "msmpeg4v1", openMicrosoft(versionMS1)},
 		{"msmpeg4v2", "MPEG-4 part 2 Microsoft variant version 2", avcodec.MSMPEG4V2, openMicrosoft(versionMS2)},
 		{"msmpeg4", "MPEG-4 part 2 Microsoft variant version 3", avcodec.MSMPEG4V3, openMicrosoft(versionMS3)},
+		{"rv10", "RealVideo 1.0", avcodec.RV10, openReal},
+		{"rv20", "RealVideo 2.0", avcodec.RV20, openReal},
 		{"wmv1", "Windows Media Video 7", avcodec.WMV1, openMicrosoft(versionWMV7)},
 	} {
 		avcodec.RegisterDecoder(&avcodec.DecoderDescriptor{
