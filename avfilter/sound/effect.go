@@ -44,6 +44,7 @@ type effect struct {
 type effectKind struct {
 	name, description string
 	options           []string
+	aliases           map[string]string // Other names of the options.
 	timeline          avfilter.Timeline
 	formats           []avutil.SampleFormat
 	selectFormats     func(o *avutil.Options) []avutil.SampleFormat // Replaces formats if it is not nil.
@@ -60,7 +61,7 @@ type effectKind struct {
 func registerEffects(kinds ...effectKind) {
 	for _, kind := range kinds {
 		avfilter.Register(&avfilter.Descriptor{
-			Name: kind.name, Description: kind.description, Options: kind.options,
+			Name: kind.name, Description: kind.description, Options: kind.options, Aliases: kind.aliases,
 			Inputs: avfilter.AudioPads, Outputs: avfilter.AudioPads, Timeline: kind.timeline,
 			New: func(c *avfilter.Context, o *avutil.Options) (avfilter.Filter, error) {
 				p, err := kind.make(o)
@@ -137,6 +138,33 @@ func (t *tailEffect) Activate() error {
 		t.advance(frame.Samples)
 		return t.FilterFrame(nil, frame)
 	})
+}
+
+// blockEffect is an [effect] that gets the same number of samples in each frame. Only the last frame can be shorter.
+type blockEffect struct{ *effect }
+
+// withBlocks makes a blockEffect.
+//
+// Parameters:
+//   - e: the effect. Its processor must have the function block, which returns the number of samples.
+func withBlocks(e *effect) avfilter.Filter { return blockEffect{e} }
+
+// Activate implements [avfilter.Activator].
+func (b blockEffect) Activate() error {
+	c := b.context
+	if c.StopIfClosed() {
+		return nil
+	}
+	in, out := c.Inputs[0], c.Outputs[0]
+	size := b.processor.(interface{ block() int }).block()
+	if frame := in.NextSamples(size, size); frame != nil {
+		return b.FilterFrame(in, frame)
+	}
+	if status, pts := in.Status(); status != nil {
+		out.Finish(status, avutil.RescaleTime(pts, in.TimeBase, out.TimeBase))
+		return nil
+	}
+	return c.ForwardRequest()
 }
 
 // eachChannel calls a function for the samples of each channel.

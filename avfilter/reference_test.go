@@ -700,6 +700,7 @@ func TestPairReference(t *testing.T) {
 	for _, text := range []string{
 		"anlms", "anlms=50:0.3:0.5:0.001:n", "anlms=16:out_mode=e:enable='gt(t,0.1)'", "anlms=5:out_mode=i", "anlms=5:out_mode=d",
 		"anlmf=100:0.1", "anlmf=40:0.5:out_mode=n:precision=float", "arls", "arls=32:0.999:1:e", "arls=16:precision=float:out_mode=n",
+		"axcorrelate", "axcorrelate=100:slow", "axcorrelate=50:fast", "axcorrelate=20000", "axcorrelate=2:best",
 		"aap", "aap=5:1:.1:.01", "aap=20:4:0.02:out_mode=n:precision=float", "aap=9:3:.05:out_mode=e:precision=double", "aap=33:9:.5:enable='gt(t,0.1)'",
 	} {
 		codec := "pcm_f64le"
@@ -716,6 +717,24 @@ func TestPairReference(t *testing.T) {
 	for _, text := range []string{"drmeter", "aformat=fltp,drmeter=0.01", "drmeter=0.1"} {
 		filtertest.CompareMessages(t, "aevalsrc='(random(0)-0.5)*mod(t,1)|mod(n,70)/99/(2+t)':d=9,"+text, nil)
 	}
+}
+
+// TestSoundRepairReference compares the filters that remove noise and repair incorrect samples with FFmpeg. The assembly code of FFmpeg adds
+// the differences for anlmdn in a different order.
+func TestSoundRepairReference(t *testing.T) {
+	noise := "aevalsrc='0.3*sin(t*2000)+0.05*random(0)|(random(0)-0.5)*0.1+mod(n,70)/199':d=0.3,aformat=fltp,"
+	clicks := "aevalsrc='sin(n/20)*0.5+0.01*random(0)+if(lt(random(1),0.002),0.6,0)|mod(n,70)/99+if(lt(random(2),0.001),-0.7,0)':d=0.5:n=900,aformat=fltp,"
+	clips := "aevalsrc='clip(sin(n/20)+0.01*random(0),-0.8,0.8)|clip(sin(n/9)+0.7*sin(n/31),-0.9,0.9)':d=0.2:n=900,aformat=fltp,"
+	for _, text := range []string{
+		noise + "anlmdn=10", noise + "anlmdn=0.5:0.005:0.01:n", noise + "anlmdn=s=30:m=3", noise + "anlmdn=p=0.001:r=0.002:o=i",
+		noise + "anlmdn=1:enable='gt(t,0.1)'", clicks + "adeclick", clicks + "adeclick=w=30:o=50:m=s", clicks + "adeclick=a=5:t=1.5:b=6",
+		clicks + "adeclick=a=0:t=1", clicks + "adeclick=enable='between(t,0.2,0.3)'", clicks + "adeclick=w=100:o=95:a=25",
+		clips + "adeclip=n=200:t=3", clips + "adeclip=m=s:a=15", clips + "adeclip=w=20:o=60",
+	} {
+		filtertest.Compare(t, text+",aformat=fltp", avfilter.Formats{}, "-cpuflags", "0", "-c", "pcm_f32le")
+	}
+	filtertest.CompareMessages(t, clicks+"adeclick", nil)
+	filtertest.CompareMessages(t, clips+"adeclip=m=save", nil)
 }
 
 // TestCoefficientReference compares the sources hilbert and afdelaysrc with FFmpeg.

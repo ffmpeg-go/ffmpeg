@@ -316,6 +316,8 @@ These common parts are for more audio filters:
 - `biquad`: a filter with two poles and two zeros. A new type supplies only the functions that calculate the coefficients.
 - `dynamics` and `gainCurve`: a filter that changes the gain with the volume, such as `acompressor`. A new type supplies only the curve.
 - `tail`: a filter that sends more sound after the end of the input. The filters `adelay` and `aecho` are examples.
+- `effect`, with `registerEffects`: a filter that changes the samples of each channel. A new filter supplies only a `processor` for 32-bit or 64-bit samples. If the processor needs a constant number of samples, it has the method `block`. The filter `anlmdn` is an example.
+- `pairedInputs` and `predictor`: a filter that compares two sounds, or that predicts one sound from the other. The filters `axcorrelate` and `aap` are examples.
 - `selectChannels`: the option `channels`. `channelViews` gives access to the samples of each channel in packed and planar formats.
 - `internal/ebur128`: the measurement of the loudness according to EBU R 128.
 
@@ -1036,6 +1038,12 @@ This table shows the processor time for audio filters. The input is 10 minutes o
 | `drmeter` | 291 | 550 |
 | `anlms` (1 minute) | 513 | 1465 |
 | `arls` (1 minute) | 2324 | 2278 |
+| `aap` (1 minute, mono) | 256 | 344 |
+| `anlmdn` (1 minute, mono) | 1902 | 2535 |
+| `adeclick` (1 minute, mono) | 665 | 465 |
+| `adeclip` (2 seconds) | 17150 | 1000 |
+
+For the filter `adeclip`, FFmpeg solves the equations for the incorrect samples with all values of a matrix. Most of these values are zero. The port does not calculate with the zeros at the start of each row, and it gives the same result.
 
 These are the times for the table that changes HDR video (`bt2020`, `smpte2084`) to `bt709`. The calculation uses 4 cores, and occurs one time for each stream.
 
@@ -1266,7 +1274,7 @@ These parts have a different behaviour:
 - The filter `volume` does not use the replay gain of a file. Filters do not accept commands while they operate.
 - In the filters `loudnorm` and `dynaudnorm` (with the option `compress`), the last bit of some 64-bit samples can be different, because the C library does not round the power function and the error function in the same way. On ARM, this also occurs without the option `compress`, because the error function there uses fused operations.
 - With 64-bit samples, the last bit of some values from the filters `asoftclip`, `afreqshift`, `dialoguenhance` and `virtualbass` can be different, because the C library rounds its functions differently.
-- The filters `anlms`, `anlmf` and `arls` add the products in the same order as the C code of FFmpeg. The x86 assembly code of FFmpeg uses a different order, and thus its last bits are different.
+- The filters `anlms`, `anlmf`, `arls`, `aap` and `anlmdn` add the values in the same order as the C code of FFmpeg. The x86 assembly code of FFmpeg uses a different order, and thus its last bits are different.
 - If the order of the filter `arls` is not a multiple of 16, FFmpeg reads bytes that are outside of its memory for the coefficients. The port always reads the correct coefficients.
 - The filter `speechnorm` keeps all frames that it needs. FFmpeg removes frames if more than 1024 frames wait.
 - The filter `volumedetect` does not show `n_samples: 0` before the start. FFmpeg makes each graph two times and shows this message for the first one.
