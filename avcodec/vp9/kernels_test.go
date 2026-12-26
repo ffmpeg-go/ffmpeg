@@ -14,6 +14,7 @@ package vp9
 
 import (
 	"bytes"
+	"math"
 	"math/rand/v2"
 	"slices"
 	"testing"
@@ -127,6 +128,23 @@ func TestKernels(t *testing.T) {
 			check("edge between columns", func(k *kernels[uint8], pix []uint8) {
 				k.filterEdge(pix, column, 1, kernelStride, &[2]uint8{min(widths[0], 8), widths[1]}, &limits, 0)
 			})
+		}
+	}
+}
+
+// TestPartsOfFilters makes sure that the vector code can calculate the two parts of each filter with 16-bit values.
+func TestPartsOfFilters(t *testing.T) {
+	for kind := range interpolation {
+		for position, f := range interpolation[kind] {
+			for _, part := range [][]int{{0, 1, 4, 5}, {2, 3, 6, 7}} {
+				low, high := 0, 0
+				for _, i := range part {
+					low, high = low+min(int(f[i]), 0)*255, high+max(int(f[i]), 0)*255
+				}
+				if low < math.MinInt16 || high > math.MaxInt16 {
+					t.Errorf("filter %d, position %d: the results are from %d to %d", kind, position, low, high)
+				}
+			}
 		}
 	}
 }

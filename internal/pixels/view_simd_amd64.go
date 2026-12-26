@@ -108,3 +108,32 @@ func (v View) StorePair8(first, second int, s archsimd.Uint8x16) {
 	v.Store8(first, s)
 	*(*uint64)(unsafe.Add(v.start, second)) = s.AsUint64x2().GetElem(1)
 }
+
+// LoadPart reads 16, 8 or 4 samples. The other bytes are zero.
+//
+// Parameters:
+//   - width: the number of samples.
+func (v View) LoadPart(at, width int) archsimd.Uint8x16 {
+	switch width {
+	case 16:
+		return v.Load16(at)
+	case 8:
+		return v.Load8(at)
+	}
+	return v.Load4(at)
+}
+
+// StorePart writes the first 16, 8 or 4 samples of a vector.
+//
+// Parameters:
+//   - width: the number of samples.
+func (v View) StorePart(at, width int, s archsimd.Uint8x16) {
+	switch width {
+	case 16:
+		v.Store16(at, s)
+	case 8:
+		v.Store8(at, s)
+	default:
+		v.Store4(at, s)
+	}
+}
