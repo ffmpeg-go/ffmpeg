@@ -400,17 +400,26 @@ func (s *session) finish(*command) error {
 // halfCloser is a connection that can tell the other program that there is no more data, and can still receive.
 type halfCloser interface{ CloseWrite() error }
 
-// closeWrite ends the output of a connection. It does nothing if the connection does not support this.
+// outputOf returns the part of a connection that can end the output, or nil if the connection does not support this.
+//
+// Parameters:
+//   - conn: the connection.
+func outputOf(conn avformat.Resource) halfCloser {
+	if stream, ok := conn.(*network.Stream); ok {
+		if half, ok := stream.Conn.(halfCloser); ok {
+			return half
+		}
+	}
+	half, _ := conn.(halfCloser)
+	return half
+}
+
+// closeWrite ends the output of a connection.
 //
 // Parameters:
 //   - conn: the connection.
 func closeWrite(conn avformat.Resource) error {
-	if stream, ok := conn.(*network.Stream); ok {
-		if half, ok := stream.Conn.(halfCloser); ok {
-			return half.CloseWrite()
-		}
-	}
-	if half, ok := conn.(halfCloser); ok {
+	if half := outputOf(conn); half != nil {
 		return half.CloseWrite()
 	}
 	return errors.ErrUnsupported

@@ -610,6 +610,44 @@ func TestPlayback(t *testing.T) {
 	}
 }
 
+// TestCommandsAfterEnd closes a player after the end of the stream. The other program sends one more command after this, and must not get an error.
+func TestCommandsAfterEnd(t *testing.T) {
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer listener.Close()
+	result := make(chan error, 1)
+	go func() {
+		peer, err := listener.Accept()
+		if err != nil {
+			result <- err
+			return
+		}
+		defer peer.Close()
+		if _, err = io.Copy(io.Discard, peer); err == nil { // The player ended its output.
+			for range 3 {
+				time.Sleep(20 * time.Millisecond)
+				if _, err = peer.Write([]byte("command")); err != nil {
+					break
+				}
+			}
+		}
+		result <- err
+	}()
+	conn, err := nettest.Open(nettest.Context(t), "tcp://"+listener.Addr().String(), avformat.ForReading, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := &player{session: &session{conn: conn, state: stateStopped, plays: true, calls: map[float64]string{}, out: newChunkWriter(conn)}}
+	if err := p.Close(); err != nil {
+		t.Error(err)
+	}
+	if err := <-result; err != nil {
+		t.Error(err)
+	}
+}
+
 // TestDamagedMessages checks that incorrect messages give errors, and that the program does not stop.
 func TestDamagedMessages(t *testing.T) {
 	var full bytes.Buffer

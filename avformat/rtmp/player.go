@@ -196,6 +196,15 @@ func (p *player) SeekToTime(to time.Duration) error {
 
 // Close implements [avformat.Resource].
 func (p *player) Close() error {
-	p.close(nil) // The stream is complete, or the user stopped it. Thus an error is not important.
+	var received chan struct{}
+	if p.state == stateStopped && outputOf(p.conn) != nil {
+		// The other program can send more commands after the end of the stream. If the connection closes too early, that program gets an error.
+		received = make(chan struct{})
+		go func() {
+			defer close(received)
+			io.Copy(io.Discard, p.conn)
+		}()
+	}
+	p.close(received) // The stream is complete, or the user stopped it. Thus an error is not important.
 	return nil
 }
