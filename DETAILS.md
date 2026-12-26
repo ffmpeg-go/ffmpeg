@@ -422,6 +422,14 @@ Assembly and cgo will be opt-in build tags. No component uses them now.
 4. Use the portable `simd` package if it has the necessary operations. Then one function operates on amd64 and arm64. Use `simd/archsimd` only if it does not.
 5. Test and measure all versions with the `All` method of the table.
 
+These rules prevent slow vector code on amd64:
+
+- If a function uses only 128-bit vectors, call `pixels.PrepareSmallVectors` at its start. If it uses 256-bit vectors, call `archsimd.ClearAVXUpperBits` at its end.
+- Use a broadcast of zero, and not an empty vector such as `archsimd.Uint8x16{}`. Go makes an empty vector with an SSE instruction.
+- Do not put vectors in an array or in a structure after the first 256-bit instruction. Do not copy arrays there.
+- Use `pixels.View` to read and write the rows of a block. It examines the size of the block one time. A slice needs a check for each row.
+- If a function with 256-bit vectors returns a number, put the calculation in an inner function with `//go:noinline`. If you do not, the compiler can move vector instructions after `ClearAVXUpperBits`.
+
 `avutil/adler32` is a complete example. These are the median speeds of three methods for one CIF video frame of 152,064 bytes. The test used Go 1.27.5 on one core of a 2.1 GHz Intel Xeon with AVX-512.
 
 | Method | Speed (GB/s) |
@@ -855,15 +863,27 @@ This table shows the time to encode 50 frames of 1280x720 video with 5 Mbit/s, o
 
 | Encoder and options | C version, assembly code | C version, C code | Port, vector code | Port, plain Go |
 | --- | ---: | ---: | ---: | ---: |
-| `mpeg1video` | 155 | 389 | 613 | 1190 |
-| `mpeg2video` | 150 | 386 | 650 | 1168 |
-| `mpeg4 -bf 2` | 297 | 1153 | 1571 | 3815 |
-| `mpeg4 -bf 2 -flags +qpel` | 949 | 3401 | 4970 | 11601 |
-| `mpeg4 -bf 2 -flags +mv4+aic -mbd rd -trellis 1` | 2208 | 2732 | 3212 | 5712 |
+| `mpeg1video` | 155 | 389 | 441 | 1190 |
+| `mpeg2video` | 150 | 386 | 444 | 1168 |
+| `mpeg4 -bf 2` | 297 | 1153 | 871 | 3815 |
+| `mpeg4 -bf 2 -flags +qpel` | 949 | 3401 | 2926 | 11601 |
+| `mpeg4 -bf 2 -flags +mv4+aic -mbd rd -trellis 1` | 2208 | 2732 | 2702 | 5712 |
 
 The benchmark `BenchmarkKernels` measures each function that has vector code.
 
-If the program changes between SSE and AVX instructions, a function can become 10 times slower. Go uses SSE instructions to copy or to clear an array. Thus do not put vectors in an array or in a structure, and do not copy an array in a function with 256-bit vectors.
+If the upper half of a vector register contains data, each change between SSE and AVX instructions is very slow. On a 2.1 GHz Intel Xeon (Emerald Rapids), it needs approximately 50 ns. Go uses SSE instructions to clear and to copy arrays. Go also restores the full registers after it stops a goroutine, and it does not clear the upper halves. Thus a function with only 128-bit vectors can be slow too. [Add an accelerated function](#add-an-accelerated-function) has the rules that prevent this. They made the MPEG-4 encoder 1.4 times faster.
+
+This table compares the vector code with a trial of Go assembly for the slowest functions. It shows the CPU time of the full command on one core of a 2.1 GHz Intel Xeon, in milliseconds. The values are the median of 5 runs for the encoders and 9 runs for the decoders. The results of the decoders change by up to 10% between runs.
+
+| Command | C version, assembly code | Port, vector code | Port, trial of assembly |
+| --- | ---: | ---: | ---: |
+| Encode `mpeg2video` | 171 | 444 | 441 |
+| Encode `mpeg4 -bf 2` | 290 | 871 | 685 |
+| Encode `mpeg4 -bf 2 -flags +qpel` | 1162 | 2926 | 2569 |
+| Decode H.264, 720p, 12 Mbit/s | 553 | 1138 | 1124 |
+| Decode VP9, 1080p | 358 | 811 | 843 |
+
+The assembly functions were up to 3 times faster than the vector functions, but the effect on the decoders was too small to measure. The trial is not in the repository.
 
 A vector shift by a variable number of bits is very slow in Go 1.27, because it mixes SSE and AVX instructions. Use `ShiftRight` with a vector of shifts. This change made the scaler 3 to 7 times faster.
 
