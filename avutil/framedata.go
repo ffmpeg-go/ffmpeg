@@ -108,6 +108,21 @@ func (l FrameDataList) WithoutSize() FrameDataList {
 	})
 }
 
+// ColorDependent is a [FrameData] that can be not valid after a change of the primaries or of the transfer function.
+type ColorDependent interface {
+	FrameData
+	// DependsOnColor tells if the information is not valid after a change of the colors.
+	DependsOnColor() bool
+}
+
+// WithoutColor returns a list without the values that depend on the colors of the picture.
+func (l FrameDataList) WithoutColor() FrameDataList {
+	return l.without(func(d FrameData) bool {
+		c, ok := d.(ColorDependent)
+		return ok && c.DependsOnColor()
+	})
+}
+
 // without returns a list without some of the values.
 //
 // Parameters:

@@ -1961,3 +1961,24 @@ func TestStabilizeReference(t *testing.T) {
 		filtertest.Compare(t, source+text, avfilter.Formats{})
 	}
 }
+
+// TestColorStandardReference compares the filter that converts between color standards with FFmpeg.
+func TestColorStandardReference(t *testing.T) {
+	const source = "testsrc2=d=0.2:s=162x122:r=10,format="
+	for _, format := range []string{"yuv420p", "yuv422p", "yuv444p", "yuv420p10", "yuv422p10", "yuv444p10", "yuv420p12", "yuv422p12", "yuv444p12"} {
+		for _, text := range []string{
+			"all=bt709:iall=bt601-6-625", "all=bt2020:iall=bt709:format=yuv422p10", "all=bt709:iall=smpte170m:fast=1:format=yuv420p", "all=bt2020:iall=bt709:dither=fsb",
+			"all=smpte240m:iall=bt470m:format=yuv444p12:range=pc", "all=bt470bg:iall=bt2020:fast=1:range=pc:irange=tv", "all=bt709:iall=bt2020:format=yuv420p:dither=fsb",
+		} {
+			filtertest.Compare(t, source+format+",colorspace="+text, avfilter.Formats{})
+		}
+	}
+	for _, text := range []string{
+		"yuv420p,colorspace=bt709:iall=bt709", "yuv420p,colorspace=all=bt709:iall=bt470m:wpadapt=vonkries:clipgamut=rgb", "yuv420p,colorspace=all=bt2020:iall=bt470m:wpadapt=identity",
+		"yuv420p10,colorspace=space=ycgco:trc=srgb:primaries=smpte431:iall=bt709", "yuv444p,colorspace=all=bt709:iprimaries=bt709:itrc=linear:ispace=ycgco",
+		"yuv444p,colorspace=space=gbr:trc=xvycc:primaries=film:iall=bt709:range=pc", "yuv444p,colorspace=all=bt2020:trc=gamma28:primaries=jedec-p22:ispace=bt2020ncl:iprimaries=smpte428:itrc=bt2020-12",
+		"yuvj420p,colorspace=all=bt709:iall=bt601-6-525", "yuvj422p,colorspace=all=bt709:iall=bt601-6-525:range=tv:format=yuv422p", "yuv420p12,colorspace=all=bt2020:iall=bt709,showinfo",
+	} {
+		filtertest.Compare(t, source+text, avfilter.Formats{})
+	}
+}

@@ -110,7 +110,8 @@ func (m *blockMixer) add(corner position, size int, weights []uint32, move posit
 		if m.counts != nil {
 			row = m.limit(row, m.counts[y*m.width+left:])
 		}
-		addWeights.Best(m.totals[y*m.width+left:][:len(row)], row)
+		totals := m.totals[y*m.width+left:][:len(row)]
+		addWords.Best(totals, totals, row)
 		for i := range m.planes {
 			m.planes[i].addRow(m, row, position{left, y}, toFirst, toSecond)
 		}
@@ -218,23 +219,10 @@ func (m *blockMixer) finish(out *avutil.Frame) {
 
 // These functions have versions with vectors.
 var (
-	addWeights  = kernel.New(addWeightsPlain)
 	addMixedRow = kernel.New(addMixedRowPlain)
 	divideRow   = kernel.New(divideRowPlain)
 	mixTimeRows = kernel.New(mixTimeRowsPlain)
 )
-
-// addWeightsPlain adds the values of a row to a different row.
-//
-// Parameters:
-//   - dst: the row to change.
-//   - src: the values to add.
-func addWeightsPlain(dst, src []uint32) {
-	src = src[:len(dst)]
-	for x := range dst {
-		dst[x] += src[x]
-	}
-}
 
 // addMixedRowPlain mixes two rows, multiplies the result by weights, and adds it to the sums.
 //

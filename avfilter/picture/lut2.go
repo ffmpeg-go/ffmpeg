@@ -255,6 +255,7 @@ func (p *pairTableFrames) FilterFrame(_ *avfilter.Link, frame *avutil.Frame) err
 		return err
 	}
 	out.CopyProperties(frame)
+	out.SideData = out.SideData.WithoutColor()
 	p.draw(out, frame, p.frames[0])
 	return link.Push(out)
 }

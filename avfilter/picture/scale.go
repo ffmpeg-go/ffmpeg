@@ -563,6 +563,9 @@ func (s *scaler) convert(in *avutil.Frame) (*avutil.Frame, error) {
 	replace(&out.Color.Location, s.out.location)
 	replace(&out.Color.Primaries, s.out.primaries)
 	replace(&out.Color.Transfer, s.out.transfer)
+	if out.Color.Primaries != in.Color.Primaries || out.Color.Transfer != in.Color.Transfer {
+		out.SideData = out.SideData.WithoutColor()
+	}
 	if s.resetAspect {
 		out.SampleAspect = link.SampleAspect
 	} else if in.SampleAspect.Num != 0 {

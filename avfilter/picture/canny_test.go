@@ -19,6 +19,7 @@ package picture
 import (
 	"testing"
 
+	"github.com/ffmpeg-go/ffmpeg/avutil"
 	"github.com/ffmpeg-go/ffmpeg/internal/kernel"
 )
 
@@ -185,11 +186,6 @@ func TestBlockMixerKernels(t *testing.T) {
 		}
 		return wide
 	}
-	sameRows(t, addWeights, func(f func(dst, src []uint32), rows [][]uint16, _ int) []uint32 {
-		dst := widen(rows[0], 4080)
-		f(dst, widen(rows[1], 255))
-		return dst
-	})
 	for _, part := range []int{1, 300, wholeTime - 1} {
 		sameRows(t, addMixedRow, func(f func(sums, weights []uint32, a, b []uint8, part int), rows [][]uint16, _ int) []uint32 {
 			bytes, sums := rowBytes(rows), widen(rows[0], 1<<30)
@@ -217,4 +213,34 @@ func TestBlockMixerKernels(t *testing.T) {
 		}
 		return dst
 	})
+}
+
+// TestMixWordsKernels compares the versions with vectors of the functions for the filter colorspace with the plain versions.
+func TestMixWordsKernels(t *testing.T) {
+	signed := func(row []uint16) []int16 { return avutil.View[int16](avutil.Bytes(row)) }
+	sameRows(t, meanWords, func(f func(dst, a, b []int16), rows [][]uint16, _ int) []int16 {
+		dst := make([]int16, len(rows[0])/2)
+		f(dst, signed(rows[0]), signed(rows[1]))
+		return dst
+	})
+	sameRows(t, repeatWords, func(f func(dst, src []int16), rows [][]uint16, _ int) []int16 {
+		dst := make([]int16, 2*len(rows[0]))
+		f(dst, signed(rows[0]))
+		return dst
+	})
+	for _, m := range []wordMix{
+		{factors: [3]int16{9000, -20000, 32767}, round: 12345, shift: 14, low: -32768, high: 32767},
+		{factors: [3]int16{-32768, 300, 1000}, round: 1 << 20, shift: 21, offset: 128, low: 0, high: 255},
+		{factors: [3]int16{16384, 0, 28000}, round: -5 << 20, shift: 7, offset: 16, low: 0, high: 4095},
+	} {
+		sameRows(t, mixWords, func(f func(dst, a, b, c []int16, m *wordMix), rows [][]uint16, _ int) []int16 {
+			var in [3][]int16
+			for i := range in {
+				in[i] = signed(rows[i])
+			}
+			dst := make([]int16, len(rows[0]))
+			f(dst, in[0], in[1], in[2], &m)
+			return dst
+		})
+	}
 }

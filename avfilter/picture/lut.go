@@ -154,5 +154,6 @@ func (l *lut) ConfigureInput(in *avfilter.Link) error {
 
 // FilterFrame implements [avfilter.FrameFilter].
 func (l *lut) FilterFrame(_ *avfilter.Link, frame *avutil.Frame) error {
+	frame.SideData = frame.SideData.WithoutColor()
 	return pixels.Edit(l.Context, frame, func(frame *avutil.Frame) { pixels.ApplyTables(frame, l.tables) })
 }

@@ -24,22 +24,9 @@ import (
 
 func init() {
 	supported := archsimd.X86.AVX2()
-	addWeights.Add("avx2", addWeightsAVX2, supported)
 	addMixedRow.Add("avx2", addMixedRowAVX2, supported)
 	divideRow.Add("avx2", divideRowAVX2, supported)
 	mixTimeRows.Add("avx2", mixTimeRowsAVX2, supported)
-}
-
-// addWeightsAVX2 is a version of [addWeightsPlain].
-//
-// Parameters: refer to addWeightsPlain.
-func addWeightsAVX2(dst, src []uint32) {
-	for len(dst) >= 8 && len(src) >= 8 {
-		archsimd.LoadUint32x8(dst).Add(archsimd.LoadUint32x8(src)).Store(dst)
-		dst, src = dst[8:], src[8:]
-	}
-	archsimd.ClearAVXUpperBits()
-	addWeightsPlain(dst, src)
 }
 
 // mixTimes mixes 8 pixels of two rows. The result is multiplied by wholeTime.

@@ -223,6 +223,7 @@ type cubeFilter struct {
 
 // FilterFrame implements [avfilter.FrameFilter].
 func (c *cubeFilter) FilterFrame(_ *avfilter.Link, frame *avutil.Frame) error {
+	frame.SideData = frame.SideData.WithoutColor()
 	return pixels.Edit(c.Context, frame, func(frame *avutil.Frame) { changePicture(frame, c) })
 }
 
@@ -468,6 +469,7 @@ func (h *haldTable) apply() error {
 			return err
 		}
 	}
+	main.SideData = main.SideData.WithoutColor()
 	return pixels.Edit(h.FormatFilter.Context, main, func(frame *avutil.Frame) { changePicture(frame, h) })
 }
 
