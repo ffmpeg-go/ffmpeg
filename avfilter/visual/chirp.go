@@ -53,7 +53,7 @@ func newChirpTransform(size, start, stop, rate int) (c *chirpTransform, err erro
 	}
 	step := float32(2 * math.Pi * float64(stop-start) / float64(float32(rate)) / float64(size/2-1))
 	first := float32(2 * math.Pi * float64(start) / float64(float32(rate)))
-	angle := func(n int) float32 { return float32(n*n) / 2 * step }
+	angle := func(n int) float32 { return float32(float32(n*n) / 2 * step) }
 	turn := func(a float32) tx.Complex[float32] { return tx.Complex[float32]{Re: libm.Cos32(a), Im: libm.Sin32(a)} }
 	for n := range size / 2 {
 		c.work[n] = turn(angle(n))
@@ -64,7 +64,7 @@ func newChirpTransform(size, start, stop, rate int) (c *chirpTransform, err erro
 	c.forward.Complex(c.chirp, c.work, 1)
 	c.before, c.after = make([]tx.Complex[float32], size), make([]tx.Complex[float32], size/2)
 	for n := range c.before {
-		c.before[n] = turn(float32(float32(n)*first) + angle(n))
+		c.before[n] = turn(float32(float32(n)*first) + float32(angle(n)))
 		c.before[n].Im = -c.before[n].Im
 	}
 	for n := range c.after {

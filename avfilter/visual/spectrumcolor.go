@@ -203,7 +203,7 @@ func (s *spectrumColors) strength(c int) [3]float32 {
 		luma /= float32(s.channels)
 	}
 	u, v := luma, luma
-	turn := math.Pi * float64(s.rotation)
+	turn := float64(math.Pi * float64(s.rotation))
 	if s.palette > 0 {
 		u += float32(u * libm.Sin32(float32(turn)))
 		v += float32(v * libm.Cos32(float32(turn+math.Pi/2)))
@@ -215,7 +215,7 @@ func (s *spectrumColors) strength(c int) [3]float32 {
 		v = u
 	}
 	if s.channels > 1 {
-		angle := float32(2*math.Pi*float64(c)/float64(s.channels) + turn)
+		angle := float32(float64(2*math.Pi*float64(c)/float64(s.channels)) + turn)
 		u *= .5 * libm.Sin32(angle)
 		v *= .5 * libm.Cos32(angle)
 	} else {

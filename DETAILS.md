@@ -123,6 +123,7 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avfilter` | The filter graph: its description, the selection of formats, and the links between the filters |
 | `avfilter/flow`, `avfilter/picture`, `avfilter/sound`, `avfilter/source` | The filters for times and formats, for pictures and for audio, and the sources |
 | `avfilter/movie` | The filters that open a media file and decode its streams |
+| `avfilter/visual` | The filters that show sound as pictures, such as `showwaves` and `showspectrum` |
 | `avfilter/draw` | Rectangles, masks and text in all pixel formats |
 | `gpl/picture` | The filters for pictures that need the GPL, such as `eq` |
 | `avutil/tx` | The transforms: FFT, MDCT, and the transforms for real numbers |
@@ -300,6 +301,14 @@ These common parts are for more audio filters:
 - `tail`: a filter that sends more sound after the end of the input. The filters `adelay` and `aecho` are examples.
 - `selectChannels`: the option `channels`. `channelViews` gives access to the samples of each channel in packed and planar formats.
 - `internal/ebur128`: the measurement of the loudness according to EBU R 128.
+
+These common parts, in `avfilter/visual`, are for more filters that show sound as pictures:
+
+- `painter`: makes one picture for a constant number of samples. A new filter supplies only the two methods of this interface and a `kind`. The filter `ahistogram` is an example.
+- `summary`: a filter that makes one picture for the complete sound. The filters `showwavespic` and `showspectrumpic` use it.
+- `pictureOutput`: the output for the pictures, for a filter that has its own queue or a second output. The filter `aphasemeter` is an example.
+- `spectrum` and `chirpTransform`: the Fourier transform of a part of the sound, for all frequencies or for a range of them.
+- `spectrumColors`: the palettes that convert a level to a color.
 
 A filter that shows measurements uses `Context.Log`. The program gets the messages from the field `Log` of the graph. If the result is ready only at the end, show it in the method `Close`.
 
@@ -921,6 +930,23 @@ The filter `estdif` compares the pixels near each pair of rows along many slopes
 
 For five pictures with 640x360 pixels, `elbg` needs 470 ms in the C version and 628 ms in the port. The benchmark `BenchmarkFind` in `internal/elbg` measures the algorithm.
 
+This table shows the processor time for the filters that show sound as pictures. The input is 20 seconds of stereo noise, and the times contain the generation of the noise. The C version uses its assembly code.
+
+| Filter | C version (ms) | Port (ms) |
+| --- | ---: | ---: |
+| `a3dscope` | 370 | 540 |
+| `abitscope` | 170 | 110 |
+| `ahistogram` | 230 | 430 |
+| `showfreqs` | 1210 | 670 |
+| `showfreqs=mode=line` | 160 | 250 |
+| `showspatial` | 110 | 180 |
+| `showspectrum` | 84 | 149 |
+| `showspectrum=slide=scroll:overlap=0.8` | 492 | 736 |
+| `showspectrum=start=100:stop=5000` | 154 | 172 |
+| `showspectrumpic` | 455 | 577 |
+
+For the filter `showwaves`, FFmpeg writes each pixel of a line for each sample. The port stores only the start and the end of the line, and adds the values one time for each column. Thus the time does not depend on the height of the lines.
+
 This table shows the processor time for audio filters. The input is 10 minutes of 48 kHz stereo audio with 16 bits, except for `loudnorm`. The times contain the conversion of the sample format.
 
 | Filter | C version (ms) | Port (ms) |
@@ -1213,6 +1239,13 @@ These parts have a different behaviour:
 - If the option `ry` of the filter `deshake` is zero, the search `less` finds only horizontal movements. FFmpeg can count a vertical movement in the wrong position of its list.
 - With the option `dither`, the result of the filter `colorspace` in FFmpeg depends on the number of threads. The port gives the result of FFmpeg with one thread.
 - For more than 8 bits, the filter `xpsnr` of FFmpeg gives an incorrect result if the rows in the memory have unused bytes. The port always reads the correct rows.
+- The filters that show sound as pictures use the time base of the video for the end time of their output. FFmpeg uses the time base of the sound, and a subsequent filter such as `fps` can then make thousands of frames.
+- The filters `showfreqs`, `showspatial`, `showspectrum` and `showspectrumpic`, and the option `phase` of the source `sinc`, agree with the C code of FFmpeg (`-cpuflags 0`). The assembly code of FFmpeg rounds the transforms differently.
+- If the option `channels` of the filter `showfreqs` hides a channel in the mode `separate`, FFmpeg can stop with a crash. The port shows the other channels without a space between them.
+- The filter `showfreqs` uses zero as the delay before the first frequency. FFmpeg reads the memory before its data. The port also ignores a column that is outside the picture.
+- With the option `data=uphase`, the filter `showspectrum` of FFmpeg reads the memory after its data for the last frequency. The port uses zero.
+- If the height of the spectrum is not a multiple of 16, the zoom of the filter `showspectrum` in FFmpeg can use an incorrect part of its memory. The port always uses the correct part.
+- The filters that show sound as pictures ignore the part of a text that is outside a small picture. FFmpeg writes outside its memory.
 - The filter `tinterlace` copies closed captions from the source frame. FFmpeg changes them to agree with the new frame rate.
 - For formats with more than 12 bits, the filter `phase` calculates its sums without an overflow.
 - The filter `lumakey` has no integer overflow for formats with 16 bits.

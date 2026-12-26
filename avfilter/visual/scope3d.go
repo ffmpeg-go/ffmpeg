@@ -162,7 +162,7 @@ func scopeColor(c, last int) [3]int32 {
 func (p *scope3D) drawChannel(picture *avutil.Frame, samples []float32, age, c, channels int) {
 	color := scopeColor(c, channels-1)
 	unit := 1 / float32(p.samples)
-	plane := float32(c) - float32(channels-1)*.5
+	plane := float32(c) - float32(float32(channels-1)*.5)
 	width, height := float32(picture.Width), float32(picture.Height)
 	for i := range samples {
 		value, time := samples[len(samples)-1-i], -.1+float32(float32(-(p.samples*age+i))*unit)

@@ -135,7 +135,7 @@ func (k *kaiserFilter) lowPass(frequency float32, taps int) []float32 {
 func sincWindow(taps int, frequency, beta float32) []float32 {
 	values := make([]float32, taps)
 	last := taps - 1
-	center := .5 * float32(last)
+	center := float32(.5 * float32(last))
 	scale, step := float32(1/libm.BesselI0(float64(beta))), 1/center
 	for i := range last/2 + 1 {
 		z := float32(i) - center

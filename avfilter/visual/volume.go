@@ -164,7 +164,7 @@ func (v *volumeMeter) extent(level float32) int {
 	if v.logarithmic {
 		level = min(max(float32(float64(0.21*libm.Log10(float64(level)))+1), 0), 1)
 	}
-	size := float32(v.length) * level
+	size := float32(float32(v.length) * level)
 	if v.vertical {
 		return int(float32(v.length) - size)
 	}

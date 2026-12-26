@@ -164,13 +164,13 @@ func (v *vectorScope) position(a, b float32, zoom float64) (x, y int) {
 	width, height := float64(v.centerX), float64(v.centerY)
 	switch v.mode {
 	case scopeRotated:
-		return wrapInt((float64(float64(b-a)*zoom)/2 + 1) * width), wrapInt((1 - float64(float64(a+b)*zoom)/2) * height)
+		return wrapInt((float64(float64(float64(b-a)*zoom)/2) + 1) * width), wrapInt((1 - float64(float64(float64(a+b)*zoom)/2)) * height)
 	case scopeStraight:
 		return wrapInt((float64(float64(b)*zoom) + 1) * width), wrapInt((float64(float64(a)*zoom) + 1) * height)
 	}
 	sx, sy := float32(float64(b)*zoom), float32(float64(a)*zoom)
-	cx := sx * float32(math.Sqrt(float64(float32(1-float64(0.5*float64(sy)*float64(sy))))))
-	cy := sy * float32(math.Sqrt(float64(float32(1-float64(0.5*float64(sx)*float64(sx))))))
+	cx := float32(sx * float32(math.Sqrt(float64(float32(1-float64(0.5*float64(sy)*float64(sy)))))))
+	cy := float32(sy * float32(math.Sqrt(float64(float32(1-float64(0.5*float64(sx)*float64(sx)))))))
 	side := float32(v.centerX)
 	if !(cx+cy > 0) {
 		side = -side

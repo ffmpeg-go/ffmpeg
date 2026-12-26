@@ -141,5 +141,5 @@ func (p *spatialPlot) paint(picture *avutil.Frame) {
 // Parameters:
 //   - v: the number.
 func magnitude(v tx.Complex[float32]) float32 {
-	return float32(math.Sqrt(float64(v.Re)*float64(v.Re) + float64(float64(v.Im)*float64(v.Im))))
+	return float32(math.Sqrt(float64(float64(v.Re)*float64(v.Re)) + float64(float64(v.Im)*float64(v.Im))))
 }
