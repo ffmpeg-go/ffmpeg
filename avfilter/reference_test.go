@@ -723,10 +723,14 @@ func TestPairReference(t *testing.T) {
 // the differences for anlmdn in a different order.
 func TestSoundRepairReference(t *testing.T) {
 	noise := "aevalsrc='0.3*sin(t*2000)+0.05*random(0)|(random(0)-0.5)*0.1+mod(n,70)/199':d=0.3,aformat=fltp,"
+	burst := "aevalsrc='0.3*sin(n/20)+random(0)*0.01-0.005|(mod(n,70)/199+random(1)*0.02)*lt(mod(t,0.5),0.2)':d=1.1,aformat=fltp,"
 	clicks := "aevalsrc='sin(n/20)*0.5+0.01*random(0)+if(lt(random(1),0.002),0.6,0)|mod(n,70)/99+if(lt(random(2),0.001),-0.7,0)':d=0.5:n=900,aformat=fltp,"
 	clips := "aevalsrc='clip(sin(n/20)+0.01*random(0),-0.8,0.8)|clip(sin(n/9)+0.7*sin(n/31),-0.9,0.9)':d=0.2:n=900,aformat=fltp,"
 	for _, text := range []string{
 		noise + "anlmdn=10", noise + "anlmdn=0.5:0.005:0.01:n", noise + "anlmdn=s=30:m=3", noise + "anlmdn=p=0.001:r=0.002:o=i",
+		burst + "afftdn", burst + "afftdn=nr=30:nf=-30", burst + "afftdn=nt=v:tr=1", burst + "afftdn=nt=s:tn=1",
+		burst + "afftdn=nt=c:bn=1|2|3 4 5 -6 7 8 9 9 9 9 9 100|1:gs=5", burst + "afftdn=tn=1:nl=max:om=n", burst + "afftdn=tn=1:nl=average:ad=0.2:fo=0.4:bm=2",
+		burst + "afftdn=enable='gt(t,0.6)':sn=start:tn=1:nl=none:nt=v:tr=1:rf=-50", burst + "aformat=dblp,afftdn=tn=1",
 		noise + "anlmdn=1:enable='gt(t,0.1)'", clicks + "adeclick", clicks + "adeclick=w=30:o=50:m=s", clicks + "adeclick=a=5:t=1.5:b=6",
 		clicks + "adeclick=a=0:t=1", clicks + "adeclick=enable='between(t,0.2,0.3)'", clicks + "adeclick=w=100:o=95:a=25",
 		clips + "adeclip=n=200:t=3", clips + "adeclip=m=s:a=15", clips + "adeclip=w=20:o=60",
