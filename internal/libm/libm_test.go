@@ -98,6 +98,12 @@ func TestSinglePrecision(t *testing.T) {
 		{"Cos32", Cos32, 120, 0x2ced05a1},
 		{"Cbrt32", Cbrt32, math.Inf(1), 0x050dd0c4},
 		{"Atan32", Atan32, math.Inf(1), 0x2ffcfd5a},
+		{"Log232", Log232, math.Inf(1), 0xa0e9b57c},
+		{"Log32", Log32, math.Inf(1), 0x7a77ea6c},
+		{"Exp232", Exp232, 150, 0xec3e3b29},
+		{"Exp32", Exp32, 100, 0xc214ff4f},
+		{"Pow32 base", func(x float32) float32 { return Pow32(x, 0.29) }, math.Inf(1), 0xdaf202cd},
+		{"Pow32 exponent", func(x float32) float32 { return Pow32(1.37, x) }, 300, 0x7a0a3bbf},
 	} {
 		sum := uint32(0)
 		for bits := uint32(0); bits < math.Float32bits(float32(tt.end)); bits += 10007 {

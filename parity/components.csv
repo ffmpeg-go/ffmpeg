@@ -610,7 +610,7 @@ decoder,zlib,core,yes,todo,,libavcodec/lcldec.c,inflate_wrapper
 decoder,zmbv,core,yes,todo,,libavcodec/zmbv.c,inflate_wrapper
 encoder,a64multi,core,yes,todo,,libavcodec/a64multienc.c libavcodec/elbg.c,
 encoder,a64multi5,core,yes,todo,,libavcodec/a64multienc.c libavcodec/elbg.c,
-encoder,aac,core,yes,todo,,libavcodec/aacenc.c libavcodec/aaccoder.c libavcodec/aacenctab.c libavcodec/aacpsy.c libavcodec/aactab.c libavcodec/aacencdsp.c libavcodec/aacenc_is.c libavcodec/aacenc_tns.c libavcodec/psymodel.c libavcodec/kbdwin.c libavcodec/mpeg4audio_sample_rates.c,audio_frame_queue lpc sinewin
+encoder,aac,core,yes,done,avcodec/aac,libavcodec/aacenc.c libavcodec/aaccoder.c libavcodec/aacenctab.c libavcodec/aacpsy.c libavcodec/aactab.c libavcodec/aacencdsp.c libavcodec/aacenc_is.c libavcodec/aacenc_tns.c libavcodec/psymodel.c libavcodec/kbdwin.c libavcodec/mpeg4audio_sample_rates.c,audio_frame_queue lpc sinewin
 encoder,aac_at,gpu,no,todo,,libavcodec/audiotoolboxenc.c,audiotoolbox audio_frame_queue
 encoder,aac_mf,gpu,no,todo,,libavcodec/mfenc.c libavcodec/mf_utils.c,mediafoundation
 encoder,ac3,core,yes,done,avcodec/ac3,libavcodec/ac3enc_float.c libavcodec/ac3enc.c libavcodec/ac3tab.c libavcodec/ac3.c libavcodec/kbdwin.c,ac3dsp audio_frame_queue audiodsp me_cmp
