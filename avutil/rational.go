@@ -334,6 +334,15 @@ func (r Rational) Mul(b Rational) Rational {
 	return product
 }
 
+// Compare returns a negative number if r is less than b, zero if the values are equal, and a positive number if r is greater.
+// The denominators must be positive.
+//
+// Parameters:
+//   - b: the other number.
+func (r Rational) Compare(b Rational) int {
+	return cmp.Compare(int64(r.Num)*int64(b.Den), int64(b.Num)*int64(r.Den))
+}
+
 // GCD returns the greatest common divisor of two integers that are not negative.
 //
 // Parameters:

@@ -47,12 +47,12 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avcodec/aac` | The decoders for AAC, HE-AAC and USAC (xHE-AAC) with floating-point numbers, the decoders for AAC and HE-AAC with fixed-point numbers, the decoder for LATM, the encoder for AAC, the parsers, and the bitstream filter `aac_adtstoasc` |
 | `avcodec/vorbis` | The encoder, the decoder and the parser for Vorbis |
 | `avcodec/opus` | The encoder, the decoder and the parser for Opus, and the filter that changes the gain. The encoder uses only CELT. The files with `silk` contain the method for voices, and the files with `celt` the method for music. The type `celtFrame` contains the parts of CELT that a decoder and an encoder have in common |
-| `avcodec/vp3`, `avcodec/vpx`, `avcodec/dirac` | The parsers and the headers of these codecs, which the containers need |
+| `avcodec/vp3`, `avcodec/vpx`, `avcodec/dirac` | The parsers and the headers of these codecs, which the containers need. `avcodec/vpx` also has the syntax of all headers for `avcodec/cbs`, and the bitstream filters for VP9 |
 | `avcodec/cbs` | The reader and the writer for coded headers, and the bitstream filters `trace_headers` and `filter_units`, which use them |
 | `avcodec/av1` | The syntax of all AV1 headers for `avcodec/cbs`, the parser, and the bitstream filters `av1_metadata`, `av1_frame_merge` and `av1_frame_split` |
 | `avcodec/h2645` | The parts of the syntax that H.264, HEVC and VVC have in common: the units of a packet, the messages, and the usability information |
 | `avcodec/nal`, `avcodec/mpeg4audio` | The parts of these streams that the containers need: units with start codes (H.264, HEVC, VVC), and the configuration of AAC |
-| `avcodec/h264`, `avcodec/hevc`, `avcodec/vvc`, `avcodec/mpegvideo`, `avcodec/mpeg4video`, `avcodec/h263`, `avcodec/h261`, `avcodec/mjpeg` | The parsers of these video codecs. They also find the properties of a stream (size, pixel format, colors, frame rate) while the decoders are not in the port yet. `avcodec/h264`, `avcodec/hevc` and `avcodec/vvc` also have the syntax of all headers for `avcodec/cbs`, and the bitstream filters `h264_metadata`, `hevc_metadata` and `vvc_metadata` |
+| `avcodec/h264`, `avcodec/hevc`, `avcodec/vvc`, `avcodec/mpegvideo`, `avcodec/mpeg4video`, `avcodec/h263`, `avcodec/h261`, `avcodec/mjpeg` | The parsers of these video codecs. They also find the properties of a stream (size, pixel format, colors, frame rate) while the decoders are not in the port yet. `avcodec/h264`, `avcodec/hevc`, `avcodec/vvc` and `avcodec/mpegvideo` also have the syntax of all headers for `avcodec/cbs`, and the bitstream filters `h264_metadata`, `hevc_metadata`, `vvc_metadata` and `mpeg2_metadata` |
 | `avcodec/lcevc`, `avcodec/dvbsub` | The parsers for the LCEVC enhancement of a video stream and for DVB subtitles |
 | `avcodec/exif` | The EXIF metadata of pictures: it reads and writes the directories, and finds the rotation of a picture |
 | `avcodec/xiph` | The three headers of Vorbis and Theora in the global header of a stream |
@@ -505,7 +505,7 @@ The benchmark of the IAMF demuxer reads 8,000 packets in 9 ms. The benchmark of 
 
 The video parsers read 320 MB (H.261) to 1450 MB in each second on one core. The H.264 parser reads 400 MB in each second.
 
-The headers of AV1 have many elements. The benchmark reads the headers of 60 000 temporal units in each second, and writes those of 140 000. For H.264, it reads the headers of 230 000 pictures in each second, and writes those of 340 000. For HEVC, it reads 48 000 and writes 76 000. For VVC, it reads 51 000 and writes 115 000.
+The headers of AV1 have many elements. The benchmark reads the headers of 60 000 temporal units in each second, and writes those of 140 000. For H.264, it reads the headers of 230 000 pictures in each second, and writes those of 340 000. For HEVC, it reads 48 000 and writes 76 000. For VVC, it reads 51 000 and writes 115 000. For MPEG-2, it reads 170 000 and writes 300 000. For VP9, it reads 860 000 frames and writes 3 000 000.
 
 ## Differences from FFmpeg
 
@@ -561,6 +561,7 @@ These parts of the containers have a different behaviour:
 - FFmpeg keeps only 8 bits of some numbers in the headers of H.264: the repetition period of the film grain and the numbers of long-term pictures. It keeps only 16 bits of the positions in the map of the slice groups. Thus it writes different numbers when a filter changes such a stream. The port keeps the full numbers.
 - FFmpeg also keeps only a part of some numbers in the headers of HEVC: 8 bits of the numbers of long-term pictures, of the coefficients in a table for colors, and of the sizes of displays for depth, and 16 bits of the offsets for weighted prediction of 15 and 16 bits. The port keeps the full numbers.
 - FFmpeg also keeps only a part of some numbers in the headers of VVC: 8 bits of the distances to reference pictures, of the latency of the output, and of the number of tiles in a slice, and 16 bits of the numbers of long-term pictures. If a VVC stream has a buffer model for all units and a second one for the slices, FFmpeg keeps only the second one. The port keeps all numbers.
+- If a header of MPEG-2 has a new intra matrix for the brightness and for the colors, FFmpeg keeps only the second one. The port keeps the two matrices.
 - The filter `h264_metadata` shows one half of the rotation in a message when it moves the rotation to the packet. The port does the same, because the output must agree.
 - FFmpeg stops with an error when it encrypts an AV1 picture that has several groups of tiles. The port writes the picture.
 - `mpegtsraw` reads files that are shorter than 8192 bytes. FFmpeg gives an error for these files.

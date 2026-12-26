@@ -50,6 +50,19 @@ const (
 	mostFrames  = 8
 )
 
+// indexLayout reads the last byte of a superframe.
+//
+// Parameters:
+//   - data: the packet. It must not be empty.
+//
+// The results are the position of the index, the number of frames and the number of bytes for each size. The position is
+// negative if the packet is too small.
+func indexLayout(data []byte) (start, frames, width int) {
+	marker := data[len(data)-1]
+	width, frames = int(marker>>3&3)+1, int(marker&7)+1
+	return len(data) - 2 - frames*width, frames, width
+}
+
 // findIndex returns the position of the index in a superframe. The result is negative if the packet is not a superframe.
 //
 // Parameters:
@@ -58,12 +71,26 @@ const (
 // The other results are the number of frames and the number of bytes for each size.
 func findIndex(data []byte) (start, frames, width int) {
 	marker := data[len(data)-1]
-	width, frames = int(marker>>3&3)+1, int(marker&7)+1
-	start = len(data) - 2 - frames*width
+	start, frames, width = indexLayout(data)
 	if marker&indexMask != indexMarker || start < 0 || data[start] != marker {
 		return -1, 0, 0
 	}
 	return start, frames, width
+}
+
+// readSizes reads the sizes in the index of a superframe.
+//
+// Parameters:
+//   - data: the index without its first byte.
+//   - frames, width: the number of frames and the number of bytes for each size.
+func readSizes(data []byte, frames, width int) []int {
+	sizes := make([]int, frames)
+	for i := range sizes {
+		for j, b := range data[i*width:][:width] {
+			sizes[i] |= int(b) << (8 * j)
+		}
+	}
+	return sizes
 }
 
 // readIndex returns the sizes of the frames in a superframe. The result is nil if the packet is not a superframe.
@@ -78,14 +105,10 @@ func readIndex(data []byte) ([]int, error) {
 	if start < 0 {
 		return nil, nil
 	}
-	sizes, total := make([]int, frames), 0
-	for i := range sizes {
-		field := data[start+1+i*width:][:width]
-		for j, b := range field {
-			sizes[i] |= int(b) << (8 * j)
-		}
-		if total += sizes[i]; sizes[i] == 0 || total > start {
-			return nil, fmt.Errorf("invalid frame size %d in a superframe: %w", sizes[i], avutil.ErrInvalidData)
+	sizes, total := readSizes(data[start+1:], frames, width), 0
+	for _, size := range sizes {
+		if total += size; size == 0 || total > start {
+			return nil, fmt.Errorf("invalid frame size %d in a superframe: %w", size, avutil.ErrInvalidData)
 		}
 	}
 	return sizes, nil
