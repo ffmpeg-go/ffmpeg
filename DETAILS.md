@@ -118,6 +118,7 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avdevice/lavfi` | An input that gets its streams from a filter graph, with the closed captions of the pictures |
 | `avformat/riff` | The codec numbers and the headers that WAV, Matroska, AVI and other formats have in common |
 | `avformat/file` | The protocols `file`, `pipe`, `fd` and `md5` |
+| `avformat/network` | The protocols `tcp`, `udp`, `unix`, `tls` and `httpproxy` |
 | `swresample` | Conversion of the sample format, the sample rate and the channels, with dither |
 | `swscale` | Conversion of the size, the pixel format and the colors of pictures |
 | `avfilter` | The filter graph: its description, the selection of formats, and the links between the filters |
@@ -144,6 +145,8 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `internal/cscan` | Reads numbers and words from text by the rules of the C function `sscanf`. Subtitle files with errors thus give the same result as in FFmpeg |
 | `internal/charset` | Conversion of the text in broadcast tables and in subtitles to UTF-8. It uses the package `golang.org/x/text`, because the standard library does not have these tables of characters |
 | `internal/textformat` | The output formats of `ffprobe`: default, compact, CSV, flat, INI, JSON and XML |
+| `internal/httpauth` | The passwords for HTTP and RTSP servers, with the methods Basic and Digest |
+| `internal/nettest` | The parts that the tests of the network protocols have in common |
 | `internal/cmdutil` | The parts that the commands have in common, such as stream specifiers and messages |
 | `internal/components` | Imports all components, so that a command has them |
 | `cmd/ffmpeg`, `cmd/ffprobe` | The commands |
@@ -1043,6 +1046,30 @@ The demuxer for TTML reads and divides 9 MB of text in each second. The time for
 
 The decoder for line 21 captions reads 17 MB in each second. The decoder for digital captions reads 3 MB in each second, and the decoder for teletext reads 70 MB. One second of video has only 1200 bytes of captions. The filter `readeia608` examines the usual 30 lines of a picture in 1 ms.
 
+## Protocols
+
+A protocol opens the addresses that start with its name, such as `tcp://host:port`. It gives an `avformat.Resource`, which reads and writes bytes. To add a protocol, call `avformat.RegisterProtocol` in an `init` function.
+
+An `avformat.Access` tells how to open an address:
+
+- `Direction` selects the input, the output, or the two together.
+- `Context` stops all operations. When the context ends, an operation that waits for data returns immediately.
+- `Options` has the options of all protocols. The options after the question mark in an address have priority.
+- `Allowed` and `Blocked` limit the protocols. A file from the network can contain the addresses of other files. Thus it must not open the files of the computer.
+
+A resource can also implement these interfaces:
+
+| Interface | Effect |
+|---|---|
+| `PacketResource` | The writer fills one packet of the network, and then sends it |
+| `ShortSeeker` | The reader reads and discards data for a short distance, because a new request takes more time |
+
+A protocol can use a different protocol as its transport. For example, `tls` calls `network.Dial` with a `tcp` address or an `httpproxy` address. All connections use the type `network.Stream`, which adds the context and the time limits to a `net.Conn`.
+
+The first interrupt (Ctrl-C) ends the context of the inputs. The command then writes the end of the output files and closes the connections. The second interrupt stops the program immediately.
+
+The protocol `udp` receives packets in a separate goroutine and keeps them in a queue. Thus the operating system does not lose packets while the program decodes. A packet of 1316 bytes takes approximately 13 µs through the queue and 4 µs without it (`fifo_size=0`), which is sufficient for more than 700 Mbit/s.
+
 ## Parts that are not from FFmpeg
 
 FFmpeg does not have these decoders, or it needs a separate library for them. The port has the code of VLC, and for `hdmv_text_subtitle` also code of libbluray. The parity report does not count them.
@@ -1088,8 +1115,14 @@ These parts give an error:
 
 - The functions of LAME that FFmpeg does not use: the change of the sample rate, the old method for a variable bit rate, mixed blocks, the free format, the checksums, the replay gain, and the tags of LAME. The MP3 muxer writes the tags.
 
+- The protocol `udplite`, because the Go library does not support it.
+- A TCP server for more than one client (`listen=2`).
+
 These parts have a different behaviour:
 
+- The protocol `tls` uses the Go library for encryption, and always verifies the server as a default. The option `verify=0` disables this.
+- With the option `bitrate`, the protocol `udp` waits in the write operation. FFmpeg uses a separate thread and a queue.
+- With `-re`, the command waits in the goroutine that also reads the other inputs. FFmpeg waits in the thread of the file.
 - FFmpeg shows USF subtitles in a Matroska file as a stream without a known codec.
 - FFmpeg shows the streams with SCTE 27 subtitles as streams without a known codec. It does not show emergency alerts.
 - FFmpeg decodes teletext only with the library libzvbi. The text of the port has different markup.
