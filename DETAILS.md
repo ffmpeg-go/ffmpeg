@@ -203,6 +203,8 @@ A filter that needs its own queue has the method `Activate`. The graph calls it 
 
 A filter with more than one input embeds `avfilter.Synchronizer`. It collects the frames with the same time from all inputs, and it repeats a frame when an input has a lower frame rate. The filter `scale` is an example.
 
+A filter with more than one output uses `Context.Distribute` to send each frame to all outputs, or `Context.Route` to select one output for each frame. A picture filter that changes each value independently of its position embeds `table` in `avfilter/picture`. The filters `lut` and `negate` are examples.
+
 ### The command
 
 The command sends all frames through a filter graph, also if the user gives no filter. The graph then changes the rate, the size and the format for the encoder. Only `-c copy` sends the packets directly to the output.
@@ -503,6 +505,19 @@ These are the approximate times to convert one frame on one core. The source is 
 | `rgb24` to `bgra`, same size | 9 | 7 |
 | `yuv420p` to `nv12`, same size | 1 | 1 |
 
+These are the times of some picture filters for one second of 1280x720 video in `yuv420p` (25 frames) on one core. The C version uses its assembly code. The times include the source, which uses less than 1 ms.
+
+| Filter | C version (ms) | Port (ms) |
+| --- | ---: | ---: |
+| `overlay` of a full picture with alpha | 50 | 76 |
+| `transpose` | 5 | 23 |
+| `fade` | 19 | 11 |
+| `negate` | 2 | 4 |
+| `lutyuv` | 9 | 11 |
+| `select` with `scene` | 0.4 | 1 |
+| `drawbox` of 900x500, not filled | 24 | 4 |
+| `drawgrid` | 79 | 9 |
+
 These are the times for the table that changes HDR video (`bt2020`, `smpte2084`) to `bt709`. The calculation uses 4 cores, and occurs one time for each stream.
 
 | Method | Time (ms) |
@@ -557,6 +572,9 @@ These parts have a different behaviour:
 - In an expression, a minus sign before `while`, `taylor` or `root` changes the sign of the result. FFmpeg ignores it.
 - The functions of an expression use the package `math`. Thus the last bits of a sine can be different.
 - The filter `volume` does not use the replay gain of a file. Filters do not accept commands while they operate.
+- The filter `overlay` gives the same result as FFmpeg with one filter thread (`-filter_complex_threads 1`). With more threads, FFmpeg gives a different result each time when the main picture has transparency and colors at a lower resolution, because two threads use the same rows.
+- If the overlay picture is premultiplied, the filter `overlay` uses the formula in the C code of FFmpeg. The x86 assembly code of FFmpeg uses the formula for straight alpha for some formats.
+- The filters `drawbox` and `drawgrid` do not have the option `box_source`.
 - The resampler corrects two defects of FFmpeg. FFmpeg gives incorrect sound when it mixes three channels or more with 32-bit integers, and when it uses noise shaping for 32-bit output.
 - A float sample that is much too large becomes the largest integer, as in the C code of FFmpeg. The assembly code of FFmpeg gives the lowest integer.
 - A float sample that is exactly between two 16-bit integers becomes the even integer, as in the C code and the x86 assembly code of FFmpeg. The ARM assembly code of FFmpeg rounds it up. Thus the comparison tests on ARM disable that code with `-cpuflags 0`.

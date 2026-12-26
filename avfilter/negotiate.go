@@ -111,6 +111,20 @@ func (p listProperty[T]) reduce(c *Context) bool {
 	return reduced
 }
 
+// layoutProperty is the property for the channel layouts.
+type layoutProperty struct {
+	listProperty[avutil.ChannelLayout]
+}
+
+// compatible is [listProperty.compatible]. As in FFmpeg, it also merges the lists if one of them has all layouts. Thus the
+// first input of a filter usually selects the layout, although the input needs a conversion of a different property.
+func (p layoutProperty) compatible(l *Link) bool {
+	if from, to := p.ends(l); from.scope != listed || to.scope != listed {
+		return p.merge(l)
+	}
+	return p.listProperty.compatible(l)
+}
+
 func (p listProperty[T]) describe(l *Link) string {
 	from, to := p.ends(l)
 	text := func(list *List[T]) string {
@@ -124,8 +138,8 @@ func (p listProperty[T]) describe(l *Link) string {
 
 var (
 	audioProperties = []property{
-		listProperty[avutil.ChannelLayout]{"channel layouts", "aresample", avutil.MediaAudio,
-			func(f *Formats) **List[avutil.ChannelLayout] { return &f.Layouts }, layoutIntersection},
+		layoutProperty{listProperty[avutil.ChannelLayout]{"channel layouts", "aresample", avutil.MediaAudio,
+			func(f *Formats) **List[avutil.ChannelLayout] { return &f.Layouts }, layoutIntersection}},
 		listProperty[int]{"sample rates", "aresample", avutil.MediaAudio,
 			func(f *Formats) **List[int] { return &f.Rates }, intersection[int]},
 		listProperty[avutil.SampleFormat]{"sample formats", "aresample", avutil.MediaAudio,
