@@ -120,6 +120,7 @@ import (
 	_ "github.com/avsuite-go/ffmpeg/avformat/oldvideo"
 	_ "github.com/avsuite-go/ffmpeg/avformat/oma"
 	_ "github.com/avsuite-go/ffmpeg/avformat/pcm"
+	_ "github.com/avsuite-go/ffmpeg/avformat/rareaudio"
 	_ "github.com/avsuite-go/ffmpeg/avformat/rawaudio"
 	_ "github.com/avsuite-go/ffmpeg/avformat/rawvideo"
 	_ "github.com/avsuite-go/ffmpeg/avformat/recorder"

@@ -19,6 +19,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"io"
+	"maps"
 	"math/rand/v2"
 	"os"
 	"path/filepath"
@@ -274,12 +275,14 @@ func open(format string, file avformat.Resource, options map[string]string) (*av
 	return avformat.NewInput(file, "", o)
 }
 
-// inputOptions returns the options to open a file.
+// inputOptions returns the options to open a file. They also permit the formats that are experimental.
 //
 // Parameters:
 //   - format, options: refer to [Read].
 func inputOptions(format string, options map[string]string) (o avformat.InputOptions, err error) {
-	if o.Private = options; format != "" {
+	o.Private = map[string]string{"strict": "experimental"}
+	maps.Copy(o.Private, options)
+	if format != "" {
 		o.Format, err = avformat.DemuxerByName(format)
 	}
 	return o, err

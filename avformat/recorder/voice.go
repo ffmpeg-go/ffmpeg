@@ -80,7 +80,7 @@ func openACT(f *audiofile.File) error {
 	milliseconds, seconds, minutes := f.Uint16(little), f.Byte(), f.Int()
 	total := int64(int32(1000*(minutes*60+int(seconds)) + int(milliseconds)))
 	f.Duration = avutil.Rescale(total, rate, 1000*frameSamples, avutil.RoundNearest)
-	f.TimesPerSecond = rate / frameSamples
+	f.TimeBase = avutil.Rational{Num: 1, Den: rate / frameSamples}
 	f.SeekTo(block)
 
 	left := block

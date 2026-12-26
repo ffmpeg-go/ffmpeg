@@ -648,7 +648,7 @@ func (in *Input) findStreamInfo() {
 	}
 
 	flush := in.options.probeSize > 0
-	atEnd := false
+	var end error // The error that stopped the search.
 	for read := 0; ; {
 		all := !in.MoreStreams
 		for _, s := range in.Streams {
@@ -663,8 +663,7 @@ func (in *Input) findStreamInfo() {
 			break
 		}
 		var next avcodec.Packet
-		if in.readFrame(&next) != nil {
-			atEnd = true
+		if end = in.readFrame(&next); end != nil {
 			break
 		}
 		p := &next
@@ -706,7 +705,7 @@ func (in *Input) findStreamInfo() {
 	for _, s := range in.Streams {
 		in.startInfo(s) // The demuxer can find a stream at the end of the file.
 		r := &s.read
-		if atEnd {
+		if end != nil {
 			if missingProperty(s) != "" && r.info.decoder == nil {
 				if !in.openDecoder(s) {
 					r.describe(s, nil)
@@ -729,7 +728,7 @@ func (in *Input) findStreamInfo() {
 	if in.options.probeSize > 0 {
 		in.estimateTimings(start)
 	}
-	in.InfoErr = nil
+	in.InfoErr = end
 	if len(in.Streams) > 0 {
 		in.InfoErr = errNoParameters
 	}

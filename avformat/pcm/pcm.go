@@ -70,10 +70,19 @@ func init() {
 		avformat.RegisterDemuxer(&avformat.DemuxerDescriptor{
 			Descriptor: d, GenericIndex: true, NoTimestamps: true,
 			Open: func(in *avformat.Input, options *avutil.Options) (avformat.Demuxer, error) {
-				return open(in, codec, options)
+				return open(in, codec, options, 44100)
 			},
 		})
 	}
+	avformat.RegisterDemuxer(&avformat.DemuxerDescriptor{
+		Descriptor: avformat.Descriptor{
+			Name: "sln", LongName: "Asterisk raw pcm", Extensions: []string{"sln"}, Options: []string{"sample_rate", "ch_layout"},
+		},
+		GenericIndex: true,
+		Open: func(in *avformat.Input, options *avutil.Options) (avformat.Demuxer, error) {
+			return open(in, avcodec.PCMS16LE, options, 8000)
+		},
+	})
 }
 
 // open makes a demuxer. The options give the format of the samples, because the file has no header.
@@ -82,9 +91,10 @@ func init() {
 //   - in: the input.
 //   - codec: the codec of the samples.
 //   - options: the private options.
-func open(in *avformat.Input, codec avcodec.ID, options *avutil.Options) (avformat.Demuxer, error) {
+//   - rate: the usual sample rate.
+func open(in *avformat.Input, codec avcodec.ID, options *avutil.Options, rate int) (avformat.Demuxer, error) {
 	p := avcodec.Parameters{Type: avcodec.Audio, ID: codec, BitsPerCodedSample: codec.BitsPerSample()}
-	p.SampleRate = options.Int("sample_rate", 44100, 0, math.MaxInt32)
+	p.SampleRate = options.Int("sample_rate", rate, 0, math.MaxInt32)
 	p.Layout = avutil.Option(options, "ch_layout", avutil.Mono, avutil.ParseLayout)
 	if p.SampleRate == 0 {
 		return nil, errors.New("the sample rate is zero")

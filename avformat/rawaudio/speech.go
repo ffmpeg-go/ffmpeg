@@ -127,7 +127,7 @@ func openG729(f *audiofile.File) error {
 	default:
 		return fmt.Errorf("the option bit_rate has the value %d, but it can only be 6400 or 8000", rate)
 	}
-	f.TimesPerSecond = framesPerSecond
+	f.TimeBase = avutil.Rational{Num: 1, Den: framesPerSecond}
 	f.ReadBlock = func(p *avcodec.Packet) error { return readFrame(f, p, f.Format.BlockAlign) }
 	return nil
 }
@@ -171,7 +171,7 @@ func openGSM(f *audiofile.File) error {
 	setSpeech(f, "gsm")
 	rate := f.Options.Int("sample_rate", speechRate, 1, math.MaxInt32/gsmBlock)
 	f.Format.SampleRate, f.Format.BitRate = rate, int64(int32(gsmBlock*8*rate)/samples)
-	f.TimesPerSecond = speechRate / samples // It does not depend on the sample rate.
+	f.TimeBase = avutil.Rational{Num: 1, Den: speechRate / samples} // It does not depend on the sample rate.
 	f.ReadBlock = func(p *avcodec.Packet) error {
 		err := readFrame(f, p, gsmBlock)
 		if p.DTS = avutil.NoTimestamp; err == nil && len(p.Data) < gsmBlock {
@@ -217,7 +217,7 @@ func probeBit(start audiofile.Head) int {
 func openBit(f *audiofile.File) error {
 	const most = 10 // The number of bytes of the largest frame.
 	setSpeech(f, "g729")
-	f.Format.Layout, f.Format.BlockAlign, f.TimesPerSecond = avutil.ChannelLayout{Channels: 1}, 16, 100
+	f.Format.Layout, f.Format.BlockAlign, f.TimeBase = avutil.ChannelLayout{Channels: 1}, 16, avutil.Rational{Num: 1, Den: 100}
 	f.ReadBlock = func(p *avcodec.Packet) error {
 		if f.EOF() {
 			return io.EOF

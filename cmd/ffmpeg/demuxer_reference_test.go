@@ -162,10 +162,14 @@ var needDecoder = map[string]bool{
 	"a.mxg": false, "junk.mxg": false, "sound.lml": false, "two.pmp": true, "tgv.ea": true,
 }
 
+// cannotCopy lists the names or the extensions of the small files that the program cannot copy. AC-4 and SMPTE 337M files do not contain the
+// sample rate. The other files have no streams.
+var cannotCopy = map[string]bool{".ac4": true, ".s337m": true, "bad.txd": true, "none.scd": true, "none.nsp": true}
+
 // TestSmallFilesAgainstFFmpeg compares the demuxers for old and rare formats with the C version.
 func TestSmallFilesAgainstFFmpeg(t *testing.T) {
 	const reference = ".txt"
-	for _, name := range []string{"gameaudio", "oldvideo", "oma", "rawaudio", "recorder"} {
+	for _, name := range []string{"gameaudio", "oldvideo", "oma", "rareaudio", "rawaudio", "recorder"} {
 		input := t.TempDir()
 		var all []comparison
 		files := formattest.Archive(t, "../../../avformat/"+name+"/testdata/files.zip")
@@ -182,9 +186,11 @@ func TestSmallFilesAgainstFFmpeg(t *testing.T) {
 			if format := filepath.Dir(file); format != "." {
 				from = "-f " + format + " -i " // The program cannot find the format from the data.
 			}
+			if strings.HasSuffix(base, ".scd") {
+				from = "-strict experimental " + from
+			}
 			from += base + " -c copy -copyinkf -f framecrc -"
-			// The program cannot copy AC-4, because the file does not contain the sample rate. The other file has no streams.
-			c := comparison{args: from, failure: strings.HasSuffix(base, ".ac4") || base == "bad.txd"}
+			c := comparison{args: from, failure: cannotCopy[base] || cannotCopy[filepath.Ext(base)]}
 			if name == "oldvideo" {
 				c.ignore = "#dimensions" // For some formats only the decoder knows the picture size, and most decoders do not exist yet.
 			}

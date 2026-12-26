@@ -26,6 +26,7 @@ import (
 
 	"github.com/avsuite-go/ffmpeg/avcodec"
 	"github.com/avsuite-go/ffmpeg/avformat"
+	"github.com/avsuite-go/ffmpeg/avformat/raw"
 	"github.com/avsuite-go/ffmpeg/avutil"
 )
 
@@ -74,15 +75,19 @@ type File struct {
 	Order   binary.ByteOrder // The order of the bytes in the header. It is little at the start.
 	Format  avcodec.Parameters
 
-	Duration       int64       // The number of samples, or avutil.NoTimestamp if the header does not give it.
-	Frames         int64       // The number of frames or blocks, or zero.
-	Metadata       avutil.Dict // The metadata of the stream.
-	AtZero         bool        // The first sample has the time zero.
-	NoRate         bool        // The times of the packets have the usual time base of 90 kHz.
-	TimesPerSecond int64       // The time base, or zero if the times are in samples.
-	Parsing        avformat.ParseMode
+	Duration int64           // The number of samples, or avutil.NoTimestamp if the header does not give it.
+	Frames   int64           // The number of frames or blocks, or zero.
+	Metadata avutil.Dict     // The metadata of the stream.
+	AtZero   bool            // The first sample has the time zero.
+	Absolute bool            // The times that the program calculates start at zero, also before it knows the first time.
+	NoRate   bool            // The times of the packets have the usual time base of 90 kHz.
+	TimeBase avutil.Rational // The time base. If it is zero, the times are in samples.
+	WrapBits int             // The number of bits of the times.
+	Entries  avformat.Index  // The index, if the header has one.
+	Parsing  avformat.ParseMode
 
 	PCM        PCMMode
+	Raw        bool // The packets are only blocks of the file. The parser or the decoder finds the frames. The format has the options of [raw.Options].
 	PacketSize int  // The number of bytes of a packet. If it is zero, the block size of the format is the size.
 	Complete   bool // A short packet at the end of the file is not corrupt.
 
@@ -98,6 +103,15 @@ const (
 	PCM                // The demuxer for uncompressed audio also finds the times.
 	PCMPackets         // The demuxer for uncompressed audio only reads the packets.
 )
+
+// ReadExtradata reads the data that the decoder needs.
+//
+// Parameters:
+//   - size: the number of bytes.
+func (f *File) ReadExtradata(size int) (err error) {
+	f.Format.Extradata, err = f.Bytes(int64(size))
+	return err
+}
 
 // Int reads a number with a sign.
 func (f *File) Int() int { return int(int32(f.Uint32(f.Order))) }
@@ -192,21 +206,27 @@ func Register(d avformat.DemuxerDescriptor, probe func(start Head) int, open fun
 	d.Open = func(in *avformat.Input, options *avutil.Options) (avformat.Demuxer, error) {
 		f := &File{
 			Reader: in.Reader, In: in, Options: options, Order: binary.LittleEndian, Duration: avutil.NoTimestamp, Parsing: avformat.ParseNone,
-			Format: avcodec.Parameters{Type: avcodec.Audio},
+			Format: avcodec.Parameters{Type: avcodec.Audio}, WrapBits: 64,
 		}
 		if err := open(f); err != nil {
 			return nil, err
 		}
 		s := in.AddStream(f.Format, avutil.Rational{Num: 1, Den: 90000})
 		if s.WrapBits = 33; !f.NoRate {
-			s.SetTimeBase(64, 1, cmp.Or(f.TimesPerSecond, int64(f.Format.SampleRate)))
+			base := cmp.Or(f.TimeBase, avutil.Rational{Num: 1, Den: f.Format.SampleRate})
+			s.SetTimeBase(f.WrapBits, int64(base.Num), int64(base.Den))
 		}
 		s.Metadata.Merge(&f.Metadata)
-		s.Frames = f.Frames
+		s.Frames, s.Entries = f.Frames, f.Entries
 		if s.Duration, s.Parsing = f.Duration, f.Parsing; f.AtZero {
 			s.Start = 0
 		}
+		if f.Absolute {
+			in.SetNextTimes(s, 0)
+		}
 		switch {
+		case f.Raw:
+			return raw.New(in, s, options), nil
 		case f.PCM == PCM:
 			return avformat.NewPCMDemuxer(in, s), nil
 		case f.PCM == PCMPackets:

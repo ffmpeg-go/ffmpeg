@@ -1,4 +1,4 @@
-// Tests for the files of sound recorders and samplers
+// Tests for the files with old video formats
 //
 // This file is part of ffmpeg-go.
 //
