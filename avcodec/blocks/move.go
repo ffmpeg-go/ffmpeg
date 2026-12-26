@@ -309,3 +309,9 @@ func filterLine(dst []byte, line *[23]int32, step int, round int32) {
 
 // clipByte limits a value to the range of a byte.
 func clipByte(v int32) byte { return byte(min(max(v, 0), 255)) }
+
+// Median returns the number that is between two other numbers.
+//
+// Parameters:
+//   - a, b, c: the numbers.
+func Median[T int | int16 | int32](a, b, c T) T { return max(min(a, b), min(max(a, b), c)) }

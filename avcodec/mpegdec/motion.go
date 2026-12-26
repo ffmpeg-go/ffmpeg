@@ -337,17 +337,13 @@ func (d *decoder) setVectors(direction int, v point) {
 	}
 }
 
-// median returns the median of three numbers.
-//
-// Parameters:
-//   - a, b, c: the numbers.
-func median(a, b, c int16) int { return int(max(min(a, b), min(max(a, b), c))) }
-
 // medianVector returns the median of the parts of three vectors.
 //
 // Parameters:
 //   - a, b, c: the vectors.
-func medianVector(a, b, c vector) point { return point{median(a.x, b.x, c.x), median(a.y, b.y, c.y)} }
+func medianVector(a, b, c vector) point {
+	return point{int(blocks.Median(a.x, b.x, c.x)), int(blocks.Median(a.y, b.y, c.y))}
+}
 
 // predictVector returns the prediction for a vector from the blocks to the left, above, and above to the right.
 //

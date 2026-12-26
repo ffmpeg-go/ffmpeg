@@ -501,7 +501,7 @@ decoder,subrip,core,yes,done,avcodec/textsub,libavcodec/srtdec.c libavcodec/ass.
 decoder,subviewer,core,yes,todo,,libavcodec/subviewerdec.c libavcodec/ass.c,
 decoder,subviewer1,core,yes,done,avcodec/textsub,libavcodec/textdec.c libavcodec/ass.c,
 decoder,sunrast,core,yes,done,avcodec/still,libavcodec/sunrast.c,
-decoder,svq1,core,yes,todo,,libavcodec/svq1dec.c libavcodec/svq1.c libavcodec/h263data.c,hpeldsp
+decoder,svq1,core,yes,done,avcodec/svq1,libavcodec/svq1dec.c libavcodec/svq1.c libavcodec/h263data.c,hpeldsp
 decoder,svq3,core,yes,todo,,libavcodec/svq3.c libavcodec/mpegutils.c libavcodec/h264data.c,golomb h264dsp h264parse h264pred hpeldsp tpeldsp videodsp
 decoder,tak,core,yes,todo,,libavcodec/takdec.c libavcodec/tak.c libavcodec/takdsp.c,audiodsp
 decoder,targa,core,yes,done,avcodec/still,libavcodec/targa.c,

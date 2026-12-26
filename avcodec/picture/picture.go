@@ -92,7 +92,10 @@ func (b *Base) NewFrame() (*avutil.Frame, error) {
 // Parameters:
 //   - width, height: the size of the frame, which can be larger than the size in the stream.
 func (b *Base) NewBlockFrame(width, height int) (*avutil.Frame, error) {
-	const largest = 32 // Two fields with the largest blocks.
+	largest := 32 // Two fields with the largest blocks.
+	if b.Stream.PixelFormat.Descriptor().ChromaShiftY == 2 {
+		largest = 64 // The blocks have the same size in all planes.
+	}
 	return b.newFrame(width, height, (width+alignment-1)&^(alignment-1), (height+largest-1)/largest*largest)
 }
 

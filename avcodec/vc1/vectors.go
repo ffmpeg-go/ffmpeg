@@ -18,7 +18,10 @@
 
 package vc1
 
-import "github.com/avsuite-go/ffmpeg/avutil"
+import (
+	"github.com/avsuite-go/ffmpeg/avcodec/blocks"
+	"github.com/avsuite-go/ffmpeg/avutil"
+)
 
 // vector is a motion vector in the tables of a picture. The unit is a quarter of a pixel.
 type vector struct{ x, y int16 }
@@ -64,17 +67,13 @@ func (p point) limit(least, most point) point {
 	return point{min(max(p.x, least.x), most.x), min(max(p.y, least.y), most.y)}
 }
 
-// median returns the middle one of three numbers.
-//
-// Parameters:
-//   - a, b, c: the numbers.
-func median(a, b, c int) int { return max(min(a, b), min(max(a, b), c)) }
-
 // medianPoint returns the median of three vectors.
 //
 // Parameters:
 //   - a, b, c: the vectors.
-func medianPoint(a, b, c point) point { return point{median(a.x, b.x, c.x), median(a.y, b.y, c.y)} }
+func medianPoint(a, b, c point) point {
+	return point{blocks.Median(a.x, b.x, c.x), blocks.Median(a.y, b.y, c.y)}
+}
 
 // differenceBase has the smallest difference for each number of bits. The first index is 1 for the longer range.
 var differenceBase = [2][9]int{{0, 1, 2, 4, 8, 16, 32, 64, 128}, {0, 1, 3, 7, 15, 31, 63, 127, 255}}

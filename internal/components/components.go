@@ -73,6 +73,7 @@ import (
 	_ "github.com/avsuite-go/ffmpeg/avcodec/still"
 	_ "github.com/avsuite-go/ffmpeg/avcodec/textsub"
 	_ "github.com/avsuite-go/ffmpeg/avcodec/timedtext"
+	_ "github.com/avsuite-go/ffmpeg/avcodec/svq1"
 	_ "github.com/avsuite-go/ffmpeg/avcodec/tta"
 	_ "github.com/avsuite-go/ffmpeg/avcodec/utvideo"
 	_ "github.com/avsuite-go/ffmpeg/avcodec/vc1"
