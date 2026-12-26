@@ -125,15 +125,17 @@ func relay(t *testing.T, target string, open func(net.Conn) (io.ReadWriter, erro
 			}
 			go func() {
 				defer client.Close()
-				server, err := net.Dial("tcp", target)
+				// This waits until the server is ready.
+				server, err := nettest.Open(nettest.Context(t), "tcp://"+target, avformat.ForReading|avformat.ForWriting, nil)
 				if err != nil {
-					return // The server is not ready, and the client tries again.
+					t.Errorf("the relay: %v", err)
+					return
 				}
 				defer server.Close()
 				outer := io.ReadWriter(client)
 				if open != nil {
 					if outer, err = open(client); err == nil {
-						_, err = greetServer(resource(server), false)
+						_, err = greetServer(server, false)
 					}
 					if err != nil {
 						t.Errorf("the relay: %v", err)
@@ -142,7 +144,7 @@ func relay(t *testing.T, target string, open func(net.Conn) (io.ReadWriter, erro
 				}
 				go func() {
 					io.Copy(server, outer)
-					server.(*net.TCPConn).CloseWrite()
+					closeWrite(server)
 				}()
 				io.Copy(outer, server)
 			}()
