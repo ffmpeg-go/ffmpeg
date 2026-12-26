@@ -556,7 +556,7 @@ decoder,vp8_mediacodec,gpu,no,todo,,libavcodec/mediacodecdec.c,mediacodec
 decoder,vp8_qsv,gpu,no,todo,,libavcodec/qsvdec.c,qsvdec
 decoder,vp8_rkmpp,gpu,no,todo,,libavcodec/rkmppdec.c,rkmpp
 decoder,vp8_v4l2m2m,gpu,no,todo,,libavcodec/v4l2_m2m_dec.c,v4l2_m2m vp8_v4l2_m2m
-decoder,vp9,core,yes,todo,,libavcodec/vp9.c libavcodec/vp9data.c libavcodec/vp9dsp.c libavcodec/vp9lpf.c libavcodec/vp9recon.c libavcodec/vp9block.c libavcodec/vp9prob.c libavcodec/vp9mvs.c libavcodec/vpx_rac.c libavcodec/vp9dsp_8bpp.c libavcodec/vp9dsp_10bpp.c libavcodec/vp9dsp_12bpp.c,videodsp vp9_parser cbs_vp9 vp9_superframe_split_bsf
+decoder,vp9,core,yes,done,avcodec/vp9,libavcodec/vp9.c libavcodec/vp9data.c libavcodec/vp9dsp.c libavcodec/vp9lpf.c libavcodec/vp9recon.c libavcodec/vp9block.c libavcodec/vp9prob.c libavcodec/vp9mvs.c libavcodec/vpx_rac.c libavcodec/vp9dsp_8bpp.c libavcodec/vp9dsp_10bpp.c libavcodec/vp9dsp_12bpp.c,videodsp vp9_parser cbs_vp9 vp9_superframe_split_bsf
 decoder,vp9_amf,gpu,no,todo,,libavcodec/amfdec.c,amf
 decoder,vp9_cuvid,gpu,no,todo,,libavcodec/cuviddec.c,cuvid
 decoder,vp9_mediacodec,gpu,no,todo,,libavcodec/mediacodecdec.c,mediacodec

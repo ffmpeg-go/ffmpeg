@@ -72,7 +72,8 @@ type picture struct {
 	// referenceKeys has the references of the last slice in each field, for each list.
 	referenceKeys [2][2][]int
 
-	frame avutil.Frame // The properties for the user.
+	frame   avutil.Frame // The properties for the user.
+	discard bool         // The packet tells that the user must not get the picture.
 }
 
 // samplesOf returns the planes of a picture.

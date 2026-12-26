@@ -14,6 +14,7 @@ package codectest
 
 import (
 	"bytes"
+	"encoding/binary"
 	"fmt"
 	"hash/crc32"
 	"os"
@@ -45,16 +46,70 @@ func AppendImage(data []byte, f *avutil.Frame) []byte {
 	return data
 }
 
-// DecodeVideo decodes a stream without a container.
+// ivfSignature is at the start of each IVF file.
+const ivfSignature = "DKIF"
+
+// packetsOf divides a stream into packets.
 //
 // Parameters:
 //   - tb: the test.
 //   - id: the codec.
-//   - data: the stream.
+//   - data: the stream without a container, or an IVF file.
+func packetsOf(tb testing.TB, id avcodec.ID, data []byte) (packets [][]byte) {
+	tb.Helper()
+	const header, packetHeader = 32, 12
+	if !bytes.HasPrefix(data, []byte(ivfSignature)) || len(data) < header {
+		return Parse(tb, id, data, 4096)
+	}
+	for data = data[header:]; len(data) > packetHeader; {
+		size := min(uint64(binary.LittleEndian.Uint32(data)), uint64(len(data)-packetHeader))
+		data = data[packetHeader:]
+		packets, data = append(packets, data[:size:size]), data[size:]
+	}
+	return packets
+}
+
+// AppendIVF adds packets to an IVF file. Codecs without a format for raw streams use such files.
+//
+// Parameters:
+//   - file: the file, or nil to start a new file.
+//   - tag: the four characters of the codec.
+//   - packets: the packets.
+func AppendIVF(file []byte, tag string, packets ...[]byte) []byte {
+	order := binary.LittleEndian
+	if len(file) == 0 {
+		file = order.AppendUint16(append(file, ivfSignature...), 0)
+		file = append(order.AppendUint16(file, 32), tag...)
+		file = order.AppendUint32(file, 16|16<<16) // The decoder gets the correct size from the stream.
+		file = append(order.AppendUint32(order.AppendUint32(file, 25), 1), make([]byte, 8)...)
+	}
+	for _, p := range packets {
+		file = order.AppendUint32(file, uint32(len(p)))
+		file = append(order.AppendUint64(file, 0), p...)
+	}
+	return file
+}
+
+// DecodeVideo decodes a stream.
+//
+// Parameters:
+//   - tb: the test.
+//   - id: the codec.
+//   - data: the stream without a container, or an IVF file.
 //   - emit: the function that gets each frame.
 //
 // The result is the number of packets that the decoder could not decode.
 func DecodeVideo(tb testing.TB, id avcodec.ID, data []byte, emit func(*avutil.Frame) error) (failed int) {
+	tb.Helper()
+	return decodeVideo(tb, id, data, avcodec.Packet{}, emit)
+}
+
+// decodeVideo is [DecodeVideo] for packets with properties.
+//
+// Parameters:
+//   - tb, id, data, emit: refer to DecodeVideo.
+//   - properties: the packet that gives the properties of all packets.
+func decodeVideo(tb testing.TB, id avcodec.ID, data []byte, properties avcodec.Packet, emit func(*avutil.Frame) error) (failed int) {
 	tb.Helper()
 	descriptor, err := avcodec.FindDecoder(id)
 	if err != nil {
@@ -66,8 +121,10 @@ func DecodeVideo(tb testing.TB, id avcodec.ID, data []byte, emit func(*avutil.Fr
 		tb.Fatal(err)
 	}
 	defer avcodec.Close(decoder)
-	for _, p := range Parse(tb, id, data, 4096) {
-		if decoder.Decode(&avcodec.Packet{Data: p}, emit) != nil {
+	for _, p := range packetsOf(tb, id, data) {
+		packet := properties
+		packet.Data = p
+		if decoder.Decode(&packet, emit) != nil {
 			failed++
 		}
 	}
@@ -75,6 +132,23 @@ func DecodeVideo(tb testing.TB, id avcodec.ID, data []byte, emit func(*avutil.Fr
 		tb.Fatal(err)
 	}
 	return failed
+}
+
+// CheckDiscard makes sure that the user does not get the frames of packets with the property Discard.
+//
+// Parameters:
+//   - tb: the test.
+//   - id: the codec.
+//   - data: the stream.
+func CheckDiscard(tb testing.TB, id avcodec.ID, data []byte) {
+	tb.Helper()
+	failed := decodeVideo(tb, id, data, avcodec.Packet{Discard: true}, func(f *avutil.Frame) error {
+		tb.Error("the decoder shows a frame")
+		return nil
+	})
+	if failed != 0 {
+		tb.Errorf("%d packets failed", failed)
+	}
 }
 
 // VideoSummary decodes a stream and describes the result in one line: the pixel format and the size of the last frame, the
@@ -106,15 +180,21 @@ func VideoSummary(tb testing.TB, id avcodec.ID, data []byte) string {
 //
 // Parameters:
 //   - t: the test.
-//   - id: the codec. Its name is also the name of the format for the stream.
-//   - data: the stream.
-func CompareVideo(t *testing.T, id avcodec.ID, data []byte) {
+//   - id: the codec. Its name is also the name of the format for a stream without a container.
+//   - data: the stream without a container, or an IVF file.
+//   - arguments: more arguments for the C version.
+func CompareVideo(t *testing.T, id avcodec.ID, data []byte, arguments ...string) {
 	t.Helper()
 	file := filepath.Join(t.TempDir(), "input")
 	if err := os.WriteFile(file, data, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	want := reftest.FFmpeg(t, "-threads", "1", "-f", string(id), "-i", file, "-fps_mode", "passthrough", "-f", "rawvideo", "-")
+	format := string(id)
+	if bytes.HasPrefix(data, []byte(ivfSignature)) {
+		format = "ivf"
+	}
+	arguments = append(arguments, "-threads", "1", "-f", format, "-i", file, "-fps_mode", "passthrough", "-noautoscale")
+	want := reftest.FFmpeg(t, append(arguments, "-f", "rawvideo", "-")...)
 	var got []byte
 	DecodeVideo(t, id, data, func(f *avutil.Frame) error {
 		got = AppendImage(got, f)
