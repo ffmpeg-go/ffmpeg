@@ -60,6 +60,7 @@ import (
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/mpegaudio"
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/mpegenc"
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/mpegvideo"
+	_ "github.com/ffmpeg-go/ffmpeg/avcodec/musepack"
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/opus"
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/pcm"
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/prores"

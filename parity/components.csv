@@ -333,8 +333,8 @@ decoder,mp3adufloat,core,yes,done,avcodec/mpegaudio,libavcodec/mpegaudiodec_floa
 decoder,mp3float,core,yes,done,avcodec/mpegaudio,libavcodec/mpegaudiodec_float.c,mpegaudio
 decoder,mp3on4,core,yes,done,avcodec/mpegaudio,libavcodec/mpegaudiodec_fixed.c,mpegaudio mpeg4audio
 decoder,mp3on4float,core,yes,done,avcodec/mpegaudio,libavcodec/mpegaudiodec_float.c,mpegaudio mpeg4audio
-decoder,mpc7,core,yes,todo,,libavcodec/mpc7.c libavcodec/mpc.c,bswapdsp mpegaudiodsp
-decoder,mpc8,core,yes,todo,,libavcodec/mpc8.c libavcodec/mpc.c,mpegaudiodsp
+decoder,mpc7,core,yes,done,avcodec/musepack,libavcodec/mpc7.c libavcodec/mpc.c,bswapdsp mpegaudiodsp
+decoder,mpc8,core,yes,done,avcodec/musepack,libavcodec/mpc8.c libavcodec/mpc.c,mpegaudiodsp
 decoder,mpeg1_cuvid,gpu,no,todo,,libavcodec/cuviddec.c,cuvid
 decoder,mpeg1_v4l2m2m,gpu,no,todo,,libavcodec/v4l2_m2m_dec.c,v4l2_m2m mpeg1_v4l2_m2m
 decoder,mpeg1video,core,yes,todo,,libavcodec/mpeg12dec.c libavcodec/mpeg12.c libavcodec/mpeg12data.c,mpegvideodec
