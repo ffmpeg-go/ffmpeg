@@ -46,7 +46,7 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avcodec/ac3` | The decoders and the encoders for AC-3 and E-AC-3, with floating-point and fixed-point numbers, the parser, and the bitstream filter `eac3_core` |
 | `avcodec/aac` | The decoders for AAC, HE-AAC and USAC (xHE-AAC) with floating-point numbers, the decoders for AAC and HE-AAC with fixed-point numbers, the decoder for LATM, the encoder for AAC, the parsers, and the bitstream filter `aac_adtstoasc` |
 | `avcodec/vorbis` | The encoder, the decoder and the parser for Vorbis |
-| `avcodec/opus` | The decoder and the parser for Opus, and the filter that changes the gain. The files with `silk` contain the method for voices, and the files with `celt` the method for music. The type `celtFrame` contains the parts of CELT that a decoder and an encoder have in common |
+| `avcodec/opus` | The encoder, the decoder and the parser for Opus, and the filter that changes the gain. The encoder uses only CELT. The files with `silk` contain the method for voices, and the files with `celt` the method for music. The type `celtFrame` contains the parts of CELT that a decoder and an encoder have in common |
 | `avcodec/vp3`, `avcodec/vpx`, `avcodec/dirac` | The parsers and the headers of these codecs, which the containers need |
 | `avcodec/cbs` | The reader and the writer for coded headers, and the bitstream filters `trace_headers` and `filter_units`, which use them |
 | `avcodec/av1` | The syntax of all AV1 headers for `avcodec/cbs`, the parser, and the bitstream filters `av1_metadata`, `av1_frame_merge` and `av1_frame_split` |
@@ -386,6 +386,12 @@ This table compares the Vorbis encoder for 4.5 minutes of audio at 48 kHz, with 
 | --- | ---: | ---: | ---: |
 | `-q:a 3` | 3105 | 1098 | 2087 |
 | `-q:a 8` (usual) | 4392 | 1612 | 3645 |
+
+This table compares the Opus encoder for 30 seconds of audio at 48 kHz, with 2 channels. As in FFmpeg, the encoder is experimental. Thus it needs the option `-strict experimental`. For each frame, it calculates the errors for 24 different relations between the channels.
+
+| Encoder | C version | Port, vector code | Port, plain Go |
+| --- | ---: | ---: | ---: |
+| `opus` | 725 | 1251 | 1247 |
 
 This table compares the MP2 encoders for 4.5 minutes of audio at 48 kHz.
 

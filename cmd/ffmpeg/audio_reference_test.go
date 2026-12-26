@@ -203,7 +203,8 @@ func TestVorbisAgainstFFmpeg(t *testing.T) {
 	compareAll(t, input, all)
 }
 
-// TestOpusAgainstFFmpeg compares the decoder and the parser for Opus. The encoder of FFmpeg makes the streams.
+// TestOpusAgainstFFmpeg compares the encoder, the decoder and the parser for Opus. The encoder of FFmpeg makes the streams for the
+// decoder.
 func TestOpusAgainstFFmpeg(t *testing.T) {
 	input := t.TempDir()
 	writeAudio(t, input)
@@ -220,6 +221,18 @@ func TestOpusAgainstFFmpeg(t *testing.T) {
 				all = append(all, comparison{args: args + " -bitexact -c:a pcm_f32le -f framecrc -", plain: true})
 			}
 			all = append(all, comparison{args: "-i " + name + " -c copy -bsf:a opus_metadata=gain=-300 -f framecrc -", plain: true})
+		}
+	}
+	// These files have the sample rate of Opus, because the vector code of the resampler gives other samples than the C version.
+	for channels := 1; channels <= 2; channels++ {
+		write(t, input, fmt.Sprintf("%d.wav", channels), testmedia.WAVE(48000, channels, testmedia.Audio(48000, channels)))
+	}
+	for i, options := range []string{
+		"-i 2.wav -b:a 96k", "-i 1.wav -b:a 6k -opus_delay 60", "-f lavfi -i anullsrc=r=48000:cl=stereo -t 1 -opus_delay 10",
+	} {
+		for _, format := range []string{"opus", "mka", "ts"} {
+			name := fmt.Sprintf("encoded%d.%s", i, format)
+			all = append(all, comparison{args: options + " -c:a opus -strict -2 -bitexact OUT/" + name, out: name, plain: true})
 		}
 	}
 	compareAll(t, input, all)

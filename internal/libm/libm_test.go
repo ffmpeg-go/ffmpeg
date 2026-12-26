@@ -142,4 +142,9 @@ func TestSinglePrecision(t *testing.T) {
 	if sum != 0x1ab60866 {
 		t.Errorf("Atan232: got the checksum %08x", sum)
 	}
+	for _, tt := range []struct{ y, x, want float32 }{{0, 0, 0}, {0, 1, 0}, {1, 0, math.Pi / 2}, {0, -1, math.Pi}} {
+		if got := Atan232(tt.y, tt.x); got != tt.want {
+			t.Errorf("Atan232(%v, %v) is %v, not %v", tt.y, tt.x, got, tt.want)
+		}
+	}
 }
