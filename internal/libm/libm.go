@@ -62,6 +62,16 @@ func (x double) div(n float64) double {
 	return twoSum(q, ((x.high-p.high)-p.low+float64(x.low))/n)
 }
 
+// quo returns x / y.
+func (x double) quo(y double) double {
+	first := float64(x.high / y.high)
+	rest := x.add(y.mul(double{first, 0}).neg())
+	return twoSum(first, float64(rest.high/y.high))
+}
+
+// neg returns -x.
+func (x double) neg() double { return double{-x.high, -x.low} }
+
 // These constants have three parts, so that a product with a large integer is still accurate.
 var (
 	halfPi = [3]float64{0x1.921fb54442d18p+0, 0x1.1a62633145c07p-54, -0x1.f1976b7ed8fbcp-110}
@@ -141,32 +151,62 @@ func quick(first, x double, p *taylor) (result float64, ok bool) {
 	return sum.high, sum.high+(sum.low+limit) == sum.high && sum.high+(sum.low-limit) == sum.high
 }
 
-// quadrant returns the sine of x + turns*pi/2.
+// phase is an angle that is prepared for one of the two series.
+type phase struct {
+	first, square double // The first term, and the negative square of the angle.
+	p             *taylor
+	divisor       int // The first divisor of [series].
+	negative      bool
+}
+
+// quadrant prepares the calculation of the sine of x + turns*pi/2.
 //
 // Parameters:
-//   - x: the angle in radians. The accuracy decreases if it is larger than 1e9.
+//   - x: the angle in radians. It is a finite number. The accuracy decreases if it is larger than 1e9.
 //   - turns: the number of quarter turns to add.
-func quadrant(x float64, turns int) float64 {
+func quadrant(x float64, turns int) phase {
+	n := math.RoundToEven(x / halfPi[0])
+	r := reduce(x, n, halfPi)
+	turns += int(int64(n) & 3)
+	a := phase{r, r.mul(r).neg(), &sineSeries, 2, turns&2 != 0}
+	if turns&1 != 0 {
+		a.first, a.p, a.divisor = double{1, 0}, &cosineSeries, 1
+	}
+	return a
+}
+
+// exact returns the sine with the accuracy of two numbers.
+func (a *phase) exact() double {
+	result := series(a.first, a.square, a.divisor, 2)
+	if a.negative {
+		return result.neg()
+	}
+	return result
+}
+
+// turnedSine returns the sine of x + turns*pi/2. Refer to [quadrant] for the parameters.
+func turnedSine(x float64, turns int) float64 {
 	if math.IsNaN(x) || math.IsInf(x, 0) {
 		return math.NaN()
 	}
-	n := math.RoundToEven(x / halfPi[0])
-	r := reduce(x, n, halfPi)
-	square := r.mul(r)
-	square = double{-square.high, -square.low}
-	turns += int(int64(n) & 3)
-	first, p, divisor := r, &sineSeries, 2
-	if turns&1 != 0 {
-		first, p, divisor = double{1, 0}, &cosineSeries, 1
-	}
-	result, ok := quick(first, square, p)
+	a := quadrant(x, turns)
+	result, ok := quick(a.first, a.square, a.p)
 	if !ok {
-		result = series(first, square, divisor, 2).high
+		return a.exact().high
 	}
-	if turns&2 != 0 {
+	if a.negative {
 		return -result
 	}
 	return result
+}
+
+// sineCosine returns the sine and the cosine of x with the accuracy of two numbers.
+//
+// Parameters:
+//   - x: the angle in radians. It is a finite number.
+func sineCosine(x float64) (sin, cos double) {
+	a, b := quadrant(x, 0), quadrant(x, 1)
+	return a.exact(), b.exact()
 }
 
 // Sin returns the sine of x.
@@ -177,14 +217,73 @@ func Sin(x float64) float64 {
 	if x == 0 {
 		return x // Keep the sign of zero.
 	}
-	return quadrant(x, 0)
+	return turnedSine(x, 0)
 }
 
 // Cos returns the cosine of x.
 //
 // Parameters:
 //   - x: the angle in radians.
-func Cos(x float64) float64 { return quadrant(x, 1) }
+func Cos(x float64) float64 { return turnedSine(x, 1) }
+
+// Tan returns the tangent of x.
+//
+// Parameters:
+//   - x: the angle in radians.
+func Tan(x float64) float64 {
+	if x == 0 {
+		return x // Keep the sign of zero.
+	}
+	if math.IsNaN(x) || math.IsInf(x, 0) {
+		return math.NaN()
+	}
+	sin, cos := sineCosine(x)
+	return sin.quo(cos).high
+}
+
+// Atan2 returns the angle of the point (x, y).
+//
+// Parameters:
+//   - y, x: the coordinates of the point.
+func Atan2(y, x float64) float64 {
+	angle := math.Atan2(y, x)
+	if y == 0 || x == 0 || math.IsNaN(angle) || math.IsInf(y, 0) || math.IsInf(x, 0) {
+		return angle
+	}
+	// Turn the point back by the angle. The remaining angle is the error.
+	sin, cos := sineCosine(angle)
+	across := twoProductSum(y, cos, -x, sin)
+	along := twoProductSum(x, cos, y, sin)
+	return angle + across.quo(along).high
+}
+
+// Hypot returns the square root of x*x + y*y.
+//
+// Parameters:
+//   - x, y: the lengths of two sides of a triangle with a right angle.
+func Hypot(x, y float64) float64 {
+	square := twoProduct(x, x).add(twoProduct(y, y))
+	root := math.Sqrt(square.high)
+	if root == 0 || math.IsInf(root, 0) || math.IsNaN(root) {
+		return math.Hypot(x, y)
+	}
+	rest := square.add(twoProduct(-root, root))
+	return root + rest.high/(2*root)
+}
+
+// twoProductSum returns a*b + c*d.
+func twoProductSum(a float64, b double, c float64, d double) double {
+	return b.mul(double{a, 0}).add(d.mul(double{c, 0}))
+}
+
+// exponential returns e to the power x as fraction * 2^exponent.
+//
+// Parameters:
+//   - x: the exponent.
+func exponential(x float64) (fraction double, exponent int) {
+	n := math.RoundToEven(x / ln2[0])
+	return series(double{1, 0}, reduce(x, n, ln2), 1, 1), int(n)
+}
 
 // Exp returns e to the power x.
 //
@@ -194,8 +293,95 @@ func Exp(x float64) float64 {
 	if !(math.Abs(x) < 700) {
 		return math.Exp(x) // The result is near a limit, or x is not a number.
 	}
-	n := math.RoundToEven(x / ln2[0])
-	return math.Ldexp(series(double{1, 0}, reduce(x, n, ln2), 1, 1).high, int(n))
+	fraction, exponent := exponential(x)
+	return math.Ldexp(fraction.high, exponent)
+}
+
+// Exp2 returns 2 to the power x.
+//
+// Parameters:
+//   - x: the exponent.
+func Exp2(x float64) float64 {
+	if !(math.Abs(x) < 1000) {
+		return math.Exp2(x) // The result is near a limit, or x is not a number.
+	}
+	n := math.RoundToEven(x)
+	power := double{ln2[0], ln2[1]}.mul(double{x - n, 0})
+	return math.Ldexp(series(double{1, 0}, power, 1, 1).high, int(n))
+}
+
+// Exp10 returns 10 to the power x. The result is the same as from the function ff_exp10 of FFmpeg, which rounds the
+// logarithm first.
+//
+// Parameters:
+//   - x: the exponent.
+func Exp10(x float64) float64 { return Exp2(float64(math.Ln10 / math.Ln2 * x)) }
+
+// Sinh returns the hyperbolic sine of x.
+//
+// Parameters:
+//   - x: the argument.
+func Sinh(x float64) float64 {
+	if x == 0 || !(math.Abs(x) < 300) {
+		return math.Sinh(x)
+	}
+	// The sum of the odd terms is accurate also for small numbers. A large number needs more terms.
+	variable := double{x, 0}
+	return series(variable, variable.mul(variable), 2, 2).high
+}
+
+// Log returns the natural logarithm of x.
+//
+// Parameters:
+//   - x: the argument.
+func Log(x float64) float64 { return logarithmOf(x).high }
+
+// Log10 returns the logarithm of x to the base 10. The method is the same as in the C library of GNU, thus the last bit is
+// also the same.
+//
+// Parameters:
+//   - x: the argument.
+func Log10(x float64) float64 {
+	if !(x >= 0x1p-1022 && x <= math.MaxFloat64) {
+		return math.Log10(x)
+	}
+	fraction, exponent := math.Frexp(x) // The fraction is from 0.5 to 1.
+	if exponent > 0 {
+		fraction, exponent = fraction*2, exponent-1
+	}
+	const high, low = 0x1.34413509f6p-2, 0x1.9fef311f12b36p-42 // The logarithm of 2.
+	return float64(float64(exponent)*low) + float64(math.Log10E*Log(fraction)) + float64(float64(exponent)*high)
+}
+
+// Pow returns x to the power y. The number x must be positive.
+//
+// Parameters:
+//   - x: the base.
+//   - y: the exponent.
+func Pow(x, y float64) float64 {
+	power := logarithmOf(x).mul(double{y, 0})
+	if !(x > 0 && math.Abs(power.high) < 700) {
+		return math.Pow(x, y)
+	}
+	n := math.RoundToEven(power.high / ln2[0])
+	rest := reduce(power.high, n, ln2).add(double{power.low, 0})
+	return math.Ldexp(series(double{1, 0}, rest, 1, 1).high, int(n))
+}
+
+// logarithmOf returns the natural logarithm of x.
+//
+// Parameters:
+//   - x: the argument.
+func logarithmOf(x float64) double {
+	estimate := math.Log(x)
+	if x == 1 || math.IsNaN(estimate) || math.IsInf(estimate, 0) {
+		return double{estimate, 0}
+	}
+	// This is one step of the method of Newton. Its error is approximately the square of the error of the estimate.
+	power, exponent := exponential(-estimate)
+	fraction, own := math.Frexp(x)
+	ratio := power.mul(double{math.Ldexp(fraction, own+exponent), 0})
+	return double{estimate, 0}.add(ratio.add(double{-1, 0}))
 }
 
 // Exp64To32 returns [Exp] as a float32. It is much faster than Exp.

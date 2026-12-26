@@ -15,6 +15,7 @@ package libm
 import (
 	"math"
 	"math/big"
+	"strconv"
 	"testing"
 )
 
@@ -58,6 +59,113 @@ func TestNearest(t *testing.T) {
 		if got, want := Exp(x), nearest(x, 0, 1); got != want {
 			t.Errorf("Exp(%v) = %x, want %x", x, got, want)
 		}
+	}
+}
+
+// TestInverse compares the functions with others that have an exact relation to them.
+func TestInverse(t *testing.T) {
+	const precision = 300
+	number := func(v float64) *big.Float { return new(big.Float).SetPrec(precision).SetFloat64(v) }
+	// exponential returns e to the power x with many bits.
+	exponential := func(x float64) *big.Float {
+		sum, term := number(1), number(1)
+		for n := 1; n < 200; n++ {
+			sum.Add(sum, term.Quo(term.Mul(term, number(x)), number(float64(n))))
+		}
+		return sum
+	}
+	for i := range 1500 {
+		x := math.Exp(float64(i-750)*0.0167891234 + 0.001)
+		// The logarithm is correct if x is between the powers of the two middles to the next numbers.
+		got := Log(x)
+		for _, side := range []float64{math.Inf(-1), math.Inf(1)} {
+			distance := (math.Nextafter(got, side) - got) / 2
+			limit := exponential(got)
+			limit.Mul(limit, exponential(distance))
+			if limit.Cmp(number(x)) != int(math.Copysign(1, side)) {
+				t.Errorf("Log(%v) = %x is not correct", x, got)
+			}
+		}
+
+		x = float64(i-750) * 0.0567891234
+		positive, negative := exponential(x), exponential(-x)
+		want, _ := positive.Quo(positive.Sub(positive, negative), number(2)).Float64()
+		if got := Sinh(x); got != want {
+			t.Errorf("Sinh(%v) = %x, want %x", x, got, want)
+		}
+		if got, want := Tan(x), math.Tan(x); math.Abs(got-want) > math.Abs(want)*0x1p-51 {
+			t.Errorf("Tan(%v) = %x, want %x", x, got, want)
+		}
+		angle := math.Remainder(x, 2*math.Pi)
+		if got := Atan2(Sin(angle), Cos(angle)); math.Abs(got-angle) > 0x1p-52 {
+			t.Errorf("Atan2 = %v, want %v", got, angle)
+		}
+	}
+	for i := range 100 {
+		x, _ := strconv.ParseFloat("1e"+strconv.Itoa(i-50), 64)
+		if got := Log10(x); got != float64(i-50) {
+			t.Errorf("Log10(%v) = %v", x, got)
+		}
+		if got := Pow(10, float64(i-50)); got != x {
+			t.Errorf("Pow(10, %v) = %v", i-50, got)
+		}
+	}
+	if got := Hypot(3*0x1p700, -4*0x1p700); got != 5*0x1p700 {
+		t.Errorf("Hypot = %v", got)
+	}
+	for x, want := range map[float64]float64{0: 1, 3: 8, -2: 0.25, 0.5: math.Sqrt2, 2000: math.Inf(1)} {
+		if got := Exp2(x); got != want {
+			t.Errorf("Exp2(%v) = %x, want %x", x, got, want)
+		}
+	}
+}
+
+// TestFastLog compares the fast function with the accurate one. It permits a different last bit in few results.
+func TestFastLog(t *testing.T) {
+	const count = 200000
+	different := 0
+	for i := range count {
+		x := math.Exp(float64(i-count/2) * 0.0028567891234)
+		if i&1 == 0 {
+			x = 1 + float64(i-count/2)*1.23e-7
+		}
+		want := Log(x)
+		if got := FastLog(x); got != want {
+			different++
+			if got != math.Nextafter(want, math.Inf(-1)) && got != math.Nextafter(want, math.Inf(1)) {
+				t.Fatalf("FastLog(%v) = %x, want %x", x, got, want)
+			}
+		}
+	}
+	if different > count/50 {
+		t.Errorf("%d of %d results are different", different, count)
+	}
+	for _, x := range []float64{0, 1, math.Inf(1), 0x1p-1060} {
+		if got, want := FastLog(x), math.Log(x); got != want {
+			t.Errorf("FastLog(%v) = %v, want %v", x, got, want)
+		}
+	}
+}
+
+// TestErf compares the function with the one of Go, which has the same algorithm.
+func TestErf(t *testing.T) {
+	for i := range 20000 {
+		x := float64(i-10000) * 0.000712345
+		if got, want := Erf(x), math.Erf(x); math.Abs(got-want) > math.Abs(want)*0x1p-52 {
+			t.Fatalf("Erf(%v) = %x, want %x", x, got, want)
+		}
+	}
+	if v := Erf(math.Inf(-1)); v != -1 {
+		t.Errorf("Erf(-Inf) = %v", v)
+	}
+}
+
+// BenchmarkFastLog measures the fast function with different arguments.
+func BenchmarkFastLog(b *testing.B) {
+	x, sum := 1e-5, 0.
+	for b.Loop() {
+		sum += FastLog(x)
+		x += 1e-5
 	}
 }
 

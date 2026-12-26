@@ -167,6 +167,16 @@ type Context struct {
 // Filter returns the part of the filter that is different for each type.
 func (c *Context) Filter() Filter { return c.filter }
 
+// Log sends a message to the program.
+//
+// Parameters:
+//   - format, values: the parts of the message, as for [fmt.Sprintf].
+func (c *Context) Log(format string, values ...any) {
+	if c.Graph.Log != nil {
+		c.Graph.Log(c, fmt.Sprintf(format, values...))
+	}
+}
+
 // SetInputs changes the number of inputs. Call it only when the filter is made.
 func (c *Context) SetInputs(pads []Pad) { c.inputPads, c.Inputs = pads, make([]*Link, len(pads)) }
 
