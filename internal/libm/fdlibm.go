@@ -14,7 +14,7 @@ package libm
 
 import "math"
 
-// The methods and the constants in this file are from the files s_tanh.c, s_tanhf.c, s_expm1.c, s_expm1f.c, s_tanf.c, k_tanf.c and s_erff.c in
+// The methods and the constants in this file are from the files e_asinf.c, s_tanh.c, s_tanhf.c, s_expm1.c, s_expm1f.c, s_tanf.c, k_tanf.c and s_erff.c in
 // the version 2.39 of the GNU C Library. In the functions for float32, almost all steps are in single precision, and the rounding errors of each step are a part of the
 // result. This is the notice of the files:
 //
@@ -345,4 +345,49 @@ func Erf32(x float32) float32 {
 		return -result
 	}
 	return result
+}
+
+// Asin32 returns the arc sine of x with the accuracy of the function asinf in the GNU C Library.
+//
+// Parameters:
+//   - x: the sine.
+func Asin32(x float32) float32 {
+	const (
+		high    = float32(1.57079637050628662109375)
+		low     = float32(-4.37113900018624283e-8)
+		quarter = float32(0.785398185253143310546875)
+	)
+	// series returns the rest of the Taylor series for the square of a number.
+	series := func(t float32) float32 {
+		v := 2.417951451e-2 + float32(t*4.216630880e-2)
+		v = 4.547037598e-2 + float32(t*v)
+		v = 7.495297643e-2 + float32(t*v)
+		return float32(t * (1.666675248e-1 + float32(t*v)))
+	}
+	size := max(x, -x)
+	switch {
+	case size == 1:
+		return float32(x*high) + float32(x*low)
+	case !(size < 1):
+		return float32(math.NaN())
+	case size < 0x1p-27:
+		return x
+	case size < .5:
+		return x + float32(x*series(float32(x*x)))
+	}
+	t := float32((1 - size) * .5)
+	p, root := series(t), float32(math.Sqrt(float64(t)))
+	var v float32
+	if math.Float32bits(size) >= 0x3f79999a {
+		v = high - (float32(2*(root+float32(root*p))) - low)
+	} else {
+		w := math.Float32frombits(math.Float32bits(root) &^ 0xfff)
+		c := (t - float32(w*w)) / (root + w)
+		p = float32(float32(2*root)*p) - (low - float32(2*c))
+		v = quarter - (p - (quarter - float32(2*w)))
+	}
+	if x < 0 {
+		return -v
+	}
+	return v
 }

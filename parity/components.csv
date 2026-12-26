@@ -2069,7 +2069,7 @@ filter,spp,gpl,yes,todo,,libavfilter/vf_spp.c libavfilter/qp_table.c,gpl avcodec
 filter,sr,wrappers,no,todo,,libavfilter/vf_sr.c,avformat swscale dnn
 filter,sr_amf,gpu,no,todo,,libavfilter/vf_sr_amf.c libavfilter/scale_eval.c libavfilter/vf_amf_common.c,amf
 filter,ssim,core,yes,done,avfilter/picture,libavfilter/vf_ssim.c libavfilter/framesync.c,
-filter,ssim360,core,yes,todo,,libavfilter/vf_ssim360.c libavfilter/framesync.c,
+filter,ssim360,core,yes,done,avfilter/picture,libavfilter/vf_ssim360.c libavfilter/framesync.c,
 filter,stereo3d,gpl,yes,todo,,libavfilter/vf_stereo3d.c,gpl
 filter,stereotools,core,yes,done,avfilter/sound,libavfilter/af_stereotools.c,
 filter,stereowiden,core,yes,done,avfilter/sound,libavfilter/af_stereowiden.c,

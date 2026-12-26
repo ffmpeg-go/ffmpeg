@@ -22,6 +22,7 @@
 package picture
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"math"
@@ -72,7 +73,15 @@ func init() {
 //   - create: returns the filter. Its parameter c is the common part, with all formats that the filters for comparisons support.
 func registerComparison(name, description string, options []string, aliases map[string]string,
 	create func(c comparison, o *avutil.Options) (avfilter.Filter, error)) {
-	avfilter.Register(&avfilter.Descriptor{
+	avfilter.Register(comparisonDescriptor(name, description, options, aliases, create))
+}
+
+// comparisonDescriptor returns the description of a filter that compares two videos.
+//
+// Parameters: refer to registerComparison.
+func comparisonDescriptor(name, description string, options []string, aliases map[string]string,
+	create func(c comparison, o *avutil.Options) (avfilter.Filter, error)) *avfilter.Descriptor {
+	return &avfilter.Descriptor{
 		Name: name, Description: description, Timeline: avfilter.InternalTimeline,
 		Options: append(options, avfilter.SyncOptionNames...), Aliases: aliases,
 		Inputs:  []avfilter.Pad{{Name: "main", Type: avutil.MediaVideo}, {Name: "reference", Type: avutil.MediaVideo}},
@@ -83,7 +92,7 @@ func registerComparison(name, description string, options []string, aliases map[
 				low: math.Inf(1), high: math.Inf(-1),
 			}, o)
 		},
-	})
+	}
 }
 
 // comparison is the common part of the filters that compare two videos. The output is the first video, with the result in its metadata.
@@ -121,9 +130,27 @@ func (c *comparison) closeFile() {
 //   - letters: the names of the components of YUV pictures and of RGB pictures.
 //   - compare: compares two frames and puts the result in the metadata of the first one.
 func (c *comparison) start(out *avfilter.Link, letters [2]string, compare func(main, second *avutil.Frame) error) error {
-	if err := checkSizes(c.Context); err != nil {
+	if err := errors.Join(checkSizes(c.Context), c.measure(letters)); err != nil {
 		return err
 	}
+	event := c.event(compare)
+	if c.common {
+		return c.Start(c.Context, c.options, event, avfilter.SyncInput{Level: 2}, avfilter.SyncInput{Level: 1})
+	}
+	err := c.StartPair(c.Context, c.options, event)
+	out.TimeBase = c.TimeBase
+	if first, second := c.Context.Inputs[0].TimeBase, c.Context.Inputs[1].TimeBase; first.Compare(out.TimeBase) != 0 || second.Compare(out.TimeBase) != 0 {
+		c.Context.Log("not matching timebases found between first input: %d/%d and second input %d/%d, results may be incorrect!",
+			first.Num, first.Den, second.Num, second.Den)
+	}
+	return err
+}
+
+// measure sets the letters, the sizes and the weights of the planes.
+//
+// Parameters:
+//   - letters: refer to start.
+func (c *comparison) measure(letters [2]string) error {
 	in := c.Context.Inputs[0]
 	d := in.PixelFormat.Descriptor()
 	c.letters = letters[0]
@@ -145,7 +172,15 @@ func (c *comparison) start(out *avfilter.Link, letters [2]string, compare func(m
 	for i, size := range c.sizes {
 		c.weights[i] = size / total
 	}
-	event := func() error {
+	return nil
+}
+
+// event returns the function that processes a pair of frames.
+//
+// Parameters:
+//   - compare: refer to start.
+func (c *comparison) event(compare func(main, second *avutil.Frame) error) func() error {
+	return func() error {
 		main, second := c.TakePair()
 		if second != nil {
 			if err := compare(main, second); err != nil {
@@ -154,16 +189,6 @@ func (c *comparison) start(out *avfilter.Link, letters [2]string, compare func(m
 		}
 		return c.Context.Outputs[0].Push(main)
 	}
-	if c.common {
-		return c.Start(c.Context, c.options, event, avfilter.SyncInput{Level: 2}, avfilter.SyncInput{Level: 1})
-	}
-	err = c.StartPair(c.Context, c.options, event)
-	out.TimeBase = c.TimeBase
-	if first, second := c.Context.Inputs[0].TimeBase, c.Context.Inputs[1].TimeBase; first.Compare(out.TimeBase) != 0 || second.Compare(out.TimeBase) != 0 {
-		c.Context.Log("not matching timebases found between first input: %d/%d and second input %d/%d, results may be incorrect!",
-			first.Num, first.Den, second.Num, second.Den)
-	}
-	return err
 }
 
 // add adds the results of a frame to the sums.

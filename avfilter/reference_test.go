@@ -1287,7 +1287,7 @@ func TestLineDataReference(t *testing.T) {
 func TestReportReference(t *testing.T) {
 	directory := t.TempDir()
 	for number, text := range []string{
-		inputs("yuv420p", 2) + "psnr=FILE", inputs("gbrap", 2) + "psnr=FILE:2:1", inputs("yuv420p", 2) + "ssim=f=FILE", "testsrc2=d=0.3:s=192x122:r=10,format=gbrp10,split[a],hflip[b];[a][b]xpsnr=f=FILE", inputs("gray", 2) + "xpsnr=FILE",
+		inputs("yuv420p", 2) + "psnr=FILE", inputs("gbrap", 2) + "psnr=FILE:2:1", inputs("yuv420p", 2) + "ssim=f=FILE", inputs("yuv420p", 2) + "ssim360=f=FILE:use_tape=1", "testsrc2=d=0.3:s=192x122:r=10,format=gbrp10,split[a],hflip[b];[a][b]xpsnr=f=FILE", inputs("gray", 2) + "xpsnr=FILE",
 		"testsrc2=d=0.2:s=162x122,format=yuv420p,split,psnr=FILE", "testsrc2=d=0.3,metadata=add:a:b,metadata=print:file=FILE",
 	} {
 		t.Run(text, func(t *testing.T) {
@@ -2214,4 +2214,32 @@ func TestChromaticityScopeReference(t *testing.T) {
 			filtertest.Compare(t, "testsrc=d=0.08:r=25:s=160x120,format=gbrp,noise=alls=20,format="+format+",ciescope="+options, avfilter.Formats{})
 		}
 	}
+}
+
+// TestSphereSimilarityReference compares the filter ssim360 with FFmpeg for all projections, for pictures of different sizes
+// and for weights of the directions.
+func TestSphereSimilarityReference(t *testing.T) {
+	first := regexp.MustCompile(`(?s)^.*?Stream mapping`)
+	const (
+		source = "testsrc2=d=0.12:s=320x192,format="
+		pair   = ",split[a][b];[b]noise=alls=30,gblur=0.7,format="
+	)
+	for _, format := range []string{"gray", "yuv420p", "yuvj444p", "yuv411p", "gbrp", "yuv422p10", "gbrp12", "yuv420p16"} {
+		for _, options := range []string{"", "=use_tape=1"} {
+			if format == "yuv420p16" && options != "" {
+				continue // FFmpeg has an overflow of the sums.
+			}
+			filtertest.CompareMessages(t, source+format+pair+format+"[b];[a][b]ssim360"+options+",metadata=print", first)
+		}
+	}
+	for _, options := range []string{
+		"ref_projection=c3x2", "ref_projection=c2x3:ref_pad=0.02", "ref_projection=barrel", "ref_projection=barrelsplit:ref_pad=0.01:use_tape=1",
+		"ref_stereo=tb", "ref_projection=c3x2:use_tape=1", "ref_stereo=tb:ref_projection=barrel:compute_chroma=0",
+		"ref_projection=c3x2:main_projection=e", "ref_projection=barrel:main_projection=c2x3:main_pad=0.1:ref_stereo=lr",
+		"use_tape=1:ref_stereo=tb:main_stereo=lr", "use_tape=1:frame_skip_ratio=1", "main_projection=barrelsplit:main_stereo=tb",
+		"use_tape=1:default_heatmap_width=4:default_heatmap_height=2:heatmap_str='title\n0,1,2,3,4,0,0,1,1\n1,.5,.1,1\n2,1,1,1,1,1,1,1,1\n'",
+	} {
+		filtertest.CompareMessages(t, source+"yuv420p"+pair+"yuv420p[b];[a][b]ssim360="+options+",metadata=print", first)
+	}
+	filtertest.CompareMessages(t, source+"yuv420p[a];testsrc2=d=0.12:s=200x100,format=yuv420p[b];[a][b]ssim360,metadata=print", first)
 }
