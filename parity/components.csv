@@ -101,11 +101,11 @@ decoder,argo,core,yes,todo,,libavcodec/argo.c,
 decoder,ass,core,yes,done,avcodec/ass,libavcodec/assdec.c libavcodec/ass.c,
 decoder,asv1,core,yes,todo,,libavcodec/asvdec.c libavcodec/asv.c libavcodec/mpeg12data.c,blockdsp bswapdsp idctdsp
 decoder,asv2,core,yes,todo,,libavcodec/asvdec.c libavcodec/asv.c libavcodec/mpeg12data.c,blockdsp bswapdsp idctdsp
-decoder,atrac1,core,yes,todo,,libavcodec/atrac1.c libavcodec/atrac.c,sinewin
-decoder,atrac3,core,yes,todo,,libavcodec/atrac3.c libavcodec/atrac.c,
-decoder,atrac3al,core,yes,todo,,libavcodec/atrac3.c libavcodec/atrac.c,
-decoder,atrac3p,core,yes,todo,,libavcodec/atrac3plusdec.c libavcodec/atrac3plus.c libavcodec/atrac3plusdsp.c libavcodec/atrac.c,sinewin
-decoder,atrac3pal,core,yes,todo,,libavcodec/atrac3plusdec.c libavcodec/atrac3plus.c libavcodec/atrac3plusdsp.c libavcodec/atrac.c,sinewin
+decoder,atrac1,core,yes,done,avcodec/atrac,libavcodec/atrac1.c libavcodec/atrac.c,sinewin
+decoder,atrac3,core,yes,done,avcodec/atrac,libavcodec/atrac3.c libavcodec/atrac.c,
+decoder,atrac3al,core,yes,done,avcodec/atrac,libavcodec/atrac3.c libavcodec/atrac.c,
+decoder,atrac3p,core,yes,done,avcodec/atrac,libavcodec/atrac3plusdec.c libavcodec/atrac3plus.c libavcodec/atrac3plusdsp.c libavcodec/atrac.c,sinewin
+decoder,atrac3pal,core,yes,done,avcodec/atrac,libavcodec/atrac3plusdec.c libavcodec/atrac3plus.c libavcodec/atrac3plusdsp.c libavcodec/atrac.c,sinewin
 decoder,atrac9,core,yes,todo,,libavcodec/atrac9dec.c,
 decoder,aura,core,yes,todo,,libavcodec/cyuv.c,
 decoder,aura2,core,yes,todo,,libavcodec/aura.c,
