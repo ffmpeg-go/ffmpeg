@@ -115,7 +115,11 @@ func (a *parser) Describe(stream *avcodec.Parameters) bool {
 	if h == nil {
 		return false
 	}
+	color := stream.Color
 	h.describe(stream)
+	if !h.ColorConfig.ColorDescriptionPresentFlag {
+		stream.Color = color // The decoder of FFmpeg keeps the colors of the container. The parser does not.
+	}
 	stream.Width, stream.Height = h.MaxFrameWidthMinus1+1, h.MaxFrameHeightMinus1+1
 	stream.PixelFormat = h.ColorConfig.pixelFormat() // FFmpeg shows this format for red, green and blue too.
 	switch h.ColorConfig.ChromaSamplePosition {
