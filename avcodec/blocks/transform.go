@@ -14,23 +14,27 @@
 // MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
 // Lesser General Public License for more details.
 
-// Ported to Go from libavcodec/jfdctint_template.c, libavcodec/simple_idct_template.c, libavcodec/pixblockdsp.c
-// and libavcodec/mpegvideoencdsp.c in FFmpeg 9.1.
+// Ported to Go from libavcodec/jfdctint_template.c, libavcodec/simple_idct_template.c, libavcodec/pixblockdsp.c and
+// libavcodec/idctdsp.c in FFmpeg 9.1.
 
-package mpegenc
+// Package blocks has the operations on blocks of pixels that many video codecs have in common: the transforms, and the
+// movement of blocks by parts of a pixel.
+package blocks
 
 import "github.com/ffmpeg-go/ffmpeg/internal/kernel"
 
-// block has the pixels or the coefficients of a square with eight rows.
-type block [64]int16
+// Block has the pixels or the coefficients of a square with eight rows.
+type Block = [64]int16
 
 // These are the functions on blocks that use most of the time.
 var (
-	forwardTransform = kernel.New(forwardDCT)
-	inverseTransform = kernel.New(inverseDCT)
-	readBlock        = kernel.New(readPixels)
-	subtractBlocks   = kernel.New(subtractPixels)
-	addBlock         = kernel.New(addPixels)
+	Forward  = kernel.New(forwardDCT)
+	Inverse  = kernel.New(inverseDCT)
+	Read     = kernel.New(readPixels)
+	Subtract = kernel.New(subtractPixels)
+	Add      = kernel.New(addPixels)
+	Write    = kernel.New(writePixels)
+	AddMean  = kernel.New(addMean) // Inverse and Add for a block that has only the first coefficient.
 )
 
 // readPixels copies pixels to a block.
@@ -39,7 +43,7 @@ var (
 //   - b: gets the pixels.
 //   - src: the pixels.
 //   - stride: the distance between two rows in src.
-func readPixels(b *block, src []byte, stride int) {
+func readPixels(b *Block, src []byte, stride int) {
 	for y := range 8 {
 		d, s := b[y*8:][:8], src[y*stride:][:8]
 		for x := range d {
@@ -54,7 +58,7 @@ func readPixels(b *block, src []byte, stride int) {
 //   - d: gets the differences.
 //   - a, b: the pixels.
 //   - stride: the distance between two rows in a and b.
-func subtractPixels(d *block, a, b []byte, stride int) {
+func subtractPixels(d *Block, a, b []byte, stride int) {
 	for y := range 8 {
 		row, p, q := d[y*8:][:8], a[y*stride:][:8], b[y*stride:][:8]
 		for x := range row {
@@ -69,7 +73,7 @@ func subtractPixels(d *block, a, b []byte, stride int) {
 //   - dst: the pixels.
 //   - stride: the distance between two rows in dst.
 //   - b: the block.
-func addPixels(dst []byte, stride int, b *block) {
+func addPixels(dst []byte, stride int, b *Block) {
 	for y := range 8 {
 		d, s := dst[y*stride:][:8], b[y*8:][:8]
 		for x := range d {
@@ -79,7 +83,7 @@ func addPixels(dst []byte, stride int, b *block) {
 }
 
 // writePixels writes a block to pixels. The parameters are the same as for [addPixels].
-func writePixels(dst []byte, stride int, b *block) {
+func writePixels(dst []byte, stride int, b *Block) {
 	for y := range 8 {
 		d, s := dst[y*stride:][:8], b[y*8:][:8]
 		for x := range d {
@@ -87,6 +91,27 @@ func writePixels(dst []byte, stride int, b *block) {
 		}
 	}
 }
+
+// addMean adds the inverse transform of a block that has only the first coefficient to pixels.
+//
+// Parameters:
+//   - dst, stride: refer to [addPixels].
+//   - mean: the coefficient.
+func addMean(dst []byte, stride int, mean int16) {
+	v := inverseMean(mean)
+	for y := range 8 {
+		d := dst[y*stride:][:8]
+		for x := range d {
+			d[x] = clipByte(int32(d[x]) + v)
+		}
+	}
+}
+
+// inverseMean returns the pixel value of a block that has only the first coefficient.
+//
+// Parameters:
+//   - mean: the coefficient.
+func inverseMean(mean int16) int32 { return int32(int16((int32(mean<<3)*w4 + (1<<19)/w4*w4) >> 20)) }
 
 // These are the constants of the forward transform. The names contain the value, and the scale is 1<<13.
 const (
@@ -109,7 +134,7 @@ const (
 //
 // Parameters:
 //   - b: the block.
-func forwardDCT(b *block) {
+func forwardDCT(b *Block) {
 	for y := range 8 {
 		forwardLine(b[y*8:][:8], 1, -4, 13-4) // Keep four more bits for the columns.
 	}
@@ -170,7 +195,7 @@ const (
 //
 // Parameters:
 //   - b: the block.
-func inverseDCT(b *block) {
+func inverseDCT(b *Block) {
 	for y := range 8 {
 		row := (*[8]int16)(b[y*8:])
 		if row[1]|row[2]|row[3]|row[4]|row[5]|row[6]|row[7] == 0 {

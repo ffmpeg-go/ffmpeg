@@ -25,6 +25,7 @@ import (
 	"runtime"
 
 	"github.com/ffmpeg-go/ffmpeg/avcodec"
+	"github.com/ffmpeg-go/ffmpeg/avcodec/blocks"
 	"github.com/ffmpeg-go/ffmpeg/avutil"
 )
 
@@ -360,7 +361,7 @@ func (e *encoder) setComparers() error {
 	if e.compareSkip, ok = comparisons[o.compareSkip.method()]; !ok {
 		return errors.New("invalid cmp function selection")
 	}
-	if e.compareFields, ok = comparisons[o.compareFields.method()]; o.flags.Has(avcodec.FlagFieldTransform) && (!ok || e.compareFields.single[size16] == nil) {
+	if e.compareFields, ok = comparisons[o.compareFields.method()]; o.flags.Has(avcodec.FlagFieldTransform) && (!ok || e.compareFields.single[blocks.Size16] == nil) {
 		return errors.New("invalid cmp function selection")
 	}
 	e.compareResult = comparisons[compareSSE]
