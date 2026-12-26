@@ -77,6 +77,7 @@ import (
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/textsub"
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/truespeech"
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/tta"
+	_ "github.com/ffmpeg-go/ffmpeg/avcodec/twinvq"
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/vorbis"
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/vp3"
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/vp9"

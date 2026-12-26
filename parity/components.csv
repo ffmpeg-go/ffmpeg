@@ -306,7 +306,7 @@ decoder,mace6,core,yes,todo,,libavcodec/mace.c,
 decoder,magicyuv,core,yes,todo,,libavcodec/magicyuv.c,llviddsp
 decoder,mdec,core,yes,todo,,libavcodec/mdec.c libavcodec/mpeg12.c libavcodec/mpeg12data.c,blockdsp bswapdsp idctdsp
 decoder,media100,core,yes,todo,,libavcodec/mjpegbdec.c,media100_to_mjpegb_bsf mjpegb_decoder
-decoder,metasound,core,yes,todo,,libavcodec/metasound.c libavcodec/twinvq.c,lsp sinewin
+decoder,metasound,core,yes,done,avcodec/twinvq,libavcodec/metasound.c libavcodec/twinvq.c,lsp sinewin
 decoder,microdvd,core,yes,todo,,libavcodec/microdvddec.c libavcodec/ass.c,
 decoder,mimic,core,yes,todo,,libavcodec/mimic.c,blockdsp bswapdsp hpeldsp idctdsp
 decoder,misc4,core,yes,todo,,libavcodec/misc4.c,
@@ -521,7 +521,7 @@ decoder,truespeech,core,yes,done,avcodec/truespeech,libavcodec/truespeech.c,bswa
 decoder,tscc,core,yes,todo,,libavcodec/tscc.c libavcodec/msrledec.c,inflate_wrapper
 decoder,tscc2,core,yes,todo,,libavcodec/tscc2.c,
 decoder,tta,core,yes,done,avcodec/tta,libavcodec/tta.c libavcodec/ttadata.c libavcodec/ttadsp.c,
-decoder,twinvq,core,yes,todo,,libavcodec/twinvqdec.c libavcodec/twinvq.c,lsp sinewin
+decoder,twinvq,core,yes,done,avcodec/twinvq,libavcodec/twinvqdec.c libavcodec/twinvq.c,lsp sinewin
 decoder,txd,core,yes,todo,,libavcodec/txd.c,texturedsp
 decoder,ulti,core,yes,todo,,libavcodec/ulti.c,
 decoder,utvideo,core,yes,todo,,libavcodec/utvideodec.c libavcodec/utvideodsp.c,bswapdsp llviddsp
