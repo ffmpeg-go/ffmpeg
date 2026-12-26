@@ -101,8 +101,7 @@ func NewDetector(rate float64) Detector {
 		first  = .1e-6
 		second = .33e-6
 	)
-	part := func(resistance, capacitance float64) float64 { return min(1/(resistance*capacitance*rate), 1) }
-	return Detector{charge: min(1/(ChargeTime*rate), 1), discharge: part(load, first), transfer: part(load, second)}
+	return Detector{charge: Step(ChargeTime, rate), discharge: Step(load*first, rate), transfer: Step(load*second, rate)}
 }
 
 // Next processes a sample.

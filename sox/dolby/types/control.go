@@ -19,21 +19,22 @@ import (
 	"github.com/ffmpeg-go/ffmpeg/sox/dolby/internal/compander"
 )
 
-// The properties of the control. The patent and the paper do not give exact numbers for them. They have an effect
-// only on sudden changes of the level.
+// fixedLimit is the largest control value of a fixed band. This is the value for a sound 10 dB above the reference level.
+const fixedLimit = 12
+
+// The overshoot suppression of a band. The patent and the paper do not give exact numbers for it.
 const (
-	fixedLimit = 12. // The largest control value of a fixed band. This is the value for a sound 10 dB above the reference level.
-	suppress   = .32 // The gain of the overshoot suppression. It operates about 10 dB above the threshold for a constant sound.
-	recovery   = 6.  // The difference between the integrators from which a diode decreases the control value quickly.
+	suppress = .32
+	recovery = 6
 )
 
-// control calculates the control value of a band from the level of its output. It has two integrators, thus a constant sound has a
-// constant control value. A sudden loud sound goes to the last integrator directly ("overshoot suppression").
+// control calculates the control value of a band from the level of its output.
 type control struct {
-	gain, limit             float64
-	charge, transfer, quick float64 // The parts of the difference that change in one sample. The last one is for sudden changes.
-	first, second           float64 // The values of the integrators.
-	sudden                  float64 // The value of the overshoot suppression.
+	compander.Integrator // The last integrator.
+
+	gain   float64 // The control value for 1 V.
+	charge float64 // The part of the difference that changes in one sample.
+	first  float64 // The value of the first integrator.
 }
 
 // newControl returns a control.
@@ -44,8 +45,9 @@ type control struct {
 //   - limit: the largest control value.
 //   - rate: the sample rate.
 func newControl(gain, first, second, limit, rate float64) control {
-	part := func(time float64) float64 { return min(1/(time*rate), 1) }
-	return control{gain: gain, limit: limit, charge: part(first), transfer: part(second), quick: part(compander.ChargeTime)}
+	return control{
+		Integrator: compander.NewIntegrator(second, limit, recovery, rate), gain: gain, charge: compander.Step(first, rate),
+	}
 }
 
 // next processes a sample.
@@ -56,18 +58,8 @@ func newControl(gain, first, second, limit, rate float64) control {
 //   - sudden: a minimum for the value of the overshoot suppression.
 func (c *control) next(main, other, sudden float64) {
 	c.first += float64((float64(max(main, other, 0)*c.gain) - c.first) * c.charge)
-	c.second += float64((c.first - c.second) * c.transfer)
-	c.sudden = max(float64(main*c.gain*suppress), sudden)
-	if c.sudden > c.second {
-		c.second += float64((c.sudden - c.second) * c.quick)
-	} else if v := c.first + recovery; v < c.second {
-		c.second += float64((v - c.second) * c.quick)
-	}
-	c.second = min(c.second, c.limit)
+	c.Follow(c.first, max(float64(main*c.gain*suppress), sudden))
 }
-
-// value returns the control value.
-func (c *control) value() float64 { return c.second }
 
 // modulation makes the signals for the modulation control from the output of the encoder. A loud sound outside of a band decreases
 // the sensitivity of the band. It is the last stage of the encoder and the first one of the decoder, but it does not change the
@@ -94,7 +86,7 @@ func newModulation(rate float64) *modulation {
 	}
 	return &modulation{
 		lowPass: [2]compander.Section{low(200), low(400)}, highPass: [2]compander.Section{high(200), high(400)},
-		treble: high(3000), part: min(1/(.002*rate), 1),
+		treble: high(3000), part: compander.Step(.002, rate),
 	}
 }
 

@@ -88,21 +88,22 @@ func newMatchedSection(low, high, a1 float64) Section {
 }
 
 // Slide changes the filter to a low-pass filter for which the gain at the frequency 0 is control/(1 + control) and the cutoff
-// frequency is (1 + control)*frequency. Thus the difference between its input and its output has a constant gain at that frequency. It is fast
-// enough for each sample.
+// frequency is (1 + control)*frequency. Thus the difference between its input and its output has a constant gain at that frequency.
+// It is fast enough for each sample.
 //
-// The cutoff is often far above half of the sample rate. The usual conversion to a digital filter would change the difference at
-// high frequencies by some decibels. This conversion has a correct gain up to 0.4 times the sample rate.
+// The cutoff is often far above half of the sample rate. With a tilt of 1, which is the usual conversion to a digital filter, the
+// difference has the correct phase, but its gain is too large at high frequencies. With a tilt of 0.25, its gain is correct up to
+// 0.4 times the sample rate, but its phase is not.
 //
 // Refer to M. A. Al-Alaoui, "Novel digital integrator and differentiator", 1993.
 //
 // Parameters:
 //   - control: the control value.
 //   - frequency: the frequency in Hz.
+//   - tilt: the type of the conversion, 0.25 to 1.
 //   - rate: the sample rate.
-func (s *Section) Slide(control, frequency, rate float64) {
-	const tilt = .25
-	step := float64(2 * math.Pi / (1 + tilt) * frequency / rate)
+func (s *Section) Slide(control, frequency, tilt, rate float64) {
+	step := 2 * math.Pi / (1 + tilt) * frequency / rate
 	pole := float64(step * (1 + control))
 	s.b0 = step * control / (1 + pole)
 	s.b1 = float64(s.b0 * tilt)
@@ -132,27 +133,28 @@ type Biquad struct {
 // Parameters:
 //   - cutoff: the frequency as a result of [Warp].
 //   - quality: the gain at the cutoff.
-func NewLowPass(cutoff, quality float64) *Biquad {
-	b := newPoles(cutoff, quality)
-	b.b0 = float64((1 + b.a1 + b.a2) / 4)
-	b.b1, b.b2 = float64(2*b.b0), b.b0
-	return b
-}
+func NewLowPass(cutoff, quality float64) *Biquad { return NewBiquad(cutoff, quality, [3]float64{1}) }
 
 // NewHighPass returns a filter that decreases the level of the frequencies below the cutoff by 12 dB per octave. The parameters are
 // the same as those of [NewLowPass].
 func NewHighPass(cutoff, quality float64) *Biquad {
-	b := newPoles(cutoff, quality)
-	b.b0 = float64((1 - b.a1 + b.a2) / 4)
-	b.b1, b.b2 = float64(-2*b.b0), b.b0
-	return b
+	return NewBiquad(cutoff, quality, [3]float64{2: 1})
 }
 
-// newPoles returns a filter that has only its poles. The parameters are the same as those of [NewLowPass].
-func newPoles(cutoff, quality float64) *Biquad {
-	square, damping := float64(cutoff*cutoff), cutoff/quality
+// NewBiquad returns a filter from its analog transfer function.
+//
+// Parameters:
+//   - frequency: the frequency of the poles as a result of [Warp].
+//   - quality: the quality of the poles.
+//   - zeros: the factors of the powers 0, 1 and 2 of the relative complex frequency in the numerator.
+func NewBiquad(frequency, quality float64, zeros [3]float64) *Biquad {
+	square, damping := float64(frequency*frequency), frequency/quality
 	scale := 1 / (1 + damping + square)
-	return &Biquad{a1: float64(2 * (square - 1) * scale), a2: float64((1 - damping + square) * scale)}
+	low, middle, high := float64(zeros[0]*square*scale), float64(zeros[1]*frequency*scale), float64(zeros[2]*scale)
+	return &Biquad{
+		b0: low + middle + high, b1: float64(2 * (low - high)), b2: low - middle + high,
+		a1: float64(2 * (square - 1) * scale), a2: float64((1 - damping + square) * scale),
+	}
 }
 
 // NewNotch returns a filter that decreases the level near one frequency.
