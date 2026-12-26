@@ -109,6 +109,11 @@ func TestDecode(t *testing.T) {
 		{0x3315b1f4, 0x32fae588},
 		{0x7abec25d, 0x591fb32b},
 		{0x99e32647, 0x84e29f39},
+		{0xb7d11d98, 0x4d15cb37},
+		{0xa14a844d, 0x75182362},
+		{0x91f5ba08, 0x39ffbaa5},
+		{0x4efc3a54, 0x61a62d7a},
+		{0x40be9af9, 0x2d437873},
 	}
 	for i, tt := range syntheticCases {
 		s := tt.open(1, 1)
@@ -295,7 +300,7 @@ func FuzzDecode(f *testing.F) {
 
 // BenchmarkDecode measures the decoders with stereo audio.
 func BenchmarkDecode(b *testing.B) {
-	for _, i := range []int{0, 3, 4, 7} {
+	for _, i := range []int{0, 3, 4, 7, 14, 15} {
 		_, packets := syntheticCases[i].open(1, 7).frames(8)
 		names := []string{"aac", "aac_fixed"}
 		if syntheticCases[i].isShort {

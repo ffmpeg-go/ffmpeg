@@ -124,6 +124,7 @@ type element[T number] struct {
 	hasSum    [maxTypes]bool
 	channels  [2]channel[T]
 	coupling  coupling[T]
+	high      replicator[T] // Makes the high frequencies, or nil if the element has no data for it yet.
 }
 
 // errPastEnd shows that the data is too short.

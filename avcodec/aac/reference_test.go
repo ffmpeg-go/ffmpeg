@@ -90,7 +90,7 @@ func compareDecoders(t *testing.T, stream *avcodec.Parameters, packets [][]byte,
 			format = "s32le"
 		}
 		want := reftest.FFmpeg(t, "-cpuflags", "0", "-c:a", name, "-i", path, "-f", format, "-")
-		compareOutput(t, decodeAll(t, d, packets, isDamaged), want)
+		compareOutput(t, decodeAll(t, d, packets, isDamaged), want, format == "f32le")
 	}
 }
 
@@ -99,7 +99,8 @@ func compareDecoders(t *testing.T, stream *avcodec.Parameters, packets [][]byte,
 // Parameters:
 //   - t: the current test.
 //   - got, want: the outputs. All samples have 4 bytes.
-func compareOutput(t *testing.T, got, want []byte) {
+//   - isFloat: true for floating-point samples. The bits of a value that is not a number are not important.
+func compareOutput(t *testing.T, got, want []byte, isFloat bool) {
 	t.Helper()
 	if len(got) != len(want) || len(want) == 0 {
 		t.Errorf("got %d samples, want %d", len(got)/4, len(want)/4)
@@ -107,9 +108,10 @@ func compareOutput(t *testing.T, got, want []byte) {
 	count := 0
 	for i := 0; i < min(len(got), len(want)); i += 4 {
 		a, b := binary.LittleEndian.Uint32(got[i:]), binary.LittleEndian.Uint32(want[i:])
-		if a != b {
+		x, y := math.Float32frombits(a), math.Float32frombits(b)
+		if a != b && !(isFloat && math.IsNaN(float64(x)) && math.IsNaN(float64(y))) {
 			if count == 0 {
-				t.Errorf("sample %d: got %#x (%g), want %#x (%g)", i/4, a, math.Float32frombits(a), b, math.Float32frombits(b))
+				t.Errorf("sample %d: got %#x (%g), want %#x (%g)", i/4, a, x, b, y)
 			}
 			count++
 		}

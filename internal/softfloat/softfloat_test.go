@@ -66,3 +66,30 @@ func TestLimits(t *testing.T) {
 		t.Errorf("the product of small numbers is %v", small.Mul(small))
 	}
 }
+
+// TestSquareRoot compares the square root with that of floating-point numbers.
+func TestSquareRoot(t *testing.T) {
+	r := rand.New(rand.NewPCG(1, 3))
+	for range 100000 {
+		a := FromFixed(int32(r.Uint32()>>1)>>r.IntN(30)|1, r.IntN(30))
+		if got, want := value(a.Sqrt()), math.Sqrt(value(a)); math.Abs(got-want) > want*1e-6 { // The table has 512 steps.
+			t.Fatalf("the square root of %g is %g, want %g", value(a), got, want)
+		}
+	}
+	if got := Zero.Sqrt(); value(got) != 0 {
+		t.Errorf("the square root of 0 is %v", got)
+	}
+}
+
+// TestSinCos compares the sine and the cosine with those of floating-point numbers.
+func TestSinCos(t *testing.T) {
+	r := rand.New(rand.NewPCG(1, 4))
+	for range 100000 {
+		angle := int32(r.Uint32()) >> 1
+		sin, cos := SinCos(angle)
+		wantSin, wantCos := math.Sincos(float64(angle) / (1 << 30) * math.Pi)
+		if math.Abs(float64(sin)/(1<<30)-wantSin) > 1e-7 || math.Abs(float64(cos)/(1<<30)-wantCos) > 1e-7 {
+			t.Fatalf("the sine and the cosine of %d are %d and %d, want %g and %g", angle, sin, cos, wantSin, wantCos)
+		}
+	}
+}

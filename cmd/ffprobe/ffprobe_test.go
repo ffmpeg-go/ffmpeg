@@ -51,12 +51,14 @@ func writeInputs(t *testing.T) {
 	t.Chdir(dir)
 }
 
-// writeChapters writes the file chapters.ogg, which has two streams with metadata and two chapters.
+// writeChapters writes the file chapters.ogg, which has two streams with metadata and two chapters, and the file bits.aac,
+// which shows its bit rate only in its frames.
 func writeChapters(t *testing.T) {
 	t.Helper()
 	reftest.FFmpeg(t, "-i", "tags.wav", "-map", "0", "-map", "0", "-c", "flac", "-bitexact", "-metadata:s", "language=ger",
 		"-metadata:s:0", "CHAPTER001=00:00:00.000", "-metadata:s:0", "CHAPTER001NAME=One", "-metadata:s:0", "CHAPTER002=00:00:00.700",
 		"-disposition:1", "default", "-serial_offset", "1", "chapters.ogg")
+	reftest.FFmpeg(t, "-i", "tags.wav", "-c", "aac", "-bitexact", "bits.aac")
 }
 
 // TestAgainstFFprobe compares the output and the exit code with the C version. The first word in a line can be "FAIL",
@@ -132,6 +134,7 @@ FAIL -show_format
 FAIL -nosuchoption 1 tags.wav
 -show_format -noprivate -- tags.wav
 -show_format -show_streams -show_chapters -show_packets chapters.ogg
+-show_format -show_streams bits.aac
 -show_entries stream=index:stream_tags:stream_disposition chapters.ogg -of json
 -show_entries packet=pos,flags -select_streams m:language:ger chapters.ogg
 FAIL -show_entries stream=index -select_streams disp:default chapters.ogg
