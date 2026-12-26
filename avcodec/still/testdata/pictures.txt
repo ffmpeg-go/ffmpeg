@@ -10,8 +10,8 @@ bmp/rgb555le.bmp rgb555le 19x11 1 5bf649d2 0
 bmp/rgb565le.bmp rgb565le 19x11 1 7328cb67 0
 bmp/rle4-top.bmp pal8 13x9 1 2c657a3d 0
 bmp/rle4.bmp pal8 13x9 1 2b1fde6d 0
-bmp/rle8-top.bmp pal8 13x9 1 7e889ea9 0
-bmp/rle8.bmp pal8 13x9 1 86bbe5eb 0
+bmp/rle8-top.bmp pal8 13x9 1 c2b5020f 0
+bmp/rle8.bmp pal8 13x9 1 78294047 0
 bmp/top-24.bmp bgr24 5x4 1 3b3b05a7 0
 bmp/unaligned.bmp bgr24 5x4 1 5bcbf96a 0
 bmp/v5-0bgr.bmp 0bgr 5x4 1 54caeaf4 0

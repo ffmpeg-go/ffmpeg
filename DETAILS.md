@@ -69,7 +69,7 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avcodec/h264`, `avcodec/hevc`, `avcodec/vvc`, `avcodec/mpegvideo`, `avcodec/mpeg4video`, `avcodec/h263`, `avcodec/h261`, `avcodec/mjpeg` | The parsers of these video codecs. If the port has no decoder for a codec, the parser also finds the properties of a stream (size, pixel format, colors, frame rate). `avcodec/h264`, `avcodec/hevc`, `avcodec/vvc` and `avcodec/mpegvideo` also have the syntax of all headers for `avcodec/cbs`, and the bitstream filters `h264_metadata`, `hevc_metadata`, `vvc_metadata` and `mpeg2_metadata`. Other bitstream filters in these packages are `h264_redundant_pps`, `imxdump`, `mpeg4_unpack_bframes`, `mjpeg2jpeg`, `mjpegadump`, `jpegapp` and `media100_to_mjpegb` |
 | `avcodec/apv`, `avcodec/lcevc` | The syntax of all headers of APV and of the LCEVC enhancement for `avcodec/cbs`, the parsers, and the bitstream filters `apv_metadata` and `lcevc_metadata`. `avcodec/lcevc` also has the merger that adds the LCEVC data to the packets of the base stream |
 | `avcodec/evc` | The headers of EVC, the parser, and the bitstream filter `evc_frame_merge` |
-| `avcodec/prores`, `avcodec/hap`, `avcodec/dv` | The bitstream filters `prores_metadata`, `hapqa_extract` and `dv_error_marker`. The decoders are not in the port yet |
+| `avcodec/prores`, `avcodec/hap`, `avcodec/dv` | The bitstream filters `prores_metadata`, `hapqa_extract` and `dv_error_marker`. The package `avcodec/dv` also has the properties of all DV formats. The decoders are not in the port yet |
 | `avcodec/smpte436` | Ancillary data in the form of SMPTE 436M, and the bitstream filters `eia608_to_smpte436m` and `smpte436m_to_eia608` for closed captions |
 | `avcodec/dvbsub` | The parser for DVB subtitles |
 | `avcodec/captions` | The decoders for closed captions (CEA-608 and CEA-708), teletext and emergency alerts (SCTE 18) |
@@ -98,6 +98,8 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avformat/spdif` | IEC 61937 streams for S/PDIF and HDMI cables, with AC-3, E-AC-3, DTS, AAC, MPEG audio or TrueHD. The demuxer for WAV files uses it for files whose samples are such a stream |
 | `avformat/ivf` | IVF files with VP8, VP9 or AV1 video |
 | `avformat/caf` | Core Audio Format (CAF) files with PCM, ALAC, FLAC, AMR and other audio |
+| `avformat/avi` | The demuxer for AVI and AMV files: both types of index, OpenDML files, files that are not interleaved, palettes, DV frames and subtitles in the file |
+| `avformat/dv` | The demuxer for raw DV files, and the separation of DV frames into video and audio for the AVI and MOV demuxers |
 | `avformat/flv` | The demuxer for FLV files, live FLV streams and KUX files, with the additions of enhanced RTMP: more codecs, several tracks and HDR colors |
 | `avformat/nut` | NUT files, with their index, synchronization points and chapters. The versions that are not final can also contain side data |
 | `avformat/isom` | The parts that MP4 and Matroska have in common: the codes of the codecs, the configuration records of H.264, HEVC, VVC, EVC, LCEVC, AV1, VP9, APV and Dolby Vision, the palettes of QuickTime, the channels, the languages, and the descriptors of MPEG-4 |
@@ -129,6 +131,7 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `internal/lfg` | The random numbers of FFmpeg, which the decoders use as noise |
 | `internal/lpc` | Linear prediction: the search for the coefficients that predict the next sample |
 | `internal/avsort` | The sort function of FFmpeg, for lists where the order of equal elements has an effect on the output |
+| `internal/window` | The window functions for transforms and filters |
 | `internal/libm` | Sine, cosine, exponential and Bessel functions that give the same result on all processors |
 | `internal/cscan` | Reads numbers and words from text by the rules of the C function `sscanf`. Subtitle files with errors thus give the same result as in FFmpeg |
 | `internal/charset` | Conversion of the text in broadcast tables and in subtitles to UTF-8. It uses the package `golang.org/x/text`, because the standard library does not have these tables of characters |
@@ -461,7 +464,7 @@ The order of the additions changes the last bits of a floating-point result. The
 
 The option `-cpuflags` has no effect, because the versions of a function give the same results.
 
-For tables, use `internal/libm` and not `math`. The functions of `math` are different from the C library for up to 25% of the values. The functions of `internal/libm` are different for 0.2%. The sine and the cosine use a table and need approximately 20 ns. They use a slower calculation only if the last bit is not certain. For the exponential of each sample, use `libm.FastExp`. It is faster than `math.Exp` and has almost the same accuracy as the C library.
+For tables, use `internal/libm` and not `math`. The functions of `math` are different from the C library for up to 25% of the values. The functions of `internal/libm` are different for 0.2%. The sine and the cosine use a table and need approximately 20 ns. They use a slower calculation only if the last bit is not certain. For the exponential of each sample, use `libm.FastExp`. It is faster than `math.Exp` and has almost the same accuracy as the C library. `FastExp2`, `FastLog`, `FastLog2`, `FastPow` and `FastAtan` have the same purpose.
 
 ## Speed
 
@@ -851,6 +854,24 @@ This table shows the processor time for audio filters. The input is 10 minutes o
 | `ebur128` | 607 | 538 |
 | `ebur128=peak=true` | 1995 | 3955 |
 | `acrossover`, four bands of the 8th order | 4318 | 4538 |
+| `asubcut` | 1461 | 829 |
+| `atilt` | 1337 | 647 |
+| `asoftclip` | 974 | 1121 |
+| `asoftclip=oversample=4` | 3703 | 3647 |
+| `afreqshift` | 2035 | 1829 |
+| `adynamicequalizer` | 1097 | 1677 |
+| `adynamicequalizer=auto=adaptive` | 2426 | 3641 |
+| `adynamicequalizer` with `precision=double` | 1209 | 2259 |
+| `adecorrelate` | 1135 | 1585 |
+| `asubboost` | 522 | 665 |
+| `aexciter` | 909 | 1214 |
+| `virtualbass` | 755 | 2667 |
+| `adynamicsmooth` | 1022 | 1157 |
+| `dialoguenhance` | 2324 | 2361 |
+| `speechnorm` | 998 | 860 |
+| `drmeter` | 291 | 550 |
+| `anlms` (1 minute) | 513 | 1465 |
+| `arls` (1 minute) | 2324 | 2278 |
 
 These are the times for the table that changes HDR video (`bt2020`, `smpte2084`) to `bt709`. The calculation uses 4 cores, and occurs one time for each stream.
 
@@ -997,6 +1018,10 @@ These parts have a different behaviour:
 - The functions of an expression use the package `math`. Thus the last bits of a sine can be different.
 - The filter `volume` does not use the replay gain of a file. Filters do not accept commands while they operate.
 - In the filters `loudnorm` and `dynaudnorm` (with the option `compress`), the last bit of some 64-bit samples can be different, because the C library does not round the power function and the error function in the same way. On ARM, this also occurs without the option `compress`, because the error function there uses fused operations.
+- With 64-bit samples, the last bit of some values from the filters `asoftclip`, `afreqshift`, `dialoguenhance` and `virtualbass` can be different, because the C library rounds its functions differently.
+- The filters `anlms`, `anlmf` and `arls` add the products in the same order as the C code of FFmpeg. The x86 assembly code of FFmpeg uses a different order, and thus its last bits are different.
+- If the order of the filter `arls` is not a multiple of 16, FFmpeg reads bytes that are outside of its memory for the coefficients. The port always reads the correct coefficients.
+- The filter `speechnorm` keeps all frames that it needs. FFmpeg removes frames if more than 1024 frames wait.
 - The filter `volumedetect` does not show `n_samples: 0` before the start. FFmpeg makes each graph two times and shows this message for the first one.
 - The filter `overlay` gives the same result as FFmpeg with one filter thread (`-filter_complex_threads 1`). With more threads, FFmpeg gives a different result each time when the main picture has transparency and colors at a lower resolution, because two threads use the same rows.
 - If the overlay picture is premultiplied, the filter `overlay` uses the formula in the C code of FFmpeg. The x86 assembly code of FFmpeg uses the formula for straight alpha for some formats.
@@ -1066,7 +1091,6 @@ These parts of the containers have a different behaviour:
 - If an IAMF parameter corrects the gain of more than seven channels, FFmpeg writes an incorrect bit, and its demuxer cannot read the values. The port writes the bit that the demuxer expects.
 - If a part of a mix in `-stream_group` does not start with `submix=`, FFmpeg shows an error but writes the file. The port stops. With the property `map`, the other properties that you give have priority over the properties of the source.
 - `ffprobe` does not show the IAMF parameters of decoded frames yet.
-- FFmpeg uses its DV demuxer to find the format of DV sound in QuickTime files. The port has no DV demuxer yet, so these streams keep the codec `dvaudio`.
 - If a program seeks in an MP4 file with the option `-seek_streams_individually 0`, FFmpeg can give incorrect presentation times for the other streams. The port gives the correct times.
 - The MP4 demuxer has a limit for the number of samples if the file does not contain data for each of them, and if the input is a pipe. Thus a small damaged file cannot use all memory.
 - The MP4 muxer cannot write tracks with hints for RTP, TTML subtitles from an encoder, and encrypted VVC video yet. It gives an error.

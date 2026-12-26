@@ -24,6 +24,7 @@ import (
 
 	"github.com/ffmpeg-go/ffmpeg/avcodec"
 	"github.com/ffmpeg-go/ffmpeg/avformat"
+	"github.com/ffmpeg-go/ffmpeg/avformat/dv"
 	"github.com/ffmpeg-go/ffmpeg/avutil"
 )
 
@@ -127,6 +128,7 @@ type track struct {
 	samplesPerFrame uint32
 
 	protection protection
+	cassette   *dv.Splitter    // It is nil if the samples are not DV frames that contain the sound.
 	immersive  *immersiveTrack // It is nil if the track does not have immersive audio.
 }
 

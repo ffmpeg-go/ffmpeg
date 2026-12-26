@@ -29,6 +29,7 @@ type madeFile struct {
 	always  string   // The options for the input in all comparisons.
 	read    []string // More options for the input. Each element is one more comparison.
 	noPipe  bool     // The results can be different if the input is not seekable.
+	ignore  string   // The start of the lines of the result that can be different.
 }
 
 // compareDemuxers makes files with the C version and compares the packets that the demuxers find. It reads the files from the
@@ -46,10 +47,10 @@ func compareDemuxers(t *testing.T, files []madeFile) {
 		args := strings.Fields(inputs + " -bitexact -threads 1 -metadata title=T " + f.options)
 		reftest.FFmpeg(t, append(args, filepath.Join(input, f.name))...)
 		for _, options := range append([]string{"", "-ss 0.7", "-ss 1.9"}, f.read...) {
-			all = append(all, comparison{args: f.always + " " + options + " -i " + f.name + " -map 0 -c copy -f framecrc -"})
+			all = append(all, comparison{args: f.always + " " + options + " -i " + f.name + " -map 0 -c copy -f framecrc -", ignore: f.ignore})
 		}
 		if !f.noPipe {
-			all = append(all, comparison{args: f.always + " -i pipe: -map 0 -c copy -f framecrc -", stdin: f.name})
+			all = append(all, comparison{args: f.always + " -i pipe: -map 0 -c copy -f framecrc -", stdin: f.name, ignore: f.ignore})
 		}
 	}
 	compareAll(t, input, all)
@@ -72,5 +73,28 @@ func TestFLVAgainstFFmpeg(t *testing.T) {
 		{name: "surround.flv", options: "-map 1 -c:a eac3 -ac 6"},
 		{name: "alaw.flv", options: "-map 1 -c:a pcm_alaw -ar 8000"},
 		{name: "bytes.flv", options: "-map 1 -c:a pcm_u8 -ar 11025"},
+	})
+}
+
+// TestAVIAgainstFFmpeg compares the AVI demuxer with the C version.
+func TestAVIAgainstFFmpeg(t *testing.T) {
+	compareDemuxers(t, []madeFile{
+		{name: "mpeg4.avi", options: "-c:v mpeg4 -g 9 -bf 2 -c:a mp2", read: []string{"-fflags ignidx", "-use_odml 0", "-fflags sortdts"}},
+		{name: "raw.avi", options: "-c:v rawvideo -pix_fmt bgr24 -c:a pcm_s16le -r 5"},
+		{name: "palette.avi", options: "-c:v rawvideo -pix_fmt pal8 -c:a adpcm_ima_wav -r 5"},
+		{name: "ac3.avi", options: "-c:v mjpeg -c:a ac3 -ac 6"},
+		{name: "aac.avi", options: "-c:v msmpeg4v3 -c:a aac"},
+		{name: "tracks.avi", options: "-map 1 -map 0 -map 1 -c:v huffyuv -c:a:0 pcm_mulaw -c:a:1 flac"},
+		{name: "small.amv", options: "-s 160x120 -r 15 -c:v amv -pix_fmt yuvj420p -strict -1 -c:a adpcm_ima_amv -ar 22050 -ac 1 -block_size 1470"},
+	})
+}
+
+// TestDVAgainstFFmpeg compares the DV demuxer with the C version.
+func TestDVAgainstFFmpeg(t *testing.T) {
+	const size = "#dimensions" // The decoder gives the size, and there is no DV decoder yet.
+	compareDemuxers(t, []madeFile{
+		{name: "pal.dv", options: "-s 720x576 -r 25 -pix_fmt yuv420p -c:a pcm_s16le -ar 48000 -ac 2 -t 0.8 -timecode 01:02:03:04", ignore: size},
+		{name: "ntsc.dv", options: "-s 720x480 -r 30000/1001 -pix_fmt yuv411p -c:a pcm_s16le -ar 48000 -ac 2 -t 0.8", ignore: size},
+		{name: "silent.dv", options: "-s 720x480 -r 30000/1001 -pix_fmt yuv422p -an -t 0.8", ignore: size},
 	})
 }
