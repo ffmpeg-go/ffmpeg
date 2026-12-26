@@ -50,12 +50,13 @@ type Decoder struct {
 	limit      int // The size of the codes increases at this number.
 	early      int // 1 if the size increases one code early.
 
-	oldFirst, old int // The first byte of the previous code, and the code.
+	oldFirst, old, oldSize int // The first byte of the previous code, the code, and the number of its bytes.
 
-	stack  [tableSize]byte // The bytes of the current code in the inverse order.
-	depth  int             // The number of bytes in the stack.
-	suffix [tableSize]byte
-	prefix [tableSize]uint16
+	text    [tableSize]byte   // The bytes of a code that did not fit in the destination.
+	pending []byte            // The part of the text that remains.
+	suffix  [tableSize]byte   // The last byte of each code.
+	prefix  [tableSize]uint16 // The code for the bytes before the last one.
+	length  [tableSize]uint16 // The number of bytes of each code.
 }
 
 // Reset prepares the decoder for a new stream.
@@ -69,7 +70,7 @@ func (d *Decoder) Reset(size int, data []byte, tiff bool) error {
 		return fmt.Errorf("LZW codes with %d bits: %w", size, avutil.ErrInvalidData)
 	}
 	d.source, d.tiff = bitio.NewBytes(data), tiff
-	d.bits, d.count, d.block, d.depth = 0, 0, 0, 0
+	d.bits, d.count, d.block, d.pending = 0, 0, 0, nil
 	d.firstSize = size
 	d.clear = 1 << size
 	d.end, d.first = d.clear+1, d.clear+2
@@ -125,58 +126,74 @@ func (d *Decoder) Read(dst []byte) (n int) {
 	if d.end < 0 {
 		return 0
 	}
-	for n < len(dst) {
-		for d.depth > 0 {
-			d.depth--
-			dst[n] = d.stack[d.depth]
-			if n++; n == len(dst) {
-				return n
-			}
+	for {
+		copied := copy(dst[n:], d.pending)
+		d.pending = d.pending[copied:]
+		if n += copied; n == len(dst) {
+			return n
 		}
 		code := d.code()
 		if code == d.clear {
 			d.restart()
 			continue
 		}
-		if code == d.end || !d.expand(code) {
+		size := d.textSize(code)
+		if size == 0 {
 			d.end = none
 			return n
 		}
+		if n+size <= len(dst) {
+			d.expand(dst[n:n+size], code)
+			n += size
+		} else {
+			d.pending = d.text[:size]
+			d.expand(d.pending, code)
+		}
 	}
-	return n
 }
 
-// expand puts the bytes of a code in the stack, and adds a new code to the table. The result is false if the code does not
-// exist.
+// textSize returns the number of bytes of a code. It is zero if the code does not exist, or if it is the end of the stream.
 //
 // Parameters:
 //   - code: the code.
-func (d *Decoder) expand(code int) bool {
-	c := code
-	if c == d.next && d.oldFirst >= 0 {
-		d.stack[d.depth] = byte(d.oldFirst)
-		d.depth++
+func (d *Decoder) textSize(code int) int {
+	switch {
+	case code == d.end || code > d.next || code == d.next && d.old < 0:
+		return 0
+	case code < d.clear:
+		return 1
+	case code == d.next:
+		return d.oldSize + 1
+	}
+	return int(d.length[code])
+}
+
+// expand writes the bytes of a code, and adds a new code to the table.
+//
+// Parameters:
+//   - dst: the destination. Its size is that from [Decoder.textSize].
+//   - code: the code.
+func (d *Decoder) expand(dst []byte, code int) {
+	c, last := code, len(dst)-1
+	if code == d.next { // The code is the previous code and its first byte.
+		dst[last] = byte(d.oldFirst)
+		last--
 		c = d.old
-	} else if c >= d.next {
-		return false
 	}
-	for c >= d.first {
-		d.stack[d.depth] = d.suffix[c]
-		d.depth++
-		c = int(d.prefix[c])
+	for i := last; i > 0; i-- {
+		dst[i] = d.suffix[c&(tableSize-1)]
+		c = int(d.prefix[c&(tableSize-1)])
 	}
-	d.stack[d.depth] = byte(c)
-	d.depth++
+	dst[0] = byte(c)
 	if d.next < d.limit && d.old >= 0 {
-		d.suffix[d.next], d.prefix[d.next] = byte(c), uint16(d.old)
+		d.suffix[d.next], d.prefix[d.next], d.length[d.next] = byte(c), uint16(d.old), uint16(d.oldSize+1)
 		d.next++
 	}
-	d.oldFirst, d.old = c, code
+	d.oldFirst, d.old, d.oldSize = c, code, len(dst)
 	if d.next >= d.limit-d.early && d.size < mostBits {
 		d.limit <<= 1
 		d.size++
 	}
-	return true
 }
 
 // Finish ignores the data after the last code, and returns the number of bytes in the compressed stream.

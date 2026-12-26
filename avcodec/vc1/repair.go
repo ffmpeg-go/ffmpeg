@@ -94,30 +94,25 @@ func (r repairer) Predict(mb int, v conceal.Vector, _ int) {
 //   - mode: how to write the result.
 func (r repairer) copyMacroblock(mb int, source *shown, v point, mode blocks.Mode) {
 	at := point{16 * (mb % r.mbWidth), 16 * (mb / r.mbWidth)}
+	if !r.hasQuarters {
+		blocks.MoveMacroblock(&r.current.planes, &source.planes, at.x, at.y, v.x, v.y, mode, r.spare)
+		return
+	}
 	// pixels returns the source and the target of a block.
 	pixels := func(plane int, target, from point, size int) (dst, src []byte, stride int) {
 		p := &r.current.planes[plane]
 		a := area{plane: &source.planes[plane], x: from.x, y: from.y, step: 1}
 		return p.Pix[target.y*p.Stride+target.x:], r.fetch(&a, size+1), p.Stride
 	}
-	var chroma, whole point // The position of the chroma in half pixels, and the pixels.
-	if r.hasQuarters {
-		dst, src, stride := pixels(0, at, point{at.x + v.x>>2, at.y + v.y>>2}, 16)
-		var filter blocks.QuarterFilter
-		filter.Move(mode, dst, src, stride, 16, v.y&3<<2|v.x&3)
-		// Two shorter steps give half pixels of the chroma.
-		half := point{v.x / 2, v.y / 2}
-		half = point{half.x>>1 | half.x&1, half.y>>1 | half.y&1}
-		chroma, whole = point{half.x & 1, half.y & 1}, point{at.x>>1 + half.x>>1, at.y>>1 + half.y>>1}
-	} else {
-		from := point{at.x + v.x>>1, at.y + v.y>>1}
-		dst, src, stride := pixels(0, at, from, 16)
-		blocks.HalfPels[mode][blocks.Size16][v.y&1<<1|v.x&1].Best(dst, src, stride, 16)
-		chroma, whole = point{v.x&1 | v.x>>1&1, v.y&1 | v.y>>1&1}, point{from.x >> 1, from.y >> 1}
-	}
+	dst, src, stride := pixels(0, at, point{at.x + v.x>>2, at.y + v.y>>2}, 16)
+	var filter blocks.QuarterFilter
+	filter.Move(mode, dst, src, stride, 16, v.y&3<<2|v.x&3)
+	// Two shorter steps give half pixels of the chroma.
+	half := point{v.x / 2, v.y / 2}
+	half = point{half.x>>1 | half.x&1, half.y>>1 | half.y&1}
 	for plane := 1; plane < 3; plane++ {
-		dst, src, stride := pixels(plane, point{at.x >> 1, at.y >> 1}, whole, 8)
-		blocks.HalfPels[mode][blocks.Size8][chroma.y<<1|chroma.x].Best(dst, src, stride, 8)
+		dst, src, stride := pixels(plane, point{at.x >> 1, at.y >> 1}, point{at.x>>1 + half.x>>1, at.y>>1 + half.y>>1}, 8)
+		blocks.HalfPels[mode][blocks.Size8][half.y&1<<1|half.x&1].Best(dst, src, stride, 8)
 	}
 }
 

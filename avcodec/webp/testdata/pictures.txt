@@ -1,0 +1,7 @@
+webp/lossless.webp argb 128x128 1 c651d4ad 0
+webp/lossy.webp yuv420p 12x8 1 8cd9571d 0
+webp/palette.webp argb 100x30 1 784a4b08 0
+webp/small.webp argb 12x8 1 5b1fc50a 0
+webp/transparent.webp yuva420p 12x8 1 401f0f93 0
+webp_anim/lossless.avi argb 100x70 17 6e04788d 0
+webp_anim/mixed.avi argb 488x488 18 6ec72ff7 0

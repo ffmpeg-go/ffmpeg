@@ -43,6 +43,12 @@ func (t *Timed) Set(f *avutil.Frame, packet *avcodec.Packet) {
 	}
 }
 
+// SetTime changes the presentation time of the picture.
+//
+// Parameters:
+//   - time: the time in units of the stream.
+func (t *Timed) SetTime(time int64) { t.time = time }
+
 // Show gives a picture to the user, if there is one.
 //
 // Parameters:

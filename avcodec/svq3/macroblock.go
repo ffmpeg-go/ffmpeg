@@ -345,8 +345,8 @@ func (d *decoder) readCoefficients(pattern int, isIntra, hasModes bool) (int, er
 		}
 	}
 	if isWhole || d.picture != avutil.PictureI && d.changesQuantizer && pattern != 0 {
-		change, _ := d.r.SignedInterleaved()
-		if d.quantizer += change; d.quantizer < 0 || d.quantizer >= len(scales) {
+		change, ok := d.r.SignedInterleaved()
+		if d.quantizer += change; !ok || d.quantizer < 0 || d.quantizer >= len(scales) {
 			return 0, picture.Invalid("quantizer")
 		}
 	}

@@ -1,0 +1,4 @@
+rv30/damaged.avi yuv420p 352x240 44 d7ae991b 0
+rv30/old.avi yuv420p 352x240 45 986f4841 0
+rv40/current.avi yuv420p 576x320 10 439f5bda 3
+rv40/damaged.avi yuv420p 576x320 10 8a8b5b0c 3

@@ -178,6 +178,10 @@ func (r *LittleReader) window() uint64 {
 	return r.lastWindow()
 }
 
+// Window returns the next bits and does not move the position. The first bit is the lowest one. At least 57 bits are correct, and the
+// bits after the end of the data are zero.
+func (r *LittleReader) Window() uint64 { return r.window() }
+
 // lastWindow is window for a position near the end.
 func (r *LittleReader) lastWindow() uint64 {
 	var b [8]byte

@@ -137,7 +137,18 @@ func kernelCases() (cases []kerneltest.Case) {
 				}))
 		}
 	}
-	filters := []Taps{{0, -6, 123, 12, -1, 0}, {2, -11, 108, 36, -8, 1}, {3, -16, 77, 77, -16, 3}, {0, 0, 96, 32, 0, 0}}
+	for average, modes := range EighthPels {
+		for i, table := range modes {
+			name := fmt.Sprintf("eighths, size %d, average %d", 8>>i, average)
+			cases = append(cases, kerneltest.NewCase(name, table, func(f EighthPel) kerneltest.Call {
+				return func(dst, a, _ []byte, words *[64]int16) int {
+					f(dst, a, kerneltest.Stride, int(words[0]&7), int(words[1]&7), 28+int(words[2]&4))
+					return 0
+				}
+			}))
+		}
+	}
+	filters := []Taps{{0, -6, 123, 12, -1, 0}, {2, -11, 108, 36, -8, 1}, {3, -16, 77, 77, -16, 3}, {0, 0, 96, 32, 0, 0}, {4, -20, 80, 80, -20, 4}}
 	for i := range filters {
 		for _, width := range []int{16, 8, 4} {
 			for name, step := range map[string]int{"rows": 1, "columns": kerneltest.Stride} {

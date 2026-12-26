@@ -1,0 +1,3 @@
+rv60/damaged.avi yuv420p 72x72 35 ff8a5013 0
+rv60/large.avi yuv420p 512x512 4 6b684ba1 0
+rv60/small.avi yuv420p 72x72 35 beb69c81 0

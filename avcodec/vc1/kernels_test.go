@@ -37,17 +37,6 @@ func kernelCases() (cases []kerneltest.Case) {
 			}
 		}
 	}
-	for average, modes := range chromaMoves {
-		for i, table := range modes {
-			name := fmt.Sprintf("chroma move %d, average %d", 8>>i, average)
-			cases = append(cases, kerneltest.NewCase(name, table, func(f chromaMove) kerneltest.Call {
-				return func(dst, a, _ []byte, words *[64]int16) int {
-					f(dst, a, kerneltest.Stride, int(words[0]&7), int(words[1]&7), 28+int(words[2]&4))
-					return 0
-				}
-			}))
-		}
-	}
 	for _, length := range []int{4, 8, 16} {
 		filter := func(f func(pix []byte, at, stride, length int, strength int32)) kerneltest.Call {
 			return func(dst, _, _ []byte, words *[64]int16) int {

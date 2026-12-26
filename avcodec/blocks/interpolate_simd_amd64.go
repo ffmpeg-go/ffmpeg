@@ -29,9 +29,9 @@ import (
 
 func init() { Interpolator.Add("avx2", interpolateAVX2, archsimd.X86.AVX2()) }
 
-// The sum of the products is from -32*255 to 160*255. A bias makes the numbers positive, and then they fit in 16 bits.
+// The sum of the products is from -40*255 to 168*255. A bias makes the numbers positive, and then they fit in 16 bits.
 const (
-	interpolateBias  = 1 << 13
+	interpolateBias  = 1 << 14
 	interpolateShift = 7
 )
 

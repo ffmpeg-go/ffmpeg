@@ -404,3 +404,22 @@ func (p *partialDecoder) readScan() error {
 	_ = d.readScan() // The user gets the part of the picture before the error.
 	return nil
 }
+
+// SensorReader decodes JPEG pictures that contain the values of a camera sensor, as in DNG files.
+type SensorReader struct{ d *decoder }
+
+// NewSensorReader makes a decoder.
+func NewSensorReader() *SensorReader {
+	d := newDecoder(&avcodec.Parameters{})
+	d.isBayer = true
+	return &SensorReader{d}
+}
+
+// Read decodes a picture. Its format is gray with 8 or 16 bits.
+//
+// Parameters:
+//   - data: the picture.
+func (r *SensorReader) Read(data []byte) (*avutil.Frame, error) { return r.d.read(data) }
+
+// Close releases the memory of the decoder.
+func (r *SensorReader) Close() { r.d.Close() }
