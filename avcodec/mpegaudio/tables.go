@@ -128,9 +128,23 @@ var bandSizesShort = [9][13]uint8{
 	{8, 8, 8, 12, 16, 20, 24, 28, 36, 2, 2, 2, 26},
 }
 
-// lowRateFactors contains the number of scale factors with each size, for low sample rates. The indexes are the type of the
+// BandEdges returns the first frequency of each scale factor band of layer 3, for long and for short blocks.
+//
+// Parameters:
+//   - rate: the field RateIndex of the header.
+func BandEdges(rate int) (long [23]int, short [14]int) {
+	for i, size := range bandSizesLong[rate] {
+		long[i+1] = long[i] + int(size)
+	}
+	for i, size := range bandSizesShort[rate] {
+		short[i+1] = short[i] + int(size)
+	}
+	return long, short
+}
+
+// LowRateFactors contains the number of scale factors with each size, for low sample rates. The indexes are the type of the
 // scale factors and the type of the block.
-var lowRateFactors = [6][3][4]uint8{
+var LowRateFactors = [6][3][4]uint8{
 	{{6, 5, 5, 5}, {9, 9, 9, 9}, {6, 9, 9, 9}},
 	{{6, 5, 7, 3}, {9, 9, 12, 6}, {6, 9, 12, 6}},
 	{{11, 10, 0, 0}, {18, 18, 0, 0}, {15, 18, 0, 0}},

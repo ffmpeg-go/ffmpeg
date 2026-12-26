@@ -116,6 +116,24 @@ func TestMP2EncoderAgainstFFmpeg(t *testing.T) {
 	compareAll(t, input, all)
 }
 
+// TestLAMEAgainstFFmpeg compares the MP3 encoder. The usual reference does not contain LAME. Refer to DETAILS.md.
+func TestLAMEAgainstFFmpeg(t *testing.T) {
+	if !bytes.Contains(reftest.FFmpeg(t, "-encoders"), []byte("libmp3lame")) {
+		t.Skip("the reference does not contain LAME")
+	}
+	input := t.TempDir()
+	writeAudio(t, input)
+	var all []comparison
+	for _, options := range []string{
+		"", "-b:a 320k", "-b:a 192k -compression_level 0", "-abr 1 -b:a 160k", "-q:a 0", "-q:a 4", "-q:a 7 -compression_level 9",
+		"-joint_stereo 0 -reservoir 0", "-cutoff 12000", "-sample_fmt s32p", "-sample_fmt fltp", "-copyright 1 -original 0",
+	} {
+		all = append(all, comparison{args: "-i sound.wav " + options + " OUT/a.mp3", out: "a.mp3", plain: true})
+	}
+	all = append(all, comparison{args: "-i sound.wav -c:a libmp3lame -bitexact -f framecrc -", plain: true})
+	compareAll(t, input, all)
+}
+
 // TestAC3AgainstFFmpeg compares the decoders for AC-3 and E-AC-3, and the files with this audio.
 func TestAC3AgainstFFmpeg(t *testing.T) {
 	input := t.TempDir()

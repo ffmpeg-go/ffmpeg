@@ -175,3 +175,33 @@ func Pow32(x, y float32) float32 {
 	logarithm := float64(float64(y) * (float64(first*float64(squared*squared)) + (float64(second*squared) + third)))
 	return float32(binaryPower(min(max(logarithm, -200), 200)))
 }
+
+// Log1032 calculates the base-10 logarithm of a float32. The result is the same as that of log10f in glibc.
+//
+// Parameters:
+//   - x: the argument.
+func Log1032(x float32) float32 {
+	const (
+		perNatural = float32(4.3429449201e-01) // 1 / ln(10)
+		high       = float32(3.0102920532e-01) // The first bits of log10(2).
+		low        = float32(7.9034151668e-07) // The other bits.
+		smallest   = 0x1p-126
+	)
+	exponent := 0
+	if x < smallest && x > 0 {
+		x *= 1 << 25
+		exponent = -25
+	}
+	if !isUsual(x) {
+		return float32(math.Log10(float64(x)))
+	}
+	bits := int32(math.Float32bits(x))
+	exponent += int(bits>>23) - 127
+	negative := 0
+	if exponent < 0 {
+		negative = 1
+	}
+	fraction := math.Float32frombits(uint32(bits&0x7fffff | int32(127-negative)<<23))
+	y := float32(exponent + negative)
+	return float32(float32(y*low)+float32(perNatural*Log32(fraction))) + float32(y*high)
+}

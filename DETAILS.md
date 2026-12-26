@@ -45,6 +45,7 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avcodec` | The interfaces for decoders, encoders, parsers and bitstream filters, and their registries |
 | `avcodec/bsf` | The bitstream filters that operate on all codecs, the filters for subtitles and PCM samples, and the filters that change H.264, HEVC and VVC packets to units with start codes or find their headers |
 | `avcodec/pcm`, `avcodec/flac`, `avcodec/mpegaudio`, `avcodec/rawvideo` | The codecs. `mpegaudio` has the decoders for MP1, MP2, MP3 and MP3 in MPEG-4 (up to 8 channels), and the MP2 encoders |
+| `avcodec/lame` | The MP3 encoder `libmp3lame`. It is a port of LAME 3.100, and does not need the C library |
 | `avcodec/ac3` | The decoders and the encoders for AC-3 and E-AC-3, with floating-point and fixed-point numbers, the parser, and the bitstream filter `eac3_core` |
 | `avcodec/aac` | The decoders for AAC, HE-AAC and USAC (xHE-AAC) with floating-point numbers, the decoders for AAC and HE-AAC with fixed-point numbers, the decoder for LATM, the encoder for AAC, the parsers, and the bitstream filter `aac_adtstoasc` |
 | `avcodec/vorbis` | The encoder, the decoder and the parser for Vorbis |
@@ -423,6 +424,17 @@ This table compares the AC-3 and E-AC-3 encoders for 5 minutes of audio at 48 kH
 | `ac3_fixed` | 1609 | 1529 | 2057 |
 | `eac3` | 1458 | 1528 | 2251 |
 
+This table compares the MP3 encoder `libmp3lame` for 1 minute of audio at 48 kHz, with 2 channels. The C version is FFmpeg with LAME 3.100, which the compiler optimized with `-O3 -ffast-math`.
+
+| Options | C version | Port, vector code | Port, plain Go |
+| --- | ---: | ---: | ---: |
+| `-b:a 128k` | 725 | 871 | 1128 |
+| `-b:a 320k` | 792 | 842 | 1189 |
+| `-b:a 128k -compression_level 0` | 2365 | 3065 | 4518 |
+| `-abr 1 -b:a 128k` | 735 | 857 | 1134 |
+| `-q:a 2` | 637 | 792 | 1306 |
+| `-q:a 2 -compression_level 7` | 333 | 464 | 492 |
+
 This table compares the methods of the AAC encoder (`-aac_coder`) for 1 minute of audio at 48 kHz, with 2 channels. The usual method is `nmr`.
 
 | Method | C version | Port, vector code | Port, plain Go |
@@ -545,6 +557,8 @@ These parts give an error:
 - The conversion of channels that have a custom order. The formats can read and write these channel layouts.
 - Some tools of USAC (xHE-AAC): the codec for speech, the time warping, the enhanced spectral band replication, and the replication with a ratio that is not 2:1. The fixed-point decoder does not decode USAC. FFmpeg has the same limits.
 
+- The functions of LAME that FFmpeg does not use: the change of the sample rate, the old method for a variable bit rate, mixed blocks, the free format, the checksums, the replay gain, and the tags of LAME. The MP3 muxer writes the tags.
+
 These parts have a different behaviour:
 
 - The command does not ask before it replaces a file. It stops, unless you use `-y`.
@@ -555,6 +569,7 @@ These parts have a different behaviour:
 - If a frame of MPEG audio or AC-3 is too short for its contents, the decoder reads zeros. FFmpeg reads the bytes that are in the memory after the frame.
 - FFmpeg does not calculate the windows for USAC frames of 768 samples, and thus its output has gaps. This program calculates them.
 - If the samples are much too loud (for example 6 times the full scale), the AC-3 encoders limit some mantissas. FFmpeg writes numbers with too many bits, which damage the data before them.
+- The MP3 encoder makes the same files as LAME, if the C compiler does not change the order of floating-point operations. With `-ffast-math`, which LAME selects for some compilers, the C library makes files that are a little different.
 - If the bit rate for AAC is too low for a frame and the option `-bt 0` is set, the encoder writes a larger frame. FFmpeg does not stop its search in this case.
 - In an expression, a minus sign before `while`, `taylor` or `root` changes the sign of the result. FFmpeg ignores it.
 - The functions of an expression use the package `math`. Thus the last bits of a sine can be different.
@@ -639,6 +654,8 @@ Each container has the tests from `internal/formattest`: it writes a file and re
 To look for bad input that causes a failure, run a fuzz test. For example: `go test ./avformat/wav -fuzz FuzzDemuxer -fuzztime 1m -fuzzminimizetime 1x`. Without the last option, the fuzzer uses most of the time to make its files smaller.
 
 `scripts/build-reference.sh` downloads the FFmpeg source, checks its SHA-256 value and builds it. The build includes GPL parts. Use it only for tests, and do not distribute it.
+
+This build does not contain LAME. Thus the comparison test for `libmp3lame` is skipped. To run it, build LAME 3.100 with `CFLAGS="-O2 -ffp-contract=off"`, and add `--enable-libmp3lame` to the configuration of FFmpeg. The checksums in the tests of `avcodec/lame` come from such a build.
 
 ## Parity ledger
 
