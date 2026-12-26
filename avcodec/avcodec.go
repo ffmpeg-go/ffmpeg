@@ -208,6 +208,11 @@ func (p *Packet) Allocate(size int) {
 	p.Data = p.buffer.Data
 }
 
+// Source describes the packet for a frame.
+func (p *Packet) Source() *avutil.FrameSource {
+	return &avutil.FrameSource{PTS: p.PTS, Position: p.Position, Size: len(p.Data)}
+}
+
 // Buffer returns the memory of the packet. A decoder can use it to make a frame without a copy.
 func (p *Packet) Buffer() *avutil.Buffer { return p.buffer }
 

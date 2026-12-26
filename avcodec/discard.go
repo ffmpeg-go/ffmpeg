@@ -16,6 +16,12 @@
 
 package avcodec
 
+import (
+	"math"
+
+	"github.com/ffmpeg-go/ffmpeg/avutil"
+)
+
 // Discard tells which packets of a stream the program does not need.
 type Discard int
 
@@ -29,3 +35,15 @@ const (
 	DiscardNonKey        Discard = 32
 	DiscardAll           Discard = 48
 )
+
+// ReadDiscard reads an option of a decoder that tells which pictures the user does not need.
+//
+// Parameters:
+//   - o: the options.
+//   - name: the name of the option, such as "skip_frame".
+func ReadDiscard(o *avutil.Options, name string) Discard {
+	return Discard(o.NamedInt(name, int(DiscardDefault), math.MinInt32, math.MaxInt32, map[string]int{
+		"none": int(DiscardNone), "default": int(DiscardDefault), "noref": int(DiscardUnreferenced), "bidir": int(DiscardBidirectional),
+		"nointra": int(DiscardNonIntra), "nokey": int(DiscardNonKey), "all": int(DiscardAll),
+	}))
+}

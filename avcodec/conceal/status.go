@@ -34,6 +34,10 @@ const (
 // Status has the state of each macroblock in a picture. The number of a macroblock is its position from the top left, row
 // after row.
 type Status struct {
+	// Skipped shows the macroblocks for which the stream has no data, because they are the same as in the previous picture.
+	// The decoder does not count them in the distance to an error. The slice is nil for codecs without this property.
+	Skipped []bool
+
 	width, height int
 	states        []state
 	missing       int  // The number of macroblocks that no slice contains.
@@ -83,6 +87,19 @@ func (s *Status) AddSlice(first, last int, failed bool) {
 // Damaged tells if the picture needs a repair.
 func (s *Status) Damaged() bool { return s.broken || s.missing != 0 }
 
+// OnlyLastRowMissing tells if the slices contain all macroblocks except the last row.
+func (s *Status) OnlyLastRowMissing() bool {
+	if s.broken || s.missing != s.width {
+		return false
+	}
+	for _, v := range s.states[len(s.states)-s.width:] {
+		if v != starts|damaged|ends {
+			return false
+		}
+	}
+	return true
+}
+
 // hiddenErrors is the number of macroblocks before an error that are possibly also incorrect.
 const hiddenErrors = 50
 
@@ -104,7 +121,9 @@ func (s *Status) spread() {
 	distance := hiddenErrors
 	for i := len(s.states) - 1; i >= 0; i-- {
 		old := s.states[i]
-		distance++
+		if s.Skipped == nil || !s.Skipped[i] {
+			distance++
+		}
 		if old&damaged != 0 {
 			distance = 0
 		}

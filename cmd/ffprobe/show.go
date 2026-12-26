@@ -174,9 +174,15 @@ func (p *probe) showFrame(w *textformat.Writer, frame *avutil.Frame, packet *avc
 		showSubtitle(w, frame)
 		return
 	}
-	dts, position, size := int64(avutil.NoTimestamp), int64(-1), 0
+	pts, dts, source := frame.PTS, int64(avutil.NoTimestamp), frame.Source
+	if source != nil {
+		pts = source.PTS
+	}
 	if packet != nil {
-		dts, position, size = packet.DTS, packet.Position, len(packet.Data)
+		if source == nil {
+			source = packet.Source()
+		}
+		dts = packet.DTS
 		if dts != avutil.NoTimestamp {
 			dts += frame.Removed
 		}
@@ -195,15 +201,16 @@ func (p *probe) showFrame(w *textformat.Writer, frame *avutil.Frame, packet *avc
 	for _, t := range []struct {
 		name string
 		time int64
-	}{{"pts", frame.PTS}, {"pkt_dts", dts}, {"best_effort_timestamp", frame.PTS}} {
+	}{{"pts", pts}, {"pkt_dts", dts}, {"best_effort_timestamp", frame.PTS}} {
 		w.Timestamp(t.name, t.time)
 		w.Time(t.name+"_time", t.time, s.TimeBase)
 	}
 	w.Duration("duration", "duration_time", frame.Duration, s.TimeBase)
-	w.StringOr("pkt_pos", fmt.Sprint(position), position >= 0, "N/A")
-	if packet != nil {
-		w.Quantity("pkt_size", int64(size), textformat.Byte)
+	if source != nil {
+		w.StringOr("pkt_pos", fmt.Sprint(source.Position), source.Position >= 0, "N/A")
+		w.Quantity("pkt_size", int64(source.Size), textformat.Byte)
 	} else {
+		w.Missing("pkt_pos", "N/A")
 		w.Missing("pkt_size", "N/A")
 	}
 	if s.Type == avcodec.Audio {
@@ -342,8 +349,9 @@ func (p *probe) showStream(w *textformat.Writer, index int, section string) erro
 	w.Time("start_time", s.Start, s.TimeBase)
 	w.Timestamp("duration_ts", s.Duration)
 	w.Time("duration", s.Duration, s.TimeBase)
-	bitRate(w, "bit_rate", s.BitRate)
-	w.Missing("max_bit_rate", "N/A")
+	usual, most := s.bitRates()
+	bitRate(w, "bit_rate", usual)
+	bitRate(w, "max_bit_rate", most)
 	integerOrMissing(w, "bits_per_raw_sample", int64(s.rawBits()))
 	integerOrMissing(w, "nb_frames", s.Frames)
 	integerOrMissing(w, "nb_read_frames", s.frames)

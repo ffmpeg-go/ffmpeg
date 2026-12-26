@@ -83,6 +83,16 @@ func (s *stream) hasDecoder() bool {
 	return s.decoder != nil || s.ID.Info().Type == avcodec.Video && !s.ID.Has(avcodec.Enhancement) && s.ID != avcodec.EVC
 }
 
+// bitRates returns the average and the largest bit rate. A value is zero if it is not known. Of the decoders in the port, only
+// those for MPEG-1 and MPEG-2 video find better values than the demuxers.
+func (s *stream) bitRates() (average, most int64) {
+	if s.decoder == nil || s.ID != avcodec.MPEG1Video && s.ID != avcodec.MPEG2Video {
+		return s.BitRate, 0
+	}
+	p := s.decoder.Parameters()
+	return p.BitRate, p.RateLimits.Max
+}
+
 // probe opens the input and writes the information about it.
 //
 // Parameters:

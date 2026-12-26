@@ -101,6 +101,11 @@ func Repair[P Sample](status *Status, codec Codec, picture *Picture[P]) {
 		r.smooth(&picture.Planes[i], false)
 		r.smooth(&picture.Planes[i], true)
 	}
+	if status.Skipped != nil && !picture.Bidirectional {
+		for mb := range status.states {
+			status.Skipped[mb] = status.Skipped[mb] && !status.isDamaged(mb)
+		}
+	}
 }
 
 // selectTypes selects if the damaged macroblocks come from the macroblocks around them or from the previous picture.

@@ -133,6 +133,12 @@ func (d *decoder) decode(p *avcodec.Packet) error {
 	if p != nil && p.Frame == nil && len(p.Data) == 0 {
 		return nil
 	}
+	if p != nil && d.stream.file.in.Format.NoTimestamps {
+		// The times come from the duration of the pictures. They are not reliable.
+		packet := *p
+		packet.PTS, packet.DTS = avutil.NoTimestamp, avutil.NoTimestamp
+		p = &packet
+	}
 	emit := func(frame *avutil.Frame) error {
 		if frame.Surface() == nil && d.stream.options.flag("apply_cropping", true) {
 			frame.ApplyCrop(true) // The filters do not need aligned rows.

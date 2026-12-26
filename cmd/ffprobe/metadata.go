@@ -97,6 +97,8 @@ func (v sideDataView) showOfFrame(data avutil.FrameData, rate avutil.Rational) {
 		v.showMatrix(info.DisplayMatrix)
 	case avcodec.FrameActiveFormat:
 		w.Integer("active_format", int64(info.Format))
+	case avcodec.FrameGroupTimecode:
+		w.String("timecode", info.String())
 	case avcodec.FrameTimecodes:
 		w.Begin("timecodes")
 		defer w.End()

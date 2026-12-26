@@ -78,6 +78,18 @@ type (
 		Count int
 		Codes [3]avutil.BinaryTimecode
 	}
+	// FramePanScan tells which part of the frame a device with a different shape must show.
+	FramePanScan struct {
+		frameProperty
+		ID            int32
+		Width, Height int32       // The size of the part. The unit is 1/16 pixel.
+		Positions     [3][2]int16 // The position of the center for each field. The unit is 1/16 pixel.
+	}
+	// FrameGroupTimecode is the time in the header of a group of pictures in MPEG-1 and MPEG-2 video.
+	FrameGroupTimecode struct {
+		frameProperty
+		Code int64
+	}
 )
 
 // FrameDataName implements [avutil.FrameData].
@@ -109,3 +121,9 @@ func (FrameEnhancement) FrameDataName() string { return "LCEVC NAL data" }
 
 // FrameDataName implements [avutil.FrameData].
 func (FrameTimecodes) FrameDataName() string { return "SMPTE 12-1 timecode" }
+
+// FrameDataName implements [avutil.FrameData].
+func (FramePanScan) FrameDataName() string { return "AVPanScan" }
+
+// FrameDataName implements [avutil.FrameData].
+func (FrameGroupTimecode) FrameDataName() string { return "GOP timecode" }

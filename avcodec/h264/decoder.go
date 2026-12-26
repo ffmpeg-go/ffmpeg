@@ -610,7 +610,7 @@ func (d *decoder) newPicture(h *header, packet *avcodec.Packet) *picture {
 	d.parameters.Width = 16*d.format.width - crop.Left - crop.Right
 	d.parameters.Height = 16*d.format.height - crop.Top - crop.Bottom
 	p.frame = avutil.Frame{
-		PTS: packet.PTS, Duration: packet.Duration, Picture: h.pictureType, PixelFormat: d.format.pixels,
+		PTS: packet.PTS, Duration: packet.Duration, Source: packet.Source(), Picture: h.pictureType, PixelFormat: d.format.pixels,
 		Width: 16 * d.format.width, Height: 16 * d.format.height, Crop: crop,
 		SampleAspect: d.parameters.SampleAspect, Color: d.parameters.Color,
 	}
