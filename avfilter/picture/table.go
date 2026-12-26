@@ -46,6 +46,31 @@ func edit(c *avfilter.Context, frame *avutil.Frame, change func(frame *avutil.Fr
 	return c.Outputs[0].Push(frame)
 }
 
+// planeSize returns the width and the height of a plane in pixels.
+//
+// Parameters:
+//   - frame: the picture.
+//   - plane: the index of the plane.
+func planeSize(frame *avutil.Frame, plane int) (width, height int) {
+	d := frame.PixelFormat.Descriptor()
+	width = frame.Width
+	if plane == 1 || plane == 2 {
+		width = (width + 1<<d.ChromaShiftX - 1) >> d.ChromaShiftX
+	}
+	return width, d.PlaneHeight(plane, frame.Height)
+}
+
+// planeRow returns the values in a row of a plane that has only one component.
+//
+// Parameters:
+//   - frame: the picture.
+//   - plane: the index of the plane.
+//   - y: the index of the row.
+//   - width: the number of values.
+func planeRow[T value](frame *avutil.Frame, plane, y, width int) []T {
+	return avutil.View[T](frame.Data[plane][y*frame.Linesize[plane]:])[:width]
+}
+
 // table has the new value for each value of a component. Only one of the fields has a value.
 type table struct {
 	bytes []uint8  // For values with 8 bits.
@@ -128,11 +153,8 @@ func applyTables(frame *avutil.Frame, tables [4]*table) {
 			continue
 		}
 		p := component.Plane
-		width := frame.Width
-		if p == 1 || p == 2 {
-			width = (width + 1<<d.ChromaShiftX - 1) >> d.ChromaShiftX
-		}
-		for y := range d.PlaneHeight(p, frame.Height) {
+		width, height := planeSize(frame, p)
+		for y := range height {
 			tables[i].apply(frame.Data[p][y*frame.Linesize[p]:][component.Offset:width*component.Step], component.Step)
 		}
 	}

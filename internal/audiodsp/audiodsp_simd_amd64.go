@@ -17,6 +17,9 @@ package audiodsp
 import "simd/archsimd"
 
 func init() {
+	fused := archsimd.X86.AVX2() && archsimd.X86.FMA()
+	MulAddFused.Add("fma3", mulAddFMA3, fused)
+	MulAddFused64.Add("fma3", mulAdd64FMA3, fused)
 	supported := archsimd.X86.AVX2()
 	Overlap.Add("avx2", overlapAVX2, supported)
 	Window.Add("avx2", applyWindowAVX2, supported)
@@ -113,4 +116,38 @@ func butterflyAVX2(a, b []float32) {
 	}
 	archsimd.ClearAVXUpperBits()
 	butterfly(a[i:], b[i:])
+}
+
+// mulAddFMA3 is the FMA3 version of [MulAddFused].
+//
+// Parameters: refer to MulAddFused.
+func mulAddFMA3(dst, src []float32, factor float32) {
+	f := archsimd.BroadcastFloat32x8(factor)
+	for len(src) >= 8 && len(dst) >= 8 {
+		archsimd.LoadFloat32x8(src).MulAdd(f, archsimd.LoadFloat32x8(dst)).Store(dst)
+		dst, src = dst[8:], src[8:]
+	}
+	if len(src) > 0 {
+		s, _ := archsimd.LoadFloat32x8Part(src)
+		d, _ := archsimd.LoadFloat32x8Part(dst)
+		s.MulAdd(f, d).StorePart(dst)
+	}
+	archsimd.ClearAVXUpperBits()
+}
+
+// mulAdd64FMA3 is the FMA3 version of [MulAddFused64].
+//
+// Parameters: refer to MulAddFused.
+func mulAdd64FMA3(dst, src []float64, factor float64) {
+	f := archsimd.BroadcastFloat64x4(factor)
+	for len(src) >= 4 && len(dst) >= 4 {
+		archsimd.LoadFloat64x4(src).MulAdd(f, archsimd.LoadFloat64x4(dst)).Store(dst)
+		dst, src = dst[4:], src[4:]
+	}
+	if len(src) > 0 {
+		s, _ := archsimd.LoadFloat64x4Part(src)
+		d, _ := archsimd.LoadFloat64x4Part(dst)
+		s.MulAdd(f, d).StorePart(dst)
+	}
+	archsimd.ClearAVXUpperBits()
 }

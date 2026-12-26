@@ -96,7 +96,12 @@ var (
 	Scale = kernel.New(scale)
 
 	// MulAdd multiplies the samples in src by a factor and adds them to dst. The slices have the same length.
-	MulAdd = kernel.New(mulAdd)
+	MulAdd = kernel.New(mulAdd[float32])
+
+	// MulAddFused and MulAddFused64 do the same as MulAdd. But the versions with vectors round only one time, as in the
+	// assembly code for some filters of FFmpeg.
+	MulAddFused   = kernel.New(mulAdd[float32])
+	MulAddFused64 = kernel.New(mulAdd[float64])
 
 	// Multiply multiplies the samples in dst by the samples in src. The slices have the same length.
 	Multiply = kernel.New(multiply)
@@ -204,10 +209,10 @@ func scale(dst, src []float32, factor float32) {
 }
 
 // mulAdd is the plain version of [MulAdd].
-func mulAdd(dst, src []float32, factor float32) {
+func mulAdd[T float32 | float64](dst, src []T, factor T) {
 	dst = dst[:len(src)]
 	for i, v := range src {
-		dst[i] += float32(v * factor)
+		dst[i] += T(v * factor)
 	}
 }
 

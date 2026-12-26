@@ -133,8 +133,11 @@ func Atan32(x float32) float32 {
 // Atan232 returns the angle of the point (x, y) with the accuracy of the function atan2f in the GNU C Library.
 //
 // Parameters:
-//   - y, x: the position of the point. They must be zero or normal numbers, and y must not be negative. The angle of (0, 0) is 0.
+//   - y, x: the position of the point. They must be zero or normal numbers. The angle of (0, 0) is 0.
 func Atan232(y, x float32) float32 {
+	if y < 0 {
+		return -Atan232(-y, x)
+	}
 	if x == 0 && y != 0 {
 		return math.Pi / 2
 	}

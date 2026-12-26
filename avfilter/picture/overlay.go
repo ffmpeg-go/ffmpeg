@@ -129,10 +129,7 @@ func (o *overlay) ConfigureOutput(out *avfilter.Link) (err error) {
 	v[overlayX], v[overlayY], v[overlayT] = math.NaN(), math.NaN(), math.NaN()
 	o.place([2]int{main.Width, main.Height}, [2]int{second.Width, second.Height})
 	out.TimeBase = main.TimeBase
-	return o.Start(o.context, o.options, o.makeFrame,
-		avfilter.SyncInput{Level: 2, Before: avfilter.ExtensionStop, After: avfilter.ExtensionInfinity},
-		avfilter.SyncInput{Level: 1, Before: avfilter.ExtensionNone, After: avfilter.ExtensionInfinity},
-	)
+	return o.StartPair(o.context, o.options, o.makeFrame)
 }
 
 // AcceptsAllSizes tells the links that the size of the frames can change.
@@ -170,9 +167,8 @@ func align(v float64, shift int) int {
 // makeFrame sends one picture to the output.
 func (o *overlay) makeFrame() error {
 	in, out := o.context.Inputs[0], o.context.Outputs[0]
-	main, second := o.Take(0), o.Current(1)
-	main.PTS = avutil.RescaleTime(o.PTS, o.TimeBase, out.TimeBase)
-	if o.context.Disabled || second == nil {
+	main, second := o.TakePair()
+	if second == nil {
 		return out.Push(main)
 	}
 	if o.eachFrame {
