@@ -209,7 +209,7 @@ func (s *stabilizer) findMove(last, now pixels.RowSet) (result cameraMove) {
 		}
 	}
 	// The rotation is around the center of the picture.
-	centerX, centerY := float64(center.x)-float64(width)/2, float64(center.y)-float64(height)/2
+	centerX, centerY := float64(center.x)-float64(float64(width)/2), float64(center.y)-float64(float64(height)/2)
 	sine, cosine := libm.Sin(result.angle), libm.Cos(result.angle)-1
 	result.x += float64(cosine*centerX) - float64(sine*centerY)
 	result.y += float64(sine*centerX) + float64(cosine*centerY)
