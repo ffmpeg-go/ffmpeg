@@ -124,11 +124,12 @@ func (c *conversion) open() error {
 	if err := c.bindGraphs(); err != nil {
 		return err
 	}
-	if err := c.synchronize(); err != nil {
-		return err
-	}
 	for _, f := range c.inputs {
 		f.discardUnused()
+		f.findBegin()
+	}
+	if err := c.synchronize(); err != nil {
+		return err
 	}
 	for _, f := range c.outputs {
 		if err := f.startIfReady(); err != nil {

@@ -128,14 +128,25 @@ func (o *Options) Float(name string, value, low, high float64) float64 {
 //   - value: the default value.
 func (o *Options) Bool(name string, value bool) bool {
 	return Option(o, name, value, func(s string) (bool, error) {
-		switch s {
-		case "1", "true", "yes", "on", "y", "enable", "enabled":
-			return true, nil
-		case "0", "false", "no", "off", "n", "disable", "disabled":
-			return false, nil
+		if v, ok := boolNames[s]; ok && v >= 0 {
+			return v == 1, nil
 		}
 		return false, fmt.Errorf("%q is not a Boolean value", s)
 	})
+}
+
+// AutoBool reads a Boolean option for which the program can select the value. The result is -1 in this case, and 1 or 0 if
+// the user gives a value.
+//
+// Parameters:
+//   - name: the name of the option.
+func (o *Options) AutoBool(name string) int { return o.NamedInt(name, -1, -1, 1, boolNames) }
+
+// boolNames gives the texts for a Boolean value. The value -1 means that the program selects the value.
+var boolNames = map[string]int{
+	"1": 1, "true": 1, "yes": 1, "on": 1, "y": 1, "enable": 1, "enabled": 1,
+	"0": 0, "false": 0, "no": 0, "off": 0, "n": 0, "disable": 0, "disabled": 0,
+	"auto": -1,
 }
 
 // Choice reads an option that has named values. The text can be a name or the number of the value.

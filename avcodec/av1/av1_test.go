@@ -37,6 +37,13 @@ func TestSequence(t *testing.T) {
 	if err != nil || s != want {
 		t.Errorf("got %+v and %v, want %+v", s, err, want)
 	}
+	// The function finds the header after a temporal delimiter.
+	if found, err := FindSequence(append([]byte{0x12, 0}, data...)); err != nil || found.BitDepth != want.BitDepth {
+		t.Errorf("found %+v and %v", found, err)
+	}
+	if _, err := FindSequence([]byte{0x12, 0}); err == nil {
+		t.Error("there is no error for a stream without a header")
+	}
 	for i := range data {
 		_, _ = ParseSequence(data[:i])
 		if _, err := ReadUnit(data[:i]); err == nil {

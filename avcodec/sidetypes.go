@@ -59,6 +59,9 @@ func PackSideData[T any](value T) []byte {
 // Parameters:
 //   - data: the side data.
 func UnpackSideData[T any](data []byte) (value T, correct bool) {
+	if len(data) == 0 {
+		return value, false // Most packets do not have the data. The decoder is slow, also if it finds nothing.
+	}
 	_, err := binary.Decode(data, binary.LittleEndian, &value)
 	return value, err == nil
 }
@@ -244,6 +247,12 @@ type CodedPicture struct {
 	MaxRate, MinRate, AverageRate int64
 	BufferSize                    int64
 	Delay                         uint64 // The largest value if it is not known.
+}
+
+// ProducerTime is the contents of [SideProducerTime]: the time at which the producer made a packet.
+type ProducerTime struct {
+	Wallclock int64 // In microseconds since 1970.
+	Flags     int32
 }
 
 // DisplayMatrix is the contents of [SideDisplayMatrix]: a change of the position of each pixel.

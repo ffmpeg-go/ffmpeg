@@ -228,6 +228,7 @@ func newEncoder(frames *avcodec.Parameters, options *avutil.Options) (avcodec.En
 	e.info.maxFrame = maxFrameSize(size, channels, e.sampleBits)
 	p := &e.parameters
 	p.ID, p.Tag, p.FrameSize, p.BitsPerRawSample = ID, 0, size, e.sampleBits
+	p.BitRate = int64(options.Int("b", 128_000, 0, math.MaxInt64)) // It has no effect, but some formats contain it.
 	p.Extradata = e.streamInfo(make([]byte, md5.Size))
 	e.info.minFrame = e.info.maxFrame
 	return e, nil

@@ -101,7 +101,7 @@ func newEncodedStream(base streamBase, codec string, input *inputStream, graph *
 // setEncoderTag adds the metadata that shows which encoder made the stream.
 func (s *encodedStream) setEncoderTag() {
 	program := avcodec.Version
-	if _, given := s.options.text("flags"); given || s.file.options.flag("bitexact", false) {
+	if _, given := s.options.text("flags"); given || s.file.options.bitExact() {
 		program = "Lavc"
 	}
 	s.target.Metadata.Set("encoder", program+" "+s.descriptor.Name)
@@ -273,24 +273,27 @@ func (s *encodedStream) advance() error {
 }
 
 // initialize implements [graphReceiver].
-func (s *encodedStream) initialize(p avfilter.Properties) error { return s.open(p, 0, 0) }
+func (s *encodedStream) initialize(p avfilter.Properties) error { return s.open(p, &avutil.Frame{}) }
 
 // open starts the encoder.
 //
 // Parameters:
 //   - p: the properties of the frames.
-//   - rawBits: the number of bits with information in each sample, or zero if it is not known.
-//   - samples: the number of samples in the first frame, or zero if it is not known.
-func (s *encodedStream) open(p avfilter.Properties, rawBits, samples int) error {
+//   - first: the first frame, or an empty frame if there is no frame.
+func (s *encodedStream) open(p avfilter.Properties, first *avutil.Frame) error {
 	s.frameBase = p.TimeBase
+	rawBits := min(first.RawBits, first.SampleFormat.Size()*8)
 	rawBits = int(s.options.number("bits_per_raw_sample", float64(rawBits)))
 	frames := avcodec.Parameters{
 		Type: p.Type, SampleFormat: p.SampleFormat, SampleRate: p.SampleRate, Layout: p.Layout,
 		PixelFormat: p.PixelFormat, Width: p.Width, Height: p.Height, SampleAspect: p.SampleAspect,
 		FrameRate: p.FrameRate, Color: p.Color, BitsPerRawSample: rawBits,
 	}
+	if p.Type == avcodec.Video {
+		frames.FieldOrder = fieldOrder(s.descriptor.ID, first)
+	}
 	if !s.descriptor.AnyFrameSize {
-		frames.FrameSize = samples
+		frames.FrameSize = first.Samples
 	}
 	if p.Pool != nil && p.Pool.Format == p.PixelFormat {
 		frames.Pool, frames.Device = p.Pool, p.Pool.Device
@@ -321,6 +324,25 @@ func (s *encodedStream) open(p avfilter.Properties, rawBits, samples int) error 
 	return s.setReady(p.TimeBase)
 }
 
+// fieldOrder returns the order of the fields that FFmpeg writes for an encoder.
+//
+// Parameters:
+//   - id: the codec.
+//   - first: the first frame.
+func fieldOrder(id avcodec.ID, first *avutil.Frame) avcodec.FieldOrder {
+	switch {
+	case !first.Interlaced:
+		return avcodec.FieldProgressive
+	case id == avcodec.MJPEG && first.TopFieldFirst:
+		return avcodec.FieldTopTop
+	case id == avcodec.MJPEG:
+		return avcodec.FieldBottomBottom
+	case first.TopFieldFirst:
+		return avcodec.FieldTopBottom
+	}
+	return avcodec.FieldBottomTop
+}
+
 // receive implements [frameReceiver].
 func (s *encodedStream) receive(frame *avutil.Frame, base avutil.Rational) error {
 	if s.encoder == nil {
@@ -329,7 +351,7 @@ func (s *encodedStream) receive(frame *avutil.Frame, base avutil.Rational) error
 			SampleFormat: frame.SampleFormat, SampleRate: frame.SampleRate, Layout: frame.Layout,
 			PixelFormat: frame.PixelFormat, Width: frame.Width, Height: frame.Height, SampleAspect: frame.SampleAspect, Color: frame.Color,
 			Pool: frame.Pool(),
-		}, min(frame.RawBits, frame.SampleFormat.Size()*8), frame.Samples)
+		}, frame)
 		if err != nil {
 			frame.Release()
 			return err
