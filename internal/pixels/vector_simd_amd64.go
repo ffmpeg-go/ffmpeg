@@ -38,5 +38,5 @@ func ToBytes(v archsimd.Uint16x16) archsimd.Uint8x16 {
 // Parameters:
 //   - v: the values.
 func LimitToBytes(v archsimd.Int16x16) archsimd.Uint8x16 {
-	return ToBytes(v.Max(archsimd.Int16x16{}).Min(archsimd.BroadcastInt16x16(255)).ToBits())
+	return ToBytes(v.Max(archsimd.BroadcastInt16x16(0)).Min(archsimd.BroadcastInt16x16(255)).ToBits())
 }

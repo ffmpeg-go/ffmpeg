@@ -106,6 +106,22 @@ func kernelCases() (cases []kernelCase) {
 			return func(dst, _, _ []byte, words *block) int { f(dst, testStride, words); return 0 }
 		}),
 	)
+	for _, bias := range []int64{96 << 13, 0, -64 << 13} {
+		for _, scale := range []int32{1 << 17, 5000, 200} {
+			var factors [64]int32
+			for i := range factors {
+				factors[i] = scale + scale*int32(i)/64
+			}
+			cases = append(cases, newCase(fmt.Sprintf("quantizer bias %d scale %d", bias>>13, scale), quantizeLevels,
+				func(f func(b *block, factors *[64]int32, bias int64, ranks *[64]uint8) (int, int)) kernelCall {
+					ranks := &newScan(zigzagOrder).rank
+					return func(_, _, _ []byte, words *block) int {
+						rank, all := f(words, &factors, bias, ranks)
+						return rank<<32 | all
+					}
+				}))
+		}
+	}
 	for _, width := range []int{16, 8} {
 		for round := range uint32(2) {
 			name := fmt.Sprintf("filter %d round %d", width, round)

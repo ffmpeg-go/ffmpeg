@@ -497,7 +497,7 @@ func (t *programTable) isPES(kind int) bool {
 	case typeSCTE35: // Other organizations use this number for PES packets.
 		return t.registration != registrationSCTE
 	}
-	return true
+	return !t.isCableSubtitle(kind)
 }
 
 // stream finds or makes the stream for an entry of the table.
@@ -551,6 +551,10 @@ func (t *programTable) sectionStream(kind, pid, identifier int) *avformat.Stream
 		s.ID = "scte_35"
 		s.Changed()
 		d.addSections(pid, d.readSplice)
+	} else if t.isCableSubtitle(kind) {
+		s.Type, s.ID = avcodec.Subtitle, "scte_27"
+		s.Changed()
+		d.addSections(pid, d.readCableSubtitle)
 	}
 	return s
 }
@@ -616,10 +620,17 @@ func (d *demuxer) sendSection(s *avformat.Stream, section []byte) {
 
 // readSplice makes a packet from a section with the start or the end of advertisements. Refer to [handler].
 func (d *demuxer) readSplice(f *filter, _ header, _ fields, section []byte) {
-	s := d.streamWithCode(f.pid)
-	if s == nil || d.out == nil {
-		return
+	if s := d.streamWithCode(f.pid); s != nil && d.out != nil {
+		d.sendTimedSection(s, section)
 	}
+}
+
+// sendTimedSection is [demuxer.sendSection] for a table without a time. The packet gets the present time of the program.
+//
+// Parameters:
+//   - s: the stream of the packet.
+//   - section: the section.
+func (d *demuxer) sendTimedSection(s *avformat.Stream, section []byte) {
 	d.sendSection(s, section)
 	programs := d.in.ProgramsWith(s.Index)
 	if len(programs) == 0 {
