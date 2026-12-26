@@ -150,7 +150,7 @@ func measureSpectrum(levels, previous []float32, limit int) (out [13]float32) {
 
 	// These sums use the mean value and the centroid.
 	var variance, second, third, fourth, slope, squares, part float32
-	middle, edge, rolloff := size*0.5, sum*0.85, -1
+	middle, edge, rolloff := float32(size*0.5), sum*0.85, -1
 	for i, v := range levels {
 		distance := float32(float32(i)*step) - centroid
 		variance += square(v - mean)

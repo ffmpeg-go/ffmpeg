@@ -174,7 +174,7 @@ func (s *speaker) level(x, y float32) float32 {
 // Parameters:
 //   - p: the position of the sound.
 func (s *speaker) levelAt(p soundPosition) float32 {
-	x, y := 1-absolute(p.x), (p.y+1)*0.5
+	x, y := 1-absolute(p.x), float32((p.y+1)*0.5)
 	if s.position.x != 0 {
 		x = 0.5 * (float32(s.position.x*p.x) + 1)
 	}
@@ -247,7 +247,7 @@ func (f *frontUpmixer) mix(out, in [][]tx.Complex[float32]) {
 		bass := polar{0, center.phase}
 		if f.bassInput {
 			bass = newPolar(in[2][i])
-		} else if bass.size = f.lowPass(i) * center.size; f.subtract {
+		} else if bass.size = float32(f.lowPass(i) * center.size); f.subtract {
 			total -= bass.size
 		}
 		centerDirection := center.direction()

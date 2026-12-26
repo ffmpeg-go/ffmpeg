@@ -870,7 +870,20 @@ func TestOverlappedReference(t *testing.T) {
 		stereo + "aspectralstats", stereo + "aspectralstats=win_size=1000:measure=flux+mean+spread:overlap=0.8:win_func=blackman",
 		"aevalsrc=0:d=0.1,aformat=fltp,aspectralstats=win_size=99",
 	} {
-		filtertest.CompareMessages(t, text+",ametadata=print", nil)
+		filtertest.CompareMessages(t, text+",ametadata=print", nil, "-cpuflags", "0")
+	}
+}
+
+// TestWaveletReference compares the filter afwtdn with FFmpeg.
+func TestWaveletReference(t *testing.T) {
+	const sound = "aevalsrc='random(0)-0.5+sin(n/9)|mod(n,70)/199+random(1)*0.1':d=1:n=777,aformat=dblp,"
+	for _, text := range []string{
+		"afwtdn", "afwtdn=sigma=0.1", "atrim=end_sample=40999,afwtdn=sigma=0.05:wavet=sym2:levels=1:samples=1000:softness=3",
+		"atrim=end_sample=41500,afwtdn=sigma=0.05:wavet=rbior68:levels=4:samples=2000", "afwtdn=profile=1:wavet=bl3:samples=600",
+		"afwtdn=adaptive=1:wavet=deb10:percent=50", "afwtdn=profile=1:adaptive=1:wavet=coif5:samples=4096",
+		"atrim=end_sample=40950,afwtdn=sigma=0.2:wavet=sym4:levels=2:enable='gt(t,0.4)'",
+	} {
+		filtertest.Compare(t, sound+text+",aformat=fltp", avfilter.Formats{}, "-c", "pcm_f32le")
 	}
 }
 

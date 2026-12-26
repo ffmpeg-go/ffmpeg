@@ -221,7 +221,7 @@ func (p *softClipper) peak() (peak float32) {
 	for i, v := range p.block {
 		peak = max(peak, absolute((v+p.distortion[i])*p.inverseWindow[i]))
 	}
-	return peak * float32(1/p.limit)
+	return float32(peak * float32(1/p.limit))
 }
 
 // clip adds the distortion for the new blocks to the sums.

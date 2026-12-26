@@ -172,10 +172,12 @@ var address = regexp.MustCompile(`(?m)^\[(Parsed_\w+) @ \w+\] `)
 // Parameters:
 //   - text: the description of the graph.
 //   - ignored: the messages that the function does not compare, or nil. Each match must end with the end of a line.
-func CompareMessages(t *testing.T, text string, ignored *regexp.Regexp) {
+//   - args: more global arguments for FFmpeg.
+func CompareMessages(t *testing.T, text string, ignored *regexp.Regexp, args ...string) {
 	t.Run(text, func(t *testing.T) {
 		t.Parallel()
-		command := reftest.Command(t, "-loglevel", "info", "-nostats", "-filter_complex_threads", "1", "-filter_complex", text+"[out]", "-map", "[out]", "-f", "null", "-")
+		all := append([]string{"-loglevel", "info", "-nostats"}, args...)
+		command := reftest.Command(t, append(all, "-filter_complex_threads", "1", "-filter_complex", text+"[out]", "-map", "[out]", "-f", "null", "-")...)
 		output, err := command.CombinedOutput()
 		if err != nil {
 			t.Fatalf("%v: %s", err, output)

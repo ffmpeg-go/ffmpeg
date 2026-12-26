@@ -1019,6 +1019,7 @@ This table shows the processor time for audio filters. The input is 10 minutes o
 | `earwax` | 630 | 881 |
 | `headphone`, 5.1 channels, 2000 values of response (1 minute) | 330 | 370 |
 | `headphone=type=time`, 5.1 channels, 2000 values of response (1 minute) | 4960 | 3194 |
+| `afwtdn=sigma=0.1` (1 minute) | 690 | 682 |
 | `surround` (1 minute) | 623 | 1214 |
 | `afftfilt` (1 minute) | 461 | 516 |
 | `aspectralstats` (1 minute) | 307 | 311 |
@@ -1298,6 +1299,7 @@ These parts have a different behaviour:
 - For a band at 0 Hz or at half of the sample rate, the filter `anequalizer` uses the correct formula for the types 1 and 2. FFmpeg squares a value two times.
 - If two times the option `taps` is not a power of two, the source `afireqsrc` of FFmpeg gives incorrect coefficients, and most of them are zero. The port gives the correct coefficients.
 - In the filter `afftfilt`, the functions `real` and `imag` always read the spectrum of the input. In FFmpeg, the values of a different channel can be wrong, because the filter writes its result to the same memory.
+- The output of the filter `afwtdn` always has the same length as the input. In FFmpeg, there is no output for some very short inputs, and there are too many samples at the end of some other inputs.
 - The filter `adrc` gives an error if the option `channels` contains an unknown name.
 - The option `map` of the filter `headphone` gives the channel for each input, in any order. In FFmpeg, this is correct only with `type=time`.
 - If the impulse responses for the filter `headphone` have different lengths, the port adds zeros at the end of the short responses. FFmpeg uses old data, or it delays the short responses.
