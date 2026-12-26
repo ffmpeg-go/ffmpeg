@@ -34,7 +34,7 @@ func System(rate, threshold float64) []compander.Stage {
 	// The gain of band 2. With it, the module makes a quiet sound 10 dB louder. The other gains are the ratios between the resistor
 	// of band 2 (11.3 kilohms) and those of the other bands.
 	const middle = 2.21
-	scale := .3 / .58 * threshold // The reference level is 0.3 V in the module.
+	scale := .3 / compander.Reference * threshold // The reference level is 0.3 V in the module.
 	stage := &compander.DualPath{
 		Sides: []compander.Side{
 			newLimiter(low(), middle*11.3/11, scale, 1, rate),

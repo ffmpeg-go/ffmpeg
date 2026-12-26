@@ -26,6 +26,9 @@ import "math"
 // FullScale is the voltage of a full scale sample.
 const FullScale = 2
 
+// Reference is the RMS voltage of a sine wave at the reference level of the tape.
+const Reference = .58
+
 // Stage is a part of an encoder and of its decoder.
 type Stage interface {
 	// Encode processes a sample in the encoder.
