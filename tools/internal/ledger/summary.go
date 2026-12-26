@@ -24,8 +24,8 @@ import (
 func Summary(components []Component) string {
 	var b strings.Builder
 	b.WriteString("# Parity with FFmpeg 9.1\n\n" +
-		"This report is generated from [components.csv](components.csv). Do not edit it.\n" +
-		"Run `make parity` to update it.\n\n")
+		"This report is generated from [components.csv](https://github.com/ffmpeg-go/ffmpeg/blob/main/parity/components.csv). Do not edit it.\n" +
+		"CI writes it again when the ledger changes on `main`.\n\n")
 
 	writeTable(&b, "Component", Kinds, components, func(c Component) string { return c.Kind })
 	b.WriteString("\n")
