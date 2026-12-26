@@ -677,8 +677,21 @@ These are the times of some picture filters for one second of 1280x720 video in 
 | `lagfun` | 40 | 35 |
 | `amplify` | 132 | 112 |
 | `shear=0.3` | 351 | 294 |
+| `normalize`, `gbrp` | 92 | 34 |
+| `idet` | 11 | 15 |
+| `decimate` | 14 | 25 |
+| `deflicker` | 47 | 17 |
+| `lenscorrection=k1=-0.2:k2=0.1` | 54 | 94 |
+| `signalstats` | 260 | 74 |
+| `edgedetect`, `gray` | 140 | 103 |
+| `blurdetect`, `gray` | 157 | 110 |
+| `tlut2=c0=abs(x-y)` | 17 | 44 |
+| `bitplanenoise` | 39 | 41 |
+| `geq=lum(X\,Y)*(X+N)/W` | 1189 | 1063 |
 
 The filter `median` has three algorithms. For 25 values or less, it uses a sorting network that operates on full rows. For formats with more than 12 bits, and for 5 rows or less, it moves one histogram along the row. In the other cases, it keeps a histogram for each column, and the time does not depend on the radius. The benchmark `BenchmarkMedian` compares them.
+
+The filter `geq` calculates an expression for each value. If the expression uses the sine, the port is approximately 2.6 times slower than FFmpeg, because its sine gives the same result on all processors.
 
 This table shows the processor time for audio filters. The input is 10 minutes of 48 kHz stereo audio with 16 bits, except for `loudnorm`. The times contain the conversion of the sample format.
 
@@ -800,6 +813,12 @@ These parts have a different behaviour:
 - For formats with more than 12 bits, the filter `phase` calculates its sums without an overflow.
 - The filter `lumakey` has no integer overflow for formats with 16 bits.
 - The filter `paletteuse` does not have the option `debug_kdtree`. It accepts a palette without opaque colors, which stops FFmpeg with a crash.
+- In the filter `geq`, an expression can use the sums of any plane, such as `lumsum`. In FFmpeg, the sums of a plane that has not had its turn stop the program with a crash.
+- If an expression of the filter `geq` or `lut2` gives a negative value or a value that is too large, the port gives the result of FFmpeg on x86 on all processors. The result of FFmpeg is different on ARM.
+- For formats with more than 8 bits, the filter `hysteresis` clears its full rows for each frame. FFmpeg clears one half of each row, thus its later frames contain a part of the older frames.
+- The filter `blurdetect` finds no edges at the borders of a plane. If the planes have different sizes, FFmpeg uses old values from the previous plane there.
+- For the formats `0rgb` and `rgb0`, and the similar formats, the filter `displace` moves all the colors. FFmpeg moves the first three bytes only.
+- The filter `idet` shows its results one time. FFmpeg makes each graph two times and also shows results without frames for the other one.
 - The filter `zoompan` gives the same result as the C code of FFmpeg (`-cpuflags 0`). The x86 assembly code of the scaler rounds some values differently.
 - The source `smptehdbars` marks its frames as BT.709, which is correct for its colors. FFmpeg marks them as BT.470 BG, because it compares the wrong name.
 - It is not possible to change the options of a filter while it operates.

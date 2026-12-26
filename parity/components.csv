@@ -1687,14 +1687,14 @@ filter,bench,core,yes,todo,,libavfilter/f_bench.c,
 filter,bilateral,core,yes,todo,,libavfilter/vf_bilateral.c,
 filter,bilateral_cuda,gpu,no,todo,,libavfilter/vf_bilateral_cuda.c libavfilter/cuda/load_helper.c,ffnvcodec cuda_nvcc cuda_llvm
 filter,biquad,core,yes,done,avfilter/sound,libavfilter/af_biquads.c,
-filter,bitplanenoise,core,yes,todo,,libavfilter/vf_bitplanenoise.c,
+filter,bitplanenoise,core,yes,done,avfilter/picture,libavfilter/vf_bitplanenoise.c,
 filter,blackdetect,core,yes,done,avfilter/picture,libavfilter/vf_blackdetect.c,
 filter,blackdetect_vulkan,gpu,no,todo,,libavfilter/vf_blackdetect_vulkan.c,vulkan spirv_compiler
 filter,blackframe,gpl,yes,done,gpl/picture,libavfilter/vf_blackframe.c,gpl
 filter,blend,core,yes,done,avfilter/picture,libavfilter/vf_blend.c libavfilter/framesync.c,
 filter,blend_vulkan,gpu,no,todo,,libavfilter/vf_blend_vulkan.c libavfilter/framesync.c libavfilter/vulkan.c libavfilter/vulkan_filter.c,vulkan spirv_compiler
 filter,blockdetect,core,yes,todo,,libavfilter/vf_blockdetect.c,
-filter,blurdetect,core,yes,todo,,libavfilter/vf_blurdetect.c libavfilter/edge_common.c,
+filter,blurdetect,core,yes,done,avfilter/picture,libavfilter/vf_blurdetect.c libavfilter/edge_common.c,
 filter,bm3d,core,yes,todo,,libavfilter/vf_bm3d.c libavfilter/framesync.c,
 filter,boxblur,gpl,yes,done,gpl/picture,libavfilter/vf_boxblur.c libavfilter/boxblur.c,gpl
 filter,boxblur_opencl,gpl,no,todo,,libavfilter/vf_avgblur_opencl.c libavfilter/opencl.c libavfilter/boxblur.c,opencl gpl
@@ -1759,12 +1759,12 @@ filter,dctdnoiz,core,yes,todo,,libavfilter/vf_dctdnoiz.c,
 filter,ddagrab,gpu,no,todo,,libavfilter/vsrc_ddagrab.c,d3d11va IDXGIOutput1 DXGI_OUTDUPL_FRAME_INFO
 filter,deband,core,yes,done,avfilter/picture,libavfilter/vf_deband.c,
 filter,deblock,core,yes,todo,,libavfilter/vf_deblock.c,
-filter,decimate,core,yes,todo,,libavfilter/vf_decimate.c,
+filter,decimate,core,yes,done,avfilter/picture,libavfilter/vf_decimate.c,
 filter,deconvolve,core,yes,todo,,libavfilter/vf_convolve.c libavfilter/framesync.c,
 filter,dedot,core,yes,todo,,libavfilter/vf_dedot.c,
 filter,deesser,core,yes,todo,,libavfilter/af_deesser.c,
 filter,deflate,core,yes,done,avfilter/picture,libavfilter/vf_neighbor.c,
-filter,deflicker,core,yes,todo,,libavfilter/vf_deflicker.c,
+filter,deflicker,core,yes,done,avfilter/picture,libavfilter/vf_deflicker.c,
 filter,deinterlace_d3d12,gpu,no,todo,,libavfilter/vf_deinterlace_d3d12.c,d3d12va ID3D12VideoProcessor
 filter,deinterlace_qsv,gpu,no,todo,,libavfilter/vf_vpp_qsv.c,libmfx qsvvpp
 filter,deinterlace_vaapi,gpu,no,todo,,libavfilter/vf_deinterlace_vaapi.c libavfilter/vaapi_vpp.c,vaapi
@@ -1779,7 +1779,7 @@ filter,detelecine,core,yes,todo,,libavfilter/vf_detelecine.c,
 filter,dialoguenhance,core,yes,todo,,libavfilter/af_dialoguenhance.c,
 filter,dilation,core,yes,done,avfilter/picture,libavfilter/vf_neighbor.c,
 filter,dilation_opencl,gpu,no,todo,,libavfilter/vf_neighbor_opencl.c libavfilter/opencl.c,opencl
-filter,displace,core,yes,todo,,libavfilter/vf_displace.c libavfilter/framesync.c,
+filter,displace,core,yes,done,avfilter/picture,libavfilter/vf_displace.c libavfilter/framesync.c,
 filter,dnn_classify,wrappers,no,todo,,libavfilter/vf_dnn_classify.c,dnn
 filter,dnn_detect,wrappers,no,todo,,libavfilter/vf_dnn_detect.c,dnn
 filter,dnn_processing,wrappers,no,todo,,libavfilter/vf_dnn_processing.c,dnn
@@ -1794,7 +1794,7 @@ filter,drmeter,core,yes,todo,,libavfilter/af_drmeter.c,
 filter,dynaudnorm,core,yes,done,avfilter/sound,libavfilter/af_dynaudnorm.c,
 filter,earwax,core,yes,todo,,libavfilter/af_earwax.c,
 filter,ebur128,core,yes,todo,,libavfilter/f_ebur128.c,
-filter,edgedetect,core,yes,todo,,libavfilter/vf_edgedetect.c libavfilter/edge_common.c,
+filter,edgedetect,core,yes,done,avfilter/picture,libavfilter/vf_edgedetect.c libavfilter/edge_common.c,
 filter,elbg,core,yes,todo,,libavcodec/elbg.c libavfilter/vf_elbg.c,avcodec
 filter,entropy,core,yes,todo,,libavfilter/vf_entropy.c,
 filter,epx,core,yes,todo,,libavfilter/vf_epx.c,
@@ -1828,7 +1828,7 @@ filter,framerate,core,yes,todo,,libavfilter/vf_framerate.c,scene_sad
 filter,framestep,core,yes,done,avfilter/flow,libavfilter/vf_framestep.c,
 filter,frc_amf,gpu,no,todo,,libavfilter/vf_frc_amf.c libavfilter/vf_amf_common.c,amf windows_h
 filter,freezedetect,core,yes,done,avfilter/picture,libavfilter/vf_freezedetect.c,scene_sad
-filter,freezeframes,core,yes,todo,,libavfilter/vf_freezeframes.c,
+filter,freezeframes,core,yes,done,avfilter/flow,libavfilter/vf_freezeframes.c,
 filter,frei0r,wrappers,no,todo,,libavfilter/vf_frei0r.c,frei0r
 filter,frei0r_src,wrappers,no,todo,,libavfilter/vf_frei0r.c,frei0r
 filter,fruc_vulkan,gpu,no,todo,,libavfilter/vf_fruc_vulkan.c libavfilter/vulkan.c libavfilter/vulkan_filter.c,vulkan vulkan_1_4 spirv_compiler
@@ -1837,7 +1837,7 @@ filter,fsync,core,yes,todo,,libavfilter/vf_fsync.c,avformat
 filter,gainmap,core,yes,todo,,libavfilter/vf_gainmap.c libavfilter/colorspace.c libavfilter/framesync.c,
 filter,gblur,core,yes,done,avfilter/picture,libavfilter/vf_gblur.c,
 filter,gblur_vulkan,gpu,no,todo,,libavfilter/vf_gblur_vulkan.c libavfilter/vulkan.c libavfilter/vulkan_filter.c,vulkan spirv_compiler
-filter,geq,core,yes,todo,,libavfilter/vf_geq.c,
+filter,geq,core,yes,done,avfilter/picture,libavfilter/vf_geq.c,
 filter,gfxcapture,gpu,no,todo,,libavfilter/vsrc_gfxcapture.c libavfilter/vsrc_gfxcapture_winrt.cpp,cxx17 threads d3d11va IGraphicsCaptureItemInterop __x_ABI_CWindows_CGraphics_CCapture_CIGraphicsCaptureSession3 user32
 filter,gradfun,core,yes,todo,,libavfilter/vf_gradfun.c,
 filter,gradients,core,yes,todo,,libavfilter/vsrc_gradients.c,
@@ -1870,11 +1870,11 @@ filter,hwdownload,core,yes,in_progress,avfilter/flow,libavfilter/vf_hwdownload.c
 filter,hwmap,core,yes,in_progress,avfilter/flow,libavfilter/vf_hwmap.c,
 filter,hwupload,core,yes,in_progress,avfilter/flow,libavfilter/vf_hwupload.c,
 filter,hwupload_cuda,gpu,no,todo,,libavfilter/vf_hwupload_cuda.c,ffnvcodec
-filter,hysteresis,core,yes,todo,,libavfilter/vf_hysteresis.c libavfilter/framesync.c,
+filter,hysteresis,core,yes,done,avfilter/picture,libavfilter/vf_hysteresis.c libavfilter/framesync.c,
 filter,iccdetect,wrappers,no,todo,,libavfilter/vf_iccdetect.c libavfilter/fflcms2.c,lcms2
 filter,iccgen,wrappers,no,todo,,libavfilter/vf_iccgen.c libavfilter/fflcms2.c,lcms2
 filter,identity,core,yes,done,avfilter/picture,libavfilter/vf_identity.c libavfilter/framesync.c,scene_sad
-filter,idet,core,yes,todo,,libavfilter/vf_idet.c libavfilter/vf_idetdsp.c,
+filter,idet,core,yes,done,avfilter/picture,libavfilter/vf_idet.c libavfilter/vf_idetdsp.c,
 filter,il,core,yes,done,avfilter/picture,libavfilter/vf_il.c,
 filter,inflate,core,yes,done,avfilter/picture,libavfilter/vf_neighbor.c,
 filter,interlace,gpl,yes,done,gpl/picture,libavfilter/vf_tinterlace.c,gpl
@@ -1888,7 +1888,7 @@ filter,lagfun,core,yes,done,avfilter/picture,libavfilter/vf_lagfun.c,
 filter,latency,core,yes,todo,,libavfilter/f_latency.c,
 filter,latticepal,core,yes,todo,,libavfilter/vf_latticepal.c,
 filter,lcevc,wrappers,no,todo,,libavfilter/vf_lcevc.c,liblcevc_dec
-filter,lenscorrection,core,yes,todo,,libavfilter/vf_lenscorrection.c,
+filter,lenscorrection,core,yes,done,avfilter/picture,libavfilter/vf_lenscorrection.c,
 filter,lensfun,wrappers,no,todo,,libavfilter/vf_lensfun.c,liblensfun version3
 filter,libplacebo,gpu,no,todo,,libavfilter/vf_libplacebo.c libavfilter/vulkan.c libavfilter/vulkan_filter.c,libplacebo vulkan
 filter,libvmaf,wrappers,no,todo,,libavfilter/vf_libvmaf.c libavfilter/framesync.c,libvmaf
@@ -1903,7 +1903,7 @@ filter,lowshelf,core,yes,done,avfilter/sound,libavfilter/af_biquads.c,
 filter,lumakey,core,yes,done,avfilter/picture,libavfilter/vf_lumakey.c,
 filter,lut,core,yes,done,avfilter/picture,libavfilter/vf_lut.c,
 filter,lut1d,core,yes,done,avfilter/picture,libavfilter/vf_lut3d.c,
-filter,lut2,core,yes,todo,,libavfilter/vf_lut2.c libavfilter/framesync.c,
+filter,lut2,core,yes,done,avfilter/picture,libavfilter/vf_lut2.c libavfilter/framesync.c,
 filter,lut3d,core,yes,done,avfilter/picture,libavfilter/vf_lut3d.c libavfilter/framesync.c,
 filter,lutrgb,core,yes,done,avfilter/picture,libavfilter/vf_lut.c,
 filter,lutyuv,core,yes,done,avfilter/picture,libavfilter/vf_lut.c,
@@ -1918,7 +1918,7 @@ filter,maskfun,core,yes,todo,,libavfilter/vf_maskfun.c,
 filter,mcdeint,gpl,yes,todo,,libavfilter/vf_mcdeint.c,avcodec gpl
 filter,mcompand,core,yes,todo,,libavfilter/af_mcompand.c,
 filter,median,core,yes,done,avfilter/picture,libavfilter/vf_median.c,
-filter,mergeplanes,core,yes,todo,,libavfilter/vf_mergeplanes.c libavfilter/framesync.c,
+filter,mergeplanes,core,yes,done,avfilter/picture,libavfilter/vf_mergeplanes.c libavfilter/framesync.c,
 filter,mestimate,core,yes,todo,,libavfilter/vf_mestimate.c libavfilter/motion_estimation.c,
 filter,mestimate_d3d12,gpu,no,todo,,libavfilter/vf_mestimate_d3d12.c,d3d12va ID3D12VideoMotionEstimator d3d12_motion_estimator
 filter,metadata,core,yes,done,avfilter/flow,libavfilter/f_metadata.c,avformat
@@ -1939,7 +1939,7 @@ filter,nlmeans_vulkan,gpu,no,todo,,libavfilter/vf_nlmeans_vulkan.c libavfilter/v
 filter,nnedi,gpl,yes,todo,,libavfilter/vf_nnedi.c,gpl
 filter,noformat,core,yes,done,avfilter/flow,libavfilter/vf_format.c,
 filter,noise,core,yes,done,avfilter/picture,libavfilter/vf_noise.c,
-filter,normalize,core,yes,todo,,libavfilter/vf_normalize.c,
+filter,normalize,core,yes,done,avfilter/picture,libavfilter/vf_normalize.c,
 filter,null,core,yes,done,avfilter/flow,libavfilter/vf_null.c,
 filter,nullsink,core,yes,done,avfilter/flow,libavfilter/vsink_nullsink.c,
 filter,nullsrc,core,yes,done,avfilter/source,libavfilter/vsrc_testsrc.c,
@@ -2049,7 +2049,7 @@ filter,sidechaincompress,core,yes,done,avfilter/sound,libavfilter/af_sidechainco
 filter,sidechaingate,core,yes,done,avfilter/sound,libavfilter/af_agate.c,
 filter,sidedata,core,yes,todo,,libavfilter/f_sidedata.c,
 filter,sierpinski,core,yes,todo,,libavfilter/vsrc_sierpinski.c,
-filter,signalstats,core,yes,todo,,libavfilter/vf_signalstats.c,
+filter,signalstats,core,yes,done,avfilter/picture,libavfilter/vf_signalstats.c,
 filter,signature,gpl,yes,todo,,libavfilter/vf_signature.c,gpl avcodec
 filter,silencedetect,core,yes,done,avfilter/sound,libavfilter/af_silencedetect.c,
 filter,silenceremove,core,yes,done,avfilter/sound,libavfilter/af_silenceremove.c,
@@ -2092,7 +2092,7 @@ filter,tile,core,yes,done,avfilter/picture,libavfilter/vf_tile.c,
 filter,tiltandshift,core,yes,todo,,libavfilter/vf_tiltandshift.c,
 filter,tiltshelf,core,yes,done,avfilter/sound,libavfilter/af_biquads.c,
 filter,tinterlace,gpl,yes,done,gpl/picture,libavfilter/vf_tinterlace.c,gpl
-filter,tlut2,core,yes,todo,,libavfilter/vf_lut2.c libavfilter/framesync.c,
+filter,tlut2,core,yes,done,avfilter/picture,libavfilter/vf_lut2.c libavfilter/framesync.c,
 filter,tmedian,core,yes,done,avfilter/picture,libavfilter/vf_xmedian.c libavfilter/framesync.c,
 filter,tmidequalizer,core,yes,todo,,libavfilter/vf_tmidequalizer.c,
 filter,tmix,core,yes,done,avfilter/picture,libavfilter/vf_mix.c libavfilter/framesync.c,

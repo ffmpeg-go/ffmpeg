@@ -114,6 +114,7 @@ func (f *Frame) Release() {
 func (f *Frame) Share() *Frame {
 	shared := *f
 	shared.Data = slices.Clone(f.Data)
+	shared.Metadata.entries = slices.Clone(f.Metadata.entries)
 	shared.buffer.Retain()
 	shared.surface.retain()
 	return &shared
