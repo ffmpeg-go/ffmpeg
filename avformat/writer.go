@@ -84,7 +84,12 @@ func (w *Writer) Size() int64 {
 func (w *Writer) Err() error { return w.err }
 
 // Close writes the remaining data and closes the resource.
-func (w *Writer) Close() error { return errors.Join(w.Flush(), w.resource.Close()) }
+func (w *Writer) Close() error {
+	if w.resource == nil {
+		return w.err
+	}
+	return errors.Join(w.Flush(), w.resource.Close())
+}
 
 // Flush sends all bytes to the resource and returns the first error.
 func (w *Writer) Flush() error {

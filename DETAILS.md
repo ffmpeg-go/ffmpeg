@@ -108,7 +108,7 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avformat/checksum`, `avformat/null` | Muxers for tests: they write checksums, or discard the packets |
 | `avdevice/lavfi` | An input that gets its streams from a filter graph, with the closed captions of the pictures |
 | `avformat/riff` | The codec numbers and the headers that WAV, Matroska, AVI and other formats have in common |
-| `avformat/hls` | HTTP Live Streaming (`.m3u8`): live and recorded streams, with several qualities, languages and subtitles, and encrypted segments |
+| `avformat/hls` | HTTP Live Streaming (`.m3u8`), input and output: live and recorded streams, with several qualities, languages and subtitles, and encrypted segments |
 | `avformat/file` | The protocols `file`, `pipe`, `fd`, `md5` and `data` |
 | `avformat/crypto` | The protocol `crypto`, which encrypts or decrypts a different file with AES |
 | `avformat/network` | The protocols `tcp`, `udp`, `unix`, `tls` and `httpproxy` |
@@ -1051,6 +1051,18 @@ The demuxer `hls` has these parts:
 
 One processor core reads more than 400 MB of segments in each second from a local web server.
 
+The muxer `hls` divides a stream into segments. It has these parts:
+
+- `mux` has the options, and gives each packet to the variant that contains its stream.
+- `muxvariants` reads the option `var_stream_map`, which divides the streams into variants. `muxnames` makes the names of their files.
+- `muxsegment` finds the start of each segment. It gives the packets to a different muxer, which writes to memory. `Output.Nested` makes this muxer. When a segment is complete, one operation writes it.
+- `muxkeys` encrypts the segments.
+- `muxplaylist` writes the playlists, deletes the old segments, and reads the playlist from the last run.
+
+The package `internal/publish` writes and deletes the files, on the disk or on a web server. The package `internal/m3u8` writes the text of the playlists. Other muxers can also use them.
+
+One processor core writes approximately 700 MB of segments in each second, or 350 MB with encryption.
+
 The protocols for RTMP give the reader an FLV file, and they accept an FLV file from the writer. The package `avformat/rtmp` has these parts:
 
 - `message` divides messages into chunks, and joins the chunks of the other program.
@@ -1114,6 +1126,9 @@ These parts have a different behaviour:
 - If the other program ends an RTMP stream with a command, the port ends the input without an error. FFmpeg waits for the end of the connection, and then shows an error.
 - An RTMP publisher finds an error of the server at the next write operation. FFmpeg examines the messages of the server after 10 packets.
 - If a playlist has MP3 segments with ID3 tags, the demuxer `hls` uses the time of a tag from the first frame of its segment, and keeps the title. FFmpeg uses the time some frames too early, and discards the title.
+- The muxer `hls` keeps the flags of `mpegts_flags` in the option `hls_segment_options`. FFmpeg uses them only before the first segment.
+- For an encrypted single file, the muxer `hls` does not write the file with the extension `.tmp`, which FFmpeg does not delete.
+- If a server rejects a file, the muxer `hls` tries it again one time, and then stops with an error. FFmpeg does this only for persistent connections. The option `ignore_io_errors` continues the stream.
 - The protocol `rtmpt` always sends all data that waits in one request. Thus the option `rtmp_flush_interval` has no effect. At the end, it sends the last packets, which FFmpeg discards.
 - The protocol `rtmpe` finds the key of the server also if the server puts it in the other half of the handshake.
 - The FLV muxer gives an error for PCM and ADPCM sound with more than two channels. FFmpeg stops with a failed assertion.

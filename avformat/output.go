@@ -45,6 +45,9 @@ type Output struct {
 	// BitExact removes data that depends on the version of the program or on the date.
 	BitExact bool
 
+	// InOrder tells that the packets already have the correct order. Then WritePacket writes each packet immediately.
+	InOrder bool
+
 	// Duration is the duration of the file in microseconds if it is known before the first packet. If not, it is zero.
 	Duration int64
 
@@ -149,6 +152,10 @@ func NewOutput(resource Resource, format *MuxerDescriptor) *Output {
 	}
 	return &Output{Format: format, Writer: NewWriter(resource), Access: Access{Direction: ForWriting}, Warn: func(string) {}}
 }
+
+// Muxer returns the muxer of an output after WriteHeader. A muxer that contains a different one uses it to call the methods
+// that only some formats have.
+func (out *Output) Muxer() Muxer { return out.muxer }
 
 // AddStream adds a stream to the output.
 //
@@ -432,7 +439,7 @@ func (out *Output) add(s *Stream, p *avcodec.Packet) error {
 	if p.DTS == avutil.NoTimestamp && !out.Format.NoTimestamps {
 		return fmt.Errorf("a packet in stream %d has no time", s.Index)
 	}
-	if out.interleaved <= 1 {
+	if out.interleaved <= 1 || out.InOrder {
 		return out.mux(p)
 	}
 	out.enqueue(s, p)

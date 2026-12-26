@@ -117,7 +117,16 @@ func (u *upload) answer() error {
 
 // Close implements [avformat.Resource]. It waits for the answer of the server, because the server can reject the file.
 func (u *upload) Close() error {
-	defer u.current.close()
+	accepted := false
+	defer func() {
+		if x := u.current; accepted && u.shared != nil && x.Response != nil && x.keepAlive {
+			if _, err := io.Copy(io.Discard, x.Response.Body); err == nil {
+				u.shared.give(x) // The next file uses the same connection.
+				return
+			}
+		}
+		u.current.close()
+	}()
 	if u.failed || u.access.Context.Err() != nil {
 		return nil // The program knows the error already.
 	}
@@ -127,7 +136,9 @@ func (u *upload) Close() error {
 	if !u.chunked {
 		return nil // The server does not know yet that the data is complete.
 	}
-	return u.answer()
+	err := u.answer()
+	accepted = err == nil
+	return err
 }
 
 // Read implements [avformat.Resource].

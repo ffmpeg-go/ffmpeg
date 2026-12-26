@@ -22,7 +22,7 @@ It also shows the contents of HEIC and AVIF pictures.
 It converts between SRT, WebVTT and ASS subtitles, also inside MKV files.
 It converts the closed captions of American television (NTSC line 21 and digital captions) and teletext to subtitles.
 It streams to and from media servers with RTMP, such as the servers of large video sites.
-It plays HLS streams (`.m3u8`), live or recorded, as most television and video websites send them.
+It plays and makes HLS streams (`.m3u8`), live or recorded, as most television and video websites send them.
 It also sends and receives live streams over TCP, UDP and encrypted (TLS) connections, and it reads and writes files on web servers.
 It can change the sample rate, the channels, the picture size and the colors, and it can apply filters.
 The `ffprobe` command shows information about these files.
@@ -73,6 +73,12 @@ Publish a video as a live stream:
 
 ```
 ./ffmpeg -re -i in.mp4 -c copy -f flv rtmp://example.com/live/key
+```
+
+Make an HLS stream for a web page. Copy the files to your web server, or give the address of the server:
+
+```
+./ffmpeg -i in.mp4 -c copy -hls_time 6 -hls_playlist_type vod stream.m3u8
 ```
 
 Convert a file from a web server:

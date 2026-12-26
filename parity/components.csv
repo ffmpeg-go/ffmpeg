@@ -1320,7 +1320,7 @@ muxer,h264,core,yes,done,avformat/elementary,libavformat/rawenc.c,
 muxer,hash,core,yes,done,avformat/checksum,libavformat/hashenc.c,
 muxer,hds,core,yes,todo,,libavformat/hdsenc.c,flv_muxer
 muxer,hevc,core,yes,done,avformat/elementary,libavformat/rawenc.c,
-muxer,hls,core,yes,todo,,libavformat/hlsenc.c libavformat/hlsplaylist.c,mov_muxer mpegts_muxer webvtt_muxer
+muxer,hls,core,yes,done,avformat/hls,libavformat/hlsenc.c libavformat/hlsplaylist.c,mov_muxer mpegts_muxer webvtt_muxer
 muxer,iamf,core,yes,done,avformat/iamf,libavformat/iamfenc.c,iamfenc
 muxer,ico,core,yes,todo,,libavformat/icoenc.c,
 muxer,ilbc,core,yes,todo,,libavformat/ilbc.c libavformat/rawenc.c,
