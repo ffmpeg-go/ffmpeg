@@ -28,11 +28,11 @@ func init() { compander.Register("dolbyc", System) }
 //   - rate: the sample rate.
 //   - threshold: a factor for the sensitivity.
 func System(rate, threshold float64) []compander.Stage {
-	stage := func(gain, sense, limit float64) *compander.SlidingBand {
-		return compander.NewSlidingBand(compander.SlidingBandValues{
+	stage := func(gain, sense, limit float64) []compander.Side {
+		return []compander.Side{compander.NewSlidingBand(compander.SlidingBandValues{
 			Fixed: 181, Shunt: 146, Idle: 301, Slope: 170000, Weight: 577,
 			Gain: gain, Sense: sense * threshold, Limit: limit / threshold,
-		}, rate)
+		}, rate)}
 	}
 	// The antisaturation filter decreases loud high frequencies, which a tape cannot keep.
 	pole, zero := compander.Warp(2400, rate), compander.Warp(3400, rate)
@@ -41,7 +41,7 @@ func System(rate, threshold float64) []compander.Stage {
 		// This filter ("spectral skewing") decreases the frequencies for which a tape is not accurate. The error of the tape then
 		// has less effect on the control of the decoder.
 		compander.Equalizer{Linear: compander.NewNotch(20600, .16, .636, rate)},
-		&compander.DualPath{Side: stage(2.9, 6.2, .6)},
-		&compander.DualPath{Main: &antisaturation, Side: stage(2.19, 21.8, .17)},
+		&compander.DualPath{Sides: stage(2.9, 6.2, .6)},
+		&compander.DualPath{Main: &antisaturation, Sides: stage(2.19, 21.8, .17)},
 	}
 }
