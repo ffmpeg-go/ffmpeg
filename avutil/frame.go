@@ -32,6 +32,7 @@ type Frame struct {
 
 	Metadata Dict          // For example, the new title of a radio program.
 	SideData FrameDataList // More information from the decoder.
+	Source   *FrameSource  // It is nil if the data is in the last packet that the decoder got.
 
 	// These fields are for video.
 	PixelFormat   PixelFormat
@@ -61,6 +62,13 @@ type Frame struct {
 
 	buffer  *Buffer
 	surface *Surface // It is nil if the frame is not in the memory of a device. Then Data is empty.
+}
+
+// FrameSource describes the packet that contains the data of a frame. A decoder that changes the order of the frames uses it.
+type FrameSource struct {
+	PTS      int64 // The time in the packet, or NoTimestamp. The decoder possibly found a better time for the frame.
+	Position int64 // The position in the file, or a negative number if it is not known.
+	Size     int   // The number of bytes.
 }
 
 // Crop is the part of the image at each side that a device must not show. A frame in a device has it, because it is not

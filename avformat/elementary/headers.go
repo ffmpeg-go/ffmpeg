@@ -75,7 +75,7 @@ func openIPU(in *avformat.Input, options *avutil.Options) (avformat.Demuxer, err
 	r := in.Reader
 	r.Skip(8)
 	width, height := int(r.Uint16(little)), int(r.Uint16(little))
-	s := in.AddStream(avcodec.Parameters{Type: avcodec.Video, ID: "ipu", Width: width, Height: height}, avutil.Rational{Num: 1, Den: 25})
+	s := in.AddStream(avcodec.Parameters{Type: avcodec.Video, ID: avcodec.IPU, Width: width, Height: height}, avutil.Rational{Num: 1, Den: 25})
 	s.Start, s.Duration = 0, int64(int32(r.Uint32(little)))
 	s.Frames = s.Duration
 	demuxer := raw.New(in, s, options)

@@ -571,6 +571,7 @@ var codecInfos = []CodecInfo{
 	{ID: "scte_27", Type: Subtitle, LongName: "SCTE 27 subtitles", Properties: BitmapSubtitle},
 	{ID: "scte_18", Type: Subtitle, LongName: "SCTE 18 emergency alerts", Properties: TextSubtitle},
 	{ID: "ebu_stl", Type: Subtitle, LongName: "EBU STL subtitle", Properties: TextSubtitle},
+	{ID: "kate", Type: Subtitle, LongName: "Kate", Properties: TextSubtitle},
 	{ID: "usf", Type: Subtitle, LongName: "Universal Subtitle Format", Properties: TextSubtitle},
 }
 

@@ -261,14 +261,14 @@ decoder,indeo5,core,yes,done,avcodec/indeo,libavcodec/indeo5.c libavcodec/ivi.c,
 decoder,interplay_acm,core,yes,done,avcodec/simpleaudio,libavcodec/interplayacm.c,
 decoder,interplay_dpcm,core,yes,done,avcodec/dpcm,libavcodec/dpcm.c,
 decoder,interplay_video,core,yes,todo,,libavcodec/interplayvideo.c,hpeldsp
-decoder,ipu,core,yes,todo,,libavcodec/mpeg12dec.c libavcodec/mpeg12.c libavcodec/mpeg12data.c,mpegvideodec
+decoder,ipu,core,yes,done,avcodec/mpegvideo,libavcodec/mpeg12dec.c libavcodec/mpeg12.c libavcodec/mpeg12data.c,mpegvideodec
 decoder,jacosub,core,yes,todo,,libavcodec/jacosubdec.c libavcodec/ass.c,
 decoder,jpeg2000,core,yes,todo,,libavcodec/jpeg2000dec.c libavcodec/jpeg2000.c libavcodec/jpeg2000dsp.c libavcodec/jpeg2000dwt.c libavcodec/mqcdec.c libavcodec/mqc.c libavcodec/jpeg2000htdec.c,
 decoder,jpegls,core,yes,done,avcodec/mjpeg,libavcodec/jpeglsdec.c libavcodec/jpegls.c,mjpeg_decoder
 decoder,jv,core,yes,todo,,libavcodec/jvdec.c,blockdsp
 decoder,kgv1,core,yes,todo,,libavcodec/kgv1dec.c,
 decoder,kmvc,core,yes,todo,,libavcodec/kmvc.c,
-decoder,lagarith,core,yes,todo,,libavcodec/lagarith.c libavcodec/lagarithrac.c,llviddsp
+decoder,lagarith,core,yes,done,avcodec/lagarith,libavcodec/lagarith.c libavcodec/lagarithrac.c,llviddsp
 decoder,lead,core,yes,todo,,libavcodec/leaddec.c libavcodec/jpegquanttables.c,blockdsp idctdsp jpegtables
 decoder,libaom_av1,wrappers,no,todo,,libavcodec/libaomdec.c libavcodec/libaom.c,libaom itut_t35
 decoder,libaribb24,wrappers,no,todo,,libavcodec/libaribb24.c libavcodec/ass.c,libaribb24
@@ -337,19 +337,19 @@ decoder,mpc7,core,yes,done,avcodec/musepack,libavcodec/mpc7.c libavcodec/mpc.c,b
 decoder,mpc8,core,yes,done,avcodec/musepack,libavcodec/mpc8.c libavcodec/mpc.c,mpegaudiodsp
 decoder,mpeg1_cuvid,gpu,no,todo,,libavcodec/cuviddec.c,cuvid
 decoder,mpeg1_v4l2m2m,gpu,no,todo,,libavcodec/v4l2_m2m_dec.c,v4l2_m2m mpeg1_v4l2_m2m
-decoder,mpeg1video,core,yes,todo,,libavcodec/mpeg12dec.c libavcodec/mpeg12.c libavcodec/mpeg12data.c,mpegvideodec
+decoder,mpeg1video,core,yes,done,avcodec/mpegvideo,libavcodec/mpeg12dec.c libavcodec/mpeg12.c libavcodec/mpeg12data.c,mpegvideodec
 decoder,mpeg2_cuvid,gpu,no,todo,,libavcodec/cuviddec.c,cuvid
 decoder,mpeg2_mediacodec,gpu,no,todo,,libavcodec/mediacodecdec.c,mediacodec
 decoder,mpeg2_mmal,gpu,no,todo,,libavcodec/mmaldec.c,mmal
 decoder,mpeg2_qsv,gpu,no,todo,,libavcodec/qsvdec.c,qsvdec
 decoder,mpeg2_v4l2m2m,gpu,no,todo,,libavcodec/v4l2_m2m_dec.c,v4l2_m2m mpeg2_v4l2_m2m
-decoder,mpeg2video,core,yes,todo,,libavcodec/mpeg12dec.c libavcodec/mpeg12.c libavcodec/mpeg12data.c,mpegvideodec
+decoder,mpeg2video,core,yes,done,avcodec/mpegvideo,libavcodec/mpeg12dec.c libavcodec/mpeg12.c libavcodec/mpeg12data.c,mpegvideodec
 decoder,mpeg4,core,yes,done,avcodec/mpegdec,libavcodec/mpeg4videodec.c libavcodec/mpeg4videodsp.c libavcodec/xvididct.c,h263_decoder qpeldsp
 decoder,mpeg4_cuvid,gpu,no,todo,,libavcodec/cuviddec.c,cuvid
 decoder,mpeg4_mediacodec,gpu,no,todo,,libavcodec/mediacodecdec.c,mediacodec
 decoder,mpeg4_mmal,gpu,no,todo,,,mmal
 decoder,mpeg4_v4l2m2m,gpu,no,todo,,libavcodec/v4l2_m2m_dec.c,v4l2_m2m mpeg4_v4l2_m2m
-decoder,mpegvideo,core,yes,todo,,libavcodec/mpeg12dec.c libavcodec/mpeg12.c libavcodec/mpeg12data.c,mpegvideodec
+decoder,mpegvideo,core,yes,done,avcodec/mpegvideo,libavcodec/mpeg12dec.c libavcodec/mpeg12.c libavcodec/mpeg12data.c,mpegvideodec
 decoder,mpl2,core,yes,todo,,libavcodec/mpl2dec.c libavcodec/ass.c,
 decoder,msa1,core,yes,todo,,libavcodec/mss3.c,mss34dsp
 decoder,mscc,core,yes,done,avcodec/screen,libavcodec/mscc.c,inflate_wrapper
@@ -1478,7 +1478,7 @@ parser,h263,core,yes,done,avcodec/h263,libavcodec/h263_parser.c,
 parser,h264,core,yes,done,avcodec/h264,libavcodec/h264_parser.c libavcodec/h264data.c,golomb h264dsp h264parse h264_sei
 parser,hdr,core,yes,done,avcodec/pictureparse,libavcodec/hdr_parser.c,
 parser,hevc,core,yes,done,avcodec/hevc,libavcodec/hevc/parser.c,hevcparse hevc_sei
-parser,ipu,core,yes,todo,,libavcodec/ipu_parser.c,
+parser,ipu,core,yes,done,avcodec/mpegvideo,libavcodec/ipu_parser.c,
 parser,jpeg2000,core,yes,done,avcodec/pictureparse,libavcodec/jpeg2000_parser.c,
 parser,jpegxl,core,yes,done,avcodec/pictureparse,libavcodec/jpegxl_parser.c libavcodec/jpegxl_parse.c,
 parser,jpegxs,core,yes,todo,,libavcodec/jpegxs_parser.c,

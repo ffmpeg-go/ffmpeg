@@ -471,6 +471,7 @@ func (d *decoder) updateRecovery(isKey, isStart bool) {
 func (d *decoder) setProperties(p *picture, s *SPS, kind avutil.PictureType, packet *avcodec.Packet) {
 	f := &p.frame
 	f.PTS, f.Duration, f.Picture, f.Key = packet.PTS, packet.Duration, kind, isRandomAccess(d.kind)
+	f.Source = packet.Source()
 	f.SampleAspect, f.Color = d.parameters.SampleAspect, d.parameters.Color
 	w := s.window(d.settings.recommended)
 	f.Crop = avutil.Crop{Left: w.Left, Right: w.Right, Top: w.Top, Bottom: w.Bottom}
