@@ -24,7 +24,9 @@ package avfilter
 import (
 	"errors"
 	"fmt"
+	"io"
 	"iter"
+	"os"
 	"slices"
 
 	"github.com/ffmpeg-go/ffmpeg/avutil"
@@ -175,6 +177,23 @@ func (c *Context) Log(format string, values ...any) {
 	if c.Graph.Log != nil {
 		c.Graph.Log(c, fmt.Sprintf(format, values...))
 	}
+}
+
+// OpenReport opens the file for the text that a filter writes. The result is nil if there is no file.
+//
+// Parameters:
+//   - name: the name of the file, or "-" for the standard output.
+func OpenReport(name string) (io.WriteCloser, error) {
+	switch name {
+	case "":
+		return nil, nil
+	case "-":
+		return struct {
+			io.Writer
+			io.Closer
+		}{os.Stdout, io.NopCloser(nil)}, nil
+	}
+	return os.Create(name)
 }
 
 // SetInputs changes the number of inputs. Call it only when the filter is made.

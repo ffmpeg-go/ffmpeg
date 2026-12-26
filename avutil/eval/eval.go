@@ -583,7 +583,7 @@ func (p *parser) factor() (*node, error) {
 func (p *parser) signed() (*node, float64, error) {
 	sign := 1.0
 	// A minus sign is a part of a number in decibels. The value -3dB is not the same as -(3dB).
-	if _, rest := scanFloat(p.rest); !strings.HasPrefix(p.rest, "-") || rest == p.rest || !strings.HasPrefix(rest, "dB") {
+	if _, rest := ScanFloat(p.rest); !strings.HasPrefix(p.rest, "-") || rest == p.rest || !strings.HasPrefix(rest, "dB") {
 		if p.accept("+-") == '-' {
 			sign = -1
 		}
@@ -698,7 +698,7 @@ var prefixes = map[byte]int{
 //
 // The results are the number and the remaining text, which is s if there is no number.
 func ParseNumber(s string) (float64, string) {
-	v, rest := scanFloat(s)
+	v, rest := ScanFloat(s)
 	if rest == s {
 		return 0, s
 	}
@@ -723,10 +723,10 @@ func ParseNumber(s string) (float64, string) {
 	return v, rest
 }
 
-// scanFloat reads a number without a unit. It is strtod in C.
+// ScanFloat reads a number without a unit. It is strtod in C.
 //
 // Parameters and results: refer to [ParseNumber].
-func scanFloat(s string) (float64, string) {
+func ScanFloat(s string) (float64, string) {
 	end := 0
 	skip := func(accept func(c byte) bool) bool {
 		start := end

@@ -14,7 +14,7 @@
 // MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
 // Lesser General Public License for more details.
 
-// Ported to Go from libavfilter/f_select.c, libavfilter/scene_sad.c and libavfilter/vf_framestep.c in FFmpeg 9.1.
+// Ported to Go from libavfilter/f_select.c and libavfilter/vf_framestep.c in FFmpeg 9.1.
 
 package flow
 
@@ -26,7 +26,7 @@ import (
 	"github.com/ffmpeg-go/ffmpeg/avfilter"
 	"github.com/ffmpeg-go/ffmpeg/avutil"
 	"github.com/ffmpeg-go/ffmpeg/avutil/eval"
-	"github.com/ffmpeg-go/ffmpeg/internal/kernel"
+	"github.com/ffmpeg-go/ffmpeg/internal/pixels"
 )
 
 func init() {
@@ -308,11 +308,7 @@ func (s *sceneDetector) score(frame *avutil.Frame) (result float64, err error) {
 			height := d.PlaneHeight(p, frame.Height)
 			for y := range height {
 				a, b := last.Data[p][y*last.Linesize[p]:][:sizes[p]], frame.Data[p][y*frame.Linesize[p]:][:sizes[p]]
-				if depth > 8 {
-					sum += sumDifferences(avutil.View[uint16](a), avutil.View[uint16](b))
-				} else {
-					sum += sumByteDifferences.Best(a, b)
-				}
+				sum += pixels.SumDifferences(a, b, depth)
 			}
 			count += sizes[p] / ((depth + 7) / 8) * height
 		}
@@ -324,19 +320,4 @@ func (s *sceneDetector) score(frame *avutil.Frame) (result float64, err error) {
 	s.Close()
 	s.previous = frame.Share()
 	return result, nil
-}
-
-// sumByteDifferences is the function [sumDifferences] for bytes.
-var sumByteDifferences = kernel.New(sumDifferences[uint8])
-
-// sumDifferences adds the absolute differences between two rows.
-//
-// Parameters:
-//   - a, b: the rows. Their lengths must be equal.
-func sumDifferences[T uint8 | uint16](a, b []T) (sum uint64) {
-	b = b[:len(a)]
-	for i, v := range a {
-		sum += uint64(max(v, b[i]) - min(v, b[i]))
-	}
-	return sum
 }

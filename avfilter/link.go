@@ -23,9 +23,12 @@ import (
 	"io"
 	"math"
 	"slices"
+	"strconv"
+	"strings"
 
 	"github.com/ffmpeg-go/ffmpeg/avutil"
 	"github.com/ffmpeg-go/ffmpeg/avutil/eval"
+	"github.com/ffmpeg-go/ffmpeg/internal/libm"
 )
 
 // linkState tells if the properties of a link are ready.
@@ -630,6 +633,24 @@ func (l *Link) PTSSeconds(pts int64) float64 {
 		return math.NaN()
 	}
 	return float64(pts) * (float64(l.TimeBase.Num) / float64(l.TimeBase.Den))
+}
+
+// TimeText returns the text of a time in seconds. It has a minimum of six digits after the first digit that is not zero, but no zeros at the
+// end.
+//
+// Parameters:
+//   - pts: the time.
+//   - base: the time base.
+func TimeText(pts int64, base avutil.Rational) string {
+	if pts == avutil.NoTimestamp {
+		return "NOPTS"
+	}
+	value := float64(base.Num) / float64(base.Den) * float64(pts)
+	digits := 6
+	if size := math.Abs(value); size > 0 && size < 1 {
+		digits = 5 - int(math.Floor(libm.Log10(size)))
+	}
+	return strings.TrimSuffix(strings.TrimRight(strconv.FormatFloat(value, 'f', digits, 64), "0"), ".")
 }
 
 // timeline is the expression of the option enable.

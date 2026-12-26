@@ -231,6 +231,9 @@ These common parts are for more picture filters. The parts whose names start wit
 - `colorFilter` and `changePicture`: a filter that calculates new colors with the type `float32`. A new filter supplies only `changeColors`, which changes one row. The common part converts the integers of all RGB formats. The filter `vibrance` is an example.
 - `colorTable`: a table of colors from a file, for `lut1d` and `lut3d`.
 - `pixels.AnyFormat`: a filter that supports all pixel formats, but not the ones with some flags.
+- `planeCombiner`: a filter that calculates each value from the values at the same position in several pictures. A new filter supplies only a function for one row. The filter `maskedmerge` is an example.
+- `comparison`: a filter that compares two videos and shows the result for each component, such as `psnr`.
+- `avfilter.OpenReport` and `avfilter.TimeText`: the file for the text of a filter, and the text of a time.
 - `pixels.PlaneRows` and `pixels.RowSet`: a filter that moves rows or fields and does not read the values. The filters `weave` and `telecine` are examples.
 - `pixels.Edit`, `pixels.Draw` and `pixels.Replace`: a filter that changes a picture in its memory, or that makes a new one. `pixels.Draw` does not copy the pixels first.
 - `colorMap`: a table with a number for each color of a video. The filters `palettegen` and `paletteuse` use it.
@@ -657,6 +660,13 @@ These are the times of some picture filters for one second of 1280x720 video in 
 | `interlace=lowpass=complex` | 6 | 28 |
 | `kerndeint` | 45 | 71 |
 | `kerndeint=sharp=1:twoway=1` | 34 | 74 |
+| `mix` of two videos | 40 | 91 |
+| `tmix` | 58 | 65 |
+| `tmix=weights=1 2 3` | 55 | 104 |
+| `maskedmerge` | 1 | 45 |
+| `maskedmin` | 1 | 67 |
+| `ssim` | 4 | 46 |
+| `blackdetect` | 2 | 13 |
 
 This table shows the processor time for audio filters. The input is 10 minutes of 48 kHz stereo audio with 16 bits, except for `loudnorm`. The times contain the conversion of the sample format.
 
@@ -771,6 +781,8 @@ These parts have a different behaviour:
 - If a picture has an odd number of rows, the filter `il` keeps the last row. FFmpeg does not write this row.
 - If a picture has an odd number of rows, the filter `repeatfields` keeps the last row. FFmpeg does not copy this row.
 - The filter `boxblur` does not support floating-point formats, or formats with the two chroma values in one plane, such as `nv12`. FFmpeg permits these formats, but its result is not correct.
+- In 8-bit formats, the filter `unpremultiply` limits the chroma to zero. In FFmpeg, a chroma value below zero becomes a large value.
+- If the timeline disables the filter `tmix` for some frames, the mean value after them contains only the last frames. In FFmpeg, it also contains a part of older frames.
 - The filter `cropdetect` does not have the mode `mvedges`, because the decoders do not export motion vectors.
 - The filter `tinterlace` copies closed captions from the source frame. FFmpeg changes them to agree with the new frame rate.
 - For formats with more than 12 bits, the filter `phase` calculates its sums without an overflow.
