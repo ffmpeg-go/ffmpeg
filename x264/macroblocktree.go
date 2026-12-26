@@ -26,9 +26,9 @@ const treePrecision = 0.5
 //
 // Parameters:
 //   - seconds: the duration.
-func (h *coder[P]) clipDuration(seconds float32) float64 {
+func (h *coder[P]) clipDuration(seconds float64) float64 {
 	views := h.viewCount()
-	return clip(float64(seconds), float64(float32(0.01)/views), float64(1/views))
+	return clip(seconds, float64(float32(0.01)/views), float64(1/views))
 }
 
 // viewCount returns the number of pictures that a viewer sees as one picture. It is two if each view has its own picture.
@@ -85,7 +85,7 @@ func (h *coder[P]) propagateRow(target []uint16, vectors []vector, amounts []int
 //   - average: the mean duration of the pictures.
 //   - distance: the distance to the first reference picture, or zero.
 func (h *coder[P]) finishTree(f *frame[P], average float32, distance int) {
-	factor := int(math.Round(h.clipDuration(average) / h.clipDuration(f.seconds) * 256 / treePrecision))
+	factor := int(math.Round(h.clipDuration(float64(average)) / h.clipDuration(float64(f.seconds)) * 256 / treePrecision))
 	delta := float32(0)
 	if distance > 0 && f.weightedCostDelta[distance-1] > 0 {
 		delta = 1 - f.weightedCostDelta[distance-1]
@@ -95,7 +95,9 @@ func (h *coder[P]) finishTree(f *frame[P], average float32, distance int) {
 		intra := (int(f.intraCosts[i])*int(f.inverseScales[i]) + 128) >> 8
 		if intra != 0 {
 			amount := (int(f.propagated[i])*factor + 128) >> 8
-			ratio := log2(uint32(intra+amount)) - log2(uint32(intra)) + delta
+			fraction, exponent := log2Parts(uint32(intra + amount))
+			intraFraction, intraExponent := log2Parts(uint32(intra))
+			ratio := fraction - intraExponent + (exponent + delta) - intraFraction
 			f.quantizerOffsets[i] = f.offsetsAQ[i] - float32(strength*ratio)
 		}
 	}
@@ -113,7 +115,7 @@ func (h *coder[P]) propagate(frames []*frame[P], average float32, p0, p1, b int,
 	if h.param.Analysis.WeightedB {
 		weight = 64 - ((b-p0)<<8+(p1-p0)>>1)/(p1-p0)>>2
 	}
-	factor := float32(h.clipDuration(f.seconds) / (h.clipDuration(average) * 256) * treePrecision)
+	factor := float32(h.clipDuration(float64(f.seconds)) / (h.clipDuration(float64(average)) * 256) * treePrecision)
 	if !referenced {
 		clear(f.propagated[:width]) // All rows use this row.
 	}

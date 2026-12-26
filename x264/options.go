@@ -678,6 +678,25 @@ func (t *optionText) add(format string, args ...any) {
 	fmt.Fprintf(t, format, values...)
 }
 
+// interlacedName returns the name of the order of the fields.
+func (p *Parameters) interlacedName() string {
+	switch {
+	case p.Interlaced:
+		return pick(p.TopFieldFirst, "tff", "bff")
+	case p.FakeInterlaced:
+		return "fake"
+	}
+	return "0"
+}
+
+// keyframeName returns the largest distance between two keyframes.
+func (p *Parameters) keyframeName() string {
+	if p.KeyframeMax == KeyframesNever {
+		return "infinite"
+	}
+	return strconv.Itoa(p.KeyframeMax)
+}
+
 // text returns the settings as a text. The text is the same as the text of the C version, because the encoder writes it to the
 // stream and to the file with statistics.
 //
@@ -717,14 +736,7 @@ func (p *Parameters) text(resolution bool) string {
 			t.add(" %s=%d", s.name, s.value)
 		}
 	}
-	interlaced := "0"
-	switch {
-	case p.Interlaced:
-		interlaced = pick(p.TopFieldFirst, "tff", "bff")
-	case p.FakeInterlaced:
-		interlaced = "fake"
-	}
-	t.add(" nr=%d decimate=%d interlaced=%s bluray_compat=%d", a.NoiseReduction, a.Decimate, interlaced, p.Bluray)
+	t.add(" nr=%d decimate=%d interlaced=%s bluray_compat=%d", a.NoiseReduction, a.Decimate, p.interlacedName(), p.Bluray)
 	if p.Stitchable {
 		t.add(" stitchable=1")
 	}
@@ -734,11 +746,7 @@ func (p *Parameters) text(resolution bool) string {
 		t.add(" weightb=%d open_gop=%d", a.WeightedB, p.OpenGOP)
 	}
 	t.add(" weightp=%d", max(a.WeightedP, 0))
-	if p.KeyframeMax == KeyframesNever {
-		t.add(" keyint=infinite")
-	} else {
-		t.add(" keyint=%d", p.KeyframeMax)
-	}
+	t.add(" keyint=%s", p.keyframeName())
 	t.add(" keyint_min=%d scenecut=%d intra_refresh=%d", p.KeyframeMin, p.SceneCut, p.IntraRefresh)
 	p.rateText(&t, r)
 	if p.Crop != (CropRectangle{}) {

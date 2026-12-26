@@ -527,7 +527,7 @@ func (h *coder[P]) decideTypes() {
 	h.setTimes()
 	if p.Rate.ReadStatistics {
 		for _, f := range list {
-			f.kind = h.rate.pictureType(h, f.index)
+			f.kind = h.pictureType(f.index)
 		}
 	} else if p.BFrames != 0 && p.BAdapt != AdaptNone || p.SceneCut != 0 || p.Rate.MacroblockTree ||
 		p.Rate.BufferSize != 0 && p.Rate.Lookahead != 0 {

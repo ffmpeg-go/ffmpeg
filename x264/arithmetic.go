@@ -95,8 +95,17 @@ func medianVector(a, b, c vector) vector {
 // Parameters:
 //   - x: the number. It is not zero.
 func log2(x uint32) float32 {
+	fraction, exponent := log2Parts(x)
+	return fraction + exponent
+}
+
+// log2Parts returns the two parts of an approximate logarithm. The order of the next additions changes the last bit of a result.
+//
+// Parameters:
+//   - x: the number. It is not zero.
+func log2Parts(x uint32) (fraction, exponent float32) {
 	zeros := bits.LeadingZeros32(x)
-	return log2Table[x<<zeros>>24&0x7F] + log2Zeros[zeros]
+	return log2Table[x<<zeros>>24&0x7F], log2Zeros[zeros]
 }
 
 // scaleFor converts a change of the quantizer to a factor with 8 bits for the fraction.

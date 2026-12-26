@@ -50,7 +50,7 @@ func (c *choice) tryIntra(cost16, cost8, cost4, costPCM int) {
 // decideMacroblock selects the type, the modes, the vectors and the quantizer of the macroblock.
 func (h *coder[P]) decideMacroblock() {
 	a, mb := h.decision, &h.mb
-	mb.quantizer = h.rate.macroblockQuantizer(h)
+	mb.quantizer = h.macroblockQuantizer()
 	// A small change of the quantizer is not worth its bits. The search for the best quantizer does not need this.
 	if h.param.Rate.AQ != AQNone && h.param.Analysis.Subpixel < 10 && abs(mb.quantizer-mb.lastQuantizer) == 1 {
 		mb.quantizer = mb.lastQuantizer
