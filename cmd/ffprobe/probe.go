@@ -75,9 +75,10 @@ func (s *stream) rawBits() int {
 }
 
 // hasDecoder tells if FFmpeg can decode the video stream. The port does not have all decoders yet, but it shows the fields
-// that the others give. A decoder starts with the size of the stream. A stream that enhances a different one has no decoder.
+// that the others give. A decoder starts with the size of the stream. A stream that enhances a different one has no decoder,
+// and FFmpeg needs an external library for EVC.
 func (s *stream) hasDecoder() bool {
-	return s.decoder != nil || s.ID.Info().Type == avcodec.Video && !s.ID.Has(avcodec.Enhancement)
+	return s.decoder != nil || s.ID.Info().Type == avcodec.Video && !s.ID.Has(avcodec.Enhancement) && s.ID != avcodec.EVC
 }
 
 // probe opens the input and writes the information about it.

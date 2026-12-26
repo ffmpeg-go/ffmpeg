@@ -34,90 +34,17 @@ func init() {
 	for _, d := range []avformat.DemuxerDescriptor{
 		{
 			Descriptor: avformat.Descriptor{Name: "av1", LongName: "AV1 Annex B"}, Probe: probeAnnexB,
-			Open: openAV1(func(r *avformat.Reader) unitReader { return &annexB{reader: r} }),
+			Open: openUnits(avcodec.AV1, "av1_frame_merge", func(r *avformat.Reader) unitReader { return &annexB{reader: r} }),
 		},
 		{
 			Descriptor: avformat.Descriptor{Name: "obu", LongName: "AV1 low overhead OBU"}, Probe: probeOBU, NoByteSeek: true,
-			Open: openAV1(func(r *avformat.Reader) unitReader { return lowOverhead{r} }),
+			Open: openUnits(avcodec.AV1, "av1_frame_merge", func(r *avformat.Reader) unitReader { return lowOverhead{r} }),
 		},
 	} {
 		d.Extensions, d.Options = []string{"obu"}, []string{"framerate"}
 		d.GenericIndex, d.NoTimestamps = true, true
 		avformat.RegisterDemuxer(&d)
 	}
-}
-
-// unitReader reads the units of an AV1 file.
-type unitReader interface {
-	// readUnit reads the next unit. The error is io.EOF at the end of the file.
-	//
-	// Parameters:
-	//   - p: gets the unit.
-	readUnit(p *avcodec.Packet) error
-
-	// reset forgets the sizes that belong to the old position in the file.
-	reset()
-}
-
-// av1Demuxer makes one packet from all units of a temporal unit.
-type av1Demuxer struct {
-	unitReader
-	merger avcodec.BitstreamFilter
-}
-
-// openAV1 returns the function that makes a demuxer.
-//
-// Parameters:
-//   - newReader: makes the reader of the units.
-func openAV1(newReader func(r *avformat.Reader) unitReader) func(*avformat.Input, *avutil.Options) (avformat.Demuxer, error) {
-	return func(in *avformat.Input, options *avutil.Options) (avformat.Demuxer, error) {
-		rate := avutil.Option(options, "framerate", avutil.Rational{Num: 25, Den: 1}, avutil.ParseFrameRate)
-		s := in.AddStream(avcodec.Parameters{Type: avcodec.Video, ID: avcodec.AV1}, avutil.Rational{Num: 1, Den: clock})
-		s.AverageRate, s.Parsing = rate, avformat.ParseHeaders
-		merger, err := avcodec.NewBitstreamFilter("av1_frame_merge", &avcodec.BitstreamFormat{Parameters: s.Parameters}, nil)
-		if err != nil {
-			return nil, err
-		}
-		return &av1Demuxer{newReader(in.Reader), merger}, options.Err()
-	}
-}
-
-// ReadPacket implements [avformat.Demuxer].
-func (d *av1Demuxer) ReadPacket(p *avcodec.Packet) error {
-	var result *avcodec.Packet
-	emit := func(p *avcodec.Packet) error {
-		result = p.Take()
-		return nil
-	}
-	for result == nil {
-		unit := &avcodec.Packet{PTS: avutil.NoTimestamp, DTS: avutil.NoTimestamp, Position: -1}
-		err := d.readUnit(unit)
-		if err != nil && err != io.EOF {
-			return err
-		}
-		if err == io.EOF {
-			if filterErr := d.merger.Filter(nil, emit); filterErr != nil {
-				return filterErr
-			}
-			if result == nil {
-				return io.EOF
-			}
-			break
-		}
-		err = d.merger.Filter(unit, emit)
-		unit.Release()
-		if err != nil {
-			return err
-		}
-	}
-	*p = *result
-	return nil
-}
-
-// Repositioned implements [avformat.Repositioner].
-func (d *av1Demuxer) Repositioned() {
-	avcodec.FlushFilter(d.merger)
-	d.reset()
 }
 
 // readSize reads the size of a part of a file with sizes, and checks it.
@@ -196,17 +123,6 @@ func (a *annexB) readUnit(p *avcodec.Packet) error {
 
 // reset implements [unitReader].
 func (a *annexB) reset() { a.frame, a.temporal = 0, 0 }
-
-// unexpected changes io.EOF to an error, because the end of the file is in the middle of a unit.
-//
-// Parameters:
-//   - err: the error.
-func unexpected(err error) error {
-	if err == io.EOF {
-		return fmt.Errorf("the file ends in the middle of an AV1 unit: %w", avutil.ErrInvalidData)
-	}
-	return err
-}
 
 // lowOverhead reads a file that contains only units. The header of each unit has its size.
 type lowOverhead struct{ reader *avformat.Reader }

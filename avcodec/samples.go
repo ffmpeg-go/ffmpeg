@@ -315,7 +315,7 @@ type DelayFinder interface {
 // Parameters:
 //   - d: the type of the decoder.
 //   - stream: the format of the stream.
-//   - base: the time base of the packets.
+//   - base: the time base of the packets. If it is zero, the decoder removes samples but does not correct the times.
 //   - options: the options of the decoder.
 func OpenDecoder(d *DecoderDescriptor, stream *Parameters, base avutil.Rational, options *avutil.Options) (Decoder, error) {
 	decoder, err := d.New(stream, options)
@@ -365,6 +365,9 @@ func (d *trimmer) Decode(packet *Packet, emit func(*avutil.Frame) error) error {
 		d.skip -= start
 		if left := f.Samples - start - end; left > 0 {
 			f.Trim(start, left, d.base)
+			if d.base.Num == 0 {
+				return emit(f)
+			}
 			f.Removed = avutil.RescaleTime(int64(start), avutil.Rational{Num: 1, Den: f.SampleRate}, d.base)
 			return emit(f)
 		}

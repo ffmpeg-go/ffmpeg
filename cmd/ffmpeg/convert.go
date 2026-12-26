@@ -145,6 +145,7 @@ func (c *conversion) open() error {
 		return err
 	}
 	for _, f := range c.inputs {
+		f.joinLayers()
 		f.discardUnused()
 		f.findBegin()
 	}

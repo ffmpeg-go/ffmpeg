@@ -65,11 +65,13 @@ func TestTraceVP8(t *testing.T) {
 
 // TestFilters compares the packets of the filters with those of FFmpeg.
 func TestFilters(t *testing.T) {
-	for seed := range uint64(4) {
+	for seed := range uint64(8) {
 		file := cbstest.VP9File(t, seed, 20)
 		for _, description := range []string{
 			"vp9_metadata", "vp9_metadata=color_space=bt2020:color_range=pc", "vp9_metadata=color_space=rgb",
 			"vp9_metadata=color_range=tv", "vp9_superframe_split,vp9_metadata",
+			"vp9_superframe_split,setts=dts=3*N:pts=3*N+9*mod(N*7\\,5),vp9_raw_reorder",
+			"vp9_superframe_split,setts=dts=3*N:pts=if(mod(N\\,3)\\,3*N+7*mod(N*7\\,5)\\,NOPTS),vp9_raw_reorder",
 		} {
 			t.Run(fmt.Sprint(description, seed), func(t *testing.T) { cbstest.CompareFilter(t, "ivf", file, description) })
 		}

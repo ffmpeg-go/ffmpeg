@@ -87,7 +87,7 @@ func dump(path string) error {
 	if err != nil {
 		return err
 	}
-	decoder, err := avcodec.OpenDecoder(descriptor, &s.Parameters, s.TimeBase, avutil.NewOptions(nil))
+	decoder, err := avcodec.OpenDecoder(descriptor, &s.Parameters, avutil.Rational{}, avutil.NewOptions(nil))
 	if err != nil {
 		return err
 	}
