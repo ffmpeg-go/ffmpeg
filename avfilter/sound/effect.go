@@ -36,6 +36,7 @@ type processor interface {
 type effect struct {
 	context *avfilter.Context
 	kind    *effectKind
+	formats []avutil.SampleFormat
 	processor
 }
 
@@ -45,8 +46,9 @@ type effectKind struct {
 	options           []string
 	timeline          avfilter.Timeline
 	formats           []avutil.SampleFormat
-	stereo            bool // The filter accepts stereo sound only.
-	rate              int  // The filter accepts this sample rate only. The value 0 permits all rates.
+	selectFormats     func(o *avutil.Options) []avutil.SampleFormat // Replaces formats if it is not nil.
+	stereo            bool                                          // The filter accepts stereo sound only.
+	rate              int                                           // The filter accepts this sample rate only. The value 0 permits all rates.
 	make              func(o *avutil.Options) (processor, error)
 	wrap              func(e *effect) avfilter.Filter // Makes a filter with a different schedule. It can be nil.
 }
@@ -65,7 +67,10 @@ func registerEffects(kinds ...effectKind) {
 				if err != nil {
 					return nil, err
 				}
-				e := &effect{context: c, kind: &kind, processor: p}
+				e := &effect{context: c, kind: &kind, formats: kind.formats, processor: p}
+				if kind.selectFormats != nil {
+					e.formats = kind.selectFormats(o)
+				}
 				if kind.wrap != nil {
 					return kind.wrap(e), nil
 				}
@@ -77,7 +82,7 @@ func registerEffects(kinds ...effectKind) {
 
 // Negotiate implements [avfilter.Negotiator].
 func (e *effect) Negotiate() error {
-	formats := avfilter.Formats{SampleFormats: avfilter.NewList(e.kind.formats...)}
+	formats := avfilter.Formats{SampleFormats: avfilter.NewList(e.formats...)}
 	if e.kind.stereo {
 		formats.Layouts = avfilter.NewList(avutil.Stereo)
 	}
