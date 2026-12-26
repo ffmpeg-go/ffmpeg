@@ -19,7 +19,8 @@
 // BASE is the Git revision to compare with. The output has the format of a GitHub Actions output file:
 //
 //	packages=<import paths, with a space between them>
-//	reference=<true if a test compares the port with the C version>
+//	reference=<true if a test compares the port with the C version of FFmpeg>
+//	sox_reference=<true if a test compares the port with the C version of SoX>
 package main
 
 import (
@@ -34,8 +35,11 @@ import (
 	"strings"
 )
 
-// referencePackage is the package that tests import to run the C version.
-const referencePackage = "github.com/ffmpeg-go/ffmpeg/internal/reftest"
+// references has the packages that tests import to run a C program, and the names of their outputs.
+var references = []struct{ output, path string }{
+	{"reference", "github.com/ffmpeg-go/ffmpeg/internal/reftest"},
+	{"sox_reference", "github.com/ffmpeg-go/ffmpeg/sox/internal/soxtest"},
+}
 
 // goPackage is the part of the "go list" output that this program uses.
 type goPackage struct {
@@ -79,13 +83,21 @@ func run(args []string, w io.Writer) error {
 
 	tests := affected(packages, strings.TrimSpace(root), strings.Fields(diff))
 	var paths []string
-	reference := false
 	for _, p := range tests {
 		paths = append(paths, p.ImportPath)
-		reference = reference || slices.Contains(slices.Concat(p.TestImports, p.XTestImports), referencePackage)
 	}
-	_, err = fmt.Fprintf(w, "packages=%s\nreference=%t\n", strings.Join(paths, " "), reference)
-	return err
+	if _, err := fmt.Fprintf(w, "packages=%s\n", strings.Join(paths, " ")); err != nil {
+		return err
+	}
+	for _, r := range references {
+		necessary := slices.ContainsFunc(tests, func(p goPackage) bool {
+			return slices.Contains(slices.Concat(p.TestImports, p.XTestImports), r.path)
+		})
+		if _, err := fmt.Fprintf(w, "%s=%t\n", r.output, necessary); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // affected returns the packages whose tests can give a different result after a change.

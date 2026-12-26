@@ -16,7 +16,7 @@
 // The results here are the double-precision numbers that are nearest to the correct values, with very few
 // exceptions. The C library has almost the same accuracy. But the package math often has a different last bit.
 //
-// The functions are slow. Use them to make tables, and not for each sample.
+// Most functions are slow. Use them to make tables. For each sample, use [FastExp] or the functions for float32.
 package libm
 
 import "math"
