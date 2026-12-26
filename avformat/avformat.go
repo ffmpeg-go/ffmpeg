@@ -204,7 +204,7 @@ const (
 	ProbeScoreExtension = 50 // Only the file name agrees.
 	ProbeScoreRetry     = 25 // Try again with more data if the score is not larger. Also the score without a file.
 
-	probeScoreStreamRetry = ProbeScoreRetry - 1 // The same for the data of one stream.
+	ProbeScoreStreamRetry = ProbeScoreRetry - 1 // The same for the data of one stream.
 )
 
 // DemuxerDescriptor describes a demuxer.

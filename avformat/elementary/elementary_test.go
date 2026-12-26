@@ -16,11 +16,6 @@ package elementary_test
 
 import (
 	"bytes"
-	"cmp"
-	"fmt"
-	"os"
-	"path/filepath"
-	"strings"
 	"testing"
 
 	"github.com/ffmpeg-go/ffmpeg/avcodec"
@@ -46,59 +41,11 @@ var samples = []struct{ file, demuxer, muxer string }{
 	{"types.hevc", "hevc", "hevc"},
 }
 
-// load returns the contents of a file in testdata.
-//
-// Parameters:
-//   - tb: the test.
-//   - name: the name of the file.
-func load(tb testing.TB, name string) []byte {
-	tb.Helper()
-	data, err := os.ReadFile(filepath.Join("testdata", name))
-	if err != nil {
-		tb.Fatal(err)
-	}
-	return data
-}
-
-// describe returns the packets and the properties of the stream in the form of ffprobe.
-//
-// Parameters:
-//   - in: the input.
-//   - packets: the packets of the stream.
-func describe(in *avformat.Input, packets []*avcodec.Packet) string {
-	var out strings.Builder
-	number := func(v int64) string {
-		if v == avutil.NoTimestamp {
-			return "N/A"
-		}
-		return fmt.Sprint(v)
-	}
-	for _, p := range packets {
-		flags := "___"
-		if p.Key {
-			flags = "K__"
-		}
-		fmt.Fprintf(&out, "%s,%s,%d,%d,%d,%s\n", number(p.PTS), number(p.DTS), p.Duration, len(p.Data), p.Position, flags)
-	}
-	s := in.Streams[0]
-	aspect := "N/A"
-	if s.SampleAspect.Num != 0 {
-		aspect = strings.ReplaceAll(s.SampleAspect.String(), "/", ":")
-	}
-	fmt.Fprintf(&out, "%s,%s,%d,%d,%d,%d,%s,%s,%s,%s,%s,%s,%s,%s\n", s.ID, cmp.Or(s.ID.ProfileName(s.Profile), "unknown"),
-		s.Level.Or(-99), s.Width, s.Height, s.VideoDelay, aspect, s.PixelFormat, s.Color.Range, s.Color.Location, s.FieldOrder,
-		s.BaseRate, s.AverageRate, s.TimeBase)
-	return out.String()
-}
-
 // TestRead compares the packets and the properties with those of FFmpeg.
 func TestRead(t *testing.T) {
 	for _, c := range samples {
 		t.Run(c.file, func(t *testing.T) {
-			got := describe(formattest.Read(t, c.demuxer, load(t, c.file), nil))
-			if want := string(load(t, c.file+".txt")); got != want {
-				t.Errorf("got\n%swant\n%s", got, want)
-			}
+			formattest.CheckReference(t, c.demuxer, c.file)
 		})
 	}
 }
@@ -109,7 +56,7 @@ func TestProbe(t *testing.T) {
 		if c.demuxer == "mjpeg" {
 			continue // FFmpeg selects the demuxer for images.
 		}
-		if in, _ := formattest.Read(t, "", load(t, c.file), nil); in.Format.Name != c.demuxer {
+		if in, _ := formattest.Read(t, "", formattest.Load(t, c.file), nil); in.Format.Name != c.demuxer {
 			t.Errorf("%s: got %s, want %s", c.file, in.Format.Name, c.demuxer)
 		}
 	}
@@ -119,7 +66,7 @@ func TestProbe(t *testing.T) {
 func TestWrite(t *testing.T) {
 	for _, c := range samples {
 		t.Run(c.file, func(t *testing.T) {
-			data := load(t, c.file)
+			data := formattest.Load(t, c.file)
 			in, packets := formattest.Read(t, c.demuxer, data, nil)
 			file := formattest.File{Setup: func(out *avformat.Output) {
 				out.AddStream(in.Streams[0].Parameters, in.Streams[0].TimeBase)
@@ -158,7 +105,7 @@ func split(codec avcodec.ID, data []byte, size int) (frames [][]byte) {
 // TestSplit gives the data to the parsers in parts. The size of the parts must not change the frames.
 func TestSplit(t *testing.T) {
 	for _, c := range samples {
-		data := load(t, c.file)
+		data := formattest.Load(t, c.file)
 		in, _ := formattest.Read(t, c.demuxer, data, nil)
 		want := split(in.Streams[0].ID, data, len(data))
 		if !bytes.Equal(bytes.Join(want, nil), data) || len(want) < 2 {
@@ -176,7 +123,7 @@ func TestSplit(t *testing.T) {
 // FuzzDemuxers reads files that the fuzzer makes with each demuxer.
 func FuzzDemuxers(f *testing.F) {
 	for i, c := range samples {
-		f.Add(load(f, c.file), uint8(i), false)
+		f.Add(formattest.Load(f, c.file), uint8(i), false)
 	}
 	f.Fuzz(func(t *testing.T, data []byte, sample uint8, pipe bool) {
 		formattest.CheckDamaged(t, samples[int(sample)%len(samples)].demuxer, data, pipe)
@@ -186,7 +133,7 @@ func FuzzDemuxers(f *testing.F) {
 // BenchmarkParse measures the speed of the parsers with pictures of 20,000 bytes.
 func BenchmarkParse(b *testing.B) {
 	for _, c := range samples {
-		in, packets := formattest.Read(b, c.demuxer, load(b, c.file), nil)
+		in, packets := formattest.Read(b, c.demuxer, formattest.Load(b, c.file), nil)
 		var stream []byte
 		for _, p := range packets {
 			stream = append(stream, p.Data...)

@@ -295,6 +295,11 @@ func (p *probe) showStream(w *textformat.Writer, index int, section string) erro
 			w.String(v.Name, v.Value)
 		}
 	}
+	if p.private {
+		for _, v := range p.in.Exported() {
+			w.String(v.Name, v.Value)
+		}
+	}
 	w.StringOr("id", fmt.Sprintf("0x%x", s.Code), p.in.Format.ShowCodes, "N/A")
 	rate, average := s.BaseRate, s.AverageRate
 	rate.Den, average.Den = max(rate.Den, 0), max(average.Den, 0)

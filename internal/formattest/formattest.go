@@ -17,6 +17,8 @@ import (
 	"errors"
 	"io"
 	"math/rand/v2"
+	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/ffmpeg-go/ffmpeg/avcodec"
@@ -85,6 +87,55 @@ func Read(tb testing.TB, format string, data []byte, options map[string]string) 
 		tb.Fatal(err)
 	}
 	return in, packets
+}
+
+// Copy returns a file with the same streams and packets as an input.
+//
+// Parameters:
+//   - in: the input.
+//   - packets: the packets of the input.
+//   - options: the options of the muxer.
+func Copy(in *avformat.Input, packets []*avcodec.Packet, options map[string]string) File {
+	f := File{Options: options, Setup: func(out *avformat.Output) {
+		for _, s := range in.Streams {
+			copied := out.AddStream(s.Parameters, s.TimeBase)
+			copied.AverageRate, copied.Disposition = s.AverageRate, s.Disposition
+			copied.Metadata.Merge(&s.Metadata)
+		}
+	}}
+	for _, p := range packets {
+		f.Packets = append(f.Packets, *p)
+	}
+	return f
+}
+
+// Load returns the contents of a file in the directory testdata.
+//
+// Parameters:
+//   - tb: the test.
+//   - name: the name of the file.
+func Load(tb testing.TB, name string) []byte {
+	tb.Helper()
+	data, err := os.ReadFile(filepath.Join("testdata", name))
+	if err != nil {
+		tb.Fatal(err)
+	}
+	return data
+}
+
+// CheckReference reads a file in the directory testdata and compares the results with those of FFmpeg. They are in a file
+// with the same name and the extension ".txt". Refer to [Describe].
+//
+// Parameters:
+//   - t: the test.
+//   - format: the name of the format, or empty to find it from the data.
+//   - name: the name of the file.
+func CheckReference(t *testing.T, format, name string) {
+	t.Helper()
+	got := Describe(Read(t, format, Load(t, name), nil))
+	if want := string(Load(t, name+".txt")); got != want {
+		t.Errorf("%s: got\n%swant\n%s", name, got, want)
+	}
 }
 
 // open opens a file.

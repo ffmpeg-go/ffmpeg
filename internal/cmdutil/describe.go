@@ -24,6 +24,10 @@ var CommonCodecOptions = strings.Fields("flags flags2 threads thread_type err_de
 	"maxrate bufsize bt profile level strict frame_size trellis idct dct color_primaries color_trc colorspace color_range " +
 	"chroma_sample_location alpha_mode field_order sar apply_cropping export_side_data side_data_prefer_packet")
 
+// ScanAllPrograms is the option that makes the demuxer of transport streams read all programs before the first packet. The
+// commands set it if the user does not.
+const ScanAllPrograms = "scan_all_pmts"
+
 // Describe returns a short text about the format of a stream.
 //
 // Parameters:

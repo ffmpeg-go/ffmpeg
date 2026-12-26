@@ -21,6 +21,7 @@ import (
 	"fmt"
 
 	"github.com/ffmpeg-go/ffmpeg/avcodec"
+	"github.com/ffmpeg-go/ffmpeg/avcodec/lcevc"
 )
 
 // simpleCodecStrings contains the names of the codecs that have only one name.
@@ -33,6 +34,7 @@ var simpleCodecStrings = map[avcodec.ID]string{
 var codecStrings = map[avcodec.ID]func(p *avcodec.Parameters) string{
 	avcodec.H264: h264String,
 	avcodec.AAC:  aacString,
+	"lcevc":      lcevcString,
 }
 
 // CodecString returns the name of a codec in the format of RFC 6381, such as "avc1.64001f". Web pages use it to tell a
@@ -65,6 +67,15 @@ func h264String(p *avcodec.Parameters) string {
 		return ""
 	}
 	return fmt.Sprintf("avc1.%02x%02x%02x", data[0], data[1], data[2])
+}
+
+// lcevcString returns the name for LCEVC. For the parameter, refer to CodecString.
+func lcevcString(p *avcodec.Parameters) string {
+	profile, level, err := lcevc.ReadGrade(p.Extradata)
+	if err != nil {
+		return ""
+	}
+	return fmt.Sprintf("lvc1.vprf%d.vlev%d", profile, level)
 }
 
 // aacString returns the name for AAC. For the parameter, refer to CodecString.

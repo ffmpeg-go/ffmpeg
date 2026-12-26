@@ -24,6 +24,7 @@ import (
 
 	"github.com/ffmpeg-go/ffmpeg/avcodec"
 	"github.com/ffmpeg-go/ffmpeg/avcodec/av1"
+	"github.com/ffmpeg-go/ffmpeg/avcodec/lcevc"
 	"github.com/ffmpeg-go/ffmpeg/avcodec/nal"
 	"github.com/ffmpeg-go/ffmpeg/avutil"
 	"github.com/ffmpeg-go/ffmpeg/internal/bitio"
@@ -237,52 +238,32 @@ func splitLCEVC(data []byte) (header, rest []byte, err error) {
 // Parameters:
 //   - unit: the unit.
 func splitLCEVCUnit(unit []byte) (global, other []byte, err error) {
-	const (
-		headerSize     = 2
-		sequenceConfig = 0
-		globalConfig   = 1
-		additional     = 5
-		end            = 0x80 // The bits at the end of a unit.
-	)
-	invalid := fmt.Errorf("a block of an LCEVC unit is not correct: %w", avutil.ErrInvalidData)
-	header, raw := unit[:headerSize], unit[headerSize:]
-	rest := nal.Payload(unit, headerSize)[headerSize:]
+	const end = 0x80 // The bits at the end of a unit.
+	header, raw := unit[:lcevc.HeaderSize], unit[lcevc.HeaderSize:]
+	blocks, err := lcevc.Blocks(nal.Payload(unit, lcevc.HeaderSize)[lcevc.HeaderSize:])
+	if err != nil {
+		return nil, nil, err
+	}
 	other = append(other, header...)
 	hasConfig := false
-	for len(rest) > 1 {
-		r := bitio.NewReader(rest)
-		size, kind := uint64(r.Bits(3)), r.Bits(5)
-		if size == 6 {
-			return nil, nil, invalid
-		}
-		if size == 7 { // The size is a number with 7 bits in each byte.
-			size = 0
-			for more := true; more && r.Left() > 0 && size < 1<<32; {
-				more = r.Flag()
-				size = size<<7 | uint64(r.Bits(7))
-			}
-		}
-		// The size in the stream does not include the bytes that prevent an incorrect start code.
-		size += uint64(r.Position() / 8)
-		if size >= uint64(len(rest)) {
-			return nil, nil, invalid
-		}
-		block := raw[:nal.RawLength(raw, int(size))]
-		raw, rest = raw[len(block):], rest[size:]
-		switch kind {
-		case sequenceConfig, globalConfig, additional:
+	for _, b := range blocks {
+		// The size of the block does not include the bytes that prevent an incorrect start code.
+		block := raw[:nal.RawLength(raw, b.Size)]
+		raw = raw[len(block):]
+		switch b.Kind {
+		case lcevc.SequenceConfig, lcevc.GlobalConfig, lcevc.AdditionalInfo:
 			if len(global) == 0 {
 				global = append(global, header...)
 			}
 			global = append(global, block...)
-			hasConfig = hasConfig || kind != additional
+			hasConfig = hasConfig || b.Kind != lcevc.AdditionalInfo
 		default:
 			other = append(other, block...)
 		}
 	}
 	if len(global) > 0 {
 		if !hasConfig {
-			return nil, nil, invalid
+			return nil, nil, fmt.Errorf("an LCEVC unit has no configuration: %w", avutil.ErrInvalidData)
 		}
 		global = append(global, end)
 	}

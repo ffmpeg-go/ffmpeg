@@ -112,13 +112,16 @@ func CheckHeader(header uint32) bool {
 		header&(3<<10) != 3<<10 // The sample rate.
 }
 
+// errNoHeader is a variable because a search for the first frame can get this error for each byte of a file.
+var errNoHeader = fmt.Errorf("no header of an MPEG audio frame: %w", avutil.ErrInvalidData)
+
 // ParseHeader reads the header of a frame.
 //
 // Parameters:
 //   - header: refer to [CheckHeader].
 func ParseHeader(header uint32) (h Header, err error) {
 	if !CheckHeader(header) {
-		return h, fmt.Errorf("no header of an MPEG audio frame: %w", avutil.ErrInvalidData)
+		return h, errNoHeader
 	}
 	flag := func(bit int) bool { return header>>bit&1 != 0 }
 	divider := 0 // The sample rate is divided by 1, 2 or 4.

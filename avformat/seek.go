@@ -44,6 +44,14 @@ type Repositioner interface {
 	Repositioned()
 }
 
+// Exported returns the additional values that the demuxer found in the file. The list is empty for most formats.
+func (in *Input) Exported() []avcodec.ExportedValue {
+	if d, supported := in.demuxer.(avcodec.Exporter); supported {
+		return d.Exported()
+	}
+	return nil
+}
+
 // TimeReader is a demuxer that can find the time of the first frame after a position. The program uses it for a binary
 // search in the file.
 type TimeReader interface {
