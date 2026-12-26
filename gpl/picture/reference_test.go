@@ -119,3 +119,26 @@ func TestDuplicateReference(t *testing.T) {
 		filtertest.Compare(t, repeated+strings.Replace(text, ",", ",fps=15,", 1), avfilter.Formats{})
 	}
 }
+
+// TestStereoReference compares all combinations of the formats for stereoscopic video.
+func TestStereoReference(t *testing.T) {
+	const small, tall = "testsrc2=d=0.5:s=164x120:r=10,format=", "testsrc2=d=0.2:s=48x720:r=10,format="
+	const options = ",stereo3d="
+	formats := []string{"yuv420p", "rgb24", "yuva444p10", "bgra", "gbrp12", "bgr48be"}
+	outputs := strings.Fields("ml mr irl irr sbsl sbsr sbs2l sbs2r abl abr ab2l ab2r al ar chl chr icl icr")
+	colors := strings.Fields("arcg arch arcc arcd agmg agmh agmc agmd aybg aybh aybc aybd arbg argg")
+	for i, in := range strings.Fields("irl irr sbsl sbsr sbs2l sbs2r abl abr ab2l ab2r al ar icl icr") {
+		for j, out := range outputs {
+			filtertest.Compare(t, small+formats[(i+j)%len(formats)]+options+in+":"+out, avfilter.Formats{}, "-cpuflags", "0")
+		}
+		for j, out := range colors {
+			filtertest.Compare(t, small+[]string{"rgb24", "bgr24"}[(i+j)%2]+options+in+":"+out, avfilter.Formats{}, "-cpuflags", "0")
+		}
+	}
+	for _, text := range []string{
+		"yuv420p,stereo3d=sbsl:hdmi", "yuv420p,stereo3d=sbsr:hdmi", "rgb24,stereo3d=al:hdmi", "yuv420p,stereo3d=icr:hdmi",
+		"yuv422p,scale=48:1440,stereo3d=abl:hdmi", "yuv422p,scale=48:1440,stereo3d=irr:hdmi",
+	} {
+		filtertest.Compare(t, tall+strings.Replace(text, "scale=48:1440", "pad=48:1440", 1), avfilter.Formats{})
+	}
+}

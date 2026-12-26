@@ -1855,7 +1855,7 @@ filter,hflip_vulkan,gpu,no,todo,,libavfilter/vf_flip_vulkan.c libavfilter/vulkan
 filter,highpass,core,yes,done,avfilter/sound,libavfilter/af_biquads.c,
 filter,highshelf,core,yes,done,avfilter/sound,libavfilter/af_biquads.c,
 filter,hilbert,core,yes,done,avfilter/source,libavfilter/asrc_hilbert.c,
-filter,histeq,gpl,yes,todo,,libavfilter/vf_histeq.c,gpl
+filter,histeq,gpl,yes,done,gpl/picture,libavfilter/vf_histeq.c,gpl
 filter,histogram,core,yes,done,avfilter/picture,libavfilter/vf_histogram.c,
 filter,hqdn3d,gpl,yes,done,gpl/picture,libavfilter/vf_hqdn3d.c,gpl
 filter,hqx,core,yes,done,avfilter/picture,libavfilter/vf_hqx.c,
@@ -1966,7 +1966,7 @@ filter,paletteuse,core,yes,done,avfilter/picture,libavfilter/vf_paletteuse.c lib
 filter,pan,core,yes,done,avfilter/sound,libavfilter/af_pan.c,swresample
 filter,perlin,core,yes,todo,,libavfilter/vsrc_perlin.c libavfilter/perlin.c,
 filter,perms,core,yes,done,avfilter/picture,libavfilter/f_perms.c,
-filter,perspective,gpl,yes,todo,,libavfilter/vf_perspective.c,gpl
+filter,perspective,gpl,yes,done,gpl/picture,libavfilter/vf_perspective.c,gpl
 filter,phase,gpl,yes,done,gpl/picture,libavfilter/vf_phase.c,gpl
 filter,photosensitivity,core,yes,done,avfilter/picture,libavfilter/vf_photosensitivity.c,
 filter,pixdesctest,core,yes,done,avfilter/picture,libavfilter/vf_pixdesctest.c,
@@ -2070,12 +2070,12 @@ filter,sr,wrappers,no,todo,,libavfilter/vf_sr.c,avformat swscale dnn
 filter,sr_amf,gpu,no,todo,,libavfilter/vf_sr_amf.c libavfilter/scale_eval.c libavfilter/vf_amf_common.c,amf
 filter,ssim,core,yes,done,avfilter/picture,libavfilter/vf_ssim.c libavfilter/framesync.c,
 filter,ssim360,core,yes,done,avfilter/picture,libavfilter/vf_ssim360.c libavfilter/framesync.c,
-filter,stereo3d,gpl,yes,todo,,libavfilter/vf_stereo3d.c,gpl
+filter,stereo3d,gpl,yes,done,gpl/picture,libavfilter/vf_stereo3d.c,gpl
 filter,stereotools,core,yes,done,avfilter/sound,libavfilter/af_stereotools.c,
 filter,stereowiden,core,yes,done,avfilter/sound,libavfilter/af_stereowiden.c,
 filter,streamselect,core,yes,done,avfilter/picture,libavfilter/f_streamselect.c libavfilter/framesync.c,
 filter,subtitles,wrappers,no,todo,,libavfilter/vf_subtitles.c,avformat avcodec libass
-filter,super2xsai,gpl,yes,todo,,libavfilter/vf_super2xsai.c,gpl
+filter,super2xsai,gpl,yes,done,gpl/picture,libavfilter/vf_super2xsai.c,gpl
 filter,superequalizer,core,yes,done,avfilter/sound,libavfilter/af_superequalizer.c,
 filter,surround,core,yes,done,avfilter/sound,libavfilter/af_surround.c,
 filter,swaprect,core,yes,done,avfilter/picture,libavfilter/vf_swaprect.c,
