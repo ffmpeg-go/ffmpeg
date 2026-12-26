@@ -30,3 +30,18 @@ func FuzzDecoders(f *testing.F) { codectest.FuzzList(f, decoders) }
 
 // BenchmarkDecoders measures the speed of each decoder.
 func BenchmarkDecoders(b *testing.B) { codectest.BenchmarkDecoders(b, decoders, nil) }
+
+// TestFullRegion makes sure that a region without zeros is correct and has no noise.
+func TestFullRegion(t *testing.T) {
+	var region [regionSize]float32
+	for i := range region {
+		region[i] = 1
+	}
+	for _, number := range []int{noiseOnly - 2, noiseOnly - 1} {
+		d := decoder{random: [4]uint32{1, 1, 1, 1}}
+		noise, ok := d.noise(region[:], number, 1)
+		if !ok || noise != 0 {
+			t.Errorf("category %d: got the noise %g, %t", number, noise, ok)
+		}
+	}
+}

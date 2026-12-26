@@ -33,6 +33,7 @@ import (
 	"github.com/ffmpeg-go/ffmpeg/internal/audiodec"
 	"github.com/ffmpeg-go/ffmpeg/internal/audiodsp"
 	"github.com/ffmpeg-go/ffmpeg/internal/bitio"
+	"github.com/ffmpeg-go/ffmpeg/internal/g7221"
 	"github.com/ffmpeg-go/ffmpeg/internal/libm"
 )
 
@@ -41,7 +42,7 @@ const (
 	regionSize = 20
 	regions    = 14
 	balances   = 16 // The number of different sizes that a frame can have.
-	noiseOnly  = 7  // The category of a region without coefficients.
+	noiseOnly  = g7221.NoiseOnly
 	leastPower = -24
 	mostPower  = 39
 )
@@ -156,11 +157,12 @@ func (d *decoder) frame(data []byte) (int, error) {
 		return 0, audiodec.ErrPacket
 	}
 	control := int(r.Bits(4))
-	list, balance, ok := categorize(&power, r.rest())
-	if !ok {
+	var list [regions]int
+	var changes [balances - 1]int
+	if !g7221.Categorize(list[:], changes[:], power[:], r.rest()) {
 		return 0, audiodec.ErrPacket
 	}
-	for _, region := range balance[:control] {
+	for _, region := range changes[:control] {
 		list[region]++
 	}
 	if !d.readCoefficients(r, &power, &list) && !d.isMicrosoft {
@@ -217,69 +219,6 @@ func (d *decoder) readPowers(r *frameReader, power *[regions]int) bool {
 	return true
 }
 
-// categorize selects the category of each region. It also returns a list with regions. The frame tells for how many regions from the
-// start of the list the category increases by 1. The result is false if the number of bits is not possible.
-//
-// Parameters:
-//   - power: the power of each region.
-//   - size: the number of bits for the coefficients.
-func categorize(power *[regions]int, size int) (list [regions]int, balance [balances - 1]int, ok bool) {
-	offset, bits := -32, 0
-	choose := func(offset int) {
-		bits = 0
-		for i, v := range power {
-			list[i] = min(max((offset-v)>>1, 0), noiseOnly)
-			bits += expectedBits[list[i]]
-		}
-	}
-	for delta := 32; delta > 0; delta /= 2 {
-		if choose(offset + delta); bits >= size-32 {
-			offset += delta
-		}
-	}
-	choose(offset)
-
-	// Find the frames with the smallest and with the largest number of bits.
-	small, large := list, list
-	smallBits, largeBits := bits, bits
-	var changes [2 * balances]int
-	first, last := balances, balances
-	for range balances - 1 {
-		best := -1
-		if smallBits+largeBits > 2*size {
-			most := -99
-			for i := regions - 1; i >= 0; i-- {
-				if v := offset - power[i] - 2*small[i]; small[i] < noiseOnly && v > most {
-					best, most = i, v
-				}
-			}
-			if best < 0 {
-				return list, balance, false
-			}
-			changes[last] = best
-			last++
-			smallBits += expectedBits[small[best]+1] - expectedBits[small[best]]
-			small[best]++
-		} else {
-			least := 99
-			for i, v := range large {
-				if v := offset - power[i] - 2*v; large[i] > 0 && v < least {
-					best, least = i, v
-				}
-			}
-			if best < 0 {
-				return list, balance, false
-			}
-			first--
-			changes[first] = best
-			largeBits += expectedBits[large[best]-1] - expectedBits[large[best]]
-			large[best]--
-		}
-	}
-	copy(balance[:], changes[first:])
-	return large, balance, true
-}
-
 // nextRandom returns the next random number. Only its lowest bits are used.
 func (d *decoder) nextRandom() uint32 {
 	v := d.random[0] + d.random[3]
@@ -306,7 +245,7 @@ func (d *decoder) readCoefficients(r *frameReader, power, list *[regions]int) bo
 		if !ok || number > noiseOnly {
 			number = noiseOnly
 		}
-		if number < noiseOnly && !categories[number].read(region, r, &levels[number], size, d.scale) {
+		if number < noiseOnly && !categories[number].read(region, r, &g7221.Levels[number], size, d.scale) {
 			ok = false
 			number = noiseOnly
 		}
@@ -314,7 +253,7 @@ func (d *decoder) readCoefficients(r *frameReader, power, list *[regions]int) bo
 		if !isPossible {
 			return false
 		}
-		if noise != 0 {
+		if number >= noiseOnly-2 {
 			d.addNoise(region, noise, number == noiseOnly)
 		}
 	}

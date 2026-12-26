@@ -29,6 +29,7 @@ import (
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/bsf"
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/captions"
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/comfortnoise"
+	_ "github.com/ffmpeg-go/ffmpeg/avcodec/cook"
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/dca"
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/dsd"
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/dss"

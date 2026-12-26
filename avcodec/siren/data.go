@@ -20,11 +20,6 @@
 
 package siren
 
-// expectedBits contains the usual number of bits of a region for each category.
-var expectedBits = [8]int{
-	52, 47, 43, 37, 29, 22, 16, 0,
-}
-
 // powerTrees contains a tree for the difference between the power of two regions. A value that is not more than 0 is a
 // result.
 var powerTrees = [27][24][2]int8{
@@ -872,27 +867,14 @@ var tree6 = [62]uint16{
 	63,
 }
 
-// levels contains the size of a coefficient for each category.
-var levels = [7][14]float32{
-	{
-		0.0, 0.392, 0.761, 1.120, 1.477, 1.832, 2.183, 2.541, 2.893, 3.245, 3.598, 3.942, 4.288, 4.724,
-	},
-	{0.0, 0.544, 1.060, 1.563, 2.068, 2.571, 3.072, 3.562, 4.070, 4.620, 0.0, 0.0, 0.0, 0.0},
-	{0.0, 0.746, 1.464, 2.180, 2.882, 3.584, 4.316, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0},
-	{0.0, 1.006, 2.000, 2.993, 3.985, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0},
-	{0.0, 1.321, 2.703, 3.983, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0},
-	{0.0, 1.657, 3.491, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0},
-	{0.0, 1.964, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0},
-}
-
 // noise5 contains the volume of the noise in the category 5 for the number of coefficients that are not zero.
-var noise5 = [20]float32{
+var noise5 = [regionSize + 1]float32{
 	0.70711, 0.6179, 0.5005, 0.3220, 0.17678, 0.17678, 0.17678, 0.17678, 0.17678, 0.17678, 0.17678, 0.17678, 0.17678,
 	0.17678, 0.17678, 0.17678, 0.17678, 0.17678, 0.17678, 0.17678,
 }
 
 // noise6 contains the volume of the noise in the category 6.
-var noise6 = [20]float32{
+var noise6 = [regionSize + 1]float32{
 	0.70711, 0.5686, 0.3563, 0.25, 0.25, 0.25, 0.25, 0.25, 0.25, 0.25, 0.25, 0.25, 0.25, 0.25, 0.25, 0.25, 0.25, 0.25,
 	0.25, 0.25,
 }

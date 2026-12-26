@@ -143,7 +143,7 @@ decoder,clearvideo,core,yes,todo,,libavcodec/clearvideo.c,idctdsp
 decoder,cljr,core,yes,todo,,libavcodec/cljrdec.c,
 decoder,cllc,core,yes,todo,,libavcodec/cllc.c libavcodec/canopus.c,bswapdsp
 decoder,comfortnoise,core,yes,done,avcodec/comfortnoise,libavcodec/cngdec.c libavcodec/celp_filters.c,
-decoder,cook,core,yes,todo,,libavcodec/cook.c,audiodsp sinewin
+decoder,cook,core,yes,done,avcodec/cook,libavcodec/cook.c,audiodsp sinewin
 decoder,cpia,core,yes,todo,,libavcodec/cpia.c,
 decoder,cri,core,yes,todo,,libavcodec/cri.c,mjpeg_decoder
 decoder,cscd,core,yes,todo,,libavcodec/cscd.c,
@@ -1453,7 +1453,7 @@ parser,avs2,core,yes,todo,,libavcodec/avs2.c libavcodec/avs2_parser.c,
 parser,avs3,core,yes,todo,,libavcodec/avs3_parser.c,
 parser,bmp,core,yes,todo,,libavcodec/bmp_parser.c,
 parser,cavsvideo,core,yes,todo,,libavcodec/cavs_parser.c,
-parser,cook,core,yes,todo,,libavcodec/cook_parser.c,
+parser,cook,core,yes,done,avcodec/cook,libavcodec/cook_parser.c,
 parser,cri,core,yes,todo,,libavcodec/cri_parser.c,
 parser,dca,core,yes,done,avcodec/dca,libavcodec/dca_parser.c libavcodec/dca_exss.c libavcodec/dca.c libavcodec/dca_sample_rate_tab.c,
 parser,dirac,core,yes,todo,,libavcodec/dirac_parser.c,
