@@ -106,6 +106,7 @@ type inputStream struct {
 	*avformat.Stream
 	file    *inputFile
 	index   int
+	start   avcodec.Parameters // The format at the start. Damaged data after a seek can change the format of the stream.
 	options optionSet
 	rate    avutil.Rational // The frame rate that replaces the times in the file. Usually zero.
 	scale   float64         // Each time is multiplied by this value.
@@ -236,7 +237,7 @@ func (f *inputFile) goToStart() error {
 func (f *inputFile) addStream(s *avformat.Stream, index int) error {
 	o := f.options.forStream(&f.in.Contents, index)
 	i := &inputStream{
-		Stream: s, file: f, index: index, options: o, scale: o.number("itsscale", 1), off: f.options.disabled(s.Type),
+		Stream: s, file: f, index: index, start: s.Parameters, options: o, scale: o.number("itsscale", 1), off: f.options.disabled(s.Type),
 		dts: avutil.NoTimestamp, nextDTS: avutil.NoTimestamp,
 	}
 	f.streams = append(f.streams, i)
@@ -789,7 +790,7 @@ func (s *inputStream) updateDTS(p *avcodec.Packet) {
 	if s.nextDTS == avutil.NoTimestamp {
 		s.nextDTS = 0
 		if s.AverageRate.Num != 0 {
-			s.nextDTS = int64(float64(-s.VideoDelay*1_000_000) / s.AverageRate.Float())
+			s.nextDTS = int64(float64(-s.start.VideoDelay*1_000_000) / s.AverageRate.Float())
 		}
 		if p.PTS != avutil.NoTimestamp {
 			s.nextDTS += avutil.RescaleTime(p.PTS, s.TimeBase, avutil.Microseconds)
@@ -800,14 +801,14 @@ func (s *inputStream) updateDTS(p *avcodec.Packet) {
 	}
 	s.dts = s.nextDTS
 	switch {
-	case s.Type == avcodec.Audio && s.SampleRate > 0:
-		s.nextDTS += int64(s.FrameSize) * 1_000_000 / int64(s.SampleRate)
+	case s.Type == avcodec.Audio && s.start.SampleRate > 0:
+		s.nextDTS += int64(s.start.FrameSize) * 1_000_000 / int64(s.start.SampleRate)
 	case s.Type == avcodec.Video && s.rate.Num > 0:
 		frame := s.rate.Inverse()
 		next := avutil.RescaleTime(s.nextDTS, avutil.Microseconds, frame)
 		s.nextDTS = avutil.RescaleTime(next+1, frame, avutil.Microseconds)
-	case s.Type == avcodec.Video && p.Duration == 0 && s.FrameRate.Num > 0:
-		s.nextDTS += avutil.RescaleTime(1, s.FrameRate.Inverse(), avutil.Microseconds)
+	case s.Type == avcodec.Video && p.Duration == 0 && s.start.FrameRate.Num > 0:
+		s.nextDTS += avutil.RescaleTime(1, s.start.FrameRate.Inverse(), avutil.Microseconds)
 	case s.Type == avcodec.Video || s.Type == avcodec.Audio:
 		s.nextDTS += avutil.RescaleTime(p.Duration, s.TimeBase, avutil.Microseconds)
 	}
