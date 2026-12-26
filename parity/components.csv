@@ -244,13 +244,13 @@ decoder,hq_hqa,core,yes,todo,,libavcodec/hq_hqa.c libavcodec/hq_hqadsp.c libavco
 decoder,hqx,core,yes,todo,,libavcodec/hqx.c libavcodec/hqxdsp.c libavcodec/hq_common.c libavcodec/canopus.c,
 decoder,huffyuv,core,yes,todo,,libavcodec/huffyuv.c libavcodec/huffyuvdec.c,bswapdsp huffyuvdsp llviddsp
 decoder,hymt,core,yes,todo,,libavcodec/huffyuv.c libavcodec/huffyuvdec.c,huffyuv_decoder
-decoder,iac,core,yes,todo,,,imc_decoder
+decoder,iac,core,yes,done,avcodec/imc,,imc_decoder
 decoder,idcin,core,yes,todo,,libavcodec/idcinvideo.c,
 decoder,idf,core,yes,todo,,libavcodec/bintext.c libavcodec/cga_data.c,
 decoder,iff_ilbm,core,yes,todo,,libavcodec/iff.c,
 decoder,ilbc,core,yes,done,avcodec/ilbc,libavcodec/ilbcdec.c,
 decoder,ilbc_at,gpu,no,todo,,libavcodec/audiotoolboxdec.c,audiotoolbox
-decoder,imc,core,yes,todo,,libavcodec/imc.c,bswapdsp sinewin
+decoder,imc,core,yes,done,avcodec/imc,libavcodec/imc.c,bswapdsp sinewin
 decoder,imm4,core,yes,todo,,libavcodec/imm4.c,bswapdsp idctdsp
 decoder,imm5,core,yes,todo,,libavcodec/imm5.c,h264_decoder hevc_decoder
 decoder,imm6,core,yes,todo,,libavcodec/imm6.c,h264_decoder
@@ -371,7 +371,7 @@ decoder,mvdv,core,yes,todo,,libavcodec/midivid.c,
 decoder,mvha,core,yes,todo,,libavcodec/mvha.c,inflate_wrapper llviddsp
 decoder,mwsc,core,yes,todo,,libavcodec/mwsc.c,inflate_wrapper
 decoder,mxpeg,core,yes,todo,,libavcodec/mxpegdec.c,hpeldsp mjpeg_decoder
-decoder,nellymoser,core,yes,todo,,libavcodec/nellymoserdec.c libavcodec/nellymoser.c,sinewin
+decoder,nellymoser,core,yes,done,avcodec/nellymoser,libavcodec/nellymoserdec.c libavcodec/nellymoser.c,sinewin
 decoder,notchlc,core,yes,todo,,libavcodec/notchlc.c,lzf
 decoder,nuv,core,yes,todo,,libavcodec/nuv.c libavcodec/rtjpeg.c libavcodec/jpegquanttables.c,idctdsp
 decoder,on2avc,core,yes,todo,,libavcodec/on2avc.c libavcodec/on2avcdata.c,
