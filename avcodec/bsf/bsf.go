@@ -24,12 +24,13 @@ import (
 
 func init() { registerSimple("null", func(*avcodec.Packet) error { return nil }) }
 
-// register adds a filter that supports all codecs.
+// register adds a filter.
 //
 // Parameters:
-//   - name, options, create: refer to [avcodec.BitstreamFilterDescriptor].
-func register(name string, options []string, create func(*avcodec.BitstreamFormat, *avutil.Options) (avcodec.BitstreamFilter, error)) {
-	avcodec.RegisterBitstreamFilter(&avcodec.BitstreamFilterDescriptor{Name: name, Options: options, New: create})
+//   - name, options, create, codecs: refer to [avcodec.BitstreamFilterDescriptor].
+func register(name string, options []string, create func(*avcodec.BitstreamFormat, *avutil.Options) (avcodec.BitstreamFilter, error),
+	codecs ...avcodec.ID) {
+	avcodec.RegisterBitstreamFilter(&avcodec.BitstreamFilterDescriptor{Name: name, Options: options, New: create, Codecs: codecs})
 }
 
 // registerSimple adds a filter that has no options and no state.

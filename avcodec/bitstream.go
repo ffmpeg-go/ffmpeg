@@ -17,6 +17,7 @@
 package avcodec
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"io"
@@ -181,10 +182,10 @@ func (c filterChain) Filter(p *Packet, emit func(*Packet) error) error {
 		return emit(p)
 	}
 	err := c[0].Filter(p, func(p *Packet) error { return c[1:].Filter(p, emit) })
-	if p == nil && err == nil || err == io.EOF {
-		// The next filters can have packets that wait for the end of the stream.
-		if endErr := c[1:].Filter(nil, emit); endErr != nil {
-			return endErr
+	if p == nil || err == io.EOF {
+		// The next filters can have packets that wait for the end of the stream. They also send them if there was an error.
+		if endErr := c[1:].Filter(nil, emit); err == nil || err == io.EOF {
+			err = cmp.Or(endErr, err)
 		}
 	}
 	return err
