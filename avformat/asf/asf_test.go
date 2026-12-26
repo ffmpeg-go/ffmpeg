@@ -36,31 +36,10 @@ var files = []string{
 // TestRead compares the packets and the streams with those of FFmpeg, and reads files with errors.
 func TestRead(t *testing.T) { formattest.CheckFiles(t, "", files...) }
 
-// TestWrite copies a file as "ffmpeg -i usual.asf -map 0 -c copy -bitexact -packet_size 600" does it, and compares the checksum.
+// TestWrite copies a file and compares the checksum.
 func TestWrite(t *testing.T) {
-	in, packets := formattest.Read(t, "asf", formattest.Load(t, files[0]), nil)
-	f := formattest.Copy(in, packets, map[string]string{"packet_size": "600", "fflags": "bitexact"})
-	addStreams := f.Setup
-	f.Setup = func(out *avformat.Output) {
-		addStreams(out)
-		out.Metadata.Merge(&in.Metadata)
-		out.Metadata.Delete("creation_time")
-		out.Metadata.Delete("encoder")
-		out.Chapters = in.Chapters
-		out.Streams[0].SampleAspect = in.Streams[0].Aspect
-	}
-	if got := checksum(formattest.Write(t, "asf", f)); got != "b2eca987d4cf086b0b7b3ab72bf4362b" {
-		t.Errorf("incorrect file with the checksum %s", got)
-	}
-}
-
-// checksum returns the MD5 checksum of data.
-//
-// Parameters:
-//   - data: the data.
-func checksum(data []byte) string {
-	sum := md5.Sum(data)
-	return hex.EncodeToString(sum[:])
+	options := map[string]string{"packet_size": "600", "fflags": "bitexact"}
+	formattest.CheckRemux(t, "asf", options, files[0], "b2eca987d4cf086b0b7b3ab72bf4362b")
 }
 
 // TestKey decrypts a file. FFmpeg calculated the checksum of its data.
@@ -104,6 +83,15 @@ func TestSeek(t *testing.T) {
 			t.Errorf("%s: a seek operation to %d finds the time %d, not %d", c.name, c.time, p.DTS, c.start)
 		}
 	}
+}
+
+// checksum returns the MD5 checksum of data.
+//
+// Parameters:
+//   - data: the data.
+func checksum(data []byte) string {
+	sum := md5.Sum(data)
+	return hex.EncodeToString(sum[:])
 }
 
 // FuzzDemuxer reads files that the fuzzer makes.

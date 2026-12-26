@@ -216,6 +216,28 @@ func TestMPEGPSAgainstFFmpeg(t *testing.T) {
 	})
 }
 
+// TestVideoMuxersAgainstFFmpeg compares the AVI muxer and the muxers for MPEG program streams with the C version.
+func TestVideoMuxersAgainstFFmpeg(t *testing.T) {
+	input := t.TempDir()
+	for _, options := range []string{
+		"-c:v mpeg1video -bf 2 -c:a mp2 one.nut", "-c:v mpeg2video -g 5 -c:a ac3 two.nut", "-c:v mpeg4 -c:a pcm_s16le three.nut",
+	} {
+		at := strings.LastIndex(options, " ") + 1
+		args := "-f lavfi -i testsrc2=s=128x96:r=25:d=2 -f lavfi -i sine=r=48000:d=2 -bitexact -threads 1 " + options[:at]
+		reftest.FFmpeg(t, append(strings.Fields(args), filepath.Join(input, options[at:]))...)
+	}
+	var all []comparison
+	for _, name := range []string{"one.nut", "two.nut"} {
+		for _, format := range []string{"mpeg", "vcd", "vob", "svcd", "dvd", "avi"} {
+			all = append(all, comparison{args: "-i " + name + " -c copy -f " + format + " OUT/x", out: "x"})
+		}
+	}
+	for _, options := range []string{"-f avi", "-reserve_index_space 1000 -f avi", "-an -vtag XVID -f avi", "-muxrate 3000000 -packetsize 1500 -f vob"} {
+		all = append(all, comparison{args: "-i three.nut -i two.nut -map 0:v -map 1:a -c copy " + options + " OUT/x", out: "x"})
+	}
+	compareAll(t, input, all)
+}
+
 // TestRawStreamsAgainstFFmpeg compares the demuxers for video without a container with the C version.
 func TestRawStreamsAgainstFFmpeg(t *testing.T) {
 	compareDemuxers(t, []madeFile{

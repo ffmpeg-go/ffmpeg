@@ -38,6 +38,18 @@ func TestRead(t *testing.T) {
 	}
 }
 
+// TestWrite copies files and compares the checksums.
+func TestWrite(t *testing.T) {
+	for _, c := range []struct{ name, usual, small string }{
+		{"pal.avi", "840022f347527d8770fc0d0e513c0aed", "3e081bef717194723b02803c2e029662"},
+		{"nikon.avi", "a2d834df5e521b17cefdbfeff4a58c0b", "9d58dca2ff52b9c0b3e23571518c6b19"},
+		{"odml.avi", "0ce10b93b51c96172e5f1c5fbb52c064", "7b045cd64c8e41af0448f63a8352f549"},
+	} {
+		formattest.CheckRemux(t, "avi", nil, c.name, c.usual)
+		formattest.CheckRemux(t, "avi", map[string]string{"reserve_index_space": "1", "metadata_header_padding": "0"}, c.name, c.small)
+	}
+}
+
 // TestSeek goes to a time in each file. The first packet of each stream after it must be the same as in the complete file.
 func TestSeek(t *testing.T) {
 	for _, name := range []string{"gab2.avi", "ni.avi", "odml.avi"} {
@@ -85,3 +97,9 @@ func FuzzDemuxer(f *testing.F) {
 
 // BenchmarkRead measures the speed of the demuxer.
 func BenchmarkRead(b *testing.B) { formattest.BenchmarkRead(b, "avi", formattest.Load(b, "odml.avi")) }
+
+// BenchmarkWrite measures the speed of the muxer.
+func BenchmarkWrite(b *testing.B) {
+	in, packets := formattest.Read(b, "avi", formattest.Load(b, "odml.avi"), nil)
+	formattest.BenchmarkWrite(b, "avi", formattest.Copy(in, packets, nil))
+}

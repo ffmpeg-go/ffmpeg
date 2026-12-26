@@ -1275,7 +1275,7 @@ muxer,ass,core,yes,done,avformat/textsub,libavformat/assenc.c,
 muxer,ast,core,yes,todo,,libavformat/ast.c libavformat/astenc.c,
 muxer,astc,core,yes,todo,,libavformat/astcenc.c,
 muxer,au,core,yes,done,avformat/au,libavformat/au.c libavformat/rawenc.c,
-muxer,avi,core,yes,todo,,libavformat/avienc.c libavformat/mpegtsenc.c libavformat/rawutils.c,riffenc
+muxer,avi,core,yes,done,avformat/avi,libavformat/avienc.c libavformat/mpegtsenc.c libavformat/rawutils.c,riffenc
 muxer,avif,core,yes,in_progress,avformat/mov,,mov_muxer
 muxer,avm2,core,yes,todo,,libavformat/swfenc.c libavformat/swf.c,
 muxer,avs2,core,yes,in_progress,avformat/elementary,libavformat/rawenc.c,
@@ -1294,7 +1294,7 @@ muxer,dfpwm,core,yes,todo,,libavformat/rawenc.c,
 muxer,dirac,core,yes,in_progress,avformat/elementary,libavformat/rawenc.c,
 muxer,dnxhd,core,yes,in_progress,avformat/elementary,libavformat/rawenc.c,
 muxer,dts,core,yes,done,avformat/dts,libavformat/rawenc.c,
-muxer,dv,core,yes,todo,,libavformat/dvenc.c,dvprofile
+muxer,dv,core,yes,done,avformat/dv,libavformat/dvenc.c,dvprofile
 muxer,eac3,core,yes,done,avformat/ac3,libavformat/rawenc.c,
 muxer,evc,core,yes,done,avformat/elementary,libavformat/rawenc.c,
 muxer,f4v,core,yes,done,avformat/mov,,mov_muxer
@@ -1352,13 +1352,13 @@ muxer,mov,core,yes,in_progress,avformat/mov,libavformat/movenc.c libavformat/mov
 muxer,mp2,core,yes,done,avformat/mp3,libavformat/rawenc.c,
 muxer,mp3,core,yes,done,avformat/mp3,libavformat/mp3enc.c libavformat/rawenc.c libavformat/id3v2enc.c libavformat/mpegaudiotabs.c,mpegaudioheader
 muxer,mp4,core,yes,in_progress,avformat/mov,,mov_muxer
-muxer,mpeg1system,core,yes,todo,,libavformat/mpegenc.c,
-muxer,mpeg1vcd,core,yes,todo,,libavformat/mpegenc.c,
+muxer,mpeg1system,core,yes,done,avformat/mpegps,libavformat/mpegenc.c,
+muxer,mpeg1vcd,core,yes,done,avformat/mpegps,libavformat/mpegenc.c,
 muxer,mpeg1video,core,yes,done,avformat/elementary,libavformat/rawenc.c,
-muxer,mpeg2dvd,core,yes,todo,,libavformat/mpegenc.c,
-muxer,mpeg2svcd,core,yes,todo,,libavformat/mpegenc.c,
+muxer,mpeg2dvd,core,yes,done,avformat/mpegps,libavformat/mpegenc.c,
+muxer,mpeg2svcd,core,yes,done,avformat/mpegps,libavformat/mpegenc.c,
 muxer,mpeg2video,core,yes,done,avformat/elementary,libavformat/rawenc.c,
-muxer,mpeg2vob,core,yes,todo,,libavformat/mpegenc.c,
+muxer,mpeg2vob,core,yes,done,avformat/mpegps,libavformat/mpegenc.c,
 muxer,mpegts,core,yes,in_progress,avformat/mpegts,libavformat/mpegtsenc.c,ac3_parser adts_muxer latm_muxer h264_mp4toannexb_bsf hevc_mp4toannexb_bsf vvc_mp4toannexb_bsf
 muxer,mpjpeg,core,yes,done,avformat/mpjpeg,libavformat/mpjpeg.c,
 muxer,mxf,core,yes,todo,,libavformat/mxfenc.c libavformat/mxf.c libavformat/golomb_tab.c libavformat/rangecoder_dec.c,iso_writer pcm_rechunk_bsf rangecoder

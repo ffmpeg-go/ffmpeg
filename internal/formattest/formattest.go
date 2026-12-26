@@ -15,6 +15,8 @@ package formattest
 
 import (
 	"bytes"
+	"crypto/md5"
+	"encoding/hex"
 	"errors"
 	"io"
 	"math/rand/v2"
@@ -199,6 +201,40 @@ func CheckCopy(t *testing.T, format string, options map[string]string, names ...
 		if got := Write(t, format, f); !bytes.Equal(got, want) {
 			t.Errorf("%s: got %d bytes, want %d equal bytes: %.200q", name, len(got), len(want), got)
 		}
+	}
+}
+
+// CheckRemux copies a file to a different file as "ffmpeg -i FILE -map 0 -c copy -bitexact" does it. Then it compares the
+// checksum of the result.
+//
+// Parameters:
+//   - t: the test.
+//   - format: the name of the new format.
+//   - options: the options of the muxer. The map can be nil.
+//   - name: the name of the file in the directory testdata.
+//   - want: the MD5 checksum of the file that FFmpeg makes.
+func CheckRemux(t *testing.T, format string, options map[string]string, name, want string) {
+	t.Helper()
+	in, packets := Read(t, "", Load(t, name), nil)
+	f := Copy(in, packets, options)
+	addStreams := f.Setup
+	f.Setup = func(out *avformat.Output) {
+		addStreams(out)
+		out.Metadata.Merge(&in.Metadata)
+		out.Metadata.Delete("creation_time")
+		out.Metadata.Delete("encoder")
+		out.Chapters = in.Chapters
+		out.Duration = in.Duration()
+		for i, s := range in.Streams {
+			out.Streams[i].SampleAspect = s.SampleAspect
+			if s.Aspect.Num != 0 {
+				out.Streams[i].SampleAspect = s.Aspect
+			}
+		}
+	}
+	sum := md5.Sum(Write(t, format, f))
+	if got := hex.EncodeToString(sum[:]); got != want {
+		t.Errorf("%s: incorrect file with the checksum %s", name, got)
 	}
 }
 
