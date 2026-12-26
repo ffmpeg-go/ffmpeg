@@ -305,6 +305,8 @@ These common parts are for more picture filters. The parts whose names start wit
 - `blockMixer`: a picture from blocks that move between two pictures. The filter `minterpolate` uses it.
 - `sceneMeter`: tells if a new scene starts between two frames. The filters `framerate` and `minterpolate` use it.
 - `mixWords`: calculates one color component from three components with integers. The filter `colorspace` uses it for all its matrices.
+- `postProcessor`, in the GPL module: a filter that removes the block edges of a video codec. A new filter supplies only the function for one plane. The filters `spp`, `pp7` and `fspp` use it.
+- `captions.Queue`, in `internal/captions`: a filter that changes the frame rate of a video with closed captions. The filters `fps` and `yadif` are examples.
 - `matrix`: a matrix with 3x3 numbers of 32 or 64 bits, for the conversion between color spaces. The filter `ciescope` uses it.
 - `draw.Line` and `draw.SmoothLine`: a line between two points. The filters `avectorscope` and `ciescope` use them.
 - `stillimage.Load` and `stillimage.Scale`: the picture for an option that names an image file. The filter `removelogo` is an example.
@@ -312,6 +314,8 @@ These common parts are for more picture filters. The parts whose names start wit
 - `pixels.PlaneRows` and `pixels.RowSet`: a filter that moves rows or fields and does not read the values. The filters `weave` and `telecine` are examples.
 - `pixels.Edit`, `pixels.Draw` and `pixels.Replace`: a filter that changes a picture in its memory, or that makes a new one. `pixels.Draw` does not copy the pixels first.
 - `colorMap`: a table with a number for each color of a video. The filters `palettegen` and `paletteuse` use it.
+- `colorPoints`: a set of colors on a lattice, with a function that removes the colors with the smallest effect. The filter `latticepal` uses it.
+- `ditherPatterns` and `errorRows`: two methods that hide the steps between the colors of a palette. The filter `latticepal` uses them.
 - `neighborhood`: a filter that calculates each value from the values near it. It converts the rows to 16 bits, and it adds the values outside the picture. The filters `convolution` and `erosion` are examples. A new edge filter supplies only an `edgeDetector`.
 - `deinterlacer`: a filter that makes a full picture from each field. A new filter supplies only `rowFilter`, which calculates one row.
 - `enlarger`: a filter that replaces each pixel with a square of pixels. A new filter supplies only a `blockMaker`. The filters `epx`, `xbr` and `hqx` are examples.
@@ -834,11 +838,19 @@ These are the times of some picture filters for one second of 1280x720 video in 
 | `palettegen`, `rgb32` with much noise | 993 | 2108 |
 | `paletteuse=bayer`, `rgb32` | 221 | 163 |
 | `paletteuse`, `rgb32` with much noise | 1460 | 1886 |
+| `latticepal`, `rgb24` | 431 | 1041 |
 | `eq=1.2:0.1:1.4` | 2 | 5 |
 | `eq` with gamma | 5 | 7 |
 | `boxblur` | 114 | 79 |
 | `boxblur=20:1` | 89 | 38 |
 | `hqdn3d` | 98 | 156 |
+| `smartblur` | 26 | 150 |
+| `sab` | 434 | 677 |
+| `vaguedenoiser` | 538 | 636 |
+| `owdenoise` | 35365 | 23149 |
+| `spp=qp=9` | 460 | 970 |
+| `pp7=9` | 600 | 780 |
+| `fspp=qp=9` | 250 | 1360 |
 | `bm3d`, 3 frames | 1160 | 2720 |
 | `bm3d=group=8`, 3 frames | 22090 | 12500 |
 | `ciescope` | 340 | 622 |
@@ -848,6 +860,8 @@ These are the times of some picture filters for one second of 1280x720 video in 
 | `interlace=lowpass=complex` | 6 | 28 |
 | `kerndeint` | 45 | 71 |
 | `kerndeint=sharp=1:twoway=1` | 34 | 74 |
+| `pullup` | 24 | 92 |
+| `nnedi` | 7993 | 30204 |
 | `mix` of two videos | 40 | 91 |
 | `tmix` | 58 | 65 |
 | `tmix=weights=1 2 3` | 55 | 104 |
@@ -860,6 +874,8 @@ These are the times of some picture filters for one second of 1280x720 video in 
 | `gainmap` | 1020 | 3200 |
 | `v360=e:c3x2`, 1920x960, 200 frames | 1530 | 3200 |
 | `v360=e:c3x2:cubic`, 1920x960, 200 frames | 6360 | 11540 |
+| `perspective=10:10:W-9:0:3:H:W:H-20` | 122 | 282 |
+| `stereo3d=sbsl:arcg` | 36 | 266 |
 | `median` | 606 | 95 |
 | `median=5` | 615 | 817 |
 | `median=20` | 640 | 1050 |
@@ -1298,7 +1314,7 @@ These parts have a different behaviour:
 - If the bit rate for AAC is too low for a frame and the option `-bt 0` is set, the encoder writes a larger frame. FFmpeg does not stop its search in this case.
 - In an expression, a minus sign before `while`, `taylor` or `root` changes the sign of the result. FFmpeg ignores it.
 - The functions of an expression use the package `math`. Thus the last bits of a sine can be different.
-- The filter `volume` does not use the replay gain of a file. Filters do not accept commands while they operate.
+- The filter `volume` does not use the replay gain of a file.
 - In the filters `loudnorm` and `dynaudnorm` (with the option `compress`), the last bit of some 64-bit samples can be different, because the C library does not round the power function and the error function in the same way. On ARM, this also occurs without the option `compress`, because the error function there uses fused operations.
 - With 64-bit samples, the last bit of some values from the filters `asoftclip`, `afreqshift`, `dialoguenhance` and `virtualbass` can be different, because the C library rounds its functions differently.
 - The filters `anlms`, `anlmf`, `arls`, `aap` and `anlmdn` add the values in the same order as the C code of FFmpeg. The x86 assembly code of FFmpeg uses a different order, and thus its last bits are different.
@@ -1326,8 +1342,7 @@ These parts have a different behaviour:
 - The filter `chromakey` gives the same result as FFmpeg with one filter thread. At the edges of the picture, FFmpeg uses values of the pixel before it, and thus its result depends on the number of threads.
 - The filters `alphaextract` and `extractplanes` read the correct alpha of the format `ya8`. FFmpeg reads the alpha of the next pixel.
 - For 14-bit formats, the filter `yadif` gives the same result as the C code of FFmpeg. The x86 assembly code of FFmpeg has an overflow and gives a different result.
-- The filters `yadif` and `bwdif` copy closed captions from the source frame. FFmpeg divides the captions between the output frames.
-- The filters `w3fdif` and `estdif` also copy closed captions from the source frame.
+- The filters `w3fdif` and `estdif` copy closed captions from the source frame.
 - The filter `haldclut` reads the correct colors from a table in a planar format with integers. FFmpeg exchanges the three colors.
 - With a negative input limit, the filter `colorlevels` finds the limits of each channel in planar formats. FFmpeg uses the values of the green channel for all channels.
 - The automatic modes of `colorcorrect` give the same result as FFmpeg with one filter thread. The result of FFmpeg depends on the number of threads.
@@ -1347,6 +1362,15 @@ These parts have a different behaviour:
 - In 8-bit formats, the filter `unpremultiply` limits the chroma to zero. In FFmpeg, a chroma value below zero becomes a large value.
 - If the timeline disables the filter `tmix` for some frames, the mean value after them contains only the last frames. In FFmpeg, it also contains a part of older frames.
 - The filter `cropdetect` does not have the mode `mvedges`.
+- With the option `field=af`, the filter `nnedi` makes one picture from each field. If the top field is first, FFmpeg uses the same field two times.
+- With the option `pscrn=original`, the filter `nnedi` reads the weights of the first layer from the correct positions. FFmpeg reads some of them from incorrect positions.
+- The filter `spp` does not have the options of its transform, such as `dct` and `idct`. For planes with a width of less than approximately 80 pixels, the filter `fspp` of FFmpeg reads memory that it did not set. The port always gives the same result.
+- The filter `pullup` agrees with the C code of FFmpeg (`-cpuflags 0`). The assembly code of FFmpeg calculates the differences between fields in a different way.
+- The filter `vaguedenoiser` gives an error for a picture that is too small for its transform.
+- The filter `find_rect` reads the picture of the object from any file with a video stream that the port can decode, and the filter `cover_rect` does the same with its picture. FFmpeg reads more image formats.
+- If the first input of the filter `signature` ends before the others, the port still compares the videos. FFmpeg stops without the comparison.
+- The option `th_it` of the filter `signature` operates as the FFmpeg manual specifies. In FFmpeg, it has no effect for values such as 0.5.
+- The filter `signature` gives an error for pictures that are smaller than 32x32. FFmpeg stops with a crash.
 - The decoders do not export motion vectors or quantizers. Thus the filter `codecview` shows only the results of the filters `mestimate` and `qp`.
 - The filter `qp` replaces the quantizers of the frame. If a frame already has quantizers, FFmpeg adds a second list, and the other filters continue to use the first one.
 - The filter `deshake` compares blocks that continue below the picture. The port reads zeros there. FFmpeg reads the unused memory after the picture, which usually contains zeros.
@@ -1370,7 +1394,6 @@ These parts have a different behaviour:
 - The option `axisfile` of the filter `showcqt` reads any file with a video stream that the port can decode. If the port cannot read the file, it shows a message and draws the names with its own font. FFmpeg does the same, but it reads more image formats.
 - For some options, such as `scale=log`, the filter `showcwt` needs a Fourier transform with more than 131072 values. FFmpeg has no fast function for this length, and one transform can take minutes. The port has a fast function for lengths up to 1048576.
 - The filters that show sound as pictures ignore the part of a text that is outside a small picture. FFmpeg writes outside its memory.
-- The filter `tinterlace` copies closed captions from the source frame. FFmpeg changes them to agree with the new frame rate.
 - For formats with more than 12 bits, the filter `phase` calculates its sums without an overflow.
 - The filter `lumakey` has no integer overflow for formats with 16 bits.
 - The filter `paletteuse` does not have the option `debug_kdtree`. It accepts a palette without opaque colors, which stops FFmpeg with a crash.
