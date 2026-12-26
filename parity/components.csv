@@ -2185,7 +2185,7 @@ protocol,ipfs_gateway,core,no,todo,,libavformat/ipfsgateway.c,https_protocol
 protocol,ipns_gateway,core,no,todo,,libavformat/ipfsgateway.c,https_protocol
 protocol,libamqp,wrappers,no,todo,,libavformat/libamqp.c,librabbitmq network
 protocol,libcurl,wrappers,no,todo,,libavformat/libcurl.c libavformat/httpcookie.c,libcurl threads network
-protocol,librist,wrappers,no,todo,,libavformat/librist.c,librist network
+protocol,librist,wrappers,no,done,avformat/rist,libavformat/librist.c,librist network
 protocol,librtmp,wrappers,no,todo,,libavformat/librtmp.c,librtmp
 protocol,librtmpe,wrappers,no,todo,,libavformat/librtmp.c,librtmp
 protocol,librtmps,wrappers,no,todo,,libavformat/librtmp.c,librtmp

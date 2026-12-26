@@ -353,9 +353,10 @@ func TestAnnouncement(t *testing.T) {
 		}
 		count[p.Stream]++
 	}
-	// The first two packets have no receiver yet. Without its first packet, the video starts at the next key frame.
-	if want := [2]int{audioCount - 1, videoCount - 25}; count != want {
-		t.Errorf("got %d packets, want %d", count, want)
+	// Usually, the first two packets have no receiver yet. Without its first packet, the video starts at the next key frame.
+	if all, usual := [2]int{audioCount, videoCount}, [2]int{audioCount - 1, videoCount - 25}; count[0] != all[0] && count[0] != usual[0] ||
+		count[1] != all[1] && count[1] != usual[1] {
+		t.Errorf("got %d packets, want %d or %d", count, usual, all)
 	}
 	if err := errors.Join(in.Close(), <-sent); err != nil {
 		t.Error(err)

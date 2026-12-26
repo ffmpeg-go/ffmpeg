@@ -243,7 +243,7 @@ type resource struct {
 	*connection
 	context  context.Context
 	isWriter bool
-	rest     []byte // The part of the last message that the program did not read yet.
+	rest     network.Leftover
 }
 
 // limited returns the context for one operation.
@@ -256,17 +256,9 @@ func (r *resource) limited() (context.Context, context.CancelFunc) {
 
 // Read implements [avformat.Resource]. If the buffer is too small for a message, the next call returns the rest.
 func (r *resource) Read(p []byte) (n int, err error) {
-	if len(r.rest) == 0 {
-		ctx, cancel := r.limited()
-		defer cancel()
-		return n, r.readMessage(ctx, func(data []byte) {
-			n = copy(p, data)
-			r.rest = append(r.rest[:0], data[n:]...)
-		})
-	}
-	n = copy(p, r.rest)
-	r.rest = r.rest[n:]
-	return n, nil
+	ctx, cancel := r.limited()
+	defer cancel()
+	return r.rest.Read(p, func(deliver func([]byte)) error { return r.readMessage(ctx, deliver) })
 }
 
 // Write implements [avformat.Resource].

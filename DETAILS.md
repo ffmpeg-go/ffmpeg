@@ -130,6 +130,7 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avformat/http` | The protocols `http`, `https` and `icecast`: files on web servers, uploads, internet radio, and a server for one client |
 | `avformat/rtmp` | The protocols `rtmp`, `rtmps`, `rtmpt`, `rtmpts`, `rtmpe` and `rtmpte`: live streams to and from media servers, and a server for one client |
 | `avformat/srt` | The protocol `srt` (secure reliable transport): live streams and files over connections that lose packets, with encryption |
+| `avformat/rist` | The protocol `rist` (reliable internet stream transport): live streams with RTP over connections that lose packets, with encryption |
 | `avformat/rtp` | RTP: the muxers `rtp` and `rtp_mpegts`, the conversion of media packets to RTP packets and back, the reports about the quality of the connection, the text that describes a session (SDP), and the protocol `srtp` with encryption |
 | `avformat/rtsp` | The demuxers `rtsp`, `sdp`, `rtp` and `sap`, and the muxers `rtsp` and `sap`: network cameras, media servers, and the announcements of streams in a network |
 | `swresample` | Conversion of the sample format, the sample rate and the channels, with dither |
@@ -1179,6 +1180,16 @@ The package `avformat/srt` is a new program from the specification of SRT, becau
 
 One connection on one computer transports more than 60 MB in each second. The usual limit of SRT is 125 MB in each second (`maxbw`).
 
+The package `avformat/rist` is a new program from the specifications VSF TR-06-1 (simple profile) and VSF TR-06-2 (main profile), because FFmpeg uses the library librist. It has these parts:
+
+- `packet` has the packets of RTP and the messages of RTCP.
+- `tunnel` puts these packets in UDP packets. Each profile has its own type. The type for the main profile also encrypts the packets.
+- `sender` keeps the packets for the time in which a receiver can ask for them, and limits the speed (option `bandwidth`).
+- `receiver` puts the packets in the correct order, asks for missing packets, and gives each packet to the reader at its time (option `buffer`).
+- `link` has the parts that are the same for an input and an output: the other programs, the regular reports, and the time of a round trip.
+
+An address with `@` waits for a different program (`rist://@:5000`). An address without it connects to a different program (`rist://host:5000`). One connection on one computer transports more than 100 MB in each second.
+
 The first interrupt (Ctrl-C) ends the context of the inputs. The command then writes the end of the output files and closes the connections. The second interrupt stops the program immediately.
 
 The protocol `udp` receives packets in a separate goroutine and keeps them in a queue. Thus the operating system does not lose packets while the program decodes. A packet of 1316 bytes takes approximately 13 µs through the queue and 4 µs without it (`fifo_size=0`), which is sufficient for more than 700 Mbit/s.
@@ -1255,6 +1266,11 @@ These parts have a different behaviour:
 - After the other program closes an SRT connection, the input ends without an error. FFmpeg shows an error.
 - The protocol `srt` has the option `localaddr` for the mode `rendezvous`. FFmpeg uses the address of the other computer for the local socket, and thus this mode operates only on one computer.
 - The modes of libsrt for groups of connections and for packet filters are not available. FFmpeg does not have options for them.
+- At the end of a stream, the protocol `rist` waits until the receivers have all data, and then sends the message BYE of RTCP. The input ends when it gets this message. FFmpeg loses the last packets, and its input never ends.
+- An output with the protocol `rist` waits for a receiver before it sends data. If the address has a host, the longest wait is the option `session-timeout`. FFmpeg does not wait, and loses the start.
+- The protocol `rist` sends all data slower than the option `bandwidth`. In FFmpeg, this option has an effect only on packets that it sends again.
+- The option `secret` of the protocol `rist` without the option `encryption` gives an error. FFmpeg ignores it, and sends the data without encryption.
+- The protocol `rist` does not have the login with a name (`username`), and does not change the delay automatically. If `buffer-min` and `buffer-max` are different, the delay is the mean value.
 - At the end of a stream, the RTP muxers send the last sound packets, which FFmpeg discards.
 - An RTP receiver ignores packets that arrive two times. FFmpeg uses them, and the picture can be damaged.
 - An RTP receiver knows MPEG audio and MPEG video also with a dynamic format number, and it sets the key frames of Theora, VP9 and VC-2.

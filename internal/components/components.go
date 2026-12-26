@@ -104,6 +104,7 @@ import (
 	_ "github.com/avsuite-go/ffmpeg/avformat/pcm"
 	_ "github.com/avsuite-go/ffmpeg/avformat/rawaudio"
 	_ "github.com/avsuite-go/ffmpeg/avformat/rawvideo"
+	_ "github.com/avsuite-go/ffmpeg/avformat/rist"
 	_ "github.com/avsuite-go/ffmpeg/avformat/rtmp"
 	_ "github.com/avsuite-go/ffmpeg/avformat/rtp"
 	_ "github.com/avsuite-go/ffmpeg/avformat/rtsp"

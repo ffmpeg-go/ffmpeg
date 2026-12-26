@@ -25,11 +25,14 @@ import (
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"encoding/pem"
+	"errors"
+	"fmt"
 	"io"
 	"math/big"
 	"net"
 	"os"
 	"path/filepath"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -182,4 +185,47 @@ func Transfer(tb testing.TB, from, to Side, data []byte) {
 	if !bytes.Equal(got, data) {
 		tb.Errorf("%s: got %d bytes that are not the same as the %d bytes of the source", to.Address, len(got), len(data))
 	}
+}
+
+// Relay forwards packets between two programs, and loses some of them.
+//
+// Parameters:
+//   - t: the test.
+//   - port: the port of the program that waits.
+//   - lost: the relay loses one packet of this number of packets.
+//
+// The result is the port for the program that connects.
+func Relay(t testing.TB, port int, lost int64) int {
+	front, err := net.ListenPacket("udp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	back, err := net.Dial("udp", fmt.Sprintf("127.0.0.1:%d", port))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { front.Close(); back.Close() })
+	var client atomic.Pointer[net.Addr]
+	var count atomic.Int64
+	forward := func(read func([]byte) (int, error), write func([]byte)) {
+		const firstPackets = 20 // They open the connection. A lost packet makes this slower.
+		for b := make([]byte, 1<<16); ; {
+			n, err := read(b)
+			if errors.Is(err, net.ErrClosed) {
+				return
+			}
+			if i := count.Add(1); err == nil && (i < firstPackets || i%lost != 0) {
+				write(b[:n])
+			}
+		}
+	}
+	go forward(func(b []byte) (int, error) {
+		n, from, err := front.ReadFrom(b)
+		if err == nil {
+			client.Store(&from)
+		}
+		return n, err
+	}, func(b []byte) { back.Write(b) })
+	go forward(back.Read, func(b []byte) { front.WriteTo(b, *client.Load()) })
+	return front.LocalAddr().(*net.UDPAddr).Port
 }
