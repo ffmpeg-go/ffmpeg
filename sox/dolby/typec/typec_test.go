@@ -57,7 +57,7 @@ func TestEncoder(t *testing.T) {
 }
 
 // TestDecoder checks that the decoder is the opposite of the encoder.
-func TestDecoder(t *testing.T) { tapetest.CheckDecoder(t, "dolbyc") }
+func TestDecoder(t *testing.T) { tapetest.CheckDecoder(t, "dolbyc", 1) }
 
 // TestNoise checks the noise reduction.
 func TestNoise(t *testing.T) { tapetest.CheckNoise(t, "dolbyc", 12) }
