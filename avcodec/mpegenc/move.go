@@ -143,7 +143,13 @@ func averageBlocks(dst []byte, dstStride int, a []byte, aStride int, b []byte, b
 	}
 }
 
-// moveQuarter copies a block that moves by quarters of a pixel with the filter of MPEG-4.
+// quarterFilter has the memory for the steps of a move by quarters of a pixel.
+type quarterFilter struct {
+	horizontal [16 * 17]byte
+	vertical   [16 * 16]byte
+}
+
+// move copies a block that moves by quarters of a pixel with the filter of MPEG-4.
 //
 // Parameters:
 //   - mode: how to write the result.
@@ -152,45 +158,44 @@ func averageBlocks(dst []byte, dstStride int, a []byte, aStride int, b []byte, b
 //   - stride: the distance between two rows in dst and src.
 //   - width: the number of columns and rows, 8 or 16.
 //   - position: bits 0 and 1 are the quarters to the right, and bits 2 and 3 are the quarters down.
-func moveQuarter(mode moveMode, dst, src []byte, stride, width, position int) {
+func (f *quarterFilter) move(mode moveMode, dst, src []byte, stride, width, position int) {
 	right, down := position&3, position>>2
 	round := uint32(1)
 	if mode == movePutNoRound {
 		round = 0
 	}
-	var horizontal [16 * 17]byte
-	var vertical [16 * 16]byte
+	horizontal, vertical := f.horizontal[:], f.vertical[:]
 	block, blockStride := src, stride
 	if right != 0 {
 		rows := width
 		if down != 0 {
 			rows++ // The vertical filter reads one more row.
 		}
-		filterRows.Best(horizontal[:], src, stride, width, rows, round)
+		filterRows.Best(horizontal, src, stride, width, rows, round)
 		if right != 2 {
-			averageBlocks(horizontal[:], 16, horizontal[:], 16, src[right>>1:], stride, width, rows, round)
+			averageBlock.Best(horizontal, 16, horizontal, 16, src[right>>1:], stride, width, rows, round)
 		}
-		block, blockStride = horizontal[:], 16
+		block, blockStride = horizontal, 16
 	}
 	if down != 0 {
-		filterColumns.Best(vertical[:], block, blockStride, width, round)
+		filterColumns.Best(vertical, block, blockStride, width, round)
 		if down != 2 {
-			averageBlocks(vertical[:], 16, vertical[:], 16, block[(down>>1)*blockStride:], blockStride, width, width, round)
+			averageBlock.Best(vertical, 16, vertical, 16, block[(down>>1)*blockStride:], blockStride, width, width, round)
 		}
-		block, blockStride = vertical[:], 16
+		block, blockStride = vertical, 16
+	}
+	if mode == moveAverage {
+		averageBlock.Best(dst, stride, dst, stride, block, blockStride, width, width, 1)
+		return
 	}
 	for y := range width {
-		d, s := dst[y*stride:][:width], block[y*blockStride:][:width]
-		if mode == moveAverage {
-			averageRows(d, d, s, 1)
-		} else {
-			copy(d, s)
-		}
+		copy(dst[y*stride:][:width], block[y*blockStride:])
 	}
 }
 
-// These are the filters for quarter pixels. The first one filters rows, and the second one filters columns.
+// These are the functions for quarter pixels that use most of the time.
 var (
+	averageBlock  = kernel.New(averageBlocks)
 	filterRows    = kernel.New(lowpassRows)
 	filterColumns = kernel.New(lowpassColumns)
 )

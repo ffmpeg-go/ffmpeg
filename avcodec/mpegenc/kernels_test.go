@@ -117,6 +117,14 @@ func kernelCases() (cases []kernelCase) {
 				return 0
 			}
 			cases = append(cases,
+				newCase(fmt.Sprintf("average %d round %d", width, round), averageBlock, func(
+					f func(dst []byte, dstStride int, a []byte, aStride int, b []byte, bStride, width, height int, round uint32),
+				) kernelCall {
+					return func(dst, a, b []byte, _ *block) int {
+						f(dst, testStride, a, testStride, b, 16, width, width+1, round)
+						return 0
+					}
+				}),
 				newCase(name+" rows", filterRows, func(f func(dst, src []byte, stride, width, height int, round uint32)) kernelCall {
 					return func(dst, a, _ []byte, _ *block) int {
 						f(dst, a, testStride, width, width+1, round)

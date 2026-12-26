@@ -35,6 +35,7 @@ func init() {
 	readBlock.Add("avx2", readPixelsAVX2, hasAVX2)
 	subtractBlocks.Add("avx2", subtractPixelsAVX2, hasAVX2)
 	addBlock.Add("avx2", addPixelsAVX2, hasAVX2)
+	averageBlock.Add("avx2", averageBlocksAVX2, hasAVX2)
 	filterRows.Add("avx2", lowpassRowsAVX2, hasAVX2)
 	filterColumns.Add("avx2", lowpassColumnsAVX2, hasAVX2)
 	sad16.Add("avx2", newSADAVX2(16), hasAVX2)
@@ -277,6 +278,24 @@ func addPixelsAVX2(dst []byte, stride int, b *block) {
 		storeGroup(d, pixels.LimitToBytes(v), stride, 8)
 	}
 	archsimd.ClearAVXUpperBits()
+}
+
+// averageBlocksAVX2 is [averageBlocks] with vectors.
+//
+// Parameters: refer to averageBlocks.
+func averageBlocksAVX2(dst []byte, dstStride int, a []byte, aStride int, b []byte, bStride, width, height int, round uint32) {
+	flip := archsimd.BroadcastUint8x16(uint8(round) - 1) // Refer to groups.load.
+	if width == 16 {
+		for y := range height {
+			p, q := archsimd.LoadUint8x16(a[y*aStride:]).Xor(flip), archsimd.LoadUint8x16(b[y*bStride:]).Xor(flip)
+			p.Average(q).Xor(flip).Store(dst[y*dstStride:])
+		}
+		return
+	}
+	for y := range height {
+		p, q := loadRow8(a[y*aStride:]).AsUint8x16().Xor(flip), loadRow8(b[y*bStride:]).AsUint8x16().Xor(flip)
+		binary.LittleEndian.PutUint64(dst[y*dstStride:], p.Average(q).Xor(flip).AsUint64x2().GetElem(0))
+	}
 }
 
 // lowpassWords calculates the values in the middle between the values c and d. Refer to [filterLine].

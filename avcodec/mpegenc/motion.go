@@ -109,10 +109,10 @@ func (s *slice) compensateBlock(reference *[3]plane, mode moveMode, v point, fie
 	case !s.quarter:
 		halfPels[mode][size16][part.x+2*part.y].Best(dst, src, stride, height)
 	case field.shift == 0:
-		moveQuarter(mode, dst, src, stride, 16, part.x+4*part.y)
+		s.quarterFilter.move(mode, dst, src, stride, 16, part.x+4*part.y)
 	default:
-		moveQuarter(mode, dst, src, stride, 8, part.x+4*part.y)
-		moveQuarter(mode, dst[8:], src[8:], stride, 8, part.x+4*part.y)
+		s.quarterFilter.move(mode, dst, src, stride, 8, part.x+4*part.y)
+		s.quarterFilter.move(mode, dst[8:], src[8:], stride, 8, part.x+4*part.y)
 	}
 	if s.options.gray {
 		return
@@ -162,7 +162,7 @@ func (s *slice) compensateParts(reference *[3]plane, mode moveMode, vectors *[4]
 		src := s.fetch(&reference[0], at.x, at.y, 9, 9)
 		dst := s.output.pixels(0, 8*(i&1)+8*(i>>1)*s.stride)
 		if s.quarter {
-			moveQuarter(mode, dst, src, s.stride, 8, part.x+4*part.y)
+			s.quarterFilter.move(mode, dst, src, s.stride, 8, part.x+4*part.y)
 			sum = sum.add(v.halve())
 		} else {
 			halfPels[mode][size8][part.x+2*part.y].Best(dst, src, s.stride, 8)

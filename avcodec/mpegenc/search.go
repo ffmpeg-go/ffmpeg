@@ -245,18 +245,18 @@ func (p *probe) compare(c *comparer, v, part point) int {
 // moveBlock copies a block that moves by a part of a pixel.
 //
 // Parameters:
-//   - mode, dst, src, stride: refer to [moveQuarter].
+//   - mode, dst, src, stride: refer to [quarterFilter.move].
 //   - size, height: refer to [blockSizes].
 //   - part: the part of a pixel.
-func (e *encoder) moveBlock(mode moveMode, dst, src []byte, stride, size, height int, part point) {
-	if !e.quarter {
+func (s *slice) moveBlock(mode moveMode, dst, src []byte, stride, size, height int, part point) {
+	if !s.quarter {
 		halfPels[mode][size][part.x+part.y*2].Best(dst, src, stride, height)
 		return
 	}
 	width := 16 >> size
-	moveQuarter(mode, dst, src, stride, min(width, height), part.x+part.y*4)
+	s.quarterFilter.move(mode, dst, src, stride, min(width, height), part.x+part.y*4)
 	if height < width { // This is a field. It has two squares.
-		moveQuarter(mode, dst[8:], src[8:], stride, height, part.x+part.y*4)
+		s.quarterFilter.move(mode, dst[8:], src[8:], stride, height, part.x+part.y*4)
 	}
 }
 

@@ -242,6 +242,7 @@ type slice struct {
 	mbX, mbY, xy           int    // The position and the index of the macroblock.
 	blocks                 [6]int // The indexes of the blocks.
 	firstLine              bool   // The macroblocks above are not in the same packet.
+	quarterFilter          quarterFilter
 	fieldSelect            [2][2]int
 	lastDirections         directions
 	packetX, packetY       int // The first macroblock of the packet.
