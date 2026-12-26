@@ -109,7 +109,13 @@ func (v View) StorePair8(first, second int, s archsimd.Uint8x16) {
 	*(*uint64)(unsafe.Add(v.start, second)) = s.AsUint64x2().GetElem(1)
 }
 
-// LoadPart reads 16, 8 or 4 samples. The other bytes are zero.
+// Put4 writes four samples. The lowest byte is the first sample.
+func (v View) Put4(at int, s uint32) { *(*uint32)(unsafe.Add(v.start, at)) = s }
+
+// Put2 writes two samples. The lowest byte is the first sample.
+func (v View) Put2(at int, s uint16) { *(*uint16)(unsafe.Add(v.start, at)) = s }
+
+// LoadPart reads 16, 8, 4 or 2 samples. The other bytes are zero.
 //
 // Parameters:
 //   - width: the number of samples.
@@ -119,11 +125,13 @@ func (v View) LoadPart(at, width int) archsimd.Uint8x16 {
 		return v.Load16(at)
 	case 8:
 		return v.Load8(at)
+	case 4:
+		return v.Load4(at)
 	}
-	return v.Load4(at)
+	return archsimd.BroadcastUint16x8(0).SetElem(0, *(*uint16)(unsafe.Add(v.start, at))).AsUint8x16()
 }
 
-// StorePart writes the first 16, 8 or 4 samples of a vector.
+// StorePart writes the first 16, 8, 4 or 2 samples of a vector.
 //
 // Parameters:
 //   - width: the number of samples.
@@ -133,7 +141,9 @@ func (v View) StorePart(at, width int, s archsimd.Uint8x16) {
 		v.Store16(at, s)
 	case 8:
 		v.Store8(at, s)
-	default:
+	case 4:
 		v.Store4(at, s)
+	default:
+		v.Store2(at, s)
 	}
 }
