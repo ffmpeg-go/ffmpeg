@@ -1436,7 +1436,7 @@ muxer,webm_chunk,core,yes,done,avformat/matroska,libavformat/webm_chunk.c,webm_m
 muxer,webm_dash_manifest,core,yes,done,avformat/matroska,libavformat/webmdashenc.c,
 muxer,webp,core,yes,todo,,libavformat/webpenc.c,
 muxer,webvtt,core,yes,done,avformat/textsub,libavformat/webvttenc.c,
-muxer,whip,core,no,todo,,libavformat/whip.c libavformat/avc.c libavformat/http.c libavformat/httpcookie.c libavformat/srtp.c,dtls_protocol rtp_muxer http_protocol
+muxer,whip,core,no,done,avformat/webrtc,libavformat/whip.c libavformat/avc.c libavformat/http.c libavformat/httpcookie.c libavformat/srtp.c,dtls_protocol rtp_muxer http_protocol
 muxer,wsaud,core,yes,todo,,libavformat/westwood_audenc.c,
 muxer,wtv,core,yes,todo,,libavformat/wtvenc.c libavformat/wtv_common.c libavformat/asf.c,mpegts_muxer riffenc
 muxer,wv,core,yes,todo,,libavformat/wvenc.c libavformat/wv.c libavformat/apetag.c libavformat/img2.c,
@@ -2169,7 +2169,7 @@ protocol,concat,core,yes,todo,,libavformat/concat.c,
 protocol,concatf,core,yes,todo,,libavformat/concat.c,
 protocol,crypto,core,yes,done,avformat/crypto,libavformat/crypto.c,
 protocol,data,core,yes,done,avformat/file,libavformat/data_uri.c,
-protocol,dtls,core,no,todo,,libavformat/tls.c,openssl schannel gnutls mbedtls udp_protocol
+protocol,dtls,core,no,done,avformat/network,libavformat/tls.c,openssl schannel gnutls mbedtls udp_protocol
 protocol,fd,core,yes,in_progress,avformat/file,libavformat/file.c,
 protocol,ffrtmpcrypt,core,no,done,avformat/rtmp,libavformat/rtmpcrypt.c libavformat/rtmpdigest.c libavformat/rtmpdh.c,gcrypt gmp openssl mbedtls tcp_protocol
 protocol,ffrtmphttp,core,yes,done,avformat/rtmp,libavformat/rtmphttp.c,http_protocol

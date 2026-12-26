@@ -112,5 +112,6 @@ import (
 	_ "github.com/avsuite-go/ffmpeg/avformat/srt"
 	_ "github.com/avsuite-go/ffmpeg/avformat/textsub"
 	_ "github.com/avsuite-go/ffmpeg/avformat/wav"
+	_ "github.com/avsuite-go/ffmpeg/avformat/webrtc"
 	_ "github.com/avsuite-go/ffmpeg/avformat/yuv4mpeg"
 )

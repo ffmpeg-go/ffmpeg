@@ -126,13 +126,14 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avformat/dash` | MPEG-DASH (`.mpd`), input and output: live and recorded streams in MP4 or WebM segments. The output can also have playlists for HLS players |
 | `avformat/file` | The protocols `file`, `pipe`, `fd`, `md5` and `data` |
 | `avformat/crypto` | The protocol `crypto`, which encrypts or decrypts a different file with AES |
-| `avformat/network` | The protocols `tcp`, `udp`, `unix`, `tls`, `httpproxy` and `rtp`, and the error correction `prompeg` |
+| `avformat/network` | The protocols `tcp`, `udp`, `unix`, `tls`, `dtls`, `httpproxy` and `rtp`, and the error correction `prompeg` |
 | `avformat/http` | The protocols `http`, `https` and `icecast`: files on web servers, uploads, internet radio, and a server for one client |
 | `avformat/rtmp` | The protocols `rtmp`, `rtmps`, `rtmpt`, `rtmpts`, `rtmpe` and `rtmpte`: live streams to and from media servers, and a server for one client |
 | `avformat/srt` | The protocol `srt` (secure reliable transport): live streams and files over connections that lose packets, with encryption |
 | `avformat/rist` | The protocol `rist` (reliable internet stream transport): live streams with RTP over connections that lose packets, with encryption |
 | `avformat/rtp` | RTP: the muxers `rtp` and `rtp_mpegts`, the conversion of media packets to RTP packets and back, the reports about the quality of the connection, the text that describes a session (SDP), and the protocol `srtp` with encryption |
 | `avformat/rtsp` | The demuxers `rtsp`, `sdp`, `rtp` and `sap`, and the muxers `rtsp` and `sap`: network cameras, media servers, and the announcements of streams in a network |
+| `avformat/webrtc` | WebRTC: the muxer `whip`, which publishes a stream on a server, and the demuxer `whep`, which plays a stream from a server |
 | `swresample` | Conversion of the sample format, the sample rate and the channels, with dither |
 | `swscale` | Conversion of the size, the pixel format and the colors of pictures |
 | `avfilter` | The filter graph: its description, the selection of formats, and the links between the filters |
@@ -1170,6 +1171,26 @@ The package `avformat/rtsp` has these parts:
 - `play` is the demuxer `rtsp`. If no packet arrives over UDP, it starts again with TCP. `listen` lets one client send a stream to this program.
 - `mux` publishes a stream on a server. `sap` and `sapmux` find and announce streams.
 
+The package `avformat/webrtc` has these parts:
+
+- `description` makes the text that describes the streams of this program (the offer of SDP), and reads the answer of the server.
+- `stun` reads and writes the messages that find a route between two computers.
+- `link` is the connection. One UDP socket transports the messages of STUN, the handshake of DTLS and the encrypted media packets. The handshake makes the keys for the media.
+- `webrtc` sends the offer to the server with HTTP, and deletes the session at the end. The muxer and the demuxer have it in common.
+- `whip` is the muxer from FFmpeg. It sends a packet again if the server asks for it.
+- `whep` is the demuxer. It gives the decrypted packets to the package `avformat/rtsp`, which puts them in order and asks for missing packets.
+
+The muxer accepts H.264 without B-frames, and Opus with 48000 Hz and 2 channels. The demuxer receives H.264, H.265, VP8, VP9, AV1, Opus, G.722 and G.711. The first packet of each stream selects the format, because some servers put a different format in the answer. The decryption of a packet takes approximately 1.2 µs, which is sufficient for more than 5 Gbit/s.
+
+This command publishes a stream, and the next command plays it:
+
+```
+ffmpeg -re -i in.mkv -c copy -f whip http://localhost:8889/live/whip
+ffmpeg -i whep://localhost:8889/live/whep -c copy out.mkv
+```
+
+An address with `wheps://` uses HTTPS. For an address with `http://` or `https://`, use the option `-f whep`. The option `authorization` has the password (the bearer token) of the server.
+
 The package `avformat/srt` is a new program from the specification of SRT, because FFmpeg uses the library libsrt. It has these parts:
 
 - `packet` has the headers and the numbers of the packets. `greeting` has the messages before the connection is open. `keys` has the encryption.
@@ -1196,7 +1217,9 @@ The protocol `udp` receives packets in a separate goroutine and keeps them in a 
 
 ## Parts that are not from FFmpeg
 
-FFmpeg does not have these decoders, or it needs a separate library for them. The port has the code of VLC, and for `hdmv_text_subtitle` also code of libbluray. The parity report does not count them.
+FFmpeg has no demuxer `whep`, which plays a WebRTC stream from a server.
+
+FFmpeg does not have the decoders in this table, or it needs a separate library for them. The port has the code of VLC, and for `hdmv_text_subtitle` also code of libbluray. The parity report does not count them.
 
 | Decoder | Data | Input |
 | --- | --- | --- |
@@ -1271,7 +1294,12 @@ These parts have a different behaviour:
 - The protocol `rist` sends all data slower than the option `bandwidth`. In FFmpeg, this option has an effect only on packets that it sends again.
 - The option `secret` of the protocol `rist` without the option `encryption` gives an error. FFmpeg ignores it, and sends the data without encryption.
 - The protocol `rist` does not have the login with a name (`username`), and does not change the delay automatically. If `buffer-min` and `buffer-max` are different, the delay is the mean value.
+- The muxer `whip` describes the packets that it sends again. FFmpeg does not describe them, and Chrome rejects its description.
+- If the server does not support a separate format for repeated packets, the muxer `whip` sends the same encrypted packet again.
+- The muxer `whip` compares the certificate of the server with its description, and stops if they are different.
 - At the end of a stream, the RTP muxers send the last sound packets, which FFmpeg discards.
+- An RTP receiver asks for all missing packets, a maximum of 20 times in each second. FFmpeg asks for the first 17, a maximum of 5 times.
+- The RTP receiver for VP9 uses RFC 9628. FFmpeg uses an old draft, and cannot receive VP9 from Chrome.
 - An RTP receiver ignores packets that arrive two times. FFmpeg uses them, and the picture can be damaged.
 - An RTP receiver knows MPEG audio and MPEG video also with a dynamic format number, and it sets the key frames of Theora, VP9 and VC-2.
 - With `-rtsp_flags listen`, the demuxer `rtsp` does not need the option `listen_timeout`. FFmpeg stops with an error without it.
