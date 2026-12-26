@@ -41,10 +41,23 @@ import (
 //   - text: the description of the graph.
 //   - tolerance: the largest permitted difference.
 func compareSamples(t *testing.T, text string, tolerance float64) {
+	compareReal[float64](t, text, avfilter.Formats{SampleFormats: avfilter.NewList(avutil.SampleDouble)}, tolerance,
+		"-c:a", "pcm_f64le", "-f", "f64le")
+}
+
+// compareReal runs a graph with the two versions and compares samples with a floating point. It permits a small difference.
+//
+// Parameters:
+//   - text: the description of the graph.
+//   - formats: the formats of the output.
+//   - tolerance: the largest permitted difference.
+//   - args: the arguments for the output of FFmpeg.
+func compareReal[T float32 | float64](t *testing.T, text string, formats avfilter.Formats, tolerance float64, args ...string) {
 	t.Run(text, func(t *testing.T) {
 		t.Parallel()
-		want := avutil.View[float64](reftest.FFmpeg(t, "-filter_complex", text+"[out]", "-map", "[out]", "-c:a", "pcm_f64le", "-f", "f64le", "-"))
-		g, sink, err := filtertest.NewGraph(text, avfilter.Formats{SampleFormats: avfilter.NewList(avutil.SampleDouble)})
+		command := append([]string{"-filter_complex", text + "[out]", "-map", "[out]"}, args...)
+		want := avutil.View[T](reftest.FFmpeg(t, append(command, "-")...))
+		g, sink, err := filtertest.NewGraph(text, formats)
 		defer g.Close()
 		if err != nil {
 			t.Fatal(err)
@@ -58,8 +71,8 @@ func compareSamples(t *testing.T, text string, tolerance float64) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			for _, x := range avutil.View[float64](filtertest.FrameBytes(t, frame)) {
-				if position < len(want) && !(math.Abs(x-want[position]) <= tolerance) {
+			for _, x := range avutil.View[T](filtertest.FrameBytes(t, frame)) {
+				if position < len(want) && !(math.Abs(float64(x-want[position])) <= tolerance) {
 					t.Fatalf("sample %d: got %v, want %v", position, x, want[position])
 				}
 				position++
@@ -1245,9 +1258,16 @@ func TestPatternSourceReference(t *testing.T) {
 		"cellauto=seed=3", "cellauto=s=77x40:seed=9:rule=30:stitch=0:start_full=0:scroll=0", "cellauto=p=@@ @ @:s=50x20:rule=18:full=0", "cellauto=p=@  @ @@@:scroll=0", "cellauto=" + row + ":rule=90:s=33x9",
 		"sierpinski=seed=1", "sierpinski=s=99x77:seed=4:jump=3", "sierpinski=s=99x77:seed=4:jump=5:type=triangle",
 		"gradients=seed=1:c0=red:c1=blue:s=160x120", "gradients=seed=2:c0=red:c1=blue@0.3:c2=white:c3=0x102030:n=4:s=99x55:t=radial:speed=0.3,format=rgba64", "gradients=seed=3:c0=red:c1=blue:t=circular:s=99x55:d=0.2",
-		"gradients=c0=yellow:c1=blue:c2=green:n=3:t=spiral:s=99x55:x0=30:y0=20:x1=70:y1=50,format=gbrapf32", "gradients=seed=5:c0=yellow:c1=blue:t=square:s=99x55:speed=1,format=gbrapf32",
+		"gradients=seed=5:c0=yellow:c1=blue:t=square:s=99x55:speed=1,format=gbrapf32",
 	} {
 		filtertest.Compare(t, text+",trim=end_frame=12", avfilter.Formats{})
+	}
+	// On ARM, FFmpeg calculates the angle for this type with fused operations. Thus the last bits can be different.
+	spiral := "gradients=c0=yellow:c1=blue:c2=green:n=3:t=spiral:s=99x55:x0=30:y0=20:x1=70:y1=50,format=gbrapf32,trim=end_frame=12"
+	if runtime.GOARCH == "arm64" {
+		compareReal[float32](t, spiral, avfilter.Formats{}, 0x1p-16, "-f", "rawvideo")
+	} else {
+		filtertest.Compare(t, spiral, avfilter.Formats{})
 	}
 	for _, text := range []string{
 		"", ":outer=iteration_count:inner=black", ":outer=white:inner=period:end_scale=0.0001:end_pts=5", ":outer=outz:inner=convergence:start_x=-0.5:start_y=0", ":morphamp=0.2:maxiter=200:bailout=3",
