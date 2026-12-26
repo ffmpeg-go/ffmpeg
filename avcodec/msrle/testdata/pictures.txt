@@ -1,0 +1,8 @@
+aasc/aas4.avi pal8 40x30 5 5af571c6 0
+aasc/aasc8.avi pal8 16x12 2 b8f6ef93 0
+aasc/raw16.avi rgb555le 16x12 2 72714ced 0
+aasc/raw24.avi bgr24 16x12 2 b7bb68c6 0
+msrle/pal8.avi pal8 40x30 5 5af571c6 0
+msrle/raw8.avi pal8 16x12 2 d76de906 0
+msrle/rle24.avi bgr24 16x12 3 67e4dc86 0
+msrle/rle4.avi pal8 16x12 4 7ed099fe 0

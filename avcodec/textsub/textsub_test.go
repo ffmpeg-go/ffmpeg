@@ -26,6 +26,7 @@ import (
 	"github.com/ffmpeg-go/ffmpeg/avcodec/ass"
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/captions"
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/textsub"
+	_ "github.com/ffmpeg-go/ffmpeg/avcodec/timedtext"
 	"github.com/ffmpeg-go/ffmpeg/avformat"
 	_ "github.com/ffmpeg-go/ffmpeg/avformat/textsub"
 	"github.com/ffmpeg-go/ffmpeg/avutil"
@@ -90,9 +91,10 @@ func encode(tb testing.TB, format string, header []byte, frames []*avutil.Frame)
 	return formattest.Write(tb, format, file)
 }
 
-// TestConversion converts each example to all formats. The directory testdata has the files from the C version.
+// TestConversion converts each example to all formats. The directory testdata has the files from the C version, and those of
+// this port for the formats that FFmpeg cannot read.
 func TestConversion(t *testing.T) {
-	for name, demuxer := range subtest.Samples {
+	for name, demuxer := range subtest.All() {
 		in, packets := formattest.Read(t, demuxer, subtest.Load(t, name), nil)
 		frames, header := decode(t, in.Streams[0], packets, nil)
 		for _, format := range []string{"ass", "srt", "webvtt"} {
@@ -202,7 +204,7 @@ func FuzzCodecs(f *testing.F) {
 func BenchmarkDecoders(b *testing.B) {
 	for _, name := range []string{"example.ass", "example.srt", "example.vtt"} {
 		b.Run(name, func(b *testing.B) {
-			in, packets := formattest.Read(b, subtest.Samples[name], subtest.Load(b, name), nil)
+			in, packets := formattest.Read(b, subtest.All()[name], subtest.Load(b, name), nil)
 			size := 0
 			for _, p := range packets {
 				size += len(p.Data)

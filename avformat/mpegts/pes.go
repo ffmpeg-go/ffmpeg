@@ -275,11 +275,11 @@ func (d *demuxer) readStart(e *elementary) state {
 	return inHeader
 }
 
-// readTime reads the 33 bits of a time.
+// ReadTime reads the 33 bits of a time in the header of a PES packet.
 //
 // Parameters:
 //   - b: the 5 bytes in the header.
-func readTime(b []byte) int64 {
+func ReadTime(b []byte) int64 {
 	return int64(b[0]&0x0E)<<29 | int64(binary.BigEndian.Uint16(b[1:])>>1)<<15 | int64(binary.BigEndian.Uint16(b[3:])>>1)
 }
 
@@ -294,11 +294,11 @@ func (d *demuxer) readHeader(e *elementary, data []byte) []byte {
 	flags, next := e.header[7], headerSize
 	e.pts, e.dts = avutil.NoTimestamp, avutil.NoTimestamp
 	if flags&0x80 != 0 {
-		e.pts = readTime(e.header[next:])
+		e.pts = ReadTime(e.header[next:])
 		e.dts = e.pts
 		next += 5
 		if flags&0x40 != 0 {
-			e.dts = readTime(e.header[next:])
+			e.dts = ReadTime(e.header[next:])
 			next += 5
 		}
 	}

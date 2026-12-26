@@ -24,6 +24,7 @@ import (
 	"maps"
 	"math"
 	"slices"
+	"time"
 
 	"github.com/ffmpeg-go/ffmpeg/avcodec"
 	"github.com/ffmpeg-go/ffmpeg/avformat"
@@ -97,6 +98,7 @@ type inputFile struct {
 	shift       int64   // The value that corrects the sudden changes of the times, in microseconds.
 	lastTime    int64   // The last decoding time in microseconds. Before the first packet, it is zero as in FFmpeg.
 	finished    bool
+	rate        *readRate // The speed limit, or nil.
 
 	newStreams int // The number of streams, with those that the demuxer found after the start and for which there was a warning.
 }
@@ -106,6 +108,7 @@ type inputStream struct {
 	*avformat.Stream
 	file    *inputFile
 	index   int
+	start   avcodec.Parameters // The format at the start. Damaged data after a seek can change the format of the stream.
 	options optionSet
 	rate    avutil.Rational // The frame rate that replaces the times in the file. Usually zero.
 	scale   float64         // Each time is multiplied by this value.
@@ -120,7 +123,8 @@ type inputStream struct {
 
 	// These times are in microseconds. They are avutil.NoTimestamp before the first packet.
 	dts, nextDTS int64
-	unwrapped    bool // The times that started at zero again before the start of the file are corrected.
+	firstDTS     int64 // The value of dts for the first packet.
+	unwrapped    bool  // The times that started at zero again before the start of the file are corrected.
 }
 
 // openInput opens an input file and goes to the start time.
@@ -136,8 +140,11 @@ func (c *conversion) openInput(o *fileOptions) error {
 	if f.recording, err = o.length(c.warner(o)); err != nil {
 		return err
 	}
+	if f.rate, err = newReadRate(o, c.warner(o)); err != nil {
+		return err
+	}
 	options := avformat.InputOptions{
-		Private: maps.Clone(o.private), Hints: map[string]string{}, Warn: c.warner(o), HeaderOnly: !o.flag("find_stream_info", true),
+		Context: c.context, Private: maps.Clone(o.private), Hints: map[string]string{}, Warn: c.warner(o), HeaderOnly: !o.flag("find_stream_info", true),
 	}
 	if options.Private[cmdutil.ScanAllPrograms] == "" {
 		options.Hints[cmdutil.ScanAllPrograms] = "1"
@@ -236,8 +243,8 @@ func (f *inputFile) goToStart() error {
 func (f *inputFile) addStream(s *avformat.Stream, index int) error {
 	o := f.options.forStream(&f.in.Contents, index)
 	i := &inputStream{
-		Stream: s, file: f, index: index, options: o, scale: o.number("itsscale", 1), off: f.options.disabled(s.Type),
-		dts: avutil.NoTimestamp, nextDTS: avutil.NoTimestamp,
+		Stream: s, file: f, index: index, start: s.Parameters, options: o, scale: o.number("itsscale", 1), off: f.options.disabled(s.Type),
+		dts: avutil.NoTimestamp, nextDTS: avutil.NoTimestamp, firstDTS: avutil.NoTimestamp,
 	}
 	f.streams = append(f.streams, i)
 	if name, given := o.text("c"); given {
@@ -459,18 +466,21 @@ func (f *inputFile) step() error {
 		f.finished = true
 		return nil
 	}
+	if f.rate != nil && f.rate.start.IsZero() {
+		f.rate.start = time.Now()
+	}
 	var p avcodec.Packet
 	defer p.Release()
 	c := f.conversion
 	if err := f.in.ReadPacket(&p); err != nil {
-		if err != io.EOF {
+		if err != io.EOF && c.context.Err() == nil {
 			// FFmpeg also keeps the part of the file that it could read.
 			c.log.Print(cmdutil.LogError, "%s: %v", f.options.path, err)
 			if c.command.flag("xerror", false) {
 				return err
 			}
 		}
-		if f.loops != 0 {
+		if f.loops != 0 && c.context.Err() == nil {
 			return f.restart()
 		}
 		return f.end()
@@ -490,6 +500,10 @@ func (f *inputFile) step() error {
 		}
 	}
 	s.fixTimes(&p)
+	if s.firstDTS == avutil.NoTimestamp {
+		s.firstDTS = s.dts
+	}
+	f.waitForRate()
 	p.Opaque = s.dts // A filter can keep the packet, but the estimate must stay with it.
 	if s.layers != nil {
 		return s.layers.receive(s, &p)
@@ -789,7 +803,7 @@ func (s *inputStream) updateDTS(p *avcodec.Packet) {
 	if s.nextDTS == avutil.NoTimestamp {
 		s.nextDTS = 0
 		if s.AverageRate.Num != 0 {
-			s.nextDTS = int64(float64(-s.VideoDelay*1_000_000) / s.AverageRate.Float())
+			s.nextDTS = int64(float64(-s.start.VideoDelay*1_000_000) / s.AverageRate.Float())
 		}
 		if p.PTS != avutil.NoTimestamp {
 			s.nextDTS += avutil.RescaleTime(p.PTS, s.TimeBase, avutil.Microseconds)
@@ -800,14 +814,14 @@ func (s *inputStream) updateDTS(p *avcodec.Packet) {
 	}
 	s.dts = s.nextDTS
 	switch {
-	case s.Type == avcodec.Audio && s.SampleRate > 0:
-		s.nextDTS += int64(s.FrameSize) * 1_000_000 / int64(s.SampleRate)
+	case s.Type == avcodec.Audio && s.start.SampleRate > 0:
+		s.nextDTS += int64(s.start.FrameSize) * 1_000_000 / int64(s.start.SampleRate)
 	case s.Type == avcodec.Video && s.rate.Num > 0:
 		frame := s.rate.Inverse()
 		next := avutil.RescaleTime(s.nextDTS, avutil.Microseconds, frame)
 		s.nextDTS = avutil.RescaleTime(next+1, frame, avutil.Microseconds)
-	case s.Type == avcodec.Video && p.Duration == 0 && s.FrameRate.Num > 0:
-		s.nextDTS += avutil.RescaleTime(1, s.FrameRate.Inverse(), avutil.Microseconds)
+	case s.Type == avcodec.Video && p.Duration == 0 && s.start.FrameRate.Num > 0:
+		s.nextDTS += avutil.RescaleTime(1, s.start.FrameRate.Inverse(), avutil.Microseconds)
 	case s.Type == avcodec.Video || s.Type == avcodec.Audio:
 		s.nextDTS += avutil.RescaleTime(p.Duration, s.TimeBase, avutil.Microseconds)
 	}

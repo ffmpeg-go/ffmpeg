@@ -13,7 +13,9 @@ ffmpeg-go is a port of [FFmpeg](https://ffmpeg.org) to the Go language. Its goal
 
 ## Status
 
-The project is at an early stage. The `ffmpeg` command converts WAV, FLAC, MP3, MP2, AAC, AC-3, E-AC-3 (Dolby Digital), DTS, Vorbis, Opus and ADPCM files, raw PCM audio and raw video. It also reads H.264, HEVC and VP9 video, writes MPEG-1, MPEG-2, MPEG-4, H.263, WMV, Flash, RealVideo and Motion JPEG video, and reads HE-AAC and xHE-AAC files, with their tags and cover pictures. It also reads the lossless formats ALAC, TTA, WavPack, Monkey's Audio and Dolby TrueHD in the containers below. It also reads Windows Media Audio (WMA 1, WMA 2, WMA Pro, WMA Lossless and XMA) in WAV and AVI files. It reads and writes MP4, MOV, 3GP, Matroska, WebM, Ogg, MPEG transport stream, IVF, CAF, NUT and IAMF (immersive audio) files, and copies their streams without a change. It reads FLV, AVI and raw DV files. It also shows the contents of HEIC and AVIF pictures. It converts between SRT, WebVTT and ASS subtitles, also inside MKV files. It converts the closed captions of American television (NTSC line 21 and digital captions) and teletext to subtitles. It can change the sample rate, the channels, the picture size and the colors, and it can apply filters. The `ffprobe` command shows information about these files. The decoders for other video, such as AV1, come later. The output is the same as from FFmpeg. The [parity report](parity/README.md) shows which parts of FFmpeg are complete.
+The project is at an early stage. The `ffmpeg` command converts WAV, FLAC, MP3, MP2, AAC, AC-3, E-AC-3 (Dolby Digital), DTS, Vorbis, Opus and ADPCM files, raw PCM audio and raw video. It also reads H.264, HEVC and VP9 video, writes MPEG-1, MPEG-2, MPEG-4, H.263, WMV, Flash, RealVideo and Motion JPEG video, and reads HE-AAC and xHE-AAC files, with their tags and cover pictures. It also reads the lossless formats ALAC, TTA, WavPack, Monkey's Audio and Dolby TrueHD in the containers below. It also reads Windows Media Audio (WMA 1, WMA 2, WMA Pro, WMA Lossless and XMA) in WAV and AVI files. It reads and writes MP4, MOV, 3GP, Matroska, WebM, Ogg, MPEG transport stream, IVF, CAF, NUT and IAMF (immersive audio) files, and copies their streams without a change. It reads FLV, AVI, raw DV and MPEG program stream (MPG and VOB) files. It also shows the contents of HEIC and AVIF pictures, and reads PNG, GIF and BMP cover pictures. It converts between SRT, WebVTT and ASS subtitles, also inside MKV files. It converts the closed captions of American television (NTSC line 21 and digital captions) and teletext to subtitles. It can change the sample rate, the channels, the picture size and the colors, and it can apply filters. The `ffprobe` command shows information about these files. The decoders for other video, such as AV1, come later. The output is the same as from FFmpeg. The [parity report](parity/README.md) shows which parts of FFmpeg are complete.
+
+The program also sends and receives live streams over TCP, UDP and encrypted (TLS) connections.
 
 The project also includes a port of [SoX](https://codeberg.org/sox_ng/sox_ng), the audio tool. Almost all of its effects are ready for Go programs. The [SoX page](sox/README.md) tells you more.
 
@@ -47,6 +49,13 @@ Read a video, make its pictures smaller, and save them without compression:
 ./ffmpeg -i in.mp4 -vf scale=640:360 out.yuv
 ```
 
+Send a video over the network as it plays, and receive it on a different computer:
+
+```
+./ffmpeg -re -i in.mp4 -c copy -f mpegts udp://192.168.1.20:5000
+./ffmpeg -i udp://:5000 -c copy out.mkv
+```
+
 Convert subtitles to a different format:
 
 ```
@@ -73,7 +82,7 @@ Show information about a file, as text or as JSON:
 - **Easy to install:** one program, with nothing else to set up.
 - **Easy to include:** Go programs can use only the parts that they need.
 - **Same results:** each part from FFmpeg is tested against the C version.
-- **More formats:** some captions and subtitles that FFmpeg cannot read, with code from VLC.
+- **More formats:** some captions and subtitles that FFmpeg cannot read, such as TTML and EBU STL, with code from VLC.
 
 ## Licence
 

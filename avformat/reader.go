@@ -19,6 +19,7 @@ package avformat
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/binary"
 	"errors"
 	"fmt"
@@ -245,7 +246,7 @@ func (r *Reader) SeekTo(position int64) error {
 		r.eof = false
 		return nil
 	}
-	if r.Seekable() {
+	if r.Seekable() && !r.isNear(position) {
 		if _, err := r.resource.Seek(position, io.SeekStart); err != nil {
 			return err
 		}
@@ -263,6 +264,15 @@ func (r *Reader) SeekTo(position int64) error {
 	}
 	r.next = r.end - int(r.position-position)
 	return nil
+}
+
+// isNear tells if it is faster to read the data before a position than to do a seek operation.
+//
+// Parameters:
+//   - position: the position in the resource.
+func (r *Reader) isNear(position int64) bool {
+	s, ok := r.resource.(ShortSeeker)
+	return ok && !r.eof && position > r.position && position-r.position <= s.ShortSeek()
 }
 
 // Skip goes forward or backward from the current position.
@@ -361,7 +371,7 @@ func (r *Reader) UTF16(size int64, order binary.ByteOrder) (string, error) {
 //   - p: the packet.
 //   - size: the number of bytes.
 //
-// The error is [io.EOF] if there are no more bytes.
+// The error is [io.EOF] if there are no more bytes, or if the program read past the end before.
 func (r *Reader) ReadPacket(p *avcodec.Packet, size int) error {
 	p.Position = r.Tell()
 	usable := size
@@ -377,7 +387,7 @@ func (r *Reader) ReadPacket(p *avcodec.Packet, size int) error {
 		p.Data = p.Data[:r.Read(p.Data)]
 	}
 	n := len(p.Data)
-	if n == 0 && size > 0 {
+	if n == 0 && (size > 0 || r.eof) {
 		p.Release()
 		if r.err != nil {
 			return r.err
@@ -387,7 +397,9 @@ func (r *Reader) ReadPacket(p *avcodec.Packet, size int) error {
 	if n == 0 {
 		p.Position = -1 // As in FFmpeg, an empty packet has no position.
 	}
-	p.Corrupt = p.Corrupt || n < size
+	if n < size {
+		p.Corrupt, r.eof = true, true
+	}
 	return nil
 }
 
@@ -405,4 +417,36 @@ func (p packetReader) Read(b []byte) (int, error) {
 		return 0, io.EOF
 	}
 	return n, nil
+}
+
+// AppendPacket reads more data and adds it to a packet. If the input ends early, the packet is marked as corrupt.
+//
+// Parameters:
+//   - p: the packet.
+//   - size: the number of bytes. It can come from a damaged file.
+//
+// The error is [io.EOF] if there are no more bytes.
+func (r *Reader) AppendPacket(p *avcodec.Packet, size int) error {
+	data := p.Data
+	if p.Buffer() != nil {
+		data = data[:len(data):len(data)] // The next append must not write to memory that packets can share.
+	}
+	const block = 1 << 20
+	added := 0
+	for added < size {
+		part := r.Next(min(size-added, block))
+		if len(part) == 0 {
+			break
+		}
+		data = append(data, part...)
+		added += len(part)
+	}
+	if added > 0 {
+		p.SetBuffer(nil, data)
+	}
+	p.Corrupt = p.Corrupt || added < size
+	if added == 0 && size > 0 {
+		return cmp.Or(r.err, io.EOF)
+	}
+	return nil
 }
