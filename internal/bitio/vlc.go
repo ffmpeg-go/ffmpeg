@@ -104,6 +104,21 @@ func CodesFromLengths[S ~int8 | ~uint8 | ~int16 | ~uint16](lengths []int8, symbo
 	return codes
 }
 
+// CodesFromCounts is [CodesFromLengths] for a list that starts with the shortest codes.
+//
+// Parameters:
+//   - counts: the number of codes with one bit, with two bits, and so on.
+//   - symbols: refer to CodesFromLengths.
+func CodesFromCounts[S ~int8 | ~uint8 | ~int16 | ~uint16](counts []int, symbols []S) []Code {
+	var lengths []int8
+	for i, count := range counts {
+		for range count {
+			lengths = append(lengths, int8(i+1))
+		}
+	}
+	return CodesFromLengths(lengths, symbols)
+}
+
 // errVLC shows that a code is the start of another code, or that it does not fit its length.
 var errVLC = errors.New("bitio: the variable-length codes are not correct")
 

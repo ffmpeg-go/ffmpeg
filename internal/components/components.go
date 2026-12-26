@@ -31,6 +31,7 @@ import (
 	_ "github.com/avsuite-go/ffmpeg/avcodec/dsd"
 	_ "github.com/avsuite-go/ffmpeg/avcodec/dv"
 	_ "github.com/avsuite-go/ffmpeg/avcodec/dvbsub"
+	_ "github.com/avsuite-go/ffmpeg/avcodec/dnxhd"
 	_ "github.com/avsuite-go/ffmpeg/avcodec/dvd"
 	_ "github.com/avsuite-go/ffmpeg/avcodec/evc"
 	_ "github.com/avsuite-go/ffmpeg/avcodec/flac"
