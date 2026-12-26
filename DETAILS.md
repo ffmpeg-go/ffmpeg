@@ -490,7 +490,7 @@ The type `decoder` divides a packet into units and controls the pictures. The ty
 | `kernels.go`, `intra.go`, `inter.go`, `transform.go` | Make the samples. The type `samplePainter` is generic, with one version for 8 bits and one for more bits |
 | `filter.go` | Filters the edges of the blocks, and adds the sample offsets |
 
-The files `*_simd_amd64.go` have the vector code. The option `threads` sets the number of pictures that the decoder decodes at the same time. A picture waits for the necessary rows of its reference pictures. The number of threads does not change the output.
+The files `*_vector.go` have the vector code. The option `threads` sets the number of pictures that the decoder decodes at the same time. A picture waits for the necessary rows of its reference pictures. The number of threads does not change the output.
 
 ### The VP9 decoder
 
@@ -524,7 +524,7 @@ The type `decoder` divides a packet into units and keeps the reference frames. T
 | `filter.go`, `deblock.go`, `directional.go`, `restoration.go` | The third stage: filter the edges of the blocks, apply the directional filter, change the width (super resolution), and apply the restoration filters |
 | `grain.go` | Adds the film grain to a copy of the frame |
 
-`kernels.go` has the table of the functions with vector code, and the files `*_simd_amd64.go` have the vector code. The transforms and the prediction from adjacent samples have only plain code.
+`kernels.go` has the table of the functions with vector code, and the files `*_vector.go` have the vector code. The transforms and the prediction from adjacent samples have only plain code.
 
 The option `threads` sets the number of cores, and `max_frame_delay` sets the number of frames that the decoder decodes at the same time. A frame waits for the necessary rows of its reference frames. The number of threads does not change the output.
 
@@ -546,7 +546,7 @@ The encoders for the MPEG formats and their relatives have almost all steps in c
 | `overlap.go` | Mixes the predictions of adjacent blocks for the option `-obmc` of H.263 |
 | `mpeg12.go`, `mpeg4.go`, `h261.go`, `h263.go`, `h263video.go`, `microsoft.go`, `jpeg.go`, `speedhq.go` | Write the headers and the macroblocks |
 
-`kernels_simd_amd64.go` and `transform_simd_amd64.go` have the vector code.
+`kernels_vector.go` and `transform_vector.go` have the vector code.
 
 The option `threads` sets the number of cores, and `slices` sets the number of slices. The usual number of slices is the number of threads. Each slice uses one goroutine. The number of slices changes the output, but the number of threads does not.
 
@@ -625,17 +625,25 @@ With `make ASM=1` or `go build -tags ffasm`, a program also contains assembly co
 
 1. Write the plain Go function first. Make sure that it agrees with the C version.
 2. Put it in a table from `internal/kernel`.
-3. Write the vector function in a file with the build constraint `goexperiment.simd`. Add it to the table from an `init` function.
-4. Use the portable `simd` package if it has the necessary operations. Then one function operates on amd64 and arm64. Use `simd/archsimd` only if it does not.
+3. Write the vector function in a file `*_vector.go` with the build constraint `goexperiment.simd`. If it uses `internal/vec`, the constraint is `goexperiment.simd && (amd64 || arm64)`. Add it to the table from an `init` function.
+4. Use the portable `simd` package if it has the necessary operations. Then one function operates on amd64 and arm64. If it does not, use `internal/vec`, which also operates on both. Do not use `simd/archsimd` in new code, because it is different for each type of processor.
 5. Test and measure all versions with the `All` method of the table. For functions on blocks of pixels, `internal/kerneltest` does this.
 
 These rules prevent slow vector code on amd64:
 
-- If a function uses only 128-bit vectors, call `pixels.PrepareSmallVectors` at its start. If it uses 256-bit vectors, call `archsimd.ClearAVXUpperBits` at its end. If it uses the package `simd`, call `kernel.FinishVectors` after its last vector operation.
-- Use a broadcast of zero, and not an empty vector such as `archsimd.Uint8x16{}`. Go makes an empty vector with an SSE instruction.
+- If a function uses only 128-bit vectors, call `pixels.PrepareSmallVectors` at its start. If it uses 256-bit vectors, call `vec.ClearUpperHalves` at its end. If it uses the package `simd`, call `kernel.FinishVectors` after its last vector operation.
+- Use a broadcast of zero, and not an empty vector such as `vec.Uint8x16{}`. Go makes an empty vector with an SSE instruction.
 - Do not put vectors in an array or in a structure after the first 256-bit instruction. Do not copy arrays there.
 - Use `pixels.View` to read and write the rows of a block. It examines the size of the block one time. A slice needs a check for each row.
-- If a function with 256-bit vectors returns a number, put the calculation in an inner function with `//go:noinline`. If you do not, the compiler can move vector instructions after `ClearAVXUpperBits`.
+- If a function with 256-bit vectors returns a number, put the calculation in an inner function with `//go:noinline`. If you do not, the compiler can move vector instructions after `ClearUpperHalves`.
+
+### Vectors for amd64 and arm64
+
+`internal/vec` has one set of vector types with 128 and 256 bits. On amd64, they are the types of `simd/archsimd`. On arm64, a type with 256 bits contains two NEON vectors, and the methods have the names and the results of the amd64 methods. Thus the vector functions of the codecs, the filters and the scaler have one source for the two types of processors. The versions have the names `avx` and `avx2` on amd64, and `neon` on arm64. The versions `fma3` are only for amd64, because they round as the x86 assembly code of FFmpeg does.
+
+- If a method is not in `vec_arm64.go`, add it there. `vec_test.go` compares the methods that are difficult to make on arm64 with plain calculations.
+- One file of each package that uses `internal/vec` must have a blank import of `simd/archsimd`. The compiler inlines a method only if the package imports the package of the method. Without the import, the vector code is much slower. A test finds packages without it.
+- Two results are different on the two types of processors. `ConvertToInt32` gives the smallest integer on amd64 if a number is too large, and the nearest integer on arm64. If a value is not a number, `Max` and `Min` give one of their two values on amd64, and always the second one on arm64.
 
 ### Add an assembly function
 

@@ -34,7 +34,7 @@ Most types are generic for the size of a sample: `uint8` for 8 bits, and `uint16
 | `cabac.go`, `cavlc.go`, `entropy.go`, `arithmeticcoder.go`, `runtables.go` | Write the macroblocks with one of the two codes |
 | `deblock.go`, `filterrow.go` | Filter the decoded pictures, and calculate the samples between the pixels |
 | `sets.go`, `sliceheader.go`, `messages.go`, `units.go`, `avcintra.go` | Write the headers and the messages |
-| `kernels.go`, `kernels_simd_amd64.go` | The functions that have a version with vector code |
+| `kernels.go`, `kernels_vector.go` | The functions that have a version with vector code |
 
 ### Threads
 
@@ -42,7 +42,7 @@ The two methods of x264 are available. With frame threads, which are the default
 
 ### Vector code
 
-`kernels_simd_amd64.go` has AVX2 code for pictures with 8 bits: the comparison of blocks, the motion compensation, the weights, and the samples between the pixels. `TestKernels` compares it with the plain code. Pictures with 10 bits use only the plain code.
+`kernels_vector.go` has AVX2 code for pictures with 8 bits: the comparison of blocks, the motion compensation, the weights, and the samples between the pixels. `TestKernels` compares it with the plain code. Pictures with 10 bits use only the plain code.
 
 ## Speed
 

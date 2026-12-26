@@ -87,7 +87,7 @@ func run(packages []string, out io.Writer) error {
 		}
 		var vectorFiles []string
 		for _, file := range strings.Split(fields[3], ",") {
-			if strings.Contains(file, "_simd") {
+			if strings.HasSuffix(file, "_vector.go") || strings.Contains(file, "_simd") {
 				vectorFiles = append(vectorFiles, filepath.Join(fields[1], file))
 			}
 		}
