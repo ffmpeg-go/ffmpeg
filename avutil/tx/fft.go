@@ -400,6 +400,10 @@ func (s *context[T]) slowFactor(i, j int) Complex[T] {
 // slowFFT calculates a transform from its definition. The planner uses it only for lengths that have no other codelet.
 // Refer to [Transform.Complex].
 func (s *context[T]) slowFFT(dst, src []Complex[T], stride int) {
+	if s.exp != nil && !isFixed[T]() {
+		s.slowRealFFT(dst, src, stride)
+		return
+	}
 	for i := range s.n {
 		var sum Complex[T]
 		for j, v := range src[:s.n] {
@@ -410,6 +414,22 @@ func (s *context[T]) slowFFT(dst, src []Complex[T], stride int) {
 			}
 		}
 		dst[i*stride] = sum
+	}
+}
+
+// slowRealFFT does the same as slowFFT for floating-point numbers. Its loop has no function calls, thus it is much faster.
+func (s *context[T]) slowRealFFT(dst, src []Complex[T], stride int) {
+	src = src[:s.n]
+	for i := range src {
+		var re, im T
+		at := 0
+		for _, v := range src {
+			f := s.exp[at]
+			re += T(v.Re*f.Re) - T(v.Im*f.Im)
+			im += T(v.Re*f.Im) + T(v.Im*f.Re)
+			at += i
+		}
+		dst[i*stride] = Complex[T]{re, im}
 	}
 }
 
