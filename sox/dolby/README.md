@@ -4,6 +4,7 @@ Many tapes were recorded with Dolby noise reduction. If you play such a tape wit
 
 | Type | Effect | Usual tapes | Correctness |
 | --- | --- | --- | --- |
+| Dolby A | `dolbya` | Professional tapes from 1966 | New. It agrees with the manual of the original device. No test with a real tape yet |
 | Dolby B | `dolbyb` | Most cassettes from 1970 | The same sound as SoX |
 | Dolby C | `dolbyc` | Cassettes from good recorders from 1980 | New. It agrees with the data sheets of two integrated circuits. No test with a real tape yet |
 
@@ -19,6 +20,7 @@ import _ "github.com/ffmpeg-go/ffmpeg/sox/dolby"
 err = chain.Add("dolbyb")       // Decode a tape.
 err = chain.Add("dolbyb", "-e") // Encode before a recording.
 err = chain.Add("dolbyc")       // Decode a tape with Dolby C.
+err = chain.Add("dolbya")       // Decode a professional tape.
 ```
 
 The level of the copy must be correct, or the decoder changes the wrong sounds. Set the level with the option `-t`.

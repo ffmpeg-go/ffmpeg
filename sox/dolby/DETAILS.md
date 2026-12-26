@@ -7,6 +7,7 @@ The general rules are in [../DETAILS.md](../DETAILS.md).
 | Package | Contents |
 | --- | --- |
 | `dolby` | Imports all effects of this module |
+| `typea` | `dolbya`, a new implementation |
 | `typeb` | `dolbyb`, a port of the effect of sox_ng and of its library libdolbyb |
 | `typec` | `dolbyc`, a new implementation |
 | `internal/compander` | The parts of the new implementations: filters, side paths, stages and the effect |
@@ -44,7 +45,7 @@ There are these differences:
 
 There is no open source code for the types other than Dolby B. These effects use the published structure of each system. The values that are not published come from a calculation that brings the response of the encoder as near as possible to published measurements.
 
-Each system is a list of stages (`compander.Stage`). The encoder uses the stages in their order, and the decoder uses them in the opposite order. A stage adds a side path to the main path. The control of the side path depends only on the samples before the current one. Thus the output of the encoder is a linear function of the current input, and the decoder can calculate the input without a search. The two diodes that limit the side path change this function, and the decoder examines that case separately. The decoder is the exact opposite of the encoder, except for rounding errors.
+Each system is a list of stages (`compander.Stage`). The encoder uses the stages in their order, and the decoder uses them in the opposite order. A stage adds a side path to the main path. The control of the side path depends only on the samples before the current one. Thus the output of the encoder is a linear function of the current input, and the decoder can calculate the input without a search. The two diodes that limit each side path change this function into a line with bends. The decoder finds the correct part of the line. The decoder is the exact opposite of the encoder, except for rounding errors.
 
 | Option | Function | Usual value |
 | --- | --- | --- |
@@ -52,6 +53,42 @@ Each system is a list of stages (`compander.Stage`). The encoder uses the stages
 | `-t` | The adjustment of the threshold in dB, for a sound with a different level | 0 |
 
 The reference level of the tape ("Dolby level") is a sine wave with a peak 7.7 dB below full scale. This is the same as for `dolbyb`.
+
+### The effect `dolbya`
+
+The effect calculates the circuit of the module "Cat. No. 22". The drawing of the module gives the frequencies of the filters, the ratios of the gains and the time constants. There are four side paths:
+
+| Band | Filter |
+| --- | --- |
+| 1 | Low-pass, 81 Hz |
+| 2 | The input without the bands 1 and 3 |
+| 3 | High-pass, 3 kHz |
+| 4 | High-pass, 9.6 kHz. A sample rate of 19 kHz or less does not have this band |
+
+In each side path, two transistors decrease the gain. The factory adjusted them, thus the drawing does not have their values. The effect uses the values for which a compressor gives the voltages of the factory test:
+
+| Test | Output of the module | `dolbya` | Control voltage of the module | `dolbya` |
+| --- | ---: | ---: | ---: | ---: |
+| 2 mV | 16 to 18 mV | 16.9 mV | 0 V | 0.00 V |
+| 10 mV | 55 to 63 mV | 59.1 mV | 0.4 V | 0.38 V |
+| 40 mV | 67 to 77 mV | 71.9 mV | 0.6 V | 0.64 V |
+
+The manual also has values for the complete module. The design did not use the last two values, thus they are an independent check:
+
+| Property | Module | `dolbya` |
+| --- | ---: | ---: |
+| Quiet sound, 30 Hz to 5 kHz | 10 dB | 9.4 to 10.1 dB |
+| Quiet sound, 15 kHz | 15 dB | 15.2 dB |
+| Tone of 850 Hz at the reference level | -0.5 dB | -0.7 dB |
+| Change at other frequencies at the reference level | About 0.5 dB | -0.7 to 0.6 dB |
+
+A sudden sound at full scale becomes less than 2 dB louder, which is the limit in the manual. The manual does not give the level for this limit. At the reference level, a sudden high frequency can become 4 dB louder for approximately 1 ms.
+
+These are the sources:
+
+- Dolby Laboratories, *Model 361 Instruction Manual*, 1972 to 1975. The circuit description in section 10 and the tests in section 12.
+- Dolby Laboratories, drawing AOC 441, *Cat. 22 Noise Reduction Module Circuit*, 1971.
+- R. Dolby, US patent 3846719.
 
 ### The effect `dolbyc`
 
@@ -77,5 +114,7 @@ This table shows the time for 10 seconds of 44.1 kHz stereo audio on one core of
 | --- | ---: | ---: |
 | `dolbyb -e` | 176 | 90 |
 | `dolbyb` | 278 | 266 |
+| `dolbya -e` | | 118 |
+| `dolbya` | | 105 |
 | `dolbyc -e` | | 92 |
 | `dolbyc` | | 143 |

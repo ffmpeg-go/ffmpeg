@@ -19,6 +19,7 @@
 package dolby
 
 import (
+	_ "github.com/ffmpeg-go/ffmpeg/sox/dolby/typea"
 	_ "github.com/ffmpeg-go/ffmpeg/sox/dolby/typeb"
 	_ "github.com/ffmpeg-go/ffmpeg/sox/dolby/typec"
 )
