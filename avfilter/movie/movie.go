@@ -85,7 +85,7 @@ type output struct {
 //   - usual: the stream specifier without the index, if the user does not select streams.
 func newSource(c *avfilter.Context, o *avutil.Options, usual string) (avfilter.Filter, error) {
 	s := &source{
-		context: c, start: int64(o.Float("seek_point", 0, 0, math.MaxInt64/1000000)*1000000 + 0.5),
+		context: c, start: int64(float64(o.Float("seek_point", 0, 0, math.MaxInt64/1000000)*1000000) + 0.5),
 		loops: o.Int("loop", 1, 0, math.MaxInt32), discontinuity: o.Duration("discontinuity", 0),
 	}
 	name, formatName, private := o.String("filename", ""), o.String("format_name", ""), o.String("format_opts", "")

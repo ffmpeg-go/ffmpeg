@@ -60,7 +60,7 @@ func (w *window) position(columns int) string {
 	// inside converts a position on the grid to a position on the screen.
 	inside := func(value, grid, size int) float64 {
 		margin := float64(size) / marginFraction
-		return margin + float64(value)/float64(grid)*(float64(size)-2*margin)
+		return margin + float64(float64(value)/float64(grid)*(float64(size)-float64(2*margin)))
 	}
 	rows := gridRows
 	if w.relative {
@@ -70,7 +70,7 @@ func (w *window) position(columns int) string {
 	// The position refers to the full window, but the markup refers to the rows with text.
 	rowHeight := float64(ass.DefaultHeight) * (marginFraction - 1) / marginFraction / maximumRows
 	below := max(w.rows-end, 0)
-	y += rowHeight * [...]float64{float64(first), float64(first-below) / 2, float64(-below)}[vertical]
+	y += float64(rowHeight * [...]float64{float64(first), float64(first-below) / 2, float64(-below)}[vertical])
 	// The numbers of the alignment are in the order of the keys on a keyboard: 7 is at the top, on the left.
 	return fmt.Sprintf(`{\an%d\pos(%.0f,%.0f)}`, 7-anchorsInARow*vertical+horizontal, x, y)
 }
