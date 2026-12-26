@@ -93,7 +93,12 @@ func TestSinglePrecision(t *testing.T) {
 		f    func(float32) float32
 		end  float64
 		want uint32
-	}{{"Sin32", Sin32, 120, 0x80936a80}, {"Cbrt32", Cbrt32, math.Inf(1), 0x050dd0c4}} {
+	}{
+		{"Sin32", Sin32, 120, 0x80936a80},
+		{"Cos32", Cos32, 120, 0x2ced05a1},
+		{"Cbrt32", Cbrt32, math.Inf(1), 0x050dd0c4},
+		{"Atan32", Atan32, math.Inf(1), 0x2ffcfd5a},
+	} {
 		sum := uint32(0)
 		for bits := uint32(0); bits < math.Float32bits(float32(tt.end)); bits += 10007 {
 			sum = sum*31 + math.Float32bits(tt.f(math.Float32frombits(bits)))
@@ -101,5 +106,18 @@ func TestSinglePrecision(t *testing.T) {
 		if sum != tt.want {
 			t.Errorf("%s: got the checksum %08x", tt.name, sum)
 		}
+	}
+
+	sum, random := uint32(0), uint32(1)
+	next := func() float32 { // The exponents are near 0.
+		random = random*1664525 + 1013904223
+		return math.Float32frombits(random&0x807fffff | (100+random>>23%50)<<23)
+	}
+	for range 200000 {
+		y, x := next(), next()
+		sum = sum*31 + math.Float32bits(Atan232(y, x))
+	}
+	if sum != 0x1ab60866 {
+		t.Errorf("Atan232: got the checksum %08x", sum)
 	}
 }

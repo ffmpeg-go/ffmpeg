@@ -366,6 +366,7 @@ func (d *decoder[T]) readElements() (samples, singles int, err error) {
 	var counts [lowElement + 1][maxElements]int
 	hasProgram := false
 	var last *element[T]
+	lastKind := endElement
 	d.hasAudio = false
 	for {
 		kind := elementType(r.Bits(3))
@@ -389,7 +390,7 @@ func (d *decoder[T]) readElements() (samples, singles int, err error) {
 				samples = 960
 			}
 			e.isPresent = true
-			last = e
+			last, lastKind = e, kind
 			if kind == singleElement {
 				singles++
 			}
@@ -419,7 +420,7 @@ func (d *decoder[T]) readElements() (samples, singles int, err error) {
 			}
 			hasProgram = true
 		default:
-			err = d.readFill(id, last)
+			err = d.readFill(id, last, lastKind)
 		}
 		if err != nil {
 			return 0, 0, err
@@ -473,7 +474,8 @@ const (
 // Parameters:
 //   - count: the number of the element, which is a number of bytes.
 //   - last: the last element with audio in the frame, or nil.
-func (d *decoder[T]) readFill(count int, last *element[T]) error {
+//   - kind: the type of the last element.
+func (d *decoder[T]) readFill(count int, last *element[T], kind elementType) error {
 	r := &d.bits
 	if count == 15 {
 		count += int(r.Bits(8)) - 1
@@ -482,10 +484,12 @@ func (d *decoder[T]) readFill(count int, last *element[T]) error {
 		return errPastEnd
 	}
 	for count > 0 {
-		switch kind := r.Bits(4); kind {
+		switch extension := r.Bits(4); extension {
 		case extensionSBR, extensionSBR + 1:
 			if last != nil { // As in FFmpeg, the data becomes a part of the next element if there is no audio before it.
+				data := *r
 				r.Skip(8*count - 4)
+				return d.readReplication(data, count, last, kind, extension != extensionSBR)
 			}
 		case extensionRange:
 			count -= skipRange(r)
@@ -498,6 +502,57 @@ func (d *decoder[T]) readFill(count int, last *element[T]) error {
 		return nil
 	}
 	return nil
+}
+
+// readReplication reads the data for spectral band replication. This data can change the format of the output.
+//
+// Parameters:
+//   - r: the data.
+//   - size: the number of bytes in the fill element.
+//   - e, kind: the element with the low frequencies, and its type.
+//   - hasChecksum: true if the data has a checksum.
+func (d *decoder[T]) readReplication(r bitio.Reader, size int, e *element[T], kind elementType, hasChecksum bool) error {
+	c := &d.present.config
+	isLocked := d.present.certainty == locked
+	if c.SBR == mpeg4audio.Absent || c.SBR == mpeg4audio.Unknown && isLocked {
+		return nil // The sample rate must not change after the first frame.
+	}
+	c.SBR = mpeg4audio.Present
+	d.parameters.Profile = avcodec.KnownGrade(int(mpeg4audio.SBR) - 1)
+	if c.PS == mpeg4audio.Unknown && !isLocked && d.parameters.Layout.Channels == 1 {
+		// The parametric stereo can start in a later frame. Thus the output always has two channels.
+		c.PS = mpeg4audio.Present
+		d.parameters.Profile = avcodec.KnownGrade(int(mpeg4audio.PS) - 1)
+		if err := d.arrange(d.present.placements, d.present.certainty); err != nil {
+			return err
+		}
+	}
+	if err := e.prepareReplication(); err != nil {
+		return err
+	}
+	if c.ExtensionRate == 0 {
+		c.ExtensionRate = 2 * c.SampleRate
+	}
+	if e.high.readExtension(r, size, kind, d.slots(), hasChecksum, 2*c.SampleRate, c.PS != mpeg4audio.Absent) {
+		d.parameters.Profile = avcodec.KnownGrade(int(mpeg4audio.PS) - 1)
+	}
+	return nil
+}
+
+// slots returns the number of time slots in a frame for the spectral band replication.
+func (d *decoder[T]) slots() int {
+	if d.present.config.ShortFrames {
+		return shortFrameSlots
+	}
+	return usualSlots
+}
+
+// prepareReplication makes the replicator of an element if it has none.
+func (e *element[T]) prepareReplication() (err error) {
+	if e.high == nil {
+		e.high, err = newReplicator[T]()
+	}
+	return err
 }
 
 // readText reads a fill extension, which can contain the name of the encoder.
@@ -597,7 +652,7 @@ func (d *decoder[T]) synthesize(samples int) error {
 	if err != nil {
 		return err
 	}
-	hasLongTerm := config.Object == mpeg4audio.AACLTP
+	hasLongTerm, hasStereo := config.Object == mpeg4audio.AACLTP, config.PS == mpeg4audio.Present
 	for kind := lowElement; ; kind-- { // The coupling elements must be before their targets.
 		for id, e := range d.elements[kind] {
 			if e == nil {
@@ -639,9 +694,18 @@ func (d *decoder[T]) synthesize(samples int) error {
 						d.banks.longTerm.update(&channels[i], &d.samples)
 					}
 				}
+				if config.SBR == mpeg4audio.Present {
+					if err := e.prepareReplication(); err != nil {
+						return err
+					}
+					e.high.apply(kind, d.slots(), config.ExtensionRate, hasStereo, e.channels[0].output[:], e.channels[1].output[:])
+				}
 			}
 			if kind <= couplingElement {
 				d.couple(e, kind, id, afterTransform)
+			}
+			if kind == singleElement && hasStereo {
+				channels = e.channels[:2]
 			}
 			for i := range channels {
 				finish(channels[i].output[:samples])

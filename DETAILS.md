@@ -44,7 +44,7 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avcodec/bsf` | The bitstream filters that operate on all codecs, the filters for subtitles, and the filters that change H.264, HEVC and VVC packets to units with start codes or find their headers |
 | `avcodec/pcm`, `avcodec/flac`, `avcodec/mpegaudio`, `avcodec/rawvideo` | The codecs. `mpegaudio` has the decoders for MP1, MP2 and MP3, and the MP2 encoders |
 | `avcodec/ac3` | The decoders and the encoders for AC-3 and E-AC-3, with floating-point and fixed-point numbers, the parser, and the bitstream filter `eac3_core` |
-| `avcodec/aac` | The decoders for AAC with floating-point and fixed-point numbers, the decoder for LATM, the parsers, and the bitstream filter `aac_adtstoasc` |
+| `avcodec/aac` | The decoders for AAC and HE-AAC with floating-point and fixed-point numbers, the decoder for LATM, the parsers, and the bitstream filter `aac_adtstoasc` |
 | `avcodec/vorbis`, `avcodec/vp3`, `avcodec/vpx`, `avcodec/dirac` | The parsers and the headers of these codecs, which the containers need |
 | `avcodec/nal`, `avcodec/av1`, `avcodec/mpeg4audio`, `avcodec/opus` | The parts of these streams that the containers need: units with start codes (H.264, HEVC, VVC), the units and the sequence header of AV1, the configuration of AAC, and the durations of Opus packets |
 | `avcodec/h264`, `avcodec/hevc`, `avcodec/mpegvideo`, `avcodec/mpeg4video`, `avcodec/h263`, `avcodec/h261`, `avcodec/mjpeg` | The parsers of these video codecs. They also find the properties of a stream (size, pixel format, colors, frame rate) while the decoders are not in the port yet |
@@ -337,6 +337,15 @@ This table compares the decoders for an AAC file of 9 minutes at 48 kHz, with 2 
 | `aac_fixed` | 1008 | 679 | 880 |
 | `aac_latm` | 698 | 631 | 885 |
 
+This table compares the decoders for HE-AAC files of 7 minutes at 44.1 kHz, with 2 channels. HE-AAC v2 has parametric stereo.
+
+| Decoder and format | C version | Port, vector code | Port, plain Go |
+| --- | ---: | ---: | ---: |
+| `aac`, HE-AAC | 544 | 948 | 1620 |
+| `aac_fixed`, HE-AAC | 1463 | 1450 | 2051 |
+| `aac`, HE-AAC v2 | 547 | 913 | 1659 |
+| `aac_fixed`, HE-AAC v2 | 1319 | 1353 | 1845 |
+
 This table compares the MP2 encoders for 4.5 minutes of audio at 48 kHz.
 
 | Encoder | C version | Port, vector code | Port, plain Go |
@@ -447,7 +456,7 @@ These parts give an error:
 - WAV files with codecs other than PCM.
 - The options `-stereo3d`, `-dump_attachment` and `-stream_group` of `ffmpeg`.
 - The conversion of channels that have a custom order. The formats can read and write these channel layouts.
-- The extensions of AAC. The decoders ignore the data for SBR (HE-AAC), so the sound has the low frequencies only and half the sample rate. They do not use parametric stereo (HE-AAC v2), and they do not decode USAC (xHE-AAC).
+- USAC (xHE-AAC). The AAC decoders do not support this format yet.
 
 These parts have a different behaviour:
 

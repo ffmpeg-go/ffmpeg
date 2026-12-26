@@ -1,7 +1,7 @@
 kind,name,module,builtin,status,go_package,upstream_files,upstream_deps
 decoder,aac,core,yes,in_progress,avcodec/aac,libavcodec/aac/aacdec.c libavcodec/aac/aacdec_tab.c libavcodec/aac/aacdec_float.c libavcodec/aac/aacdec_usac.c libavcodec/aac/aacdec_ac.c libavcodec/aac/aacdec_lpd.c libavcodec/aac/aacdec_usac_mps212.c libavcodec/aactab.c libavcodec/aacsbr.c libavcodec/aacps_common.c libavcodec/aacps_float.c libavcodec/kbdwin.c libavcodec/sbrdsp.c libavcodec/aacpsdsp_float.c libavcodec/cbrt_data.c,adts_header mpeg4audio sinewin
 decoder,aac_at,gpu,no,todo,,libavcodec/audiotoolboxdec.c,audiotoolbox aac_adtstoasc_bsf
-decoder,aac_fixed,core,yes,in_progress,avcodec/aac,libavcodec/aac/aacdec.c libavcodec/aac/aacdec_tab.c libavcodec/aac/aacdec_fixed.c libavcodec/aactab.c libavcodec/aacsbr_fixed.c libavcodec/aacps_common.c libavcodec/aacps_fixed.c libavcodec/kbdwin.c libavcodec/sbrdsp_fixed.c libavcodec/aacpsdsp_fixed.c libavcodec/cbrt_data_fixed.c,adts_header mpeg4audio
+decoder,aac_fixed,core,yes,done,avcodec/aac,libavcodec/aac/aacdec.c libavcodec/aac/aacdec_tab.c libavcodec/aac/aacdec_fixed.c libavcodec/aactab.c libavcodec/aacsbr_fixed.c libavcodec/aacps_common.c libavcodec/aacps_fixed.c libavcodec/kbdwin.c libavcodec/sbrdsp_fixed.c libavcodec/aacpsdsp_fixed.c libavcodec/cbrt_data_fixed.c,adts_header mpeg4audio
 decoder,aac_latm,core,yes,in_progress,avcodec/aac,,aac_decoder aac_latm_parser
 decoder,aac_mediacodec,gpu,no,todo,,libavcodec/mediacodecdec.c,mediacodec aac_adtstoasc_bsf aac_parser
 decoder,aasc,core,yes,todo,,libavcodec/aasc.c libavcodec/msrledec.c,

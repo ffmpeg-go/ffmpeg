@@ -40,10 +40,15 @@ func isFixed[T number]() bool { return T(1)/2 == 0 }
 //   - bits: the number of bits after the point in a fixed-point number.
 func fromFloat[T number](v float32, bits int) T {
 	if isFixed[T]() {
-		return T(int32(float64(float64(v)*float64(int64(1)<<bits)) + 0.5))
+		return T(fromFloat64(float64(v), bits))
 	}
 	return T(v)
 }
+
+// fromFloat64 converts a constant to a fixed-point number.
+//
+// Parameters: refer to fromFloat.
+func fromFloat64(v float64, bits int) int32 { return int32(float64(v*float64(int64(1)<<bits)) + 0.5) }
 
 // product returns a*b.
 //
@@ -55,6 +60,60 @@ func product[T number](a, b T, bits uint) T {
 		return T(int32((int64(a)*int64(b) + 1<<bits>>1) >> bits))
 	}
 	return T(a * b)
+}
+
+// productSum returns a*b + c*d.
+//
+// Parameters:
+//   - a, b, c, d: the factors.
+//   - bits: the number of bits after the point in a fixed-point factor.
+func productSum[T number](a, b, c, d T, bits uint) T {
+	if isFixed[T]() {
+		return T(int32((int64(a)*int64(b) + int64(c)*int64(d) + 1<<bits>>1) >> bits))
+	}
+	return T(a*b) + T(c*d)
+}
+
+// productDifference returns a*b - c*d.
+//
+// Parameters: refer to productSum.
+func productDifference[T number](a, b, c, d T, bits uint) T {
+	if isFixed[T]() {
+		return T(int32((int64(a)*int64(b) - int64(c)*int64(d) + 1<<bits>>1) >> bits))
+	}
+	return T(a*b) - T(c*d)
+}
+
+// productSum4 returns a*b + c*d + e*f + g*h.
+//
+// Parameters: refer to productSum.
+func productSum4[T number](a, b, c, d, e, f, g, h T, bits uint) T {
+	if isFixed[T]() {
+		return T(int32((int64(a)*int64(b) + int64(c)*int64(d) + int64(e)*int64(f) + int64(g)*int64(h) + 1<<bits>>1) >> bits))
+	}
+	return T(a*b) + T(c*d) + T(e*f) + T(g*h)
+}
+
+// maximum returns the larger number. If a number is NaN, the result is b, as in FFmpeg. The function max returns NaN.
+//
+// Parameters:
+//   - a, b: the numbers.
+func maximum[T number](a, b T) T {
+	if a > b {
+		return a
+	}
+	return b
+}
+
+// minimum returns the smaller number. If a number is NaN, the result is a, as in FFmpeg. The function min returns NaN.
+//
+// Parameters:
+//   - a, b: the numbers.
+func minimum[T number](a, b T) T {
+	if a > b {
+		return b
+	}
+	return a
 }
 
 // quarterPowers contains 2^(i/4).

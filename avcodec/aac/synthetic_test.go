@@ -27,24 +27,39 @@ type syntheticCase struct {
 	rateIndex     int
 	channelConfig int
 	isShort       bool
+	replication   replicationMode
 }
+
+// replicationMode tells if a stream contains data for spectral band replication.
+type replicationMode int
+
+const (
+	notReplicated    replicationMode = iota
+	replicated                       // The configuration does not show that the stream contains the data.
+	replicatedNarrow                 // The configuration shows it, and the output has the sample rate of the input.
+)
 
 // syntheticCases lists the formats of the synthetic streams.
 var syntheticCases = []syntheticCase{
-	{"main", mpeg4audio.AACMain, 4, 2, false},
-	{"main 8 kHz", mpeg4audio.AACMain, 11, 1, false},
-	{"low complexity", mpeg4audio.AACLC, 3, 6, false},
-	{"scalable", mpeg4audio.AACSSR, 5, 2, false},
-	{"long-term", mpeg4audio.AACLTP, 4, 2, false},
-	{"long-term coupling", mpeg4audio.AACLTP, 4, 0, false},
-	{"coupling", mpeg4audio.AACLC, 4, 0, false},
-	{"960", mpeg4audio.AACLC, 3, 2, true},
-	{"resilient", mpeg4audio.ERAACLC, 6, 2, false},
-	{"resilient 960", mpeg4audio.ERAACLC, 3, 1, true},
-	{"low delay", mpeg4audio.ERAACLD, 3, 2, false},
-	{"low delay 480", mpeg4audio.ERAACLD, 4, 2, true},
-	{"enhanced", mpeg4audio.ERAACELD, 3, 2, false},
-	{"enhanced 480", mpeg4audio.ERAACELD, 6, 3, true},
+	{"main", mpeg4audio.AACMain, 4, 2, false, notReplicated},
+	{"main 8 kHz", mpeg4audio.AACMain, 11, 1, false, notReplicated},
+	{"low complexity", mpeg4audio.AACLC, 3, 6, false, notReplicated},
+	{"scalable", mpeg4audio.AACSSR, 5, 2, false, notReplicated},
+	{"long-term", mpeg4audio.AACLTP, 4, 2, false, notReplicated},
+	{"long-term coupling", mpeg4audio.AACLTP, 4, 0, false, notReplicated},
+	{"coupling", mpeg4audio.AACLC, 4, 0, false, notReplicated},
+	{"960", mpeg4audio.AACLC, 3, 2, true, notReplicated},
+	{"resilient", mpeg4audio.ERAACLC, 6, 2, false, notReplicated},
+	{"resilient 960", mpeg4audio.ERAACLC, 3, 1, true, notReplicated},
+	{"low delay", mpeg4audio.ERAACLD, 3, 2, false, notReplicated},
+	{"low delay 480", mpeg4audio.ERAACLD, 4, 2, true, notReplicated},
+	{"enhanced", mpeg4audio.ERAACELD, 3, 2, false, notReplicated},
+	{"enhanced 480", mpeg4audio.ERAACELD, 6, 3, true, notReplicated},
+	{"replicated", mpeg4audio.AACLC, 6, 2, false, replicated},
+	{"replicated stereo", mpeg4audio.AACLC, 7, 1, false, replicated},
+	{"replicated 5.1", mpeg4audio.AACLC, 7, 6, false, replicated},
+	{"replicated 960", mpeg4audio.AACLC, 6, 1, true, replicated},
+	{"replicated narrow", mpeg4audio.AACLC, 3, 2, false, replicatedNarrow},
 }
 
 // coupledPlacements is the program configuration of the streams with coupling channels.
@@ -60,7 +75,8 @@ var coupledPlacements = []placement{
 func (c *syntheticCase) open(first, second uint64) *syntheticStream {
 	return &syntheticStream{
 		Rand: rand.New(rand.NewPCG(first, second)), object: c.object, rateIndex: c.rateIndex, channelConfig: c.channelConfig,
-		isShort: c.isShort, isMultiplexed: c.object > mpeg4audio.AACLTP || c.isShort,
+		isShort: c.isShort, isMultiplexed: c.object > mpeg4audio.AACLTP || c.isShort || c.replication == replicatedNarrow,
+		replication: c.replication,
 	}
 }
 
@@ -74,6 +90,8 @@ type syntheticStream struct {
 	isMultiplexed bool // The stream uses LATM.
 	isDamaged     bool // Half of the frames have an incorrect bit.
 	isWild        bool // The gains have large changes.
+	replication   replicationMode
+	replicators   map[placement]*replicationStream // The present state of each element.
 
 	w        bitio.Writer
 	sequence windowSequence
@@ -133,14 +151,22 @@ type syntheticLayout struct {
 // config returns the configuration of the stream.
 func (s *syntheticStream) config() []byte {
 	w := bitio.NewWriter(nil)
-	if s.object >= 32 {
+	if s.replication == replicatedNarrow {
+		w.Bits(5, uint32(mpeg4audio.SBR))
+		w.Bits(4, uint32(s.rateIndex))
+		w.Bits(4, uint32(s.channelConfig))
+		w.Bits(4, uint32(s.rateIndex))
+		w.Bits(5, uint32(s.object))
+	} else if s.object >= 32 {
 		w.Bits(5, 31)
 		w.Bits(6, uint32(s.object-32))
 	} else {
 		w.Bits(5, uint32(s.object))
 	}
-	w.Bits(4, uint32(s.rateIndex))
-	w.Bits(4, uint32(s.channelConfig))
+	if s.replication != replicatedNarrow {
+		w.Bits(4, uint32(s.rateIndex))
+		w.Bits(4, uint32(s.channelConfig))
+	}
 	short := uint32(0)
 	if s.isShort {
 		short = 1
@@ -600,6 +626,9 @@ func (s *syntheticStream) frame(list []placement) []byte {
 			s.pair()
 		} else {
 			s.channel(nil, false)
+		}
+		if s.replication != notReplicated && p.kind != lowElement {
+			s.replicate(p)
 		}
 	}
 	if !isResilient {

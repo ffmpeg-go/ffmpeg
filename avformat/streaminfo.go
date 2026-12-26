@@ -69,7 +69,8 @@ type streamInfo struct {
 	state      decoderState
 	missing    avcodec.ID // The codec that has no decoder.
 	decoder    avcodec.Decoder
-	delayExact bool // The number of frames that the decoder keeps comes from the header of the stream.
+	bitRate    int64 // The last bit rate of the decoder.
+	delayExact bool  // The number of frames that the decoder keeps comes from the header of the stream.
 
 	// These fields find the frame rate from the decoding times.
 	last        int64
@@ -110,6 +111,10 @@ func (r *readState) absorb(found *avcodec.Parameters) {
 	if len(old.Extradata) > 0 {
 		r.codec.Extradata = old.Extradata // The decoders for LATM find the extradata in the packets.
 	}
+	if found.BitRate == r.info.bitRate {
+		r.codec.BitRate = old.BitRate // The decoder did not change the value, but the parser can have a new one.
+	}
+	r.info.bitRate = found.BitRate
 	r.codec.Device, r.codec.Pool = nil, nil
 	if c := &r.codec; c.Type == avcodec.Audio && c.BitRate == 0 {
 		c.BitRate = int64(c.SampleRate) * int64(c.Layout.Channels) * int64(c.ID.BitsPerSample())
@@ -130,6 +135,7 @@ func (in *Input) openDecoder(s *Stream) bool {
 		return false
 	}
 	parameters := r.codec
+	r.info.bitRate = parameters.BitRate
 	decoder, err := avcodec.OpenDecoder(descriptor, &parameters, s.TimeBase, avutil.NewOptions(nil))
 	if err != nil {
 		in.Warn(fmt.Sprintf("Failed to open codec of stream %d: %v", s.Index, err))

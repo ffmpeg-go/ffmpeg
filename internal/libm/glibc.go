@@ -33,11 +33,26 @@ func Sin32(x float32) float32 {
 	if x > -0x1p-12 && x < 0x1p-12 {
 		return x
 	}
+	return sine(x, 0)
+}
+
+// Cos32 returns the cosine of x with the accuracy of the function cosf in the GNU C Library.
+//
+// Parameters: refer to Sin32.
+func Cos32(x float32) float32 { return sine(x, 1) }
+
+// sine returns the sine of x + quarters*pi/2.
+//
+// Parameters:
+//   - x: the angle in radians.
+//   - quarters: the number of quarter turns to add.
+func sine(x float32, quarters int) float32 {
 	v, turns := float64(x), 0
 	if math.Abs(v) >= float64(float32(math.Pi/4)) {
 		turns = int(math.Floor(float64(v*(2/math.Pi)) + 0.5))
 		v -= float64(float64(turns) * (math.Pi / 2))
 	}
+	turns += quarters
 	square := float64(v * v)
 	var result float64
 	if turns&1 == 0 {
@@ -69,4 +84,64 @@ func Cbrt32(x float32) float32 {
 	cube := float64(float32(float32(guess*guess) * guess))
 	root := float64(float32(float64(float64(guess)*(cube+2*fraction)) / (2*cube + fraction) * rootFactors[2+exponent%3]))
 	return float32(math.Copysign(math.Ldexp(root, exponent/3), float64(x)))
+}
+
+// arctangentTerms contains the coefficients of a polynomial for numbers from -0.4375 to 0.4375.
+var arctangentTerms = [11]float32{
+	3.3333334327e-01, -2.0000000298e-01, 1.4285714924e-01, -1.1111110449e-01, 9.0908870101e-02, -7.6918758452e-02,
+	6.6610731184e-02, -5.8335702866e-02, 4.9768779427e-02, -3.6531571299e-02, 1.6285819933e-02,
+}
+
+// Atan32 returns the arctangent of x with the accuracy of the function atanf in the GNU C Library.
+//
+// Parameters:
+//   - x: the number.
+func Atan32(x float32) float32 {
+	// The result is the sum of a known angle and the arctangent of a small number.
+	var angle, rest float32
+	v := float32(math.Abs(float64(x)))
+	switch {
+	case v < 0x1p-29:
+		return x
+	case v >= 0x1p25:
+		return float32(math.Copysign(math.Pi/2, float64(x)))
+	case v < 7.0/16:
+	case v < 11.0/16:
+		angle, rest, v = 4.6364760399e-01, 5.0121582440e-09, (2*v-1)/(2+v)
+	case v < 19.0/16:
+		angle, rest, v = 7.8539812565e-01, 3.7748947079e-08, (v-1)/(v+1)
+	case v < 39.0/16:
+		angle, rest, v = 9.8279368877e-01, 3.4473217170e-08, (v-1.5)/(1+float32(1.5*v))
+	default:
+		angle, rest, v = 1.5707962513e+00, 7.5497894159e-08, -1/v
+	}
+	square := v * v
+	fourth := square * square
+	var sums [2]float32 // The sums for the odd and the even coefficients.
+	for i := len(arctangentTerms) - 1; i >= 0; i-- {
+		sums[i&1] = arctangentTerms[i] + float32(fourth*sums[i&1])
+	}
+	part := float32(v * (float32(square*sums[0]) + float32(fourth*sums[1])))
+	if angle == 0 {
+		v -= part
+	} else {
+		v = angle - (part - rest - v)
+	}
+	return float32(math.Copysign(float64(v), float64(x)))
+}
+
+// Atan232 returns the angle of the point (x, y) with the accuracy of the function atan2f in the GNU C Library.
+//
+// Parameters:
+//   - y, x: the position of the point. They must be normal numbers, and y must be larger than 0.
+func Atan232(y, x float32) float32 {
+	if x == 0 {
+		return math.Pi / 2
+	}
+	angle := Atan32(float32(math.Abs(float64(y / x))))
+	if x < 0 {
+		const rest = -8.7422776573e-08 // The difference between pi and the nearest number.
+		return math.Pi - (angle - rest)
+	}
+	return angle
 }
