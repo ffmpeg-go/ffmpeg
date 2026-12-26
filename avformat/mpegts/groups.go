@@ -18,10 +18,12 @@
 package mpegts
 
 import (
+	"fmt"
 	"slices"
 
 	"github.com/ffmpeg-go/ffmpeg/avcodec"
 	"github.com/ffmpeg-go/ffmpeg/avformat"
+	"github.com/ffmpeg-go/ffmpeg/avformat/isom"
 )
 
 // layerGroup is a video stream and a stream that adds information to it. The descriptors of both streams can come in any order.
@@ -162,4 +164,50 @@ func (p *program) findDiscLayers(registration uint32) {
 	if g := p.layers(avformat.LayerDolbyVision, enhancement.Code); g != nil {
 		g.streams = []*avformat.Stream{base, enhancement}
 	}
+}
+
+// addLayers finds the streams that belong to a base stream with an LCEVC stream.
+func (m *muxer) addLayers() error {
+	for _, g := range m.out.Groups {
+		layers, ok := g.Parameters.(*avformat.LayeredVideo)
+		if !ok || layers.Kind != avformat.LayerLCEVC {
+			continue
+		}
+		if len(g.Entries) != 2 || g.Entries[0].Stream == nil || g.Entries[1].Stream == nil {
+			return fmt.Errorf("the LCEVC group %d does not have exactly two streams", g.Index)
+		}
+		for _, entry := range g.Entries {
+			s := m.streams[entry.Stream.Index]
+			s.enhancements = append(s.enhancements, g.Entries[layers.Enhancement].Stream)
+		}
+	}
+	return nil
+}
+
+// describeLayers returns the descriptor that connects a base stream with its LCEVC streams. It is empty if the stream is in no
+// group.
+//
+// Parameters:
+//   - s: the stream.
+func describeLayers(s *muxStream) []byte {
+	if len(s.enhancements) == 0 {
+		return nil
+	}
+	if s.ID != avcodec.LCEVC {
+		contents := []byte{extensionLCEVCLinkage, byte(len(s.enhancements))}
+		for _, enhancement := range s.enhancements {
+			contents = append(contents, byte(enhancement.Code))
+		}
+		return appendDescriptor(nil, descriptorExtension, contents)
+	}
+	const unknownColors = 3 << 6 // The stream does not tell if it has a large range of brightness and colors.
+	format := isom.ParseLCEVC(s.Extradata)
+	flags := format.Sublevel << 6
+	for i, set := range []bool{format.HasPlanes, format.HasFields, format.IsBottom} {
+		if set {
+			flags |= 1 << (5 - i)
+		}
+	}
+	return appendDescriptor(nil, descriptorExtension,
+		[]byte{extensionLCEVC, byte(s.Code), format.Profile<<4 | format.Level, flags, unknownColors})
 }

@@ -19,6 +19,7 @@ package avcodec
 import (
 	"errors"
 	"fmt"
+	"io"
 	"iter"
 	"slices"
 	"strings"
@@ -34,6 +35,8 @@ type BitstreamFilter interface {
 	// Parameters:
 	//   - p: the packet. The function can move or change its contents. It is nil at the end of the stream.
 	//   - emit: gets the packets. A packet is valid only until emit returns, but emit can move its contents.
+	//
+	// The error is [io.EOF] if the filter does not need more packets. Then its last packets are already complete.
 	Filter(p *Packet, emit func(*Packet) error) error
 }
 
@@ -178,10 +181,13 @@ func (c filterChain) Filter(p *Packet, emit func(*Packet) error) error {
 		return emit(p)
 	}
 	err := c[0].Filter(p, func(p *Packet) error { return c[1:].Filter(p, emit) })
-	if err != nil || p != nil {
-		return err
+	if p == nil && err == nil || err == io.EOF {
+		// The next filters can have packets that wait for the end of the stream.
+		if endErr := c[1:].Filter(nil, emit); endErr != nil {
+			return endErr
+		}
 	}
-	return c[1:].Filter(nil, emit)
+	return err
 }
 
 // Flush implements [Flusher].

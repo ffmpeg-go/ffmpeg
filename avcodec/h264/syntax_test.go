@@ -66,6 +66,7 @@ func TestFilters(t *testing.T) {
 		"h264_metadata=display_orientation=remove",
 		"filter_units=remove_types=6|12", "filter_units=pass_types=5-8",
 		"filter_units=discard=nonkey", "filter_units=discard=nonintra", "filter_units=discard=bidir", "filter_units=discard=nonref",
+		"h264_redundant_pps", "h264_redundant_pps,h264_metadata=aud=insert",
 	} {
 		t.Run(description, func(t *testing.T) { cbstest.CompareFilter(t, "h264", file, description) })
 	}
