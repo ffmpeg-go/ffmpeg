@@ -73,7 +73,7 @@ var options = map[string]*option{}
 
 // aliases gives the full form of the options that are a short form of a different option.
 var aliases = map[string]string{
-	"ab": "b:a", "aq": "q:a", "qscale": "q",
+	"ab": "b:a", "vb": "b:v", "aq": "q:a", "qscale": "q",
 	"codec": "c", "acodec": "c:a", "vcodec": "c:v", "scodec": "c:s", "dcodec": "c:d",
 	"af": "filter:a", "vf": "filter:v", "aframes": "frames:a", "vframes": "frames:v", "dframes": "frames:d",
 	"atag": "tag:a", "vtag": "tag:v", "stag": "tag:s",
@@ -146,10 +146,30 @@ func (s optionSet) codecValues(d *avcodec.Descriptor, file *fileOptions) map[str
 			values[name] = value
 		}
 	}
-	if _, given := s.text("flags"); (given || file.flag("bitexact", false)) && slices.Contains(d.Options, "bitexact") {
+	if (s.codecFlags().Has(avcodec.FlagBitExact) || file.flag("bitexact", false)) && slices.Contains(d.Options, "bitexact") {
 		values["bitexact"] = "1" // The output must not depend on the version of the program.
 	}
 	return values
+}
+
+// streamCorrections selects the options that change the description of a stream. Refer to [avcodec.Parameters.Apply].
+//
+// Parameters:
+//   - names: the names of the options.
+func (s optionSet) streamCorrections(names []string) *avutil.Options {
+	given := map[string]string{}
+	for _, name := range names {
+		if value, found := s.text(name); found {
+			given[name] = value
+		}
+	}
+	return avutil.NewOptions(given)
+}
+
+// codecFlags returns the value of the option -flags.
+func (s optionSet) codecFlags() avcodec.Flags {
+	value, _ := s.text("flags")
+	return avcodec.ReadFlags(avutil.NewOptions(map[string]string{"flags": value}))
 }
 
 func init() {
@@ -179,9 +199,9 @@ func init() {
 	define(forOutput, valueNone, "shortest")
 	define(forOutput, valueNumber, "shortest_buf_duration muxdelay muxpreload")
 	define(forOutput, valueInteger, "fs map_chapters")
-	define(forOutput|forStream, valueText, "filter disposition stereo3d fps_mode fpsmax time_base enc_time_base aspect apad")
-	define(forOutput|forStream, valueNone, "autoscale copyinkf")
-	define(forOutput|forStream, valueInteger, "frames copypriorss bits_per_raw_sample")
+	define(forOutput|forStream, valueText, "passlogfile filter disposition stereo3d fps_mode fpsmax time_base enc_time_base aspect apad")
+	define(forOutput|forStream, valueNone, "autoscale copyinkf force_fps")
+	define(forOutput|forStream, valueInteger, "pass frames copypriorss bits_per_raw_sample")
 
 	// The options of the codecs. Each codec uses only some of them.
 	define(forFiles|forStream, valueText, strings.Join(cmdutil.CommonCodecOptions, " "))
@@ -196,14 +216,11 @@ func init() {
 		_, err := cmdutil.ParseLogLevel(value)
 		return err
 	}
-	bitExact := func(value string) error {
-		// The usual value is "+bitexact". The other flags have no effect on the components of this version.
-		if strings.Trim(value, "+") != "bitexact" {
-			return fmt.Errorf("flag %q: %w", value, avutil.ErrUnsupported)
-		}
-		return nil
+	options["flags"].check = func(value string) error {
+		o := avutil.NewOptions(map[string]string{"flags": value})
+		avcodec.ReadFlags(o)
+		return o.Err()
 	}
-	options["flags"].check = bitExact
 	options["streamid"].check = func(value string) error {
 		_, _, err := parseStreamCode(value)
 		return err

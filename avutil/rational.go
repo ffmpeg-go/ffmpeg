@@ -334,6 +334,38 @@ func (r Rational) Mul(b Rational) Rational {
 	return product
 }
 
+// CompareDistance returns 1 if a is nearer to r than b, -1 if b is nearer, and 0 if the distances are equal.
+//
+// Parameters:
+//   - a, b: the two values.
+func (r Rational) CompareDistance(a, b Rational) int {
+	// The middle between the two values is numerator/denominator.
+	numerator := int64(a.Num)*int64(b.Den) + int64(b.Num)*int64(a.Den)
+	denominator := 2 * int64(a.Den) * int64(b.Den)
+	side := 0
+	if Rescale(numerator, int64(r.Den), denominator, RoundUp) > int64(r.Num) {
+		side++
+	}
+	if Rescale(numerator, int64(r.Den), denominator, RoundDown) < int64(r.Num) {
+		side--
+	}
+	return side * b.Compare(a)
+}
+
+// Nearest returns the nearest value in a list. If the distances are equal, it returns the first one.
+//
+// Parameters:
+//   - values: the list. It must not be empty.
+func (r Rational) Nearest(values []Rational) Rational {
+	nearest := values[0]
+	for _, v := range values[1:] {
+		if r.CompareDistance(v, nearest) > 0 {
+			nearest = v
+		}
+	}
+	return nearest
+}
+
 // Compare returns a negative number if r is less than b, zero if the values are equal, and a positive number if r is greater.
 // The denominators must be positive.
 //

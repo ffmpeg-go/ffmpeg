@@ -126,6 +126,11 @@ func OpenEncoder(d *EncoderDescriptor, frames *Parameters, base avutil.Rational,
 		}
 		frames = &complete
 	}
+	if d.Type == Video {
+		complete := *frames
+		complete.TimeBase = base
+		frames = &complete
+	}
 	compliance := options.Compliance()
 	e, err := d.New(frames, options)
 	// A bad option is frequently the cause of the other error. Thus report it first.
