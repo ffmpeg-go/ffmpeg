@@ -42,7 +42,7 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avutil` | Buffers, frames, sample formats, pixel formats, channel layouts, times and metadata |
 | `avcodec` | The interfaces for decoders, encoders, parsers and bitstream filters, and their registries |
 | `avcodec/bsf` | The bitstream filters that operate on all codecs, the filters for subtitles, and the filters that change H.264, HEVC and VVC packets to units with start codes or find their headers |
-| `avcodec/pcm`, `avcodec/flac`, `avcodec/mpegaudio`, `avcodec/rawvideo` | The codecs. `mpegaudio` has the decoders for MP1, MP2 and MP3, and the MP2 encoders |
+| `avcodec/pcm`, `avcodec/flac`, `avcodec/mpegaudio`, `avcodec/rawvideo` | The codecs. `mpegaudio` has the decoders for MP1, MP2, MP3 and MP3 in MPEG-4 (up to 8 channels), and the MP2 encoders |
 | `avcodec/ac3` | The decoders and the encoders for AC-3 and E-AC-3, with floating-point and fixed-point numbers, the parser, and the bitstream filter `eac3_core` |
 | `avcodec/aac` | The decoders for AAC, HE-AAC and USAC (xHE-AAC) with floating-point numbers, the decoders for AAC and HE-AAC with fixed-point numbers, the decoder for LATM, the encoder for AAC, the parsers, and the bitstream filter `aac_adtstoasc` |
 | `avcodec/vorbis` | The encoder, the decoder and the parser for Vorbis |

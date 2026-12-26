@@ -34,7 +34,7 @@ const (
 	MP2    avcodec.ID = "mp2"
 	MP3    avcodec.ID = "mp3"
 	MP3ADU avcodec.ID = "mp3adu" // MP3 in application data units: each packet has all its data.
-	MP3On4 avcodec.ID = "mp3on4" // MP3 in MP4 files with several channels.
+	MP3On4 avcodec.ID = "mp3on4" // MP3 in MPEG-4, with up to 8 channels.
 )
 
 // HeaderSize is the number of bytes in the header of a frame.
