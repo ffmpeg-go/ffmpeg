@@ -1,0 +1,13 @@
+baseline.h264 yuv420p 112x82 12 3d24af08
+cabac.h264 yuv420p 112x80 12 37a0f55b
+cavlc.h264 yuv420p 112x80 12 b7748bfa
+fields.h264 yuv420p 112x96 12 4000a74b
+fields422.h264 yuv422p 112x96 8 ab700372
+fieldscavlc.h264 yuv420p 112x96 10 9d0c0f5c
+gray.h264 yuvj420p 112x80 6 c7ae8601
+high10.h264 yuv420p10le 112x80 8 a246ab5f
+high422.h264 yuv422p10le 112x80 8 fd160fed
+high444.h264 yuv444p 112x80 8 4208650a
+high444ten.h264 yuv444p10le 112x80 6 fa2a738e
+lossless.h264 yuv444p 48x32 4 52ecf525
+losslesscavlc.h264 yuv420p 48x32 4 6fd1ccb8

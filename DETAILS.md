@@ -59,7 +59,10 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avcodec/dovi` | The metadata of Dolby Vision: a reader and a writer for the RPUs, and the configuration of a stream. The bitstream filters `dovi_rpu` and `dovi_split` in `avcodec/bsf` use it |
 | `avcodec/h2645` | The parts of the syntax that H.264, HEVC and VVC have in common: the units of a packet, the messages, and the usability information |
 | `avcodec/nal`, `avcodec/mpeg4audio` | The parts of these streams that the containers need: units with start codes (H.264, HEVC, VVC), and the configuration of AAC |
-| `avcodec/h264`, `avcodec/hevc`, `avcodec/vvc`, `avcodec/mpegvideo`, `avcodec/mpeg4video`, `avcodec/h263`, `avcodec/h261`, `avcodec/mjpeg` | The parsers of these video codecs. They also find the properties of a stream (size, pixel format, colors, frame rate) while the decoders are not in the port yet. `avcodec/h264`, `avcodec/hevc`, `avcodec/vvc` and `avcodec/mpegvideo` also have the syntax of all headers for `avcodec/cbs`, and the bitstream filters `h264_metadata`, `hevc_metadata`, `vvc_metadata` and `mpeg2_metadata`. Other bitstream filters in these packages are `h264_redundant_pps`, `imxdump`, `mpeg4_unpack_bframes`, `mjpeg2jpeg`, `mjpegadump`, `jpegapp` and `media100_to_mjpegb` |
+| `avcodec/h264` | The decoder for H.264 also has the profiles with 10 bits, 4:2:2 and 4:4:4, and fields. [The H.264 decoder](#the-h264-decoder) describes its parts. The parser, the syntax of the headers and the filters are in the same package |
+| `avcodec/conceal` | The repair of pictures that have damaged or lost macroblocks. A decoder gives its data through the interface `conceal.Codec` |
+| `avcodec/sei` | The messages in a video stream that become side data of frames, such as captions, HDR data and stereo 3D |
+| `avcodec/h264`, `avcodec/hevc`, `avcodec/vvc`, `avcodec/mpegvideo`, `avcodec/mpeg4video`, `avcodec/h263`, `avcodec/h261`, `avcodec/mjpeg` | The parsers of these video codecs. If the port has no decoder for a codec, the parser also finds the properties of a stream (size, pixel format, colors, frame rate). `avcodec/h264`, `avcodec/hevc`, `avcodec/vvc` and `avcodec/mpegvideo` also have the syntax of all headers for `avcodec/cbs`, and the bitstream filters `h264_metadata`, `hevc_metadata`, `vvc_metadata` and `mpeg2_metadata`. Other bitstream filters in these packages are `h264_redundant_pps`, `imxdump`, `mpeg4_unpack_bframes`, `mjpeg2jpeg`, `mjpegadump`, `jpegapp` and `media100_to_mjpegb` |
 | `avcodec/apv`, `avcodec/lcevc` | The syntax of all headers of APV and of the LCEVC enhancement for `avcodec/cbs`, the parsers, and the bitstream filters `apv_metadata` and `lcevc_metadata`. `avcodec/lcevc` also has the merger that adds the LCEVC data to the packets of the base stream |
 | `avcodec/evc` | The headers of EVC, the parser, and the bitstream filter `evc_frame_merge` |
 | `avcodec/prores`, `avcodec/hap`, `avcodec/dv` | The bitstream filters `prores_metadata`, `hapqa_extract` and `dv_error_marker`. The decoders are not in the port yet |
@@ -241,6 +244,23 @@ The command sends all frames through a filter graph, also if the user gives no f
 The C version uses one thread for each file, decoder, graph and encoder. The port does one step at a time in one goroutine: it finds the output with the earliest time and does the work that this output needs. Thus the output is always the same. With `-shortest`, the output of the C version can be different each time.
 
 Some functions use more goroutines for one step. An example is the picture scaler.
+
+### The H.264 decoder
+
+The type `decoder` divides a packet into units and controls the pictures. The type `slice` decodes the macroblocks of one slice. These are the steps:
+
+| File | Function |
+| --- | --- |
+| `decoder.go` | Reads the units, starts and ends pictures, and puts the frames in the order of the output |
+| `header.go`, `references.go`, `marking.go` | Read the header of a slice, make the lists of reference pictures, and change the pictures that the decoder keeps |
+| `syntaxblock.go` | Reads a macroblock. The interface `symbols` gives the elements |
+| `arithmetic.go`, `runs.go` | The two implementations of `symbols`: CABAC and CAVLC |
+| `mvpred.go`, `direct.go` | Calculate the motion vectors |
+| `paint.go`, `predict.go`, `motion.go`, `transform.go` | Make the samples. The type `samplePainter` is generic, with one version for 8 bits and one for more bits |
+| `loopfilter.go`, `deblock.go` | Filter the edges of the blocks when all macroblocks near them are complete |
+| `repair.go` | Connects the decoder to `avcodec/conceal` |
+
+`kernels.go` has the table of the functions with vector code. The decoder uses one core.
 
 ### The picture scaler
 
@@ -573,6 +593,18 @@ These are the times for the table that changes HDR video (`bt2020`, `smpte2084`)
 
 The table then converts one 1920x1080 frame in 22 ms on one core.
 
+This table shows the time to decode video with H.264, from the start of the command to its end. The values are the median time of 7 runs, in milliseconds, on one core of a 2.1 GHz Intel Xeon. The C version used one thread.
+
+| Video | C version, assembly code | C version, C code | Port, vector code | Port, plain Go |
+| --- | ---: | ---: | ---: | ---: |
+| 100 frames of 1280x720, CABAC | 347 | 648 | 836 | 1169 |
+| 100 frames of 1280x720, CAVLC, fields | 272 | 569 | 719 | 1034 |
+| 13 frames of 1920x1080, CABAC | 76 | 103 | 209 | 241 |
+
+The vector code calculates the samples between two samples 6 to 10 times faster than the plain code. It filters the edges of the blocks 3 to 7 times faster. After this, the arithmetic decoding uses the most time (approximately 15%).
+
+If the program changes between SSE and AVX instructions, a function can become 10 times slower. Go uses SSE instructions to copy or to clear an array. Thus do not put vectors in an array or in a structure, and do not copy an array in a function with 256-bit vectors.
+
 A vector shift by a variable number of bits is very slow in Go 1.27, because it mixes SSE and AVX instructions. Use `ShiftRight` with a vector of shifts. This change made the scaler 3 to 7 times faster.
 
 The benchmark of the Matroska demuxer reads 1600 MB in each second, and the benchmark of the muxer writes 430 MB in each second. The packets are small (200 to 3000 bytes).
@@ -607,6 +639,12 @@ These parts have a different behaviour:
 - The command does not show the chapters and the ID3 tags of a WAV file.
 - The command does not find the size of a PNG picture in an audio file, because the decoder for this format is not in the port yet. FLAC files contain the size. For MP3 files, copy only the audio (`-map 0:a`).
 - H.264 streams with flexible macroblock order, which FFmpeg cannot decode, can have a different number of delayed frames (`has_b_frames`).
+- The H.264 decoder does not add film grain to the pictures, and does not export the parameters of the grain.
+- The H.264 decoder ignores the messages for HDR10+ and HDR Vivid, and the messages about the use of energy.
+- The H.264 decoder repairs damaged pictures as FFmpeg does with one thread (`-threads 1`). With more threads, FFmpeg can give different samples.
+- FFmpeg uses incorrect sizes when it repairs a damaged H.264 picture with more than 8 bits, or with the formats 4:2:2 and 4:4:4. The port repairs all formats correctly.
+- If an H.264 slice is damaged, the assembly code and the C code of FFmpeg can give different samples, because coefficients stay in the memory. The port agrees with the assembly code or with the C code, but not always with the two. If a damaged slice overlaps the next one, FFmpeg filters some edges two times. The port filters them one time.
+- If a damaged H.264 slice is too short, FFmpeg can read the bytes after it. The port reads zeros.
 - If a frame of MPEG audio or AC-3 is too short for its contents, the decoder reads zeros. FFmpeg reads the bytes that are in the memory after the frame.
 - FFmpeg does not calculate the windows for USAC frames of 768 samples, and thus its output has gaps. This program calculates them.
 - If the samples are much too loud (for example 6 times the full scale), the AC-3 encoders limit some mantissas. FFmpeg writes numbers with too many bits, which damage the data before them.
@@ -659,7 +697,6 @@ These parts of the containers have a different behaviour:
 - The filter `lcevc_merge` has two inputs, and thus `-bsf` cannot use it. The command `ffmpeg` of the port has the same function for a stream group in an input file. If the LCEVC stream ends before the base stream, FFmpeg loses the last packets of the base stream. If the base stream also has a filter from `-bsf`, FFmpeg writes no packets. The port writes all packets.
 - The filter `h264_metadata` shows one half of the rotation in a message when it moves the rotation to the packet. The port does the same, because the output must agree.
 - If the metadata of Dolby Vision contains negative coefficients in the form of floating-point numbers, the filter `dovi_rpu` of FFmpeg writes incorrect values. The port writes the correct values.
-- The filter `dts2pts` starts with the number of delayed frames of the stream. FFmpeg decodes the first pictures to find this number if the headers of H.264 do not contain it. The port has no decoder yet, and thus some presentation times can be different for such a stream.
 - FFmpeg stops with an error when it encrypts an AV1 picture that has several groups of tiles. The port writes the picture.
 - If a Media 100 packet has no second field, the filter `media100_to_mjpegb` gives an error. FFmpeg writes a field from incorrect data.
 - If a NUT file has synchronization points with the time of the clock (`-syncpoints timestamped`) and no index, FFmpeg compares that time with the position of a seek. The port uses the time of the stream.
@@ -700,6 +737,8 @@ The tests in `cmd/ffmpeg` and `cmd/ffprobe` run the port and the C program with 
 Each container has the tests from `internal/formattest`: it writes a file and reads it again, reads damaged files, and measures the speed.
 
 The ADPCM codecs have the files `testdata/decoders.txt` and `testdata/encoders.txt`. Each line is one codec with its parameters, and the checksum that FFmpeg gives for a constant input. The two C programs in `internal/codectest/testdata` calculate these checksums with the libraries of FFmpeg. To compare again, compile them and set `DECODE_REFERENCE` and `ENCODE_REFERENCE` to their paths.
+
+A decoder for video has the test streams in its directory `testdata`, and the file `decoded.txt` with the checksum of the frames for each stream. `codectest.CheckVideoList` examines them. If `FFMPEG_REFERENCE` is set, it also decodes the streams with the C version and compares all samples. The tests of H.264 also make random streams with a mixture of fields, frames and all types of motion. `scripts/fate.sh` with the target `fate-h264` examines the official conformance streams.
 
 To look for bad input that causes a failure, run a fuzz test. For example: `go test ./avformat/wav -fuzz FuzzDemuxer -fuzztime 1m -fuzzminimizetime 1x`. Without the last option, the fuzzer uses most of the time to make its files smaller.
 

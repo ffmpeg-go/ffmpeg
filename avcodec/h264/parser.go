@@ -39,7 +39,6 @@ type parser struct {
 	sets      ParameterSets
 	messages  messages
 	order     order
-	delay     delayFinder
 	current   *PPS // The parameter set of the last picture, or nil.
 	started   bool
 	sizeBytes int // The number of bytes in the size of a NAL unit. It is zero if the stream has start codes.
@@ -52,7 +51,7 @@ type parser struct {
 
 // newParser returns the state at the start of a stream.
 func newParser() *parser {
-	return &parser{finder: finder{state: searchZero}, delay: newDelayFinder(), reference: avutil.NoTimestamp}
+	return &parser{finder: finder{state: searchZero}, reference: avutil.NoTimestamp}
 }
 
 // Parse implements [avcodec.FrameParser].
@@ -111,37 +110,6 @@ func (h *parser) setTimes(p *avcodec.Parser, rate avutil.Rational) {
 	if p.SyncPoint > 0 {
 		h.reference = p.DTS
 	}
-}
-
-// Describe implements [avcodec.Describer].
-func (h *parser) Describe(stream *avcodec.Parameters) bool {
-	if h.current == nil {
-		return false
-	}
-	s := h.current.SPS
-	width, height := s.Size()
-	// The file can have a smaller visible part than the codec.
-	align := func(v int) int { return (v + 15) &^ 15 }
-	if stream.Width <= 0 || stream.Height <= 0 || s.CropTop != 0 || s.CropLeft != 0 ||
-		align(stream.Width) != align(width) || align(stream.Height) != align(height) ||
-		stream.Width > width || stream.Height > height {
-		stream.Width, stream.Height = width, height
-	}
-	color := s.Display.Color
-	if color.Location != avutil.ChromaUnspecified {
-		stream.Color.Location = color.Location
-	}
-	if s.Display.HasSignal {
-		stream.Color.Range = color.Range
-	}
-	if s.Display.HasColor {
-		stream.Color.Primaries, stream.Color.Transfer, stream.Color.Space = color.Primaries, color.Transfer, color.Space
-	}
-	stream.PixelFormat = pixelFormat(s, stream.Color)
-	stream.SampleAspect = s.Display.Aspect
-	stream.VideoDelay = max(stream.VideoDelay, h.delay.delay)
-	stream.BitsPerRawSample = int(s.BitDepth)
-	return stream.VideoDelay != 0 && s.HasRestrictions && s.ReorderFrames == stream.VideoDelay
 }
 
 // planarFormats gives the pixel formats for each bit depth, for the chroma formats 4:2:0, 4:2:2, 4:4:4 and RGB.
@@ -289,12 +257,6 @@ func (h *parser) readSlice(p *avcodec.Parser, stream *avcodec.Parameters, data [
 		top = 0
 	}
 	h.order.finish(reference, reset, top)
-	if first {
-		h.delay.reset()
-	}
-	if picture != bottomField || h.lastField != topField {
-		h.delay.add(s, p.Number, p.Picture == avutil.PictureB)
-	}
 
 	h.messages.useTiming(s)
 	h.setStructure(p, s, picture, fields)

@@ -1,0 +1,119 @@
+// This file is part of ffmpeg-go.
+//
+// ffmpeg-go is free software; you can redistribute it and/or
+// modify it under the terms of the GNU Lesser General Public
+// License as published by the Free Software Foundation; either
+// version 2.1 of the License, or (at your option) any later version.
+//
+// ffmpeg-go is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+// Lesser General Public License for more details.
+
+package h264
+
+import (
+	"bytes"
+	"fmt"
+	"math/rand/v2"
+	"testing"
+)
+
+// randomPlane returns samples that are random, or that are mostly the smallest and the largest value.
+//
+// Parameters:
+//   - random: the source of the numbers.
+//   - size: the number of samples.
+func randomPlane(random *rand.Rand, size int) []uint8 {
+	pix, kind := make([]uint8, size), random.IntN(3)
+	base := random.IntN(240)
+	for i := range pix {
+		switch kind {
+		case 0:
+			pix[i] = uint8(random.Uint32())
+		case 1:
+			pix[i] = uint8(-(random.Uint32() & 1))
+		default:
+			pix[i] = uint8(base + random.IntN(16)) // The deblocking filter changes only small differences.
+		}
+	}
+	return pix
+}
+
+// TestKernels compares the vector code with the plain code.
+func TestKernels(t *testing.T) {
+	const stride, size = 48, 48 * 40
+	plain := plainKernels[uint8]()
+	for name, k := range byteKernels.All() {
+		random := rand.New(rand.NewPCG(1, 2))
+		// check calls a function of the two versions with the same data.
+		check := func(what string, call func(k *kernels[uint8], pix []uint8)) {
+			got := randomPlane(random, size)
+			want := bytes.Clone(got)
+			call(&k, got)
+			if call(&plain, want); !bytes.Equal(got, want) {
+				t.Fatalf("%s, %s: the samples are different", name, what)
+			}
+		}
+		for range 3000 {
+			// The end of the input is sometimes the end of the block.
+			width, height, spare := 2<<random.IntN(4), 2<<random.IntN(4), random.IntN(2)*20
+			full := randomPlane(random, stride*(height+4)+width+5+spare)
+			src := block[uint8]{full, stride}
+			at := random.IntN(12)*stride + random.IntN(16)
+			for i, filter := range []func(k *kernels[uint8]) blockFilter[uint8]{
+				func(k *kernels[uint8]) blockFilter[uint8] { return k.halfHorizontal },
+				func(k *kernels[uint8]) blockFilter[uint8] { return k.halfVertical },
+				func(k *kernels[uint8]) blockFilter[uint8] { return k.halfBoth },
+			} {
+				check(fmt.Sprint("filter ", i), func(k *kernels[uint8], pix []uint8) {
+					filter(k)(block[uint8]{pix[at:], stride}, src, width, height, 255)
+				})
+			}
+			check("mean", func(k *kernels[uint8], pix []uint8) { k.mean(block[uint8]{pix[at:], stride}, src, width, height) })
+			x, y := random.IntN(8), random.IntN(8)
+			check("chroma", func(k *kernels[uint8], pix []uint8) {
+				k.moveChroma(block[uint8]{pix[at:], stride}, src, min(width, 8), height, x, y)
+			})
+			l := limits{alpha: int32(random.IntN(256)), beta: int32(random.IntN(19))}
+			for i := range l.strengths {
+				l.strengths[i] = int32(random.IntN(27) - 1)
+			}
+			for _, e := range []edge{{8*stride + 5, stride, 1, 4}, {2*stride + 9, 1, stride, 4}, {2*stride + 9, 1, stride, 2}} {
+				check("deblocking", func(k *kernels[uint8], pix []uint8) { k.deblockLuma(pix, e, &l, 255) })
+				check("deblocking of chroma", func(k *kernels[uint8], pix []uint8) { k.deblockChroma(pix, e, &l, 255) })
+			}
+		}
+	}
+}
+
+// BenchmarkKernels measures the speed of all versions.
+func BenchmarkKernels(b *testing.B) {
+	const stride = 64
+	random := rand.New(rand.NewPCG(1, 2))
+	src, pix := block[uint8]{randomPlane(random, stride*32), stride}, make([]uint8, stride*32)
+	dst := block[uint8]{pix, stride}
+	l := limits{alpha: 40, beta: 12, strengths: [4]int32{2, 2, 3, 3}}
+	for name, k := range byteKernels.All() {
+		for _, c := range []struct {
+			what string
+			call func()
+		}{
+			{"horizontal", func() { k.halfHorizontal(dst, src, 16, 16, 255) }},
+			{"vertical", func() { k.halfVertical(dst, src, 16, 16, 255) }},
+			{"both", func() { k.halfBoth(dst, src, 16, 16, 255) }},
+			{"mean", func() { k.mean(dst, src, 16, 16) }},
+			{"chroma", func() { k.moveChroma(dst, src, 8, 8, 3, 5) }},
+			{"edge between rows", func() { k.deblockLuma(pix, edge{8 * stride, stride, 1, 4}, &l, 255) }},
+			{"edge between columns", func() { k.deblockLuma(pix, edge{8, 1, stride, 4}, &l, 255) }},
+			{"chroma between rows", func() { k.deblockChroma(pix, edge{8 * stride, stride, 1, 2}, &l, 255) }},
+			{"chroma between columns", func() { k.deblockChroma(pix, edge{8, 1, stride, 2}, &l, 255) }},
+		} {
+			b.Run(c.what+"/"+name, func(b *testing.B) {
+				for b.Loop() {
+					c.call()
+				}
+			})
+		}
+	}
+}

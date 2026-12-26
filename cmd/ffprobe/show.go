@@ -182,7 +182,7 @@ func (p *probe) showFrame(w *textformat.Writer, frame *avutil.Frame, packet *avc
 		if p.selection.section("frame_tags") {
 			_ = showTags(w, "frame_tags", &frame.Metadata) // As in FFmpeg, an incorrect text does not stop the program.
 		}
-		p.showFrameData(w, frame.SideData)
+		p.showFrameData(w, s, frame.SideData)
 	}()
 	w.StringOr("media_type", s.Type.String(), s.Type != avcodec.Unknown, "unknown")
 	w.Integer("stream_index", int64(index))
@@ -210,9 +210,10 @@ func (p *probe) showFrame(w *textformat.Writer, frame *avutil.Frame, packet *avc
 	}
 	w.Integer("width", int64(frame.Width))
 	w.Integer("height", int64(frame.Height))
-	for _, side := range []string{"top", "bottom", "left", "right"} {
-		w.Integer("crop_"+side, 0) // The decoders of the port remove these parts.
-	}
+	w.Integer("crop_top", int64(frame.Crop.Top))
+	w.Integer("crop_bottom", int64(frame.Crop.Bottom))
+	w.Integer("crop_left", int64(frame.Crop.Left))
+	w.Integer("crop_right", int64(frame.Crop.Right))
 	p.showPixelFormat(w, frame.PixelFormat)
 	aspect := s.Aspect
 	if aspect.Num == 0 {
@@ -223,7 +224,7 @@ func (p *probe) showFrame(w *textformat.Writer, frame *avutil.Frame, packet *avc
 	w.Bool("interlaced_frame", frame.Interlaced)
 	w.Bool("top_field_first", frame.TopFieldFirst)
 	w.Bool("lossless", false)
-	w.Integer("repeat_pict", 0)
+	w.Integer("repeat_pict", int64(frame.ExtraFields))
 	property(w, "color_range", frame.Color.Range, "unknown")
 	property(w, "color_space", frame.Color.Space, "unknown")
 	property(w, "color_primaries", frame.Color.Primaries, "unknown")
@@ -380,6 +381,11 @@ func (p *probe) showVideo(w *textformat.Writer, s *stream) {
 		case avcodec.HEVC:
 			if p := hevc.ReadProperties(s.Extradata); p.CodedWidth > 0 {
 				codedWidth, codedHeight = int64(p.CodedWidth), int64(p.CodedHeight)
+			}
+		}
+		if finder, is := s.decoder.(avcodec.SizeFinder); is {
+			if width, height := finder.CodedSize(); width > 0 {
+				codedWidth, codedHeight = int64(width), int64(height)
 			}
 		}
 		w.Integer("coded_width", codedWidth)

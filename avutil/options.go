@@ -43,6 +43,13 @@ func NewOptions(values map[string]string) *Options {
 	return &Options{values: values, used: map[string]bool{}}
 }
 
+// Set changes the value of an option.
+//
+// Parameters:
+//   - name: the name of the option.
+//   - value: the text.
+func (o *Options) Set(name, value string) { o.values[name] = value }
+
 // Option reads an option.
 //
 // Parameters:
