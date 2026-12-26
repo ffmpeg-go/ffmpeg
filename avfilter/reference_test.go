@@ -41,10 +41,23 @@ import (
 //   - text: the description of the graph.
 //   - tolerance: the largest permitted difference.
 func compareSamples(t *testing.T, text string, tolerance float64) {
+	compareReal[float64](t, text, avfilter.Formats{SampleFormats: avfilter.NewList(avutil.SampleDouble)}, tolerance,
+		"-c:a", "pcm_f64le", "-f", "f64le")
+}
+
+// compareReal runs a graph with the two versions and compares samples with a floating point. It permits a small difference.
+//
+// Parameters:
+//   - text: the description of the graph.
+//   - formats: the formats of the output.
+//   - tolerance: the largest permitted difference.
+//   - args: the arguments for the output of FFmpeg.
+func compareReal[T float32 | float64](t *testing.T, text string, formats avfilter.Formats, tolerance float64, args ...string) {
 	t.Run(text, func(t *testing.T) {
 		t.Parallel()
-		want := avutil.View[float64](reftest.FFmpeg(t, "-filter_complex", text+"[out]", "-map", "[out]", "-c:a", "pcm_f64le", "-f", "f64le", "-"))
-		g, sink, err := filtertest.NewGraph(text, avfilter.Formats{SampleFormats: avfilter.NewList(avutil.SampleDouble)})
+		command := append([]string{"-filter_complex", text + "[out]", "-map", "[out]"}, args...)
+		want := avutil.View[T](reftest.FFmpeg(t, append(command, "-")...))
+		g, sink, err := filtertest.NewGraph(text, formats)
 		defer g.Close()
 		if err != nil {
 			t.Fatal(err)
@@ -58,8 +71,8 @@ func compareSamples(t *testing.T, text string, tolerance float64) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			for _, x := range avutil.View[float64](filtertest.FrameBytes(t, frame)) {
-				if position < len(want) && !(math.Abs(x-want[position]) <= tolerance) {
+			for _, x := range avutil.View[T](filtertest.FrameBytes(t, frame)) {
+				if position < len(want) && !(math.Abs(float64(x-want[position])) <= tolerance) {
 					t.Fatalf("sample %d: got %v, want %v", position, x, want[position])
 				}
 				position++
@@ -1036,6 +1049,15 @@ func TestCombineReference(t *testing.T) {
 	}
 }
 
+// TestRateReference compares the messages of the filter that measures changes of the frame rate with FFmpeg.
+func TestRateReference(t *testing.T) {
+	// FFmpeg makes a graph without frames first. The processor selects the sign of the result.
+	empty := regexp.MustCompile(`(?m)^\[Parsed_vfrdet_\d\] VFR:-?nan \(0/0\)\n`)
+	for _, text := range []string{"vfrdet", "select=not(mod(n\\,3))+eq(n\\,4),vfrdet", "setpts=N*N/10/TB,vfrdet"} {
+		filtertest.CompareMessages(t, "testsrc2=d=1:s=64x64:r=10,"+text, empty)
+	}
+}
+
 // TestMeasureReference compares the results of the filters that measure videos. The filter metadata shows them.
 func TestMeasureReference(t *testing.T) {
 	const still = "testsrc2=d=3:s=162x122:r=1,format=yuv422p,fps=10,"
@@ -1045,6 +1067,9 @@ func TestMeasureReference(t *testing.T) {
 		inputs("yuv422p", 2) + "identity", inputs("yuv444p16", 2) + "identity", inputs("yuv422p", 2) + "msad", inputs("gbrp10", 2) + "msad",
 		"testsrc2=d=0.2:s=162x122,format=yuv420p,split,psnr", "testsrc2=d=0.2:s=162x122,format=yuv420p,split,ssim",
 		"color=black:d=1:s=99x99:r=10,format=yuv420p[a];" + inputs("yuv420p", 1) + "null,fps=10,scale=99:99:flags=neighbor,setsar=1[b];[b][a]concat,blackdetect=d=0.3",
+		still + "bbox", still + "format=yuv420p10,negate,bbox=700", still + "format=gray,bbox=255",
+		still + "entropy", still + "format=gbrp10,entropy=diff", still + "format=gray16,entropy",
+		still + "scdet", still + "format=gbrp10,scdet=0.01", still + "format=nv12,scdet=t=0.5:s=1", still + "format=p010,scdet=0.1", "testsrc2=d=1:s=162x122:r=10,format=rgb24,scdet=0.1",
 		"color=black:d=1:s=99x99:r=10,format=yuv444p10,blackdetect=0.5:0:0.4", "color=white:d=1:s=99x99:r=10,format=yuv444p,setrange=full,blackdetect=0.5:pix_th=1",
 		still + "freezedetect=d=0.4", still + "freezedetect=d=0.4:n=0.5", still + "format=yuv420p10,freezedetect=d=0:n=0",
 		still + "metadata=add:a:12,metadata=add:b:x,metadata=modify:a:7,metadata=delete:b:y", still + "metadata=add:a:12,metadata=delete,metadata=add:c:1",
@@ -1146,6 +1171,109 @@ func TestToneReference(t *testing.T) {
 		"yuv420p,random=5:7", "yuv420p,setpts=N*N,random=30:99", "yuv420p,random=4:0", "yuv420p,null,random=2:4000000000",
 	} {
 		filtertest.Compare(t, "testsrc2=d=0.8:s=99x71,format="+text, avfilter.Formats{})
+	}
+}
+
+// TestRemapReference compares the filters that select new colors and new positions, and the filters that show the values, with FFmpeg.
+func TestRemapReference(t *testing.T) {
+	presets := []string{
+		"magma", "inferno", "plasma", "viridis", "turbo", "cividis", "range1", "range2", "shadows", "highlights", "solar", "nominal", "preferred", "total",
+		"spectral", "cool", "heat", "fiery", "blues", "green", "helix",
+	}
+	for i, preset := range presets {
+		format := []string{"yuv444p", "gbrp", "yuv422p10", "gbrap12", "yuva420p", "gray"}[i%6]
+		filtertest.Compare(t, "testsrc2=d=0.04:s=112x80,format="+format+",pseudocolor=p="+preset, avfilter.Formats{})
+		filtertest.Compare(t, "testsrc2=d=0.04:s=112x80,format=gbrp16,pseudocolor=p="+preset+":opacity=0.6", avfilter.Formats{})
+	}
+	for _, text := range []string{
+		"yuv420p,pseudocolor='if(between(val,ymax,amax),lerp(ymin,ymax,(val-ymax)/(amax-ymax)),-1):if(between(val,ymax,amax),lerp(umax,umin,(val-ymax)/(amax-ymax)),-1):val/2:-1'",
+		"yuva422p,pseudocolor=c0=255-val:c1=val+w/9:c2=h:c3=vmax-val:i=1", "yuv420p12,pseudocolor=val*2:val:umin:i=2:opacity=0.3", "yuva444p16,pseudocolor=c3=val/2:i=3",
+		"rgb24,huesaturation=30", "bgra,huesaturation=-70:0.5:-0.2:lightness=1", "rgb48,huesaturation=100:-0.6:0.3:r+c:4", "argb,huesaturation=179:1:1:y+m+b:100:0.2:0.7:0.1",
+		"bgr0,huesaturation=10:-1:strength=100", "bgra64,huesaturation=-20:0.9:0.1:lightness=1:strength=100", "gbrp,format=rgba,huesaturation=saturation=0.4:colors=g:enable=lt(t\\,0.2)",
+		"rgba,despill", "bgra,despill=blue:0.3:0.2:0.4:-0.5:-1.5:0.3:1", "argb,despill=mix=1:expand=1:green=-50:brightness=9", "abgr,despill=green:alpha=1:red=2:blue=-3",
+		"yuv444p,shufflepixels=s=5", "gbrap,shufflepixels=inverse:w=17:seed=99", "yuv444p10,shufflepixels=m=vertical:h=13:seed=7", "gray16,shufflepixels=1:1:h=9:s=1",
+		"yuva444p,shufflepixels=m=block:w=16:h=11:s=77", "gbrp10,shufflepixels=inverse:block:20:7:8", "gray,shufflepixels=m=2:w=3:h=3:s=4000000000",
+		"rgba,epx", "argb,epx=2", "bgra,scale=40:30:flags=neighbor,epx=3,epx=2",
+		"yuv444p,floodfill=9:9:-1:-1:-1:-1:80:90:100", "gbrap10,floodfill=60:60:-1:-1:-1:-1:900:1000:0:512", "gray,floodfill=x=30:y=30:s0=-1:d0=255", "gray16,floodfill=5000:2", "yuva444p,floodfill=1:1:1:2:3:4:5",
+		"yuv420p,maskfun", "yuv422p10,maskfun=300:700:5:sum=2000", "gray,maskfun=100:150:fill=77:sum=120", "gbrap16,maskfun=20000:30000:sum=1:fill=9000", "yuv444p,maskfun=5:9:0:sum=0",
+		"yuv420p,histogram", "yuva444p,histogram=display_mode=overlay:levels_mode=logarithmic", "gbrp,histogram=d=parade:c=5:l=coloronblack", "gbrap12,histogram=70:0:c=15:l=grayoncolor:f=0.3:b=0.9",
+		"yuv422p10,histogram=99:40:parade:logarithmic:l=whiteoncolor", "gray,histogram=l=blackongray", "yuv411p,histogram=l=coloronwhite", "gbrp9,histogram=l=blackoncolor", "yuv420p12,histogram=l=blackonwhite:c=2",
+		"gbrp10,histogram=l=whiteongray:d=overlay", "yuv444p,histogram=l=colorongray", "gbrp,histogram=l=coloronwhite", "gbrp,histogram=l=whiteoncolor",
+		"yuv420p,gradfun", "yuv444p,gradfun=20:4", "gray,gradfun=0.6:32", "yuv410p,gradfun=5:30", "gbrp,gradfun=30:9", "yuv440p,gradfun=3:enable=gt(t\\,0.2)",
+		"yuv420p,noise=alls=9:allf=t,dedot", "yuv422p10,noise=alls=30:allf=t,dedot=dotcrawl:0.01:0.2", "yuv444p,noise=alls=40:allf=t,dedot=rainbows:tc=0.3:ct=0.01",
+		"yuva420p16,noise=alls=20:allf=t,dedot=tl=0.4:tc=0.4:enable=gt(t\\,0.2)", "yuv420p,trim=end_frame=2,dedot",
+	} {
+		filtertest.Compare(t, "testsrc2=d=0.5:s=112x80:r=20,format="+text, avfilter.Formats{})
+	}
+	// FFmpeg draws in frames that are already at the output. Thus only the last frame of each picture is always the same.
+	for _, text := range []string{
+		"yuv420p,thistogram", "yuv444p10,thistogram=w=20:d=parade:e=1:slide=scroll", "gbrp,thistogram=9:slide=frame:levels_mode=logarithmic:e=1",
+		"yuva420p,thistogram=30:slide=rscroll:d=overlay:b=0.2:e=1:ec=0x4080C0", "gbrap10,thistogram=10:slide=picture:c=9", "gray,thistogram=w=3:envelope=1",
+		"yuv422p12,thistogram=4:e=1:levels_mode=logarithmic", "gbrap12,thistogram=c=15",
+	} {
+		filtertest.Compare(t, "testsrc2=d=0.5:s=112x80:r=20,format="+text+",reverse,trim=end_frame=1", avfilter.Formats{})
+	}
+	for _, curve := range []string{"none", "linear:2", "gamma", "gamma:1.2:0.4", "clip:1.5:peak=3", "reinhard", "reinhard:0.3:0.5:20", "hable:desat=0", "mobius:peak=1", "mobius:0.6:1.1:9"} {
+		filtertest.Compare(t, "testsrc2=d=0.04:s=99x71,format=gbrpf32,tonemap="+curve, avfilter.Formats{})
+	}
+	for _, text := range []string{
+		inputs("yuv420p", 2) + "framepack", inputs("yuv444p10", 2) + "framepack=tab", inputs("yuv422p", 2) + "framepack=lines", inputs("yuv420p", 2) + "framepack=columns",
+		inputs("gbrp12", 2) + "framepack=columns", inputs("gray", 2) + "framepack=frameseq",
+		inputs("yuv420p", 2) + "limitdiff", inputs("yuv444p10", 3) + "limitdiff=0.05:5:1", inputs("gbrap", 2) + "limitdiff=0.2:0.5:planes=9:enable=gt(t\\,0.2)", inputs("gray16", 2) + "limitdiff=0.1:4",
+	} {
+		filtertest.Compare(t, strings.ReplaceAll(strings.ReplaceAll(text, "r=15", "r=10"), "s=162x122", "s=101x71"), avfilter.Formats{})
+	}
+}
+
+// TestDenoiseReference compares the filters that remove noise or mix frames, and the filter that changes the inks, with FFmpeg.
+func TestDenoiseReference(t *testing.T) {
+	noise := "noise=alls=20:allf=t,"
+	for _, text := range []string{
+		"rgb24,selectivecolor=reds=0.5 -0.2 0.3 0.1:blacks=0 0 0.4 -0.5:whites=-1 1 0 0.2", "bgra,selectivecolor=relative:cyans=0.5 0.5:neutrals=-0.3 0.2 1 0.7:yellows=1:greens=0 -1",
+		"rgb48,selectivecolor=blues=-1 -1 -1 -1:magentas=0.2 0.4 0.6 0.8:whites=0.3:blacks=0.1:neutrals=0.2", "0rgb,selectivecolor=1:0.3:0.2:-0.1:enable=gt(t\\,0.2)",
+		"yuv420p," + noise + "atadenoise", "yuv444p10," + noise + "atadenoise=0.1:0.3:0.05:0.2:s=5:p=5", "gbrap," + noise + "atadenoise=s=7:a=s:p=15:0a=0.2:0b=1",
+		"yuv422p12," + noise + "atadenoise=0s=1:1s=0.5:2s=4:0a=0.3:0b=2:s=9", "gray," + noise + "atadenoise=0s=2:a=s:0b=0.5:0a=0.1:enable=lt(t\\,0.3)", "yuv420p,trim=end_frame=3,atadenoise",
+		"gray16," + noise + "atadenoise=a=s:0a=0.2:0b=3:s=13", "yuv411p,trim=end_frame=1,atadenoise=s=6",
+		"yuv420p," + noise + "trim=end_frame=1,nlmeans=3:r=7", "gbrp," + noise + "trim=end_frame=1,nlmeans=10:p=1:r=5:pc=5:rc=3", "yuv410p," + noise + "trim=end_frame=1,nlmeans=30:r=9:p=9:rc=41",
+		"yuv420p,bilateral", "yuv444p10,bilateral=20:0.1:7", "gbrap16,bilateral=3:0.4:planes=9", "yuva422p,bilateral=200:1:15", "gray9,bilateral=0.5:0.01",
+		"yuv420p,framerate", "yuv420p10,framerate=30", "yuv444p,framerate=24000/1001:interp_start=0:interp_end=255:scene=100", "yuv422p12,framerate=7:flags=0", "yuv420p,framerate=60:scene=0.5",
+		"yuv411p,trim=end_frame=1,framerate=60", "yuv440p,setpts=N*N/20/TB,framerate=33:scene=30", "yuv420p,select=lt(n\\,4)+gt(n\\,7),framerate=50:scene=50",
+	} {
+		filtertest.Compare(t, "testsrc2=d=0.5:s=112x80:r=20,format="+text, avfilter.Formats{})
+	}
+}
+
+// TestPatternSourceReference compares the sources that draw patterns and fractals with FFmpeg.
+func TestPatternSourceReference(t *testing.T) {
+	directory := t.TempDir()
+	cells, row := filepath.Join(directory, "cells"), filepath.Join(directory, "row")
+	for name, text := range map[string]string{cells: " @\n  @\n@@@\n", row: "@ @@  @"} {
+		if err := os.WriteFile(name, []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, text := range []string{
+		"life=seed=1", "life=s=71x33:seed=5:mold=10:r=60:ratio=0.3:death_color=#C83232:life_color=#00ff00", "life=s=40x30:seed=7:stitch=0:rule=S23/B36:mold=3:mold_color=blue", "life=s=9x5:seed=2:rule=6152:life_color=red",
+		"life=f=" + cells + ":s=20x18", "life=" + cells + ":mold=20",
+		"cellauto=seed=3", "cellauto=s=77x40:seed=9:rule=30:stitch=0:start_full=0:scroll=0", "cellauto=p=@@ @ @:s=50x20:rule=18:full=0", "cellauto=p=@  @ @@@:scroll=0", "cellauto=" + row + ":rule=90:s=33x9",
+		"sierpinski=seed=1", "sierpinski=s=99x77:seed=4:jump=3", "sierpinski=s=99x77:seed=4:jump=5:type=triangle",
+		"gradients=seed=1:c0=red:c1=blue:s=160x120", "gradients=seed=2:c0=red:c1=blue@0.3:c2=white:c3=0x102030:n=4:s=99x55:t=radial:speed=0.3,format=rgba64", "gradients=seed=3:c0=red:c1=blue:t=circular:s=99x55:d=0.2",
+		"gradients=seed=5:c0=yellow:c1=blue:t=square:s=99x55:speed=1,format=gbrapf32",
+	} {
+		filtertest.Compare(t, text+",trim=end_frame=12", avfilter.Formats{})
+	}
+	// On ARM, FFmpeg calculates the angle for this type with fused operations. Thus the last bits can be different.
+	spiral := "gradients=c0=yellow:c1=blue:c2=green:n=3:t=spiral:s=99x55:x0=30:y0=20:x1=70:y1=50,format=gbrapf32,trim=end_frame=12"
+	if runtime.GOARCH == "arm64" {
+		compareReal[float32](t, spiral, avfilter.Formats{}, 0x1p-16, "-f", "rawvideo")
+	} else {
+		filtertest.Compare(t, spiral, avfilter.Formats{})
+	}
+	for _, text := range []string{
+		"", ":outer=iteration_count:inner=black", ":outer=white:inner=period:end_scale=0.0001:end_pts=5", ":outer=outz:inner=convergence:start_x=-0.5:start_y=0", ":morphamp=0.2:maxiter=200:bailout=3",
+		":start_scale=0.01:end_scale=0.00001:end_pts=10:maxiter=1000", ":maxiter=5",
+	} {
+		filtertest.Compare(t, "mandelbrot=s=120x90"+text+",trim=end_frame=5", avfilter.Formats{})
 	}
 }
 

@@ -48,6 +48,7 @@ import (
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/smpte436"
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/vorbis"
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/vp3"
+	_ "github.com/ffmpeg-go/ffmpeg/avcodec/vp9"
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/vpx"
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/vvc"
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/wrapped"

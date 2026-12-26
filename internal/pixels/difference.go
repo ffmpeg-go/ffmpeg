@@ -24,6 +24,9 @@ import (
 // sumByteDifferences is the function [sumDifferences] for bytes.
 var sumByteDifferences = kernel.New(sumDifferences[uint8])
 
+// sumWordDifferences is the function [sumDifferences] for values with 16 bits.
+var sumWordDifferences = kernel.New(sumDifferences[uint16])
+
 // sumByteSquares is the function [sumSquares] for bytes.
 var sumByteSquares = kernel.New(sumSquares[uint8])
 
@@ -34,7 +37,7 @@ var sumByteSquares = kernel.New(sumSquares[uint8])
 //   - depth: the number of bits in a value. It must not be larger than 16.
 func SumDifferences(a, b []byte, depth int) uint64 {
 	if depth > 8 {
-		return sumDifferences(avutil.View[uint16](a), avutil.View[uint16](b))
+		return sumWordDifferences.Best(avutil.View[uint16](a), avutil.View[uint16](b))
 	}
 	return sumByteDifferences.Best(a, b)
 }

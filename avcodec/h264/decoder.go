@@ -614,6 +614,7 @@ func (d *decoder) newPicture(h *header, packet *avcodec.Packet) *picture {
 		Width: 16 * d.format.width, Height: 16 * d.format.height, Crop: crop,
 		SampleAspect: d.parameters.SampleAspect, Color: d.parameters.Color,
 	}
+	p.discard = packet.Discard
 	d.current, d.output = p, nil
 	d.status.Start(d.format.width, d.format.height)
 	return p
@@ -893,6 +894,9 @@ func (d *decoder) showNext(time int64, emit func(*avutil.Frame) error) error {
 func (d *decoder) show(p *picture, time int64, emit func(*avutil.Frame) error) (bool, error) {
 	if d.settings.skipGray && d.hasSamples && p.gray {
 		return false, nil
+	}
+	if p.discard {
+		return true, nil
 	}
 	if !d.settings.skipPixels && (p.fieldOrders[0] == unknownPosition || p.fieldOrders[1] == unknownPosition) {
 		p.repeatField(boolInt(p.fieldOrders[0] == unknownPosition))

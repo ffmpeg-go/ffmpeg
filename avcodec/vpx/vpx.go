@@ -127,43 +127,69 @@ var vp9Formats = [3][2][2]avutil.PixelFormat{
 	{{avutil.PixelFormatYUV444P12LE, avutil.PixelFormatYUV422P12LE}, {avutil.PixelFormatYUV440P12LE, avutil.PixelFormatYUV420P12LE}},
 }
 
+// Depth returns the number of bits in a sample.
+//
+// Parameters:
+//   - profile: the profile of the stream.
+func (c *RawVP9Color) Depth(profile int) int {
+	switch {
+	case profile < 2:
+		return 8
+	case c.TenOrTwelveBit:
+		return 12
+	}
+	return 10
+}
+
+// PixelFormat returns the pixel format.
+//
+// Parameters:
+//   - profile: the profile of the stream.
+func (c *RawVP9Color) PixelFormat(profile int) avutil.PixelFormat {
+	depth := (c.Depth(profile) - 8) / 2
+	if c.ColorSpace == colorRGB {
+		return [3]avutil.PixelFormat{avutil.PixelFormatGBRP, avutil.PixelFormatGBRP10LE, avutil.PixelFormatGBRP12LE}[depth]
+	}
+	index := map[bool]int{true: 1}
+	return vp9Formats[depth][index[c.SubsamplingY]][index[c.SubsamplingX]]
+}
+
+// Color returns the color properties. The frame header does not have the primary colors and the transfer function.
+func (c *RawVP9Color) Color() avutil.Color {
+	// The value 3 is the reserved value of the standard for color properties.
+	spaces := [8]avutil.ColorSpace{
+		avutil.SpaceUnspecified, avutil.SpaceBT470BG, avutil.SpaceBT709, avutil.SpaceSMPTE170M,
+		avutil.SpaceSMPTE240M, avutil.SpaceBT2020NCL, 3, avutil.SpaceRGB,
+	}
+	color := avutil.Color{Space: spaces[c.ColorSpace], Range: avutil.RangeLimited}
+	if c.ColorRange || c.ColorSpace == colorRGB {
+		color.Range = avutil.RangeFull
+	}
+	return color
+}
+
 // readFormat reads the format and the size of the frames in the header of a key frame.
 //
 // Parameters:
 //   - r: the header after the synchronization code.
 //   - profile: the profile.
 func (v *vp9) readFormat(r *bitio.Reader, profile int) {
-	depth := 0
-	if profile > 1 {
-		depth = 1 + int(r.Bit())
-	}
-	// The value 3 is the reserved value of the standard for color properties.
-	spaces := [8]avutil.ColorSpace{
-		avutil.SpaceUnspecified, avutil.SpaceBT470BG, avutil.SpaceBT709, avutil.SpaceSMPTE170M,
-		avutil.SpaceSMPTE240M, avutil.SpaceBT2020NCL, 3, avutil.SpaceRGB,
-	}
+	c := RawVP9Color{TenOrTwelveBit: profile > 1 && r.Flag(), ColorSpace: int(r.Bits(3))}
 	odd := profile&1 != 0
-	color := avutil.Color{Space: spaces[r.Bits(3)], Range: avutil.RangeFull}
-	var format avutil.PixelFormat
-	if color.Space == avutil.SpaceRGB {
+	if c.ColorSpace == colorRGB {
 		if !odd || r.Flag() {
 			return // The header is not correct.
 		}
-		format = [3]avutil.PixelFormat{avutil.PixelFormatGBRP, avutil.PixelFormatGBRP10LE, avutil.PixelFormatGBRP12LE}[depth]
 	} else {
-		if !r.Flag() {
-			color.Range = avutil.RangeLimited
-		}
-		format = vp9Formats[depth][1][1]
+		c.ColorRange, c.SubsamplingX, c.SubsamplingY = r.Flag(), true, true
 		if odd {
-			horizontal, vertical := r.Bit(), r.Bit()
-			if horizontal&vertical != 0 || r.Flag() {
+			c.SubsamplingX, c.SubsamplingY = r.Flag(), r.Flag()
+			if c.SubsamplingX && c.SubsamplingY || r.Flag() {
 				return // The header is not correct.
 			}
-			format = vp9Formats[depth][vertical][horizontal]
 		}
 	}
-	v.color, v.format = color, format
+	v.color, v.format = c.Color(), c.PixelFormat(profile)
 	v.last = size{int(r.Bits(16)) + 1, int(r.Bits(16)) + 1}
 }
 

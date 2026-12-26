@@ -102,6 +102,14 @@ func TestInverse(t *testing.T) {
 		}
 		return sum
 	}
+	// exact returns the natural logarithm of x with many bits. It adds the first two terms of the series to an estimate.
+	exact := func(x float64) *big.Float {
+		estimate := math.Log(x)
+		ratio := exponential(estimate)
+		ratio.Quo(number(x), ratio).Sub(ratio, number(1))
+		square := number(0).Mul(ratio, ratio)
+		return ratio.Sub(ratio, square.Quo(square, number(2))).Add(ratio, number(estimate))
+	}
 	for i := range 1500 {
 		x := math.Exp(float64(i-750)*0.0167891234 + 0.001)
 		// The logarithm is correct if x is between the powers of the two middles to the next numbers.
@@ -113,6 +121,11 @@ func TestInverse(t *testing.T) {
 			if limit.Cmp(number(x)) != int(math.Copysign(1, side)) {
 				t.Errorf("Log(%v) = %x is not correct", x, got)
 			}
+		}
+
+		binary := exact(x)
+		if want, _ := binary.Quo(binary, exact(2)).Float64(); Log2(x) != want {
+			t.Errorf("Log2(%v) = %x, want %x", x, Log2(x), want)
 		}
 
 		x = float64(i-750) * 0.0567891234
@@ -136,6 +149,13 @@ func TestInverse(t *testing.T) {
 		}
 		if got := Pow(10, float64(i-50)); got != x {
 			t.Errorf("Pow(10, %v) = %v", i-50, got)
+		}
+		if got := Log2(math.Ldexp(1, i-50)); got != float64(i-50) {
+			t.Errorf("Log2 = %v, want %v", got, i-50)
+		}
+		base, exponent := float64(i)*0.0371+0.01, float64(i-50)*0.0913
+		if got, want := Pow64To32(base, exponent), float32(Pow(base, exponent)); got != want {
+			t.Errorf("Pow64To32(%v, %v) = %v, want %v", base, exponent, got, want)
 		}
 	}
 	if got := Hypot(3*0x1p700, -4*0x1p700); got != 5*0x1p700 {

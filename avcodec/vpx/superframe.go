@@ -202,6 +202,15 @@ func (splitter) Filter(p *avcodec.Packet, emit func(*avcodec.Packet) error) erro
 	if p == nil {
 		return nil
 	}
+	return SplitSuperframe(p, emit)
+}
+
+// SplitSuperframe makes one packet from each frame of a superframe. The packets of hidden frames have no presentation time.
+//
+// Parameters:
+//   - p: the packet. If it is not a superframe, there is no change.
+//   - emit: gets each packet. It stops the function with an error.
+func SplitSuperframe(p *avcodec.Packet, emit func(*avcodec.Packet) error) error {
 	sizes, err := readIndex(p.Data)
 	if err != nil {
 		return err

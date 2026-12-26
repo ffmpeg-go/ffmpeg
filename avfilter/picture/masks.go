@@ -2,6 +2,7 @@
 // Copyright (c) 2016 Paul B Mahol
 // Copyright (c) 2019 Paul B Mahol
 // Copyright (c) 2020 Paul B Mahol
+// Copyright (c) 2021 Paul B Mahol
 //
 // This file is part of ffmpeg-go.
 //
@@ -15,7 +16,7 @@
 // MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
 // Lesser General Public License for more details.
 
-// Ported to Go from libavfilter/vf_maskedmerge.c, libavfilter/vf_maskedclamp.c, libavfilter/vf_maskedminmax.c, libavfilter/vf_maskedthreshold.c and libavfilter/vf_threshold.c in FFmpeg 9.1.
+// Ported to Go from libavfilter/vf_maskedmerge.c, libavfilter/vf_maskedclamp.c, libavfilter/vf_maskedminmax.c, libavfilter/vf_maskedthreshold.c, libavfilter/vf_threshold.c and libavfilter/vf_limitdiff.c in FFmpeg 9.1.
 
 package picture
 
@@ -96,6 +97,21 @@ func init() {
 			p.after = avfilter.ExtensionStop
 			p.combine = func(depth int) rowCombiner {
 				return forDepth(depth, selectByThreshold[uint8], selectByThreshold[uint16], nil)
+			}
+			return nil
+		})
+	register("limitdiff", "Apply filtering with limiting difference.", []string{"filtered", "source"},
+		[]string{"threshold", "elasticity", "reference", "planes"}, func(o *avutil.Options, p *planeCombiner) error {
+			threshold, elasticity := float32(o.Float("threshold", float64(float32(1)/255), 0, 1)), float32(o.Float("elasticity", 2, 0, 10))
+			if o.Bool("reference", false) {
+				p.Context.SetInputs([]avfilter.Pad{
+					{Name: "filtered", Type: avutil.MediaVideo}, {Name: "source", Type: avutil.MediaVideo}, {Name: "reference", Type: avutil.MediaVideo},
+				})
+			}
+			p.combine = func(depth int) rowCombiner {
+				low := int32(threshold * float32(int(1)<<depth-1))
+				high := int32(float32(low) * elasticity)
+				return forDepth(depth, limitChange[uint8](low, high), limitChange[uint16](low, high), nil)
 			}
 			return nil
 		})
@@ -343,5 +359,29 @@ func selectByThreshold[T uint8 | uint16](dst []T, inputs [][]T, _ int) {
 			result = low[x]
 		}
 		dst[x] = result
+	}
+}
+
+// limitChange returns the function for the filter limitdiff. It keeps the small changes of a filter and removes the large changes.
+//
+// Parameters:
+//   - low: the largest change that stays the same.
+//   - high: the smallest change that the function removes fully.
+func limitChange[T uint8 | uint16](low, high int32) func(dst []T, inputs [][]T, depth int) {
+	return func(dst []T, inputs [][]T, depth int) {
+		limit := int32(1)<<depth - 1
+		filtered, source, reference := inputs[0], inputs[1], inputs[len(inputs)-1]
+		for x, v := range filtered[:len(dst)] {
+			old := int32(source[x])
+			switch change := distance(int32(v), int32(reference[x])); {
+			case change <= low:
+				dst[x] = v
+			case change >= high:
+				dst[x] = source[x]
+			default:
+				result := old + (int32(v)-old)*(high-change)/(high-low)
+				dst[x] = T(min(max(result, 0), limit))
+			}
+		}
 	}
 }

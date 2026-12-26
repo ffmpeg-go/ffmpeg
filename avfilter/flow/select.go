@@ -26,7 +26,6 @@ import (
 	"github.com/ffmpeg-go/ffmpeg/avfilter"
 	"github.com/ffmpeg-go/ffmpeg/avutil"
 	"github.com/ffmpeg-go/ffmpeg/avutil/eval"
-	"github.com/ffmpeg-go/ffmpeg/internal/pixels"
 )
 
 func init() {
@@ -227,10 +226,7 @@ func (s *selector) examine(in *avfilter.Link, frame *avutil.Frame) (float64, err
 		}
 		v[selectPicture] = pictureTypes[frame.Picture]
 		if s.scene != nil {
-			score, err := s.scene.score(frame)
-			if err != nil {
-				return 0, err
-			}
+			score := s.scene.score(frame)
 			v[selectScene] = score
 			frame.Metadata.Set("lavfi.scene_score", strconv.FormatFloat(score, 'f', 6, 64))
 		}
@@ -271,53 +267,4 @@ func concatSelect(metadata *avutil.Dict, pts int64) float64 {
 		}
 	}
 	return -truth(pts >= start)
-}
-
-// sceneDetector compares each frame with the previous frame.
-type sceneDetector struct {
-	previous   *avutil.Frame
-	difference float64 // The mean difference between the two frames before.
-}
-
-// Close releases the frame.
-func (s *sceneDetector) Close() {
-	if s.previous != nil {
-		s.previous.Release()
-	}
-	s.previous = nil
-}
-
-// score returns a number from 0 to 1. A large number shows that the frame starts a new scene.
-//
-// Parameters:
-//   - frame: the frame.
-func (s *sceneDetector) score(frame *avutil.Frame) (result float64, err error) {
-	d := frame.PixelFormat.Descriptor()
-	if last := s.previous; last != nil && last.Width == frame.Width && last.Height == frame.Height {
-		sizes, err := avutil.ImageLinesizes(frame.PixelFormat, frame.Width)
-		if err != nil {
-			return 0, err
-		}
-		planes := d.Planes()
-		if d.Flags&avutil.PixelRGB == 0 {
-			planes = 1 // Only luma is important.
-		}
-		depth := d.Component[0].Depth
-		sum, count := uint64(0), 0
-		for p := range planes {
-			height := d.PlaneHeight(p, frame.Height)
-			for y := range height {
-				a, b := last.Data[p][y*last.Linesize[p]:][:sizes[p]], frame.Data[p][y*frame.Linesize[p]:][:sizes[p]]
-				sum += pixels.SumDifferences(a, b, depth)
-			}
-			count += sizes[p] / ((depth + 7) / 8) * height
-		}
-		mean := float64(sum) / float64(count) / float64(int(1)<<(depth-8))
-		change := math.Abs(mean - s.difference)
-		result = float64(min(max(float32(min(mean, change)/100), 0), 1))
-		s.difference = mean
-	}
-	s.Close()
-	s.previous = frame.Share()
-	return result, nil
 }

@@ -1,0 +1,122 @@
+// This file is part of ffmpeg-go.
+//
+// ffmpeg-go is free software; you can redistribute it and/or
+// modify it under the terms of the GNU Lesser General Public
+// License as published by the Free Software Foundation; either
+// version 2.1 of the License, or (at your option) any later version.
+//
+// ffmpeg-go is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+// Lesser General Public License for more details.
+
+// Command avx2 finds AVX-512 instructions in functions that use AVX2.
+//
+// A method of the package simd/archsimd can need AVX-512 although its vectors have only 256 bits. A processor that has only AVX2
+// stops the program at such an instruction. A test does not find the error if the processor of the test has AVX-512.
+//
+// Usage:
+//
+//	avx2 PACKAGES
+//
+// The output is the function, the source line and the instruction. The exit code is 1 if there is one. The command ignores the
+// functions that the compiler makes for vectors with 512 bits.
+package main
+
+import (
+	"bytes"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"os/exec"
+	"regexp"
+	"slices"
+	"strings"
+	"sync"
+)
+
+var (
+	// function finds the start of a function.
+	function = regexp.MustCompile(`^TEXT (\S+)\(SB\)`)
+	// instruction finds an instruction with the prefix 0x62. In a 64-bit program, only AVX-512 uses this prefix.
+	instruction = regexp.MustCompile(`^\s+(\S+\.go:\d+)\s+0x[0-9a-f]+\s+62[0-9a-f]{10,}\s+(.*\S)`)
+)
+
+func main() {
+	if err := run(os.Args[1:], os.Stdout); err != nil {
+		fmt.Fprintln(os.Stderr, "avx2:", err)
+		os.Exit(1)
+	}
+}
+
+// run compiles the packages that have vector code for amd64, and writes the lines with AVX-512 instructions.
+//
+// Parameters:
+//   - packages: the packages.
+//   - out: the destination of the lines.
+func run(packages []string, out io.Writer) error {
+	if len(packages) == 0 {
+		return errors.New("give one package or more")
+	}
+	list, err := command(append([]string{"list", "-export", "-f", `{{.Export}} {{join .GoFiles " "}}`}, packages...)...)
+	if err != nil {
+		return err
+	}
+	var archives []string
+	for line := range strings.Lines(string(list)) {
+		if archive, files, _ := strings.Cut(line, " "); strings.Contains(files, "_simd_amd64.go") {
+			archives = append(archives, archive)
+		}
+	}
+	lines, failures := make([][]string, len(archives)), make([]error, len(archives))
+	var group sync.WaitGroup
+	for i, archive := range archives {
+		group.Go(func() {
+			var assembly []byte
+			assembly, failures[i] = command("tool", "objdump", archive)
+			lines[i] = find(assembly)
+		})
+	}
+	group.Wait()
+	if err := errors.Join(failures...); err != nil {
+		return err
+	}
+	if found := slices.Concat(lines...); len(found) > 0 {
+		fmt.Fprintln(out, strings.Join(found, "\n"))
+		return errors.New("use other vector methods in these lines")
+	}
+	return nil
+}
+
+// command runs the go command and returns its output.
+//
+// Parameters:
+//   - arguments: the arguments.
+func command(arguments ...string) ([]byte, error) {
+	var messages bytes.Buffer
+	cmd := exec.Command("go", arguments...)
+	cmd.Env = append(os.Environ(), "GOARCH=amd64", "GOEXPERIMENT=simd")
+	cmd.Stderr = &messages
+	output, err := cmd.Output()
+	if err != nil {
+		return nil, fmt.Errorf("go %s: %w\n%s", arguments[0], err, messages.Bytes())
+	}
+	return output, nil
+}
+
+// find returns the AVX-512 instructions with their functions and positions.
+//
+// Parameters:
+//   - assembly: the output of the disassembler.
+func find(assembly []byte) (lines []string) {
+	name := ""
+	for line := range strings.Lines(string(assembly)) {
+		if match := function.FindStringSubmatch(line); match != nil {
+			name = match[1]
+		} else if match := instruction.FindStringSubmatch(line); match != nil && !strings.Contains(name, "512") {
+			lines = append(lines, fmt.Sprintf("%s: %s: %s", name, match[1], match[2]))
+		}
+	}
+	return lines
+}

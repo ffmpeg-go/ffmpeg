@@ -380,6 +380,30 @@ func Pow(x, y float64) float64 {
 	return math.Ldexp(series(double{1, 0}, rest, 1, 1).high, int(n))
 }
 
+// Pow64To32 returns [Pow] as a float32. It is much faster than Pow.
+//
+// Parameters:
+//   - x: the base.
+//   - y: the exponent.
+func Pow64To32(x, y float64) float32 {
+	v := math.Pow(x, y)
+	return narrow(x, v, float64(v*0x1p-46), func(x float64) float64 { return Pow(x, y) })
+}
+
+// Log2 returns the logarithm of x to the base 2.
+//
+// Parameters:
+//   - x: the argument.
+func Log2(x float64) float64 {
+	fraction, exponent := math.Frexp(x)
+	if fraction == 0.5 || !(x > 0 && x <= math.MaxFloat64) {
+		return math.Log2(x)
+	}
+	// Two numbers show the factor 1/ln(2) with sufficient accuracy.
+	part := logarithmOf(fraction).mul(double{1.4426950408889634, 2.0355273740931033e-17})
+	return double{float64(exponent), 0}.add(part).high
+}
+
 // logarithmOf returns the natural logarithm of x.
 //
 // Parameters:

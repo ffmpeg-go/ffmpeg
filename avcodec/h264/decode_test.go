@@ -109,6 +109,9 @@ func TestDecodeRecord(t *testing.T) {
 	}
 }
 
+// TestDiscard makes sure that the decoder obeys the property Discard.
+func TestDiscard(t *testing.T) { codectest.CheckDiscard(t, avcodec.H264, load(t, "fields.h264")) }
+
 // load reads a file from testdata.
 //
 // Parameters:

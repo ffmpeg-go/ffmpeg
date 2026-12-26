@@ -72,7 +72,7 @@ func (m *metadata) update(units []cbs.Unit, _ *avcodec.Packet) ([]cbs.Unit, erro
 		if !ok {
 			continue
 		}
-		profile := h.profile()
+		profile := h.Profile()
 		switch {
 		case !h.IsInter || h.IntraOnly && profile > 0:
 			m.updateColor(&h.RawVP9Color, profile)
