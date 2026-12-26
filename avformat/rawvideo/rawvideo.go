@@ -25,7 +25,6 @@ import (
 	"strings"
 
 	"github.com/ffmpeg-go/ffmpeg/avcodec"
-	"github.com/ffmpeg-go/ffmpeg/avcodec/rawvideo"
 	"github.com/ffmpeg-go/ffmpeg/avformat"
 	"github.com/ffmpeg-go/ffmpeg/avutil"
 )
@@ -182,7 +181,7 @@ func open(in *avformat.Input, options *avutil.Options) (avformat.Demuxer, error)
 			return nil, err
 		}
 	}
-	image.addStream(in, packetSize, avcodec.Parameters{ID: avcodec.RawVideo, Tag: rawvideo.Tag(format), PixelFormat: format})
+	image.addStream(in, packetSize, avcodec.Parameters{ID: avcodec.RawVideo, PixelFormat: format})
 	return d, nil
 }
 
