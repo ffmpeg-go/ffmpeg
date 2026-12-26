@@ -18,4 +18,7 @@
 // versions.
 package dolby
 
-import _ "github.com/ffmpeg-go/ffmpeg/sox/dolby/typeb"
+import (
+	_ "github.com/ffmpeg-go/ffmpeg/sox/dolby/typeb"
+	_ "github.com/ffmpeg-go/ffmpeg/sox/dolby/typec"
+)

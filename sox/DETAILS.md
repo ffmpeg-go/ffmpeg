@@ -16,7 +16,7 @@ The port follows sox_ng 14.9.0.1. The C version of that release decides if the p
 | `effect/tempo` | Changes of the speed and the pitch |
 | `effect/rate` | Changes of the sample rate |
 | `effect/dither` | Reduction of the precision: `dither`, `sdm` and `dop` |
-| `effect/noise` | `noiseprof` and `noisered` |
+| `effect/noise` | `noiseprof`, `noisered` and `speexdsp` |
 | `effect/analysis` | `stat` and `stats`, which measure a sound and do not change it |
 | `effect/spectrogram` | `spectrogram`, which draws the frequencies of a sound in a PNG picture |
 | `effect/all` | Imports all effects |
@@ -24,6 +24,7 @@ The port follows sox_ng 14.9.0.1. The C version of that release decides if the p
 | `internal/dsp` | The Fourier transform, the design of filters, convolution, and queues |
 | `internal/ctext` | Numbers in the format of the function `printf` in C |
 | `internal/spool` | A list of samples in memory. A list with more than 16 million samples goes to a temporary file |
+| `internal/speex` | The part of the library SpeexDSP that reduces the noise in speech and controls its level. The file `COPYING` has its licence |
 | `internal/soxtest` | Comparison with the C version |
 
 ## The chain
@@ -51,7 +52,7 @@ A processor can also have the method `Drain` to write samples after the end of t
 
 ## Comparison with the C version
 
-Run `make test-sox`. The first run downloads the source of sox_ng and builds it in 20 seconds. It needs a C compiler, `autoconf`, `automake`, `libtool` and the static libraries and development files of `libgsm`, `libpng` and `zlib`. The variable `SOX_REFERENCE` gives the path of the program. If it is not set, the tests are skipped. CI always sets it.
+Run `make test-sox`. The first run downloads the sources of sox_ng and SpeexDSP and builds them in 30 seconds. It needs a C compiler, `autoconf`, `automake`, `libtool` and the static libraries and development files of `libgsm`, `libpng` and `zlib`. The variable `SOX_REFERENCE` gives the path of the program. If it is not set, the tests are skipped. CI always sets it.
 
 `soxtest.Compare` sends the same sound through the port and the C version. It compares each sample, the number of samples, and the number of samples that were too large. The sound has quiet and loud parts, tones, noise, silence and the largest samples. The samples have 32 bits, and must be equal. `soxtest.CompareReports` compares the text of an effect. `soxtest.ComparePictures` compares each pixel of a picture. A maximum of 3 pixels can have the next color. Some effects have a tolerance of one step because the functions of the C library round differently:
 
@@ -109,10 +110,13 @@ This table shows the time for 10 seconds of 44.1 kHz stereo audio on one core of
 | `spectrogram` | 845 | 117 |
 | `noiseprof` | 11 | 17 |
 | `noisered` | 84 | 73 |
+| `speexdsp` | 86 | 123 |
 
 The effects with an oscillator, `loudness` and `centercut` need up to 25 ms at the start for tables. The accurate functions `libm.Sin` and `libm.Cos` make these tables. They use a series with less precision first, and calculate again only if the last bit is not sure.
 
 The C version of `spectrogram` calculates each frequency separately if the length of a block is not a power of two, which is so for the usual size of the picture. The port changes the calculation to a convolution (the algorithm of Bluestein, in `dsp.PowerMeter`) and uses the fast transform for all lengths.
+
+`speexdsp` has its own Fourier transform, although the transform in `dsp` is faster. The rounding errors of a different transform would change some samples.
 
 The compressors calculate an exponential for each frame. `libm.FastExp` does this with a table of 128 powers of two. It is 3 times as fast as `math.Exp`, and a loop that Go preempts does not make it slower.
 
@@ -135,4 +139,6 @@ The compressors calculate an exponential for each frame. `libm.FastExp` does thi
 - `spectrogram` gives an error if it cannot write the picture. SoX only shows a message.
 - `spectrogram -f` with a frequency that is so high that a block has less than 4 samples is an error in the port.
 - `stat -d` writes 6 samples in each line. SoX also starts a new count of the samples for each buffer.
+- `speexdsp -dereverb` does not reduce the reverberation, also in SoX, because the library has no code for it. The library also does not switch off a function that is not selected: it then uses a level of 24 % or an attenuation of 15 dB. The port does the same.
+- `speexdsp -spf` permits a maximum of 10 million samples for each frame. Larger frames need too much memory.
 - `stat -e` and `stat -h`, which measure the loudness, are not available. SoX has them only if it is built with the library libebur128.
