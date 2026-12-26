@@ -579,7 +579,7 @@ This table compares the Opus encoder for 30 seconds of audio at 48 kHz, with 2 c
 
 | Encoder | C version | Port, vector code | Port, plain Go |
 | --- | ---: | ---: | ---: |
-| `opus` | 725 | 1251 | 1247 |
+| `opus` | 658 | 1337 | 1469 |
 
 This table compares the MP2 encoders for 4.5 minutes of audio at 48 kHz.
 
