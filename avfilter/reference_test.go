@@ -1709,7 +1709,8 @@ func TestSmallPictures(t *testing.T) {
 	for _, size := range []string{"1x1", "2x1", "1x9", "7x2", "9x9"} {
 		for _, format := range []string{"yuv420p", "gray16", "gbrpf32"} {
 			for _, filter := range []string{"deblock", "deblock=weak", "yaepblur=r=9", "guided=radius=9", "split,varblur", "greyedge", "greyedge=2:0:3", "photosensitivity",
-				"tiltandshift", "detelecine", "split=3,colormap=patch_size=1x1", "split[a][b];[b]format=gray16,split[c][d];[a][c][d]remap"} {
+				"tiltandshift", "detelecine", "split=3,colormap=patch_size=1x1", "split[a][b];[b]format=gray16,split[c][d];[a][c][d]remap", "tile=1x4,w3fdif", "tile=1x4,estdif",
+				"xbr=2", "hqx=4", "elbg", "split,multiply", "split,corr", "tile=3x3,vmafmotion", "colordetect"} {
 				text := fmt.Sprintf("testsrc=d=0.3:r=10:s=%s,format=%s,%s", size, format, filter)
 				graph, sink, err := filtertest.NewGraph(text, avfilter.Formats{})
 				if err != nil {
@@ -1728,5 +1729,98 @@ func TestSmallPictures(t *testing.T) {
 				graph.Close()
 			}
 		}
+	}
+}
+
+// TestDeinterlaceReference compares the filters w3fdif and estdif.
+func TestDeinterlaceReference(t *testing.T) {
+	const video = "testsrc2=d=0.6:s=70x56:r=10,format="
+	var graphs []string
+	for _, format := range []string{"yuv420p", "yuv410p", "gray", "gbrap", "yuv422p10", "yuva444p12", "yuv420p14", "gray16"} {
+		for _, filter := range []string{
+			"w3fdif", "w3fdif=simple", "w3fdif=complex:frame:bff", "w3fdif=mode=frame:deint=interlaced",
+			"estdif", "estdif=frame:bff", "estdif=rslope=4:redge=3:interp=2p", "estdif=rslope=15:redge=0:ecost=0:interp=6p:mcost=3", "estdif=rslope=2:dcost=0:ecost=1:mcost=0",
+		} {
+			graphs = append(graphs, video+format+",noise=alls=9:all_seed=4,separatefields,weave=bottom,"+filter)
+		}
+	}
+	for _, filter := range []string{"w3fdif", "estdif"} {
+		graphs = append(graphs, video+"yuv420p,"+filter+"=enable='between(n,2,4)'", video+"yuv420p,setfield=bff,"+filter,
+			video+"yuv420p,"+filter+"=deint=interlaced", "testsrc2=d=0.1:s=16x4:r=10,"+filter, "testsrc2=d=0.4:s=1x9:r=10,format=yuv444p,"+filter)
+	}
+	for _, text := range graphs {
+		filtertest.Compare(t, text, avfilter.Formats{})
+	}
+}
+
+// TestEnlargeReference compares the filters epx, xbr and hqx.
+func TestEnlargeReference(t *testing.T) {
+	for _, video := range []string{"testsrc2=d=0.3:s=80x60:r=10", "testsrc=d=0.1:s=320x240:r=10,noise=alls=30:all_seed=7", "mandelbrot=s=99x77:r=5,trim=end_frame=1", "testsrc2=d=0.1:s=1x3:r=10"} {
+		for _, filter := range []string{"epx", "xbr", "hqx"} {
+			for n := 2; n <= 4; n++ {
+				if n < 4 || filter != "epx" {
+					filtertest.Compare(t, fmt.Sprintf("%s,format=rgba,colorchannelmixer=ab=0.7,%s=%d", video, filter, n), avfilter.Formats{})
+				}
+			}
+		}
+	}
+}
+
+// TestColorScoreReference compares filters that measure the properties of a video, and filters with two inputs or a small number of colors.
+func TestColorScoreReference(t *testing.T) {
+	const video = "testsrc2=d=0.6:s=70x56:r=10,format="
+	const noise = ",noise=alls=30:all_seed=7:allf=t"
+	const pair = ",split[a][b];[b]noise=alls=40:all_seed=3[c];[a][c]"
+	var graphs []string
+	for _, format := range []string{"yuv420p", "gray", "gbrap", "yuv422p10", "gray16", "yuva444p16"} {
+		graphs = append(graphs, video+format+pair+"corr")
+	}
+	for _, format := range []string{"gbrpf32", "gbrapf32"} {
+		graphs = append(graphs, video+format+",split[a][b];[b]hflip[c];[a][c]multiply", video+format+",split[a][b];[b]hflip[c];[a][c]multiply=scale=3:offset=-0.3:planes=5")
+	}
+	for _, format := range []string{"rgba", "abgr", "rgb24"} {
+		for _, options := range []string{"seed=1", "l=16:seed=2", "l=5:n=9:seed=3", "l=1:seed=4", "l=3000:n=2:seed=5", "l=20:seed=6:use_alpha=1", "pal8=1:l=40:seed=7:use_alpha=1,format=bgra", "pal8=1:seed=9:use_alpha=1", "pal8=1:seed=8:n=3"} {
+			if format != "rgb24" || !strings.Contains(options, "use_alpha") {
+				graphs = append(graphs, video+format+",geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':a='mod(X*7,256)'"+noise+",elbg="+options)
+			}
+		}
+	}
+	for _, text := range graphs {
+		filtertest.Compare(t, text, avfilter.Formats{})
+	}
+	first := regexp.MustCompile(`(?s)^.*?Stream mapping`)
+	for _, format := range []string{"yuv420p", "gray", "gbrap", "yuv422p10", "yuva444p16"} {
+		filtertest.CompareMessages(t, video+format+pair+"corr,metadata=print", first)
+	}
+	for _, format := range []string{"yuv420p", "gray", "nv12", "yuv422p10", "p010"} {
+		for _, size := range []string{"", ",crop=16:4", ",crop=4:10"} {
+			filtertest.CompareMessages(t, video+format+noise+size+",vmafmotion,metadata=print", first)
+		}
+	}
+	for _, format := range []string{"yuv420p", "yuvj420p", "gbrp", "yuva420p", "yuva444p10", "gbrap", "gbrap12", "nv12"} {
+		for _, source := range []string{"testsrc2=d=0.3:s=70x56:r=10:alpha=128,format=", "color=0x202020@0.5:d=0.3:s=70x56:r=10,format=", "color=0xF0F0F0@0.5:d=0.3:s=70x56:r=10,premultiply=inplace=1,format=", "color=white@0.99:d=0.3:s=70x56:r=10,format="} {
+			filtertest.CompareMessages(t, source+format+",colordetect", first)
+		}
+	}
+}
+
+// TestTimeMapReference compares the filters dejudder, fsync and addroi.
+func TestTimeMapReference(t *testing.T) {
+	const video = "testsrc2=d=2:s=64x48:r=24,"
+	lines := filepath.Join(t.TempDir(), "map")
+	if err := os.WriteFile(lines, []byte("0 0 1/25\n0 1 1/25\n\n3 2 1/25\n4 3 1/25\n4 5 1/25\n9 6 1/25\n30 7 1/25\n30 8 1/25\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, text := range []string{
+		video + "telecine=pattern=2332,dejudder", video + "telecine=pattern=32,dejudder=5", video + "setpts=PTS*4+mod(N\\,3),dejudder=3", video + "setpts='mod(N,20)*2+mod(N,4)',dejudder=2",
+		video + "fsync=" + lines, video + "trim=end_frame=20,fsync=f=" + lines, video + "trim=start_frame=4,fsync=" + lines,
+	} {
+		filtertest.Compare(t, text, avfilter.Formats{})
+	}
+	first := regexp.MustCompile(`(?s)^.*?Stream mapping|\[Parsed_showinfo_\d+\] \n`)
+	for _, text := range []string{
+		"addroi=3:4:20:30,showinfo", "addroi=iw/2:0:iw/2:ih/3:0.25,addroi=w=5:h=5:qoffset=-1/3,showinfo", "addroi=w=9:h=9,addroi=x=1:w=2:h=2:clear=1,sidedata=select:REGIONS_OF_INTEREST,showinfo", "setpts='if(gte(N,1),N*2-9*gte(N,5),0)',dejudder=2,showinfo",
+	} {
+		filtertest.CompareMessages(t, "testsrc2=d=1:s=64x48:r=10,"+text, first)
 	}
 }

@@ -47,7 +47,7 @@ var frameDataTypes = []struct{ option, data string }{
 	{"ICC_PROFILE", ""},
 	{"S12M_TIMECODE", "SMPTE 12-1 timecode"},
 	{"DYNAMIC_HDR_PLUS", ""},
-	{"REGIONS_OF_INTEREST", ""},
+	{"REGIONS_OF_INTEREST", "Regions Of Interest"},
 	{"VIDEO_ENC_PARAMS", ""},
 	{"SEI_UNREGISTERED", "H.26[45] User Data Unregistered SEI message"},
 	{"FILM_GRAIN_PARAMS", ""},
