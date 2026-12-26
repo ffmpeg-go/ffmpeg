@@ -689,6 +689,17 @@ These are the times of some picture filters for one second of 1280x720 video in 
 | `bitplanenoise` | 39 | 41 |
 | `geq=lum(X\,Y)*(X+N)/W` | 1189 | 1063 |
 | `geq=128+100*sin(X/20)` | 1270 | 1357 |
+| `pseudocolor=p=magma` | 75 | 37 |
+| `histogram` | 56 | 58 |
+| `thistogram` | 42 | 56 |
+| `gradfun` | 9 | 18 |
+| `dedot` | 54 | 110 |
+| `tonemap=hable` | 242 | 454 |
+| `huesaturation=30` | 252 | 408 |
+| `despill` | 117 | 268 |
+| `epx` | 139 | 289 |
+| `entropy` | 43 | 62 |
+| `floodfill` | 38 | 182 |
 
 The filter `median` has three algorithms. For 25 values or less, it uses a sorting network that operates on full rows. For formats with more than 12 bits, and for 5 rows or less, it moves one histogram along the row. In the other cases, it keeps a histogram for each column, and the time does not depend on the radius. The benchmark `BenchmarkMedian` compares them.
 
@@ -830,6 +841,12 @@ These parts have a different behaviour:
 - With the option `block_size`, the filter `crossfeed` does not send an empty frame before the first block. It fills a short last block with silence. FFmpeg uses samples of an older block and sends too many samples.
 - If the timeline disables the filter `crossfeed` with the option `block_size`, the port sends the correct samples for each frame. FFmpeg sends the samples of the next block.
 - The filter `chorus` does not accept negative delays or depths.
+- The filter `thistogram` makes a copy of its picture before it draws again. FFmpeg draws in frames that are already at the output, thus these frames can show later values.
+- The filter `gradfun` gives the result of the C code of FFmpeg. If the option `strength` is larger than approximately 32, the assembly code of FFmpeg has an overflow, and it makes black dots.
+- The filter `tonemap` gets the peak from the option `peak` or from the transfer function. It does not use the light levels in the frame.
+- The filter `framepack` does not add the information that the video is stereoscopic. For formats with alpha, it moves the full alpha plane. FFmpeg copies a part of the plane, or stops with a crash.
+- If the new color of the filter `floodfill` has more bits than the format, the port uses the low bits. FFmpeg can continue without an end.
+- For planes that have fewer rows than the luma, the output of the filter `pseudocolor` in FFmpeg depends on the number of threads. The port gives the same result for each number of threads.
 - For formats with more than 8 bits, the filter `hysteresis` clears its full rows for each frame. FFmpeg clears one half of each row, thus its later frames contain a part of the older frames.
 - The filter `blurdetect` finds no edges at the borders of a plane. If the planes have different sizes, FFmpeg uses old values from the previous plane there.
 - For the formats `0rgb` and `rgb0`, and the similar formats, the filter `displace` moves all the colors. FFmpeg moves the first three bytes only.
