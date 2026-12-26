@@ -26,6 +26,8 @@ import (
 	"net/netip"
 	"os"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -101,6 +103,9 @@ type datagrams struct {
 	rest    []byte       // The part of the last packet that the program did not read yet.
 	pace    pacer
 	reading bool
+	sender  atomic.Pointer[netip.AddrPort] // If it is not nil, the program ignores the packets of all other senders.
+	closed  chan struct{}
+	once    sync.Once
 }
 
 // openUDP opens "udp://host:port".
@@ -110,26 +115,41 @@ type datagrams struct {
 //
 // Parameters: refer to [avformat.Protocol].
 func openUDP(address string, a *avformat.Access) (avformat.Resource, error) {
-	d := &datagrams{udpOptions: new(udpOptions), warn: a.Warn, packet: make([]byte, largestPacket)}
-	if err := a.ReadOptions(address, d.read); err != nil {
+	options := new(udpOptions)
+	if err := a.ReadOptions(address, options.read); err != nil {
 		return nil, err
 	}
-	if err := d.filter.parse(a.Context, d.sources, d.blocks); err != nil {
+	d, err := newDatagrams(avformat.SplitAddress(address), options, a)
+	if err != nil {
 		return nil, err
 	}
-	d.reading = a.Direction&avformat.ForReading != 0
-	if err := d.open(a.Context, avformat.SplitAddress(address), a.Direction); err != nil {
-		if d.conn != nil {
-			d.conn.Close()
-		}
-		return nil, err
-	}
-	d.guard = newGuard(a.Context, d.conn, d.udpOptions.timeout)
+	d.packet = make([]byte, largestPacket)
 	if a.Direction == avformat.ForReading && d.queueSize > 0 {
 		d.queue = newPacketQueue(d.queueSize)
 		go d.receive()
 	}
 	d.pace.rate, d.pace.burst = d.bitrate, d.burst
+	return d, nil
+}
+
+// newDatagrams opens a socket.
+//
+// Parameters:
+//   - address: the address of the user.
+//   - options: the options.
+//   - a: the direction, and the context that stops the operations.
+func newDatagrams(address avformat.Address, options *udpOptions, a *avformat.Access) (*datagrams, error) {
+	d := &datagrams{udpOptions: options, warn: a.Warn, reading: a.Direction&avformat.ForReading != 0, closed: make(chan struct{})}
+	if err := d.filter.parse(a.Context, d.sources, d.blocks); err != nil {
+		return nil, err
+	}
+	if err := d.open(a.Context, address, a.Direction); err != nil {
+		if d.conn != nil {
+			d.conn.Close()
+		}
+		return nil, err
+	}
+	d.guard = newGuard(a.Context, d.conn, options.timeout)
 	return d, nil
 }
 
@@ -324,7 +344,9 @@ func cardWith(ip net.IP) (*net.Interface, error) {
 //
 // Parameters:
 //   - buffer: gets the packet.
-func (d *datagrams) receivePacket(buffer []byte) (int, error) {
+//
+// The result is the size of the packet and its sender.
+func (d *datagrams) receivePacket(buffer []byte) (int, netip.AddrPort, error) {
 	for {
 		var n int
 		var source netip.AddrPort
@@ -334,8 +356,11 @@ func (d *datagrams) receivePacket(buffer []byte) (int, error) {
 		} else {
 			n, source, err = d.conn.ReadFromUDPAddrPort(buffer)
 		}
-		if err != nil || d.filter.permits(source.Addr().Unmap()) {
-			return n, err
+		if source = netip.AddrPortFrom(source.Addr().Unmap(), source.Port()); err != nil {
+			return n, source, err
+		}
+		if only := d.sender.Load(); d.filter.permits(source.Addr()) && (only == nil || *only == source) {
+			return n, source, err
 		}
 	}
 }
@@ -345,7 +370,7 @@ func (d *datagrams) receivePacket(buffer []byte) (int, error) {
 func (d *datagrams) receive() {
 	buffer := make([]byte, largestPacket)
 	for {
-		n, err := d.receivePacket(buffer)
+		n, _, err := d.receivePacket(buffer)
 		if err != nil {
 			d.queue.fail(err)
 			return
@@ -369,7 +394,7 @@ func (d *datagrams) Read(p []byte) (int, error) {
 		if d.queue != nil {
 			n, err = d.queue.pop(d.context, d.packet, d.guard.timeout)
 		} else if err = d.start(d.conn.SetReadDeadline); err == nil {
-			n, err = d.receivePacket(d.packet)
+			n, _, err = d.receivePacket(d.packet)
 		}
 		if err != nil {
 			return 0, d.result(err)
@@ -405,6 +430,7 @@ func (d *datagrams) MaxPacketSize() int { return d.packetSize }
 // Close implements [avformat.Resource]. The operating system then also leaves the multicast group.
 func (d *datagrams) Close() error {
 	d.release()
+	d.once.Do(func() { close(d.closed) })
 	return d.conn.Close()
 }
 

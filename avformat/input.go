@@ -42,7 +42,10 @@ type Input struct {
 	Access Access // It tells the demuxer how to open more files.
 
 	Start int64 // The time of the first packet in microseconds, or avutil.NoTimestamp if it is not known.
-	Score int   // The probe score of the format. Zero if the user selected the format.
+
+	RealStart int64 // The date of the time zero in microseconds since 1970, or avutil.NoTimestamp if it is not known.
+
+	Score int // The probe score of the format. Zero if the user selected the format.
 
 	NoHeader    bool // The demuxer can find new streams at any time.
 	MoreStreams bool // The demuxer knows that there are streams that it did not add yet.
@@ -101,6 +104,9 @@ var errNoParameters = errors.New("could not find codec parameters")
 //   - options: the options.
 func OpenInput(address string, options InputOptions) (*Input, error) {
 	var resource Resource = nowhere{}
+	if options.Format == nil {
+		options.Format = demuxerForScheme(address)
+	}
 	if options.Format == nil || !options.Format.NoFile {
 		protocol, err := ProtocolOf(address)
 		if err != nil {
@@ -112,6 +118,15 @@ func OpenInput(address string, options InputOptions) (*Input, error) {
 		}
 		// The demuxer must not get the options that the protocol used.
 		options.Private = maps.Clone(options.Private)
+		// The files that the first file refers to have the same limits.
+		if options.Hints = maps.Clone(options.Hints); options.Hints == nil {
+			options.Hints = map[string]string{}
+		}
+		for _, name := range accessOptions {
+			if value, given := options.Private[name]; given {
+				options.Hints[name] = value
+			}
+		}
 		maps.DeleteFunc(options.Private, func(name, _ string) bool { return protocol.HasOption(name) })
 	}
 	in, err := NewInput(resource, address, options)
@@ -131,6 +146,24 @@ func (o *InputOptions) access() Access {
 	return a
 }
 
+// InnerAccess returns the way to open the addresses that the input contains. They have the same limits as an address that the protocol of the
+// input opens.
+//
+// Parameters:
+//   - options: more options for the protocols, or nil.
+func (in *Input) InnerAccess(options map[string]string) *Access {
+	a := in.Access.With(ForReading, options)
+	if a.Warn = in.Warn; a.Context == nil {
+		a.Context = context.Background()
+	}
+	if a.Allowed == "" && a.Options["protocol_whitelist"] == "" {
+		if p, err := ProtocolOf(in.Address); err == nil {
+			a.Allowed = p.Allowed
+		}
+	}
+	return a
+}
+
 // NewInput reads the header of a media file that is already open.
 //
 // Parameters:
@@ -140,7 +173,7 @@ func (o *InputOptions) access() Access {
 func NewInput(resource Resource, name string, options InputOptions) (*Input, error) {
 	in := &Input{
 		Format: options.Format, Address: name, Reader: NewReader(resource), Warn: options.Warn,
-		Access: options.access(), Start: avutil.NoTimestamp, length: avutil.NoTimestamp,
+		Access: options.access(), Start: avutil.NoTimestamp, RealStart: avutil.NoTimestamp, length: avutil.NoTimestamp,
 	}
 	if in.Warn == nil {
 		in.Warn = func(string) {}

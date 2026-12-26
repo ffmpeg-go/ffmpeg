@@ -143,3 +143,16 @@ func codecNamed(name string, kind avcodec.MediaType) avcodec.ID {
 	}
 	return ""
 }
+
+// TypeOf returns the type of the media for a fixed payload type. It is [avcodec.Unknown] if FFmpeg does not know the format.
+//
+// Parameters:
+//   - number: the payload type.
+func TypeOf(number int) avcodec.MediaType {
+	for _, p := range payloads {
+		if p.number == number && p.id != "" {
+			return p.kind
+		}
+	}
+	return avcodec.Unknown
+}

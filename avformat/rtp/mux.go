@@ -164,12 +164,14 @@ func newMuxer(out *avformat.Output, options *avutil.Options) (avformat.Muxer, er
 	return m, nil
 }
 
+// from1900 is the number of seconds from 1900 to 1970.
+const from1900 = 2208988800
+
 // networkDate returns a date in microseconds since 1900, with an accuracy of one millisecond.
 //
 // Parameters:
 //   - t: the date.
 func networkDate(t time.Time) int64 {
-	const from1900 = 2208988800
 	return (t.UnixMilli() + from1900*1000) * 1000
 }
 
@@ -304,23 +306,34 @@ func (m *muxer) report(date int64, end bool) {
 	b = binary.BigEndian.AppendUint32(b, time)
 	b = binary.BigEndian.AppendUint32(b, m.packets)
 	b = binary.BigEndian.AppendUint32(b, m.octets)
-	if name := m.name; name != "" {
-		const canonicalName = 1
-		name = name[:min(len(name), math.MaxUint8)]
-		words := (7 + len(name) + 3) / 4
-		b = append(b, version|1, sourceDescription, byte(words>>8), byte(words))
-		b = binary.BigEndian.AppendUint32(b, source)
-		b = append(b, canonicalName, byte(len(name)))
-		b = append(append(b, name...), 0)
-		for len(b)%4 != 0 {
-			b = append(b, 0)
-		}
+	if m.name != "" {
+		b = appendName(b, source, m.name)
 	}
 	if end {
 		b = binary.BigEndian.AppendUint32(append(b, version|1, sourceEnd, 0, 1), source)
 	}
 	m.out.Writer.Write(b)
 	m.out.Writer.Flush()
+}
+
+// appendName adds the name of a program to a report.
+//
+// Parameters:
+//   - b: the report.
+//   - source: the number that identifies the program.
+//   - name: the name.
+func appendName(b []byte, source uint32, name string) []byte {
+	const canonicalName = 1
+	name = name[:min(len(name), math.MaxUint8)]
+	words := (7 + len(name) + 3) / 4
+	b = append(b, version|1, sourceDescription, byte(words>>8), byte(words))
+	b = binary.BigEndian.AppendUint32(b, source)
+	b = append(b, canonicalName, byte(len(name)))
+	b = append(append(b, name...), 0)
+	for len(b)%4 != 0 {
+		b = append(b, 0)
+	}
+	return b
 }
 
 // send sends one packet.

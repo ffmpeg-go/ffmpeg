@@ -224,6 +224,9 @@ type DemuxerDescriptor struct {
 
 	NoFile bool // The demuxer does not read a file. The address has a different meaning.
 
+	// Schemes lists the starts of the addresses that select the demuxer, such as "rtsp". Only demuxers without a file use it.
+	Schemes []string
+
 	// These fields tell how the format stores times.
 	NoTimestamps    bool  // The format has no times.
 	TrustTimes      bool  // The difference between the two times of a packet is always correct.
@@ -314,6 +317,20 @@ func Demuxers() iter.Seq[*DemuxerDescriptor] { return demuxers.All() }
 
 // Muxers returns all muxers in the order of their names.
 func Muxers() iter.Seq[*MuxerDescriptor] { return muxers.All() }
+
+// demuxerForScheme returns the demuxer that opens an address without a file, or nil if a protocol must open the address.
+//
+// Parameters:
+//   - address: the address.
+func demuxerForScheme(address string) *DemuxerDescriptor {
+	scheme, _, _ := strings.Cut(address, ":")
+	for d := range demuxers.All() {
+		if slices.Contains(d.Schemes, scheme) {
+			return d
+		}
+	}
+	return nil
+}
 
 // DemuxerByName returns the demuxer with a name.
 func DemuxerByName(name string) (*DemuxerDescriptor, error) {

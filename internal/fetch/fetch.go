@@ -20,7 +20,6 @@
 package fetch
 
 import (
-	"context"
 	"fmt"
 	"io"
 	"maps"
@@ -53,18 +52,9 @@ type Loader struct {
 //   - options: more options for the protocols.
 //   - protocols: refer to [Loader].
 func New(in *avformat.Input, extensions string, options map[string]string, protocols ...string) *Loader {
-	l := &Loader{Access: in.Access, Extensions: extensions, Protocols: protocols, shared: http.NewShared(in.Reader.Resource())}
+	l := &Loader{Extensions: extensions, Protocols: protocols, shared: http.NewShared(in.Reader.Resource())}
+	l.Access = *in.InnerAccess(options)
 	l.Access.Shared = l.shared
-	if l.Access.Warn = in.Warn; l.Access.Context == nil {
-		l.Access.Context = context.Background()
-	}
-	l.Access = *l.Access.With(avformat.ForReading, options)
-	if l.Access.Allowed == "" && l.Access.Options["protocol_whitelist"] == "" {
-		// The playlist has the same limits as an address that the first file contains.
-		if p, err := avformat.ProtocolOf(in.Address); err == nil {
-			l.Access.Allowed = p.Allowed
-		}
-	}
 	return l
 }
 

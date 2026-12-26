@@ -18,6 +18,7 @@
 package rtp
 
 import (
+	"cmp"
 	"context"
 	"encoding/base64"
 	"encoding/binary"
@@ -79,6 +80,9 @@ func (s *session) header() string {
 		s.origin.family(), s.origin.address, s.name, s.target.line(), strings.TrimPrefix(avformat.EncoderName, "Lavf"))
 }
 
+// unnamed is the name of a session without a name.
+const unnamed = "No Name"
+
 // sessionName returns the title of an output.
 //
 // Parameters:
@@ -87,7 +91,7 @@ func sessionName(out *avformat.Output) string {
 	if title, _ := out.Metadata.Get("title"); title != "" {
 		return title
 	}
-	return "No Name"
+	return unnamed
 }
 
 // sender describes one stream of a session.
@@ -113,16 +117,40 @@ type encryptedResource interface {
 //   - outputs: outputs with the format "rtp" that already have their headers.
 func Describe(ctx context.Context, outputs []*avformat.Output) (string, error) {
 	if len(outputs) == 0 {
-		return "", errors.New("there is no RTP output for the session description")
+		return "", errNoOutput
+	}
+	if len(outputs) == 1 {
+		return DescribeAt(ctx, outputs[0].Address, sessionName(outputs[0]), outputs)
 	}
 	s := session{name: sessionName(outputs[0]), origin: destination{address: "127.0.0.1"}}
-	port, target := targetOf(ctx, outputs[0].Address)
-	if len(outputs) == 1 {
-		s.target = target
-		if target.address != "" && target.family() == "IP6" {
-			s.origin.address = "::1"
-		}
+	return s.describe(outputs, func(out *avformat.Output) (int, destination) { return targetOf(ctx, out.Address) })
+}
+
+// DescribeAt returns the description of a session in which all streams have the same target.
+//
+// Parameters:
+//   - ctx: the context that stops the search for the address.
+//   - address: the address of the target.
+//   - name: the name of the session, or empty.
+//   - outputs: refer to [Describe].
+func DescribeAt(ctx context.Context, address, name string, outputs []*avformat.Output) (string, error) {
+	port, target := targetOf(ctx, address)
+	s := session{name: cmp.Or(name, unnamed), origin: destination{address: "127.0.0.1"}, target: target}
+	if target.address != "" && target.family() == "IP6" {
+		s.origin.address = "::1"
 	}
+	return s.describe(outputs, func(*avformat.Output) (int, destination) { return port, destination{} })
+}
+
+// errNoOutput is the error if there is nothing to describe.
+var errNoOutput = errors.New("there is no RTP output for the session description")
+
+// describe returns the text of the description.
+//
+// Parameters:
+//   - outputs: refer to [Describe].
+//   - locate: returns the port of an output, and its target if this is not the target of the session.
+func (s *session) describe(outputs []*avformat.Output, locate func(out *avformat.Output) (port int, target destination)) (string, error) {
 	var text strings.Builder
 	text.WriteString(s.header())
 	for i, out := range outputs {
@@ -130,11 +158,7 @@ func Describe(ctx context.Context, outputs []*avformat.Output) (string, error) {
 		if !isRTP {
 			return "", fmt.Errorf("the format of the output %s is not RTP", out.Address)
 		}
-		if len(outputs) > 1 {
-			port, target = targetOf(ctx, out.Address)
-		} else {
-			target = destination{}
-		}
+		port, target := locate(out)
 		d := sender{stream: m.stream, payload: m.payload, flags: m.flags, port: port, target: target}
 		lines, err := d.describe()
 		if err != nil {
