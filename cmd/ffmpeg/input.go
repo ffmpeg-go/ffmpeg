@@ -111,6 +111,7 @@ type inputStream struct {
 	discard avcodec.Discard
 	filter  avcodec.BitstreamFilter // The filter from the option -bsf, or nil.
 	base    avutil.Rational         // The time base of the packets at the output of the filter.
+	layers  *layers                 // The group of a base stream and an enhancement stream that contains the stream, or nil.
 
 	decoder *decoder // It is nil if nothing needs the decoded frames.
 	copies  []packetReceiver
@@ -414,6 +415,11 @@ func (s *inputStream) live() bool {
 	return s.decoder != nil && s.decoder.live() || slices.ContainsFunc(s.copies, packetReceiver.live)
 }
 
+// needed tells if the program must read the stream: something needs its packets, or the packets of its base stream.
+func (s *inputStream) needed() bool {
+	return s.live() || s.layers != nil && s == s.layers.enhancement && s.layers.base.live()
+}
+
 // step reads one packet and sends it to its receivers.
 func (f *inputFile) step() error {
 	if !slices.ContainsFunc(f.streams, (*inputStream).live) {
@@ -437,7 +443,7 @@ func (f *inputFile) step() error {
 		return f.end()
 	}
 	s := f.streams[p.Stream]
-	if !s.live() {
+	if !s.needed() {
 		return nil
 	}
 	if p.Corrupt {
@@ -447,12 +453,23 @@ func (f *inputFile) step() error {
 		}
 	}
 	s.fixTimes(&p)
-	if s.filter != nil {
-		// A filter can keep the packet, but the estimate must stay with it.
-		p.Opaque = s.dts
-		return s.filterPacket(&p)
+	p.Opaque = s.dts // A filter can keep the packet, but the estimate must stay with it.
+	if s.layers != nil {
+		return s.layers.receive(s, &p)
 	}
-	return s.send(&p, s.dts)
+	return s.process(&p)
+}
+
+// process sends a packet through the filters, if there are any, and then to all receivers of the stream.
+//
+// Parameters:
+//   - p: the packet. Its field Opaque contains the decoding time that the program calculated.
+func (s *inputStream) process(p *avcodec.Packet) error {
+	if s.filter != nil {
+		return s.filterPacket(p)
+	}
+	dts, _ := p.Opaque.(int64)
+	return s.send(p, dts)
 }
 
 // filterPacket sends a packet through the filters from the option -bsf, and then to all receivers of the stream.
@@ -520,6 +537,9 @@ func (s *inputStream) send(p *avcodec.Packet, dts int64) error {
 // end tells all receivers that the file is at its end.
 func (f *inputFile) end() error {
 	f.finished = true
+	if err := f.endLayers(); err != nil {
+		return err
+	}
 	for _, s := range f.streams {
 		if s.filter != nil && s.live() {
 			if err := s.filterPacket(nil); err != nil {
@@ -545,6 +565,9 @@ func (f *inputFile) end() error {
 // restart goes to the start of the file for the option -stream_loop.
 func (f *inputFile) restart() error {
 	end := noInstant
+	if err := f.endLayers(); err != nil {
+		return err
+	}
 	for _, s := range f.streams {
 		if s.filter != nil && s.live() {
 			if err := s.filterPacket(nil); err != nil {
@@ -585,13 +608,13 @@ func (f *inputFile) restart() error {
 func (f *inputFile) discardUnused() {
 	for i, s := range f.streams {
 		// The filter of a stream can have its own copy of the description.
-		if f.in.Streams[i].Discard = s.discard; !s.live() {
+		if f.in.Streams[i].Discard = s.discard; !s.needed() {
 			f.in.Streams[i].Discard = avcodec.DiscardAll
 		}
 	}
 	for _, p := range f.in.Programs {
 		p.Discard = avcodec.DiscardAll
-		if slices.ContainsFunc(p.Streams, func(i int) bool { return f.streams[i].live() }) {
+		if slices.ContainsFunc(p.Streams, func(i int) bool { return f.streams[i].needed() }) {
 			p.Discard = avcodec.DiscardDefault
 		}
 	}

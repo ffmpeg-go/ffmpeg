@@ -45,7 +45,7 @@ func init() {
 				"audible_fixed_key", "decryption_key", "decryption_keys", "enable_drefs", "max_stts_delta", "interleaved_read",
 			},
 		},
-		Probe: probe, NoByteSeek: true, SeekToPTS: true, ShowCodes: true, Open: open,
+		Probe: probe, NoByteSeek: true, SeekToPTS: true, ShowCodes: true, TrustTimes: true, Open: open,
 	})
 }
 

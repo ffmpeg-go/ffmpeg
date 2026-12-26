@@ -159,17 +159,20 @@ func (f *Frame) CopyProperties(src *Frame) {
 // Parameters:
 //   - first: the first sample to keep.
 //   - count: the number of samples to keep.
-//   - timeBase: the time base of the frame.
+//   - timeBase: the time base of the frame. If it is zero, the times do not change.
 func (f *Frame) Trim(first, count int, timeBase Rational) {
 	_, step := f.SampleFormat.Planes(f.Layout.Channels)
 	size := step * f.SampleFormat.Size()
 	for p := range f.Data {
 		f.Data[p] = f.Data[p][first*size : (first+count)*size]
 	}
+	f.Samples = count
+	if timeBase.Num == 0 {
+		return
+	}
 	sampleTime := Rational{1, f.SampleRate}
 	if f.PTS != NoTimestamp {
 		f.PTS += RescaleTime(int64(first), sampleTime, timeBase)
 	}
 	f.Duration = RescaleTime(int64(count), sampleTime, timeBase)
-	f.Samples = count
 }

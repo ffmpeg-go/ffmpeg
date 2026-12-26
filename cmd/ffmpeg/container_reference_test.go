@@ -84,6 +84,15 @@ func TestLayersAgainstFFmpeg(t *testing.T) {
 		{args: inputs + "-map 1 -map 0 -stream_group type=lcevc:st=1:st=0 -streamid 0:300 -streamid 1:301 OUT/out.ts", out: "out.ts"},
 		{args: inputs + "-map 0 -map 1 -map 1 -stream_group type=lcevc:st=0:st=1:st=2 OUT/out.ts", failure: true},
 	})
+
+	// The packets of the base stream in the group get the data of the LCEVC stream.
+	reftest.FFmpeg(t, "-i", filepath.Join(input, "video.ts"), "-i", filepath.Join(input, "lcevc.ts"), "-c", "copy", "-map", "0", "-map", "1",
+		"-stream_group", "type=lcevc:st=0:st=1", filepath.Join(input, "both.ts"))
+	var all []comparison
+	for _, streams := range []string{"-map 0", "-map 0:0", "-map 0:1", "-map 0:1 -map 0:0"} {
+		all = append(all, comparison{args: "-i both.ts -c copy " + streams + " -f framecrc -"})
+	}
+	compareAll(t, input, all)
 }
 
 // TestStreamProperties examines the dispositions, the programs and the attachments, which an Ogg file cannot store.
