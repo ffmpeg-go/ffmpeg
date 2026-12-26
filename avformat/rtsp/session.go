@@ -41,7 +41,8 @@ import (
 type track struct {
 	*media
 	receiver  *rtp.Receiver
-	conn      *network.RTP // The sockets. It is nil if the packets use the control connection.
+	conn      *network.RTP // The sockets. It is nil if the packets use the control connection or a [Carrier].
+	reports   io.Writer    // Gets the reports about the packets. It is nil if the connection does not lose packets.
 	low, high int          // The numbers of the packets on the control connection for the media and for the reports.
 	ended     bool
 }
@@ -336,16 +337,16 @@ func (s *session) synchronize(t *track) {
 //   - t: the track.
 //   - size: the number of bytes that arrived.
 func (s *session) answer(t *track, size int) {
-	if t.conn == nil {
-		return // The control connection does not lose packets.
+	if t.reports == nil {
+		return
 	}
 	// The program can receive the media although the sender does not accept the reports. Thus it ignores errors.
 	if report := t.receiver.Report(size); report != nil {
-		t.conn.Write(report)
+		t.reports.Write(report)
 	}
 	if t.feedback {
 		if message := t.receiver.Feedback(); message != nil {
-			t.conn.Write(message)
+			t.reports.Write(message)
 		}
 	}
 }
@@ -470,6 +471,7 @@ func newConnections(in *avformat.Input, tracks []*track, control *control, timeo
 		if t.conn == nil {
 			continue
 		}
+		t.reports = t.conn
 		t.conn.Receive(func(packet []byte, err error) bool {
 			select {
 			case c.arrived <- delivery{t, packet, err}:
@@ -574,7 +576,7 @@ func closeSockets(tracks []*track) error {
 	for _, t := range tracks {
 		if t.conn != nil {
 			err = errors.Join(err, t.conn.Close())
-			t.conn = nil
+			t.conn, t.reports = nil, nil
 		}
 	}
 	return err

@@ -331,6 +331,46 @@ func TestLoss(t *testing.T) {
 	s.check(t, ready(r), 13, 14, 15, 16, 17, 18, 19)
 }
 
+// TestMissing checks the message about several missing packets.
+func TestMissing(t *testing.T) {
+	const queueSize, first = 100, 65530 // The numbers start at zero again.
+	r := newReceiver(t, vp8Format, queueSize)
+	for i := range 60 {
+		if i == 5 || i == 6 || i == 9 || i == 21 || i == 22 || i == 50 {
+			continue
+		}
+		packet := binary.BigEndian.AppendUint16([]byte{0x80, rtp.FirstDynamic}, uint16(first+i))
+		packet = append(packet, 0, 0, 0, 0, 0, 0, 0, 7, 0x10, 0)
+		r.Receive(packet)
+	}
+	want := []byte{0x81, 205, 0, 5, 0, 0, 0, 8, 0, 0, 0, 7,
+		0xFF, 0xFF, 0x80, 0x09, // 5, and the bits for 6, 9 and 21.
+		0, 16, 0, 0, 0, 44, 0, 0}
+	if got := r.Feedback(); !bytes.HasSuffix(got, want) {
+		t.Errorf("the message is % x, want % x", got, want)
+	}
+	if r.Feedback() != nil {
+		t.Error("the second message is too early")
+	}
+}
+
+// TestLayers receives VP9 packets with the fields for layers and references. Refer to RFC 9628.
+func TestLayers(t *testing.T) {
+	for name, header := range map[string][]byte{
+		"layers":     {0x80 | 0x20 | 0x0C, 5, 0x10, 77},
+		"flexible":   {0x80 | 0x20 | 0x10 | 0x0C, 0x85, 1, 0x10},
+		"references": {0x80 | 0x40 | 0x20 | 0x10 | 0x0C, 5, 0x10, 3, 5, 6},
+		"reference":  {0x80 | 0x40 | 0x10 | 0x0C, 5, 2},
+	} {
+		r := newReceiver(t, rtp.Format{Type: avcodec.Video, Number: rtp.FirstDynamic, Name: "VP9", Rate: 90000}, 0)
+		packet := append([]byte{0x80, 0x80 | rtp.FirstDynamic, 0, 1, 0, 0, 0, 0, 0, 0, 0, 7}, header...)
+		r.Receive(append(packet, "frame"...))
+		if got := ready(r); len(got) != 1 || string(got[0].Data) != "frame" {
+			t.Errorf("%s: got %d packets", name, len(got))
+		}
+	}
+}
+
 // TestReport examines the report about the quality of the connection.
 func TestReport(t *testing.T) {
 	s := samples()["L16"]
@@ -400,8 +440,30 @@ func TestCipher(t *testing.T) {
 			}
 		}
 	}
+	testNumbers(t, key)
 	if _, err := rtp.NewCipher("unknown", key); err == nil {
 		t.Error("no error for an unknown algorithm")
+	}
+}
+
+// testNumbers encrypts packets whose numbers start at zero again, and an old packet after them.
+//
+// Parameters:
+//   - t: the current test.
+//   - key: the key.
+func testNumbers(t *testing.T, key string) {
+	out, _ := rtp.NewCipher("AES_CM_128_HMAC_SHA1_80", key)
+	in, _ := rtp.NewCipher("AES_CM_128_HMAC_SHA1_80", key)
+	for _, number := range []uint16{65533, 65534, 0, 65535, 1, 2, 0, 3} {
+		packet := binary.BigEndian.AppendUint16([]byte{0x80, 96}, number)
+		packet = append(packet, "timesrc.data"...)
+		encrypted, err := out.Encrypt(packet)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, err := in.Decrypt(encrypted); err != nil || !bytes.Equal(got, packet) {
+			t.Errorf("packet %d: got %x and the error %v", number, got, err)
+		}
 	}
 }
 

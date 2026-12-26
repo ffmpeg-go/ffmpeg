@@ -22,7 +22,6 @@ import (
 	"fmt"
 	"io"
 	"slices"
-	"time"
 
 	"github.com/avsuite-go/ffmpeg/avcodec"
 	"github.com/avsuite-go/ffmpeg/avformat"
@@ -56,68 +55,12 @@ func (m *muxOptions) read(o *avutil.Options) {
 	m.payloadFlags = o.String("rtpflags", "")
 }
 
-// packetWriter is the resource for the RTP muxer of one stream.
-type packetWriter struct {
-	avformat.NotSeekable
-	size  int                       // The largest size of a packet.
-	write func(packet []byte) error // It is nil until the server accepts the stream.
-}
-
-// Read implements [avformat.Resource].
-func (*packetWriter) Read([]byte) (int, error) { return 0, avutil.ErrUnsupported }
-
-// Write implements [avformat.Resource].
-func (w *packetWriter) Write(packet []byte) (int, error) {
-	if w.write == nil {
-		return 0, errors.New("the RTP connection is not ready")
-	}
-	if err := w.write(packet); err != nil {
-		return 0, err
-	}
-	return len(packet), nil
-}
-
-// MaxPacketSize implements [avformat.PacketResource].
-func (w *packetWriter) MaxPacketSize() int { return w.size }
-
-// Close implements [avformat.Resource].
-func (*packetWriter) Close() error { return nil }
-
-// senders is the part of a muxer that has an RTP output for each stream.
-type senders []*avformat.Output
-
-// WritePacket implements [avformat.Muxer].
-func (s senders) WritePacket(p *avcodec.Packet) error {
-	sender := s[p.Stream]
-	p.Stream = 0
-	return sender.WritePacket(p)
-}
-
-// close completes all streams.
-func (s senders) close() error {
-	var err error
-	for _, out := range s {
-		err = errors.Join(err, out.Close())
-	}
-	return err
-}
-
-// setStartDate sets the date of the start if the user did not give it. All streams need the same date.
-//
-// Parameters:
-//   - out: the output.
-func setStartDate(out *avformat.Output) {
-	if out.RealStart == 0 || out.RealStart == avutil.NoTimestamp {
-		out.RealStart = time.Now().UnixMicro()
-	}
-}
-
 // muxer sends the streams to an RTSP server.
 type muxer struct {
 	client
-	senders
+	rtp.Senders
 	out     *avformat.Output
-	writers []*packetWriter
+	writers []*rtp.PacketWriter
 	tracks  []*track
 }
 
@@ -135,7 +78,7 @@ func newMuxer(out *avformat.Output, options *avutil.Options) (avformat.Muxer, er
 	}
 	access.Warn = out.Warn
 	m := &muxer{out: out, client: newClient(o.clientOptions, access, true)}
-	setStartDate(out)
+	rtp.SetStartDate(out)
 	own := map[string]string{}
 	if o.payloadFlags != "" {
 		own["rtpflags"] = o.payloadFlags
@@ -146,12 +89,12 @@ func newMuxer(out *avformat.Output, options *avutil.Options) (avformat.Muxer, er
 		size = usualSize
 	}
 	for _, s := range out.Streams {
-		w := &packetWriter{size: size}
+		w := &rtp.PacketWriter{Limit: size}
 		sender, err := rtp.NewSender(out, s, w, own)
 		if err != nil {
 			return nil, err
 		}
-		m.senders, m.writers = append(m.senders, sender), append(m.writers, w)
+		m.Senders, m.writers = append(m.Senders, sender), append(m.writers, w)
 	}
 	return m, nil
 }
@@ -166,7 +109,7 @@ func (m *muxer) begin() error {
 	}
 	target := avformat.Address{Scheme: "rtsp", Host: m.peer, Port: -1}
 	title, _ := m.out.Metadata.Get("title")
-	text, err := rtp.DescribeAt(m.access.Context, target.String(), title, m.senders)
+	text, err := rtp.DescribeAt(m.access.Context, target.String(), title, m.Senders)
 	if err != nil {
 		return err
 	}
@@ -174,7 +117,7 @@ func (m *muxer) begin() error {
 		return err
 	}
 	m.tracks = nil
-	for i := range m.senders {
+	for i := range m.Senders {
 		// The description contains the same addresses.
 		m.tracks = append(m.tracks, &track{media: &media{control: fmt.Sprintf("%s/streamid=%d", m.uri, i)}})
 	}
@@ -182,7 +125,7 @@ func (m *muxer) begin() error {
 		return err
 	}
 	for i, t := range m.tracks {
-		m.writers[i].write = func(packet []byte) error {
+		m.writers[i].Send = func(packet []byte) error {
 			if t.conn != nil {
 				_, err := t.conn.Write(packet)
 				return err
@@ -206,7 +149,7 @@ func (m *muxer) WritePacket(p *avcodec.Packet) error {
 	if err := m.readMessages(); err != nil {
 		return err
 	}
-	return m.senders.WritePacket(p)
+	return m.Senders.WritePacket(p)
 }
 
 // readMessages uses the messages from the server that already arrived.
@@ -234,5 +177,5 @@ func (m *muxer) readMessages() error {
 
 // WriteTrailer implements [avformat.Muxer].
 func (m *muxer) WriteTrailer() error {
-	return errors.Join(m.senders.close(), m.control.close(m.uri), closeSockets(m.tracks))
+	return errors.Join(m.Senders.Close(), m.control.close(m.uri), closeSockets(m.tracks))
 }

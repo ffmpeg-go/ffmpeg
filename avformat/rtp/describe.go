@@ -394,20 +394,13 @@ func (d *sender) h264Parameters() (string, error) {
 		return "", err
 	}
 	var sets [][]byte
-	var first []byte
 	for _, unit := range units {
-		switch unit[0] & 0x1F {
-		case nal.H264SPS:
-			if first == nil {
-				first = unit
-			}
-			sets = append(sets, unit)
-		case nal.H264PPS:
+		if nal.H264.IsParameterSet(unit[0] & 0x1F) {
 			sets = append(sets, unit)
 		}
 	}
 	text += "; sprop-parameter-sets=" + base64List(sets)
-	if len(first) >= 4 {
+	if first := FirstH264SPS(extradata); first != nil {
 		text += "; profile-level-id=" + hexadecimal(first[1:4])
 	}
 	return text, nil
@@ -442,6 +435,26 @@ func avcUnits(extradata []byte) ([][]byte, error) {
 	}
 	units, _, err = recordUnits(units, rest[1:], int(rest[0]))
 	return units, err
+}
+
+// FirstH264SPS returns the first sequence parameter set of H.264, or nil if there is none that has a profile and a level.
+//
+// Parameters:
+//   - extradata: a configuration record, or units with start codes.
+func FirstH264SPS(extradata []byte) []byte {
+	const smallest = 4
+	if len(extradata) == 0 {
+		return nil
+	}
+	units, err := avcUnits(extradata)
+	if err != nil {
+		return nil
+	}
+	at := slices.IndexFunc(units, func(unit []byte) bool { return len(unit) >= smallest && unit[0]&0x1F == nal.H264SPS })
+	if at < 0 {
+		return nil
+	}
+	return units[at]
 }
 
 // errRecord is the error for a configuration record that is not complete.

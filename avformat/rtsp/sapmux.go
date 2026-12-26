@@ -62,7 +62,7 @@ func (a *announcerOptions) read(o *avutil.Options) {
 
 // announcer sends streams with RTP, and tells all computers in a multicast group about them.
 type announcer struct {
-	senders
+	rtp.Senders
 	announcements avformat.Resource
 	announcement  announcement
 	source        net.IP
@@ -89,7 +89,7 @@ func newAnnouncer(out *avformat.Output, _ *avutil.Options) (_ avformat.Muxer, er
 		target.Port = usualPort
 	}
 	target.Scheme, target.User, target.Path = "rtp", "", fmt.Sprintf("?ttl=%d", o.ttl)
-	setStartDate(out)
+	rtp.SetStartDate(out)
 	access := out.Access.With(avformat.ForWriting, nil)
 	for _, s := range out.Streams {
 		resource, err := access.Open(target.String())
@@ -102,7 +102,7 @@ func newAnnouncer(out *avformat.Output, _ *avutil.Options) (_ avformat.Muxer, er
 			return nil, err
 		}
 		sender.Address = target.String()
-		if m.senders = append(m.senders, sender); !o.samePort {
+		if m.Senders = append(m.Senders, sender); !o.samePort {
 			target.Port += 2
 		}
 	}
@@ -117,8 +117,8 @@ func newAnnouncer(out *avformat.Output, _ *avutil.Options) (_ avformat.Muxer, er
 //   - host: the address of the streams.
 //   - o: the options.
 func (m *announcer) describe(out *avformat.Output, access *avformat.Access, host string, o *announcerOptions) error {
-	if title, given := out.Metadata.Get("title"); given && len(m.senders) > 0 {
-		m.senders[0].Metadata.Set("title", title)
+	if title, given := out.Metadata.Get("title"); given && len(m.Senders) > 0 {
+		m.Senders[0].Metadata.Set("title", title)
 	}
 	ctx := access.Context
 	if ctx == nil {
@@ -144,7 +144,7 @@ func (m *announcer) describe(out *avformat.Output, access *avformat.Access, host
 	if short := m.source.To4(); short != nil {
 		m.source = short
 	}
-	m.announcement.description, err = rtp.Describe(ctx, m.senders)
+	m.announcement.description, err = rtp.Describe(ctx, m.Senders)
 	return err
 }
 
@@ -165,12 +165,12 @@ func (m *announcer) WritePacket(p *avcodec.Packet) error {
 		m.announcements.Write(m.announcement.append(nil, m.source))
 		m.last = now
 	}
-	return m.senders.WritePacket(p)
+	return m.Senders.WritePacket(p)
 }
 
 // WriteTrailer implements [avformat.Muxer].
 func (m *announcer) WriteTrailer() error {
-	err := m.senders.close()
+	err := m.Senders.Close()
 	if !m.last.IsZero() {
 		m.announcement.deletion = true
 		m.announcements.Write(m.announcement.append(nil, m.source))
@@ -180,7 +180,7 @@ func (m *announcer) WriteTrailer() error {
 
 // close closes the connections after an error.
 func (m *announcer) close() {
-	m.senders.close()
+	m.Senders.Close()
 	if m.announcements != nil {
 		m.announcements.Close()
 	}

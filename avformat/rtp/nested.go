@@ -18,10 +18,13 @@
 package rtp
 
 import (
+	"errors"
 	"fmt"
 	"maps"
 	"strconv"
+	"time"
 
+	"github.com/avsuite-go/ffmpeg/avcodec"
 	"github.com/avsuite-go/ffmpeg/avformat"
 	"github.com/avsuite-go/ffmpeg/avutil"
 )
@@ -58,4 +61,60 @@ func NewSender(out *avformat.Output, s *avformat.Stream, resource avformat.Resou
 	s.SetTimeBase(32, int64(copied.TimeBase.Num), int64(copied.TimeBase.Den))
 	s.TakeFilter(copied)
 	return inner, nil
+}
+
+// PacketWriter is the resource for a sender of [NewSender]. It gives the packets to a function.
+type PacketWriter struct {
+	avformat.NotSeekable
+	Limit int                       // The largest size of a packet.
+	Send  func(packet []byte) error // It is nil until the connection is ready.
+}
+
+// Read implements [avformat.Resource].
+func (*PacketWriter) Read([]byte) (int, error) { return 0, avutil.ErrUnsupported }
+
+// Write implements [avformat.Resource].
+func (w *PacketWriter) Write(packet []byte) (int, error) {
+	if w.Send == nil {
+		return 0, errors.New("the RTP connection is not ready")
+	}
+	if err := w.Send(packet); err != nil {
+		return 0, err
+	}
+	return len(packet), nil
+}
+
+// MaxPacketSize implements [avformat.PacketResource].
+func (w *PacketWriter) MaxPacketSize() int { return w.Limit }
+
+// Close implements [avformat.Resource].
+func (*PacketWriter) Close() error { return nil }
+
+// Senders is the part of a muxer that has an RTP output for each stream.
+type Senders []*avformat.Output
+
+// WritePacket implements [avformat.Muxer].
+func (s Senders) WritePacket(p *avcodec.Packet) error {
+	sender := s[p.Stream]
+	p.Stream = 0
+	return sender.WritePacket(p)
+}
+
+// Close completes all streams.
+func (s Senders) Close() error {
+	var err error
+	for _, out := range s {
+		err = errors.Join(err, out.Close())
+	}
+	return err
+}
+
+// SetStartDate sets the date of the start if the user did not give it. All streams need the same date.
+//
+// Parameters:
+//   - out: the output.
+func SetStartDate(out *avformat.Output) {
+	if out.RealStart == 0 || out.RealStart == avutil.NoTimestamp {
+		out.RealStart = time.Now().UnixMicro()
+	}
 }

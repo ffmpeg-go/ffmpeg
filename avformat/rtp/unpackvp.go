@@ -243,15 +243,16 @@ func (v *vp9Unpacker) unpack(a *arrival) error {
 	if flags&hasPicture != 0 && f.next(1)[0]&isLong != 0 {
 		f.next(1)
 	}
+	// FFmpeg uses an old draft for the layers and for the references. Thus it cannot receive VP9 from Chrome.
 	if flags&hasLayers != 0 {
-		// The last two bits are the number of references in the draft of the format that FFmpeg uses.
-		references := int(f.next(1)[0] & 3)
-		if flags&isFlexible != 0 {
-			for range references {
-				if f.next(1)[0]&0x10 != 0 {
-					f.next(1)
-				}
-			}
+		if f.next(1); flags&isFlexible == 0 {
+			f.next(1)
+		}
+	}
+	const mostReferences, hasMore = 3, 1
+	for range mostReferences {
+		if flags&isFlexible == 0 || flags&isPredicted == 0 || f.next(1)[0]&hasMore == 0 {
+			break
 		}
 	}
 	if flags&hasStructure != 0 {

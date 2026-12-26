@@ -51,13 +51,33 @@ func NewPoster(a *avformat.Access, headers string) *Poster {
 //
 // The result reads the answer. Read all of it before the next request, because a request can only then use the same connection.
 func (p *Poster) Post(address string, data []byte) (io.Reader, error) {
-	p.session.address, p.session.location, p.session.postData = address, address, data
-	x, err := p.session.do(request{reuse: p.last})
+	answer, _, err := p.Send("POST", address, data)
+	return answer, err
+}
+
+// Send sends a request with any method.
+//
+// Parameters:
+//   - method: the method, such as "DELETE".
+//   - address: the address.
+//   - data: the data, or nil.
+//
+// The first result reads the answer. Refer to [Poster.Post]. The second result is the address of the resource that the request made, or empty.
+func (p *Poster) Send(method, address string, data []byte) (answer io.Reader, created string, err error) {
+	if data == nil {
+		data = []byte{} // Without data, the session asks for a part of a file.
+	}
+	s := p.session
+	s.address, s.location, s.method, s.postData = address, address, method, data
+	x, err := s.do(request{reuse: p.last})
 	p.last = x
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
-	return x.body, nil
+	if created = x.Header.Get("Location"); created != "" {
+		created = avformat.ResolveAddress(s.location, created)
+	}
+	return x.body, created, nil
 }
 
 // Close closes the connection.

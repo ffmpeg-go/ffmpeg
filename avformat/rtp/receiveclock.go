@@ -183,9 +183,9 @@ type reception struct {
 	transit uint32 // The difference between the times of the arrival and of the packet.
 	jitter  uint32 // The mean change of the difference, multiplied by 16.
 
-	bytes, reportedBytes uint64
-	feedbackAt           time.Time
-	name                 string // The name of this receiver in its reports.
+	bytes, reportedBytes          uint64
+	pictureAskedAt, repeatAskedAt time.Time
+	name                          string // The name of this receiver in its reports.
 }
 
 // packetNumbers is the number of different packet numbers.
@@ -334,39 +334,59 @@ func (r *Receiver) Report(size int) []byte {
 
 // Feedback returns a message for the sender if packets are missing, or if the decoder needs a key frame. If not, the result is nil.
 func (r *Receiver) Feedback() []byte {
-	const interval = 200 * time.Millisecond
+	// FFmpeg waits 200 ms, and asks only for the first 17 numbers. This is not sufficient if a fast stream loses more than a few packets.
+	const pictureInterval, repeatInterval = 200 * time.Millisecond, 50 * time.Millisecond
 	user, ok := r.unpacker.(keyFrameUser)
-	needsKey := ok && user.needsKeyFrame()
-	isMissing := len(r.queue) > 0
-	if !needsKey && !isMissing || time.Since(r.feedbackAt) < interval {
-		return nil
-	}
-	r.feedbackAt = time.Now()
+	needsKey := ok && user.needsKeyFrame() && time.Since(r.pictureAskedAt) >= pictureInterval
+	isMissing := len(r.queue) > 0 && time.Since(r.repeatAskedAt) >= repeatInterval
 	order := binary.BigEndian
 	var b []byte
 	if needsKey {
+		r.pictureAskedAt = time.Now()
 		b = order.AppendUint32(append(b, version|1, pictureFeedback, 0, 2), r.source+1)
 		b = order.AppendUint32(b, r.source)
 	}
 	if isMissing {
-		// The first missing number, and one bit for each of the 16 numbers after it.
-		first, mask := r.last+1, uint16(0)
-		at := 0
-		for i := range uint16(16) {
-			for at < len(r.queue) && int16(r.queue[at].number-(first+1+i)) < 0 {
-				at++
-			}
-			if at == len(r.queue) {
-				break
-			}
-			if r.queue[at].number != first+1+i {
-				mask |= 1 << i
-			}
-		}
-		b = order.AppendUint32(append(b, version|1, transportFeedback, 0, 3), r.source+1)
-		b = order.AppendUint32(b, r.source)
-		b = order.AppendUint16(order.AppendUint16(b, first), mask)
+		r.repeatAskedAt = time.Now()
+		b = r.appendMissing(b)
 	}
+	return b
+}
+
+// appendMissing adds a message with the numbers of the missing packets before the last packet in the queue. Refer to RFC 4585, section 6.2.1.
+//
+// Parameters:
+//   - b: the message.
+func (r *Receiver) appendMissing(b []byte) []byte {
+	const mostFields, header, bits = 64, 2, 16
+	order := binary.BigEndian
+	start := len(b)
+	b = order.AppendUint32(append(b, version|1, transportFeedback, 0, 0), r.source+1)
+	b = order.AppendUint32(b, r.source)
+	fields := 0
+	// Each field has the first missing number, and one bit for each of the 16 numbers after it.
+	first, mask := uint16(0), uint16(0)
+	isOpen := false
+	finish := func() {
+		if isOpen {
+			b = order.AppendUint16(order.AppendUint16(b, first), mask)
+			fields++
+		}
+	}
+	next := r.last + 1
+	for _, w := range r.queue {
+		for ; next != w.number && fields < mostFields; next++ {
+			if distance := next - first; isOpen && distance <= bits {
+				mask |= 1 << (distance - 1)
+				continue
+			}
+			finish()
+			first, mask, isOpen = next, 0, true
+		}
+		next = w.number + 1
+	}
+	finish()
+	order.PutUint16(b[start+2:], uint16(header+fields))
 	return b
 }
 

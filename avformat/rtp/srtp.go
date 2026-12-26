@@ -48,15 +48,8 @@ type direction struct {
 type Cipher struct {
 	data, control direction
 
-	// These fields are for the decryption.
-	started   bool
-	highest   uint16 // The highest number of a packet.
-	overflows uint32 // The number of times that the packet numbers started at zero again.
-
-	// These fields are for the encryption.
-	sentLast      uint16
-	sentOverflows uint32
-	sentControl   uint32 // The number of the next RTCP packet.
+	received, sent packetCounter
+	sentControl    uint32 // The number of the next RTCP packet to send.
 
 	buffer []byte // The memory for the result of Encrypt.
 }
@@ -204,12 +197,10 @@ func (c *Cipher) Encrypt(packet []byte) ([]byte, error) {
 		return nil, err
 	}
 	number := order.Uint16(packet[2:])
-	if number < c.sentLast {
-		c.sentOverflows++
-	}
-	c.sentLast = number
-	c.data.apply(c.buffer[start:], order.Uint32(packet[8:]), uint64(c.sentOverflows)<<16|uint64(number))
-	c.buffer = append(c.buffer, c.data.proof(c.buffer, order.AppendUint32(nil, c.sentOverflows))...)
+	overflows := c.sent.at(number)
+	c.sent.update(number, overflows)
+	c.data.apply(c.buffer[start:], order.Uint32(packet[8:]), uint64(overflows)<<16|uint64(number))
+	c.buffer = append(c.buffer, c.data.proof(c.buffer, order.AppendUint32(nil, overflows))...)
 	return c.buffer, nil
 }
 
@@ -230,13 +221,11 @@ func (c *Cipher) Decrypt(packet []byte) ([]byte, error) {
 	}
 	order := binary.BigEndian
 	number := order.Uint16(packet[2:])
-	overflows := c.overflowsAt(number)
+	overflows := c.received.at(number)
 	if !hmac.Equal(packet[end:], c.data.proof(packet[:end], order.AppendUint32(nil, overflows))) {
 		return nil, errProof
 	}
-	if newer := int32(overflows - c.overflows); !c.started || newer > 0 || newer == 0 && number > c.highest {
-		c.started, c.highest, c.overflows = true, number, overflows
-	}
+	c.received.update(number, overflows)
 	packet = packet[:end]
 	start, err := payloadStart(packet)
 	if err != nil {
@@ -246,11 +235,18 @@ func (c *Cipher) Decrypt(packet []byte) ([]byte, error) {
 	return packet, nil
 }
 
-// overflowsAt returns the number of overflows for a packet. The packet can be a little older or newer than the other packets.
+// packetCounter counts the overflows of the packet numbers of one sender.
+type packetCounter struct {
+	started   bool
+	highest   uint16 // The number of the newest packet.
+	overflows uint32 // The number of overflows before this packet.
+}
+
+// at returns the number of overflows for a packet. The packet can be a little older or newer than the other packets.
 //
 // Parameters:
 //   - number: the number of the packet.
-func (c *Cipher) overflowsAt(number uint16) uint32 {
+func (c *packetCounter) at(number uint16) uint32 {
 	if !c.started {
 		return 0
 	}
@@ -261,6 +257,17 @@ func (c *Cipher) overflowsAt(number uint16) uint32 {
 		return c.overflows - 1
 	}
 	return c.overflows
+}
+
+// update stores the number of a packet if it is the newest one.
+//
+// Parameters:
+//   - number: the number of the packet.
+//   - overflows: the result of [packetCounter.at].
+func (c *packetCounter) update(number uint16, overflows uint32) {
+	if newer := int32(overflows - c.overflows); !c.started || newer > 0 || newer == 0 && number > c.highest {
+		c.started, c.highest, c.overflows = true, number, overflows
+	}
 }
 
 // decryptControl decrypts an RTCP packet.
