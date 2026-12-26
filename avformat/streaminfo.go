@@ -269,7 +269,7 @@ func (in *Input) tryDecode(s *Stream, p *avcodec.Packet) {
 		return nil
 	})
 	format := r.codec.PixelFormat
-	if finder, is := info.decoder.(avcodec.OrderFinder); is {
+	if finder, is := avcodec.DecoderAs[avcodec.OrderFinder](info.decoder); is {
 		info.delayExact = finder.DelayExact()
 	}
 	if r.absorb(info.decoder.Parameters()); r.codec.PixelFormat == avutil.PixelNone {

@@ -295,7 +295,7 @@ func (p *probe) showStream(w *textformat.Writer, index int, section string) erro
 		integerOrMissing(w, "width", int64(s.Width))
 		integerOrMissing(w, "height", int64(s.Height))
 	}
-	if e, found := s.decoder.(avcodec.Exporter); found && p.private {
+	if e, found := avcodec.DecoderAs[avcodec.Exporter](s.decoder); found && p.private {
 		for _, v := range e.Exported() {
 			w.String(v.Name, v.Value)
 		}
@@ -383,7 +383,7 @@ func (p *probe) showVideo(w *textformat.Writer, s *stream) {
 				codedWidth, codedHeight = int64(p.CodedWidth), int64(p.CodedHeight)
 			}
 		}
-		if finder, is := s.decoder.(avcodec.SizeFinder); is {
+		if finder, is := avcodec.DecoderAs[avcodec.SizeFinder](s.decoder); is {
 			if width, height := finder.CodedSize(); width > 0 {
 				codedWidth, codedHeight = int64(width), int64(height)
 			}
