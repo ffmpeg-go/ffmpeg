@@ -20,6 +20,7 @@ import (
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/adpcm"
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/adx"
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/alac"
+	_ "github.com/ffmpeg-go/ffmpeg/avcodec/amr"
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/ape"
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/apv"
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/ass"
