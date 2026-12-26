@@ -36,6 +36,7 @@ func init() {
 	Add.Add("avx2", addPixelsAVX2, hasAVX2)
 	Write.Add("avx2", writePixelsAVX2, hasAVX2)
 	AddMean.Add("avx2", addMeanAVX2, hasAVX2)
+	addTransforms() // This is last, because the assembly code is the fastest.
 }
 
 // wideRows has the rows of a block. The values have 32 bits, because the transforms need them for the products.
