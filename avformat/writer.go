@@ -38,6 +38,7 @@ type Writer struct {
 	buffer   []byte // The bytes that are not in the resource yet.
 	next     int    // The position of the next byte in the buffer.
 	start    int64  // The position in the resource of the first byte in the buffer.
+	size     int64  // The largest position that the writer wrote in the resource.
 	packets  bool   // The resource sends one packet for each write operation. The buffer has the size of a packet.
 	err      error
 }
@@ -73,14 +74,8 @@ func (w *Writer) Seekable() bool { return w.resource != nil && w.resource.Seekab
 // Tell returns the position of the next byte.
 func (w *Writer) Tell() int64 { return w.start + int64(w.next) }
 
-// Size returns the size of the output. As in FFmpeg, it does not include the bytes in the buffer if the output is
-// seekable and already has some bytes.
-func (w *Writer) Size() int64 {
-	if w.Seekable() && w.start > 0 {
-		return w.start
-	}
-	return w.Tell()
-}
+// Size returns the largest position that the writer wrote in the resource. As in FFmpeg, it does not include the bytes in the buffer.
+func (w *Writer) Size() int64 { return w.size }
 
 // Err returns the first error.
 func (w *Writer) Err() error { return w.err }
@@ -112,6 +107,7 @@ func (w *Writer) send(p []byte) {
 		_, w.err = w.resource.Write(p)
 	}
 	w.start += int64(len(p))
+	w.size = max(w.size, w.start)
 }
 
 // seekResource goes to a position in the resource. The buffer must be empty.

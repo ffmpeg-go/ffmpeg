@@ -217,3 +217,23 @@ func TestNUTAgainstFFmpeg(t *testing.T) {
 	all = append(all, comparison{args: "-i raw.nut -c copy -syncpoints none OUT/out.nut", out: "out.nut", failure: true})
 	compareAll(t, input, all)
 }
+
+// TestGXFMuxerAgainstFFmpeg compares the files of the GXF muxer with those of FFmpeg.
+func TestGXFMuxerAgainstFFmpeg(t *testing.T) {
+	input := t.TempDir()
+	for name, data := range formattest.Archive(t, "../../../avformat/gxf/testdata/files.zip") {
+		if strings.HasSuffix(name, ".gxf") {
+			write(t, input, name, data)
+		}
+	}
+	reftest.FFmpeg(t, "-f", "lavfi", "-i", "color=s=720x576:r=25", "-t", "5", "-c:v", "mpeg2video", "-g", "12", "-bf", "2", "-bitexact", filepath.Join(input, "long.ts"))
+	var all []comparison
+	for _, options := range []string{"-i two.gxf -map 0", "-i pal.gxf -map 0", "-i m1.gxf -map 0", "-i mj.gxf -map 0", "-i order.gxf", "-i long.ts",
+		"-i two.gxf -metadata timecode=1:2:3:4"} {
+		all = append(all, comparison{args: options + " -c copy -bitexact OUT/out.gxf", out: "out.gxf"})
+	}
+	all = append(all,
+		comparison{args: "-i two.gxf -map 0:1 -map 0:0 -c copy OUT/out.gxf", out: "out.gxf", failure: true},
+		comparison{args: "-i two.gxf -metadata timecode=33:2:3:4 -c copy OUT/out.gxf", out: "out.gxf", failure: true})
+	compareAll(t, input, all)
+}

@@ -29,7 +29,6 @@ const files = "files.zip"
 // TestRead compares the packets and the streams with those of FFmpeg, and reads files with errors.
 func TestRead(t *testing.T) { formattest.CheckArchive(t, files) }
 
-// FuzzDemuxer reads files that the fuzzer makes.
 // TestWrite compares the files that the muxers make with the files of FFmpeg.
 func TestWrite(t *testing.T) {
 	formattest.CheckArchiveRemux(t, files, []formattest.Rewrite{
@@ -39,6 +38,7 @@ func TestWrite(t *testing.T) {
 	})
 }
 
+// FuzzDemuxer reads files that the fuzzer makes.
 func FuzzDemuxer(f *testing.F) { formattest.FuzzArchive(f, files) }
 
 // BenchmarkRead measures the speed of a demuxer for uncompressed audio and for ADPCM audio.

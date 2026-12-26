@@ -126,6 +126,14 @@ type PacketFlusher interface {
 	FlushPackets() error
 }
 
+// Interleaver is a muxer that has its own order for the packets of different streams.
+type Interleaver interface {
+	// PreparePacket changes a packet, such as its times, before it goes into the queue.
+	PreparePacket(p *avcodec.Packet)
+	// Before tells if packet a must be before packet b in the file. The packets are from the queue.
+	Before(a, b *avcodec.Packet) bool
+}
+
 // encoderName is the metadata tag that shows which program made the file. It has the same contents as in
 // FFmpeg, because the port must make the same files.
 const encoderName = "Lavf63.16.100"
@@ -432,7 +440,9 @@ func (out *Output) add(s *Stream, p *avcodec.Packet) error {
 	if p.DTS == avutil.NoTimestamp && !out.Format.NoTimestamps {
 		return fmt.Errorf("a packet in stream %d has no time", s.Index)
 	}
-	if out.interleaved <= 1 {
+	if i, ok := out.muxer.(Interleaver); ok {
+		i.PreparePacket(p)
+	} else if out.interleaved <= 1 {
 		return out.mux(p)
 	}
 	out.enqueue(s, p)
@@ -579,6 +589,9 @@ func (out *Output) enqueue(s *Stream, p *avcodec.Packet) {
 // Parameters:
 //   - a, b: the packets.
 func (out *Output) before(a, b *avcodec.Packet) bool {
+	if i, ok := out.muxer.(Interleaver); ok {
+		return i.Before(a, b)
+	}
 	sa, sb := out.Streams[a.Stream], out.Streams[b.Stream]
 	c := avutil.CompareTimes(a.DTS, sa.TimeBase, b.DTS, sb.TimeBase)
 	if out.audioPreload > 0 && (sa.Type == avcodec.Audio) != (sb.Type == avcodec.Audio) {

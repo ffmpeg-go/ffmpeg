@@ -99,6 +99,7 @@ import (
 	_ "github.com/avsuite-go/ffmpeg/avformat/flv"
 	_ "github.com/avsuite-go/ffmpeg/avformat/gameaudio"
 	_ "github.com/avsuite-go/ffmpeg/avformat/gif"
+	_ "github.com/avsuite-go/ffmpeg/avformat/gxf"
 	_ "github.com/avsuite-go/ffmpeg/avformat/iamf"
 	_ "github.com/avsuite-go/ffmpeg/avformat/ico"
 	_ "github.com/avsuite-go/ffmpeg/avformat/image2"

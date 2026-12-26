@@ -489,7 +489,11 @@ func (s *streamBase) submit(p *avcodec.Packet) error {
 func (s *streamBase) mux(p *avcodec.Packet) error {
 	defer p.Release()
 	f := s.file
-	if f.out.Writer.Size() >= f.limit {
+	size := f.out.Writer.Size()
+	if size == 0 {
+		size = f.out.Writer.Tell()
+	}
+	if size >= f.limit {
 		f.finished = true
 		return errFinished
 	}
