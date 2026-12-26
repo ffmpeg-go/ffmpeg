@@ -16,7 +16,8 @@
 // Ported to Go from libavdevice/lavfi.c in FFmpeg 9.1.
 
 // Package lavfi contains the demuxer that gets its streams from a filter graph. The address of the input is the
-// description of the graph, such as "testsrc=duration=1" or "sine[out0];testsrc[out1]".
+// description of the graph, such as "testsrc=duration=1" or "sine[out0];testsrc[out1]". The label "out0+subcc" also gives the
+// closed captions in the pictures as a subtitle stream.
 package lavfi
 
 import (
@@ -52,13 +53,15 @@ type demuxer struct {
 	graph    avfilter.Graph
 	streams  []output // The streams in the order of their numbers.
 	encoders []avcodec.Encoder
+	captions avcodec.Packet // The captions of the last picture. The next call returns them.
 }
 
 // output is one output of the graph.
 type output struct {
-	sink *avfilter.Sink
-	next *avutil.Frame // The next frame, or nil if it is not known.
-	end  bool
+	sink     *avfilter.Sink
+	next     *avutil.Frame // The next frame, or nil if it is not known.
+	end      bool
+	captions *avformat.Stream // The stream for the captions in the pictures, or nil.
 }
 
 // open makes the graph.
@@ -106,12 +109,14 @@ func (d *demuxer) configure(in *avformat.Input, text string) error {
 		return errors.New("open inputs in the filtergraph are not acceptable")
 	}
 	d.streams = make([]output, len(outputs))
+	withCaptions := make([]bool, len(outputs))
 	for i, pad := range outputs {
 		label := pad.Label
 		if label == "" && i == len(outputs)-1 {
 			label = "out"
 		}
-		index, err := streamIndex(label, len(outputs))
+		name, hasCaptions := strings.CutSuffix(label, "+subcc")
+		index, err := streamIndex(name, len(outputs))
 		if err != nil {
 			return err
 		}
@@ -130,7 +135,7 @@ func (d *demuxer) configure(in *avformat.Input, text string) error {
 		if err := avfilter.Connect(pad.Filter, pad.Index, sink.Context(), 0); err != nil {
 			return err
 		}
-		d.streams[index].sink = sink
+		d.streams[index].sink, withCaptions[index] = sink, hasCaptions
 	}
 	if err := d.graph.Configure(); err != nil {
 		return err
@@ -138,6 +143,11 @@ func (d *demuxer) configure(in *avformat.Input, text string) error {
 	for i := range d.streams {
 		if err := d.addStream(in, d.streams[i].sink.Properties()); err != nil {
 			return err
+		}
+	}
+	for i := range d.streams {
+		if withCaptions[i] {
+			d.streams[i].captions = in.AddStream(avcodec.Parameters{Type: avcodec.Subtitle, ID: "eia_608"}, in.Streams[i].TimeBase)
 		}
 	}
 	return nil
@@ -191,8 +201,12 @@ func (d *demuxer) addStream(in *avformat.Input, p avfilter.Properties) error {
 	return nil
 }
 
-// ReadPacket gets the frame with the smallest time.
+// ReadPacket gets the frame with the smallest time, or the captions of the last frame.
 func (d *demuxer) ReadPacket(p *avcodec.Packet) error {
+	if len(d.captions.Data) > 0 {
+		*p = *d.captions.Take()
+		return nil
+	}
 	first := -1
 	var firstTime int64
 	for i := range d.streams {
@@ -219,6 +233,11 @@ func (d *demuxer) ReadPacket(p *avcodec.Packet) error {
 	frame := d.streams[first].next
 	d.streams[first].next = nil
 	defer frame.Release()
+	if stream := d.streams[first].captions; stream != nil {
+		if data, ok := avutil.FindFrameData[avcodec.FrameCaptions](frame.SideData); ok {
+			d.captions = avcodec.Packet{Data: []byte(data.Data), Stream: stream.Index, PTS: frame.PTS, DTS: avutil.NoTimestamp, Position: -1}
+		}
+	}
 	frame.Duration = 0 // As in FFmpeg, the frame rate of the stream gives the duration.
 	return d.encoders[first].Encode(frame, func(encoded *avcodec.Packet) error {
 		*p = *encoded.Take()

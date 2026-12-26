@@ -40,7 +40,7 @@ func init() {
 	avcodec.RegisterEncoder(&avcodec.EncoderDescriptor{
 		Descriptor: avcodec.Descriptor{
 			Name: "mjpeg", LongName: "MJPEG (Motion JPEG)", ID: avcodec.MJPEG, Type: avcodec.Video,
-			Options: append(slices.Clone(intraNames), "chroma_intra_matrix", "huffman", "force_duplicated_matrix", "xmp_gain_map", "intra_dc_precision"),
+			Options: append(slices.Clone(intraNames), "chroma_intra_matrix", "huffman", "force_duplicated_matrix", "xmp_gain_map", "intra_dc_precision", "thread_type"),
 		},
 		VideoSupport: avcodec.VideoSupport{
 			PixelFormats: []avutil.PixelFormat{
@@ -383,6 +383,9 @@ func newMotionJPEG(frames *avcodec.Parameters, o *avutil.Options) (avcodec.Encod
 	e, err := newJPEG(frames, o, &j.jpeg, avcodec.MJPEG)
 	if err != nil {
 		return nil, err
+	}
+	if o.String("thread_type", "") == "slice" && e.options.slices == 0 {
+		e.options.slices = e.options.threads
 	}
 	e.format, e.hasSlices, e.joinsSlices, e.remake = j, true, e.options.slices <= 1, newMotionJPEG
 	e.lumaMeanScales, e.chromaMeanScales = &mpeg12MeanScales[j.precision], &mpeg12MeanScales[j.precision]

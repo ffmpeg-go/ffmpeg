@@ -48,7 +48,7 @@ func quantizeTrellis(s *slice, b *block, n, qscale int) (last int, overflow bool
 	if s.intra && s.mpegMatrix && s.family != familySpeedHQ {
 		plan.bias = 1 << (factorShift - 1)
 	}
-	order := plan.order
+	order := &plan.scan.order
 	last = 63
 	for last >= plan.first && quantizeLevel(b[order[last]], plan.factors[order[last]], plan.bias) <= 0 {
 		last--
