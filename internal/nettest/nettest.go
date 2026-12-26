@@ -25,11 +25,15 @@ import (
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"encoding/pem"
+	"errors"
+	"fmt"
 	"io"
 	"math/big"
+	mathrand "math/rand/v2"
 	"net"
 	"os"
 	"path/filepath"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -39,27 +43,42 @@ import (
 // limit is the longest time of one test. A longer test means that a connection does not stop.
 const limit = 20 * time.Second
 
-// Port returns a port that no program uses.
+// These are the ports for the tests. Some protocols also use the ports immediately after the port in the address, thus [Port] uses
+// only one port of each group.
+const firstPort, groupCount, groupSize = 10000, 5500, 4
+
+// lastGroup is the number of the last group. Each program starts at a different position, because the tests of several packages run
+// at the same time.
+var lastGroup atomic.Uint32
+
+func init() { lastGroup.Store(mathrand.Uint32N(groupCount)) }
+
+// Port returns a port that no program uses. The operating system does not give such a port to a different connection before the
+// test uses it, because the port is below the usual range for that.
 //
 // Parameters:
 //   - tb: the current test.
 //   - network: "tcp" or "udp".
 func Port(tb testing.TB, network string) int {
 	tb.Helper()
-	if network == "udp" {
-		conn, err := net.ListenPacket(network, "127.0.0.1:0")
-		if err != nil {
-			tb.Fatal(err)
+	const attempts = 100
+	var err error
+	for range attempts {
+		port := firstPort + int(lastGroup.Add(1)%groupCount)*groupSize
+		address := fmt.Sprintf("127.0.0.1:%d", port)
+		var socket io.Closer
+		if network == "udp" {
+			socket, err = net.ListenPacket(network, address)
+		} else {
+			socket, err = net.Listen(network, address)
 		}
-		defer conn.Close()
-		return conn.LocalAddr().(*net.UDPAddr).Port
+		if err == nil {
+			socket.Close()
+			return port
+		}
 	}
-	listener, err := net.Listen(network, "127.0.0.1:0")
-	if err != nil {
-		tb.Fatal(err)
-	}
-	defer listener.Close()
-	return listener.Addr().(*net.TCPAddr).Port
+	tb.Fatal(err)
+	return 0
 }
 
 // NeedIPv6 skips the test if this computer does not support IPv6.
@@ -182,4 +201,47 @@ func Transfer(tb testing.TB, from, to Side, data []byte) {
 	if !bytes.Equal(got, data) {
 		tb.Errorf("%s: got %d bytes that are not the same as the %d bytes of the source", to.Address, len(got), len(data))
 	}
+}
+
+// Relay forwards packets between two programs, and loses some of them.
+//
+// Parameters:
+//   - t: the test.
+//   - port: the port of the program that waits.
+//   - lost: the relay loses one packet of this number of packets.
+//
+// The result is the port for the program that connects.
+func Relay(t testing.TB, port int, lost int64) int {
+	front, err := net.ListenPacket("udp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	back, err := net.Dial("udp", fmt.Sprintf("127.0.0.1:%d", port))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { front.Close(); back.Close() })
+	var client atomic.Pointer[net.Addr]
+	var count atomic.Int64
+	forward := func(read func([]byte) (int, error), write func([]byte)) {
+		const firstPackets = 20 // They open the connection. A lost packet makes this slower.
+		for b := make([]byte, 1<<16); ; {
+			n, err := read(b)
+			if errors.Is(err, net.ErrClosed) {
+				return
+			}
+			if i := count.Add(1); err == nil && (i < firstPackets || i%lost != 0) {
+				write(b[:n])
+			}
+		}
+	}
+	go forward(func(b []byte) (int, error) {
+		n, from, err := front.ReadFrom(b)
+		if err == nil {
+			client.Store(&from)
+		}
+		return n, err
+	}, func(b []byte) { back.Write(b) })
+	go forward(back.Read, func(b []byte) { front.WriteTo(b, *client.Load()) })
+	return front.LocalAddr().(*net.UDPAddr).Port
 }

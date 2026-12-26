@@ -211,20 +211,37 @@ const (
 	ProbeScoreExtension = 50 // Only the file name agrees.
 	ProbeScoreRetry     = 25 // Try again with more data if the score is not larger. Also the score without a file.
 
+	contentTypeBonus = 30 // The server of the file also gives the content type of the format.
+
 	ProbeScoreStreamRetry = ProbeScoreRetry - 1 // The same for the data of one stream.
+
+	ProbeUndecided = -1 // The demuxer needs more data. The program does not select a format before that, if there is more data.
 )
 
 // DemuxerDescriptor describes a demuxer.
 type DemuxerDescriptor struct {
 	Descriptor
 
+	// ContentTypes lists the content types of the format on web servers.
+	ContentTypes []string
+
 	// Probe examines the start of a file and returns a score. It is nil if the format has no header.
 	Probe func(start []byte) int
+
+	// Accepts tells if a file can have the format, from its name and its content type. It is nil if all files can have it.
+	Accepts func(name, contentType string) bool
 
 	// ProbeFile is similar to Probe, but it also gets the name of the file. A format has only one of the two functions.
 	ProbeFile func(name string, start []byte) int
 
 	NoFile bool // The demuxer does not read a file. The address has a different meaning.
+
+	// ProbeName examines an address before the program opens a file and returns a score. It is nil if the format always needs
+	// the start of a file, or if only the user can select it.
+	ProbeName func(address string) int
+
+	// Schemes lists the starts of the addresses that select the demuxer, such as "rtsp". Only demuxers without a file use it.
+	Schemes []string
 
 	// These fields tell how the format stores times.
 	NoTimestamps    bool  // The format has no times.
@@ -256,6 +273,14 @@ type MuxerDescriptor struct {
 	// These are the usual codecs of the format, or empty if the format cannot have such a stream.
 	AudioCodec, VideoCodec, SubtitleCodec avcodec.ID
 
+	// NameCodec returns the usual codec for the video in a file with this address. If the function is nil or its result is
+	// empty, the usual codec is VideoCodec.
+	NameCodec func(address string) avcodec.ID
+
+	// CodecsFromName tells that the usual codecs are those of the format for the address. Muxers that contain a different
+	// muxer use it.
+	CodecsFromName bool
+
 	// PreferredVideoCodec replaces VideoCodec if the program has an encoder for it. It can be empty.
 	PreferredVideoCodec avcodec.ID
 
@@ -265,6 +290,7 @@ type MuxerDescriptor struct {
 	OnlyUsualCodecs  bool // The usual codecs are the only permitted codecs.
 	OneStreamPerType bool // The file can have only one stream of each type.
 	NoFile           bool // The muxer does not write a file.
+	Sequence         bool // The muxer writes each packet to its own file. Refer to [NumberedAddress].
 	NoStreams        bool // The file can have no streams.
 	NoDimensions     bool // The size of the video is not necessary.
 	FixedFrameSize   bool // The last frame of an audio stream must have the same size as the other frames.
@@ -302,6 +328,25 @@ func (d *MuxerDescriptor) UsualCodec(t avcodec.MediaType) avcodec.ID {
 	return ""
 }
 
+// UsualCodecFor does the same as [MuxerDescriptor.UsualCodec], but the address can select a different codec.
+//
+// Parameters:
+//   - t: the type of the stream.
+//   - address: the address of the file.
+func (d *MuxerDescriptor) UsualCodecFor(t avcodec.MediaType, address string) avcodec.ID {
+	if d.CodecsFromName {
+		if m, err := GuessMuxer(address); err == nil {
+			return m.UsualCodecFor(t, address)
+		}
+	}
+	if t == avcodec.Video && d.NameCodec != nil {
+		if id := d.NameCodec(address); id != "" {
+			return id
+		}
+	}
+	return d.UsualCodec(t)
+}
+
 var (
 	demuxers registry.Registry[DemuxerDescriptor]
 	muxers   registry.Registry[MuxerDescriptor]
@@ -325,6 +370,20 @@ func Demuxers() iter.Seq[*DemuxerDescriptor] { return demuxers.All() }
 // Muxers returns all muxers in the order of their names.
 func Muxers() iter.Seq[*MuxerDescriptor] { return muxers.All() }
 
+// demuxerForScheme returns the demuxer that opens an address without a file, or nil if a protocol must open the address.
+//
+// Parameters:
+//   - address: the address.
+func demuxerForScheme(address string) *DemuxerDescriptor {
+	scheme, _, _ := strings.Cut(address, ":")
+	for d := range demuxers.All() {
+		if slices.Contains(d.Schemes, scheme) {
+			return d
+		}
+	}
+	return nil
+}
+
 // DemuxerByName returns the demuxer with a name.
 func DemuxerByName(name string) (*DemuxerDescriptor, error) {
 	if d := demuxers.Get(name); d != nil {
@@ -346,6 +405,13 @@ func MuxerByName(name string) (*MuxerDescriptor, error) {
 // Parameters:
 //   - name: the name of the file.
 func GuessMuxer(name string) (*MuxerDescriptor, error) {
+	if _, err := NumberedAddress(name, 0); err == nil {
+		for m := range muxers.All() {
+			if m.Sequence && m.NameCodec(name) != "" {
+				return m, nil
+			}
+		}
+	}
 	for m := range muxers.All() {
 		if m.hasExtension(name) {
 			return m, nil
@@ -370,12 +436,27 @@ func id3Size(start []byte) int {
 	return size + 10
 }
 
-// probe returns the demuxer with the best score. The result is nil if no demuxer or several demuxers have it.
+// probeName returns the demuxer that selects an address without a file, or nil.
+//
+// Parameters:
+//   - address: the address.
+func probeName(address string) *DemuxerDescriptor {
+	for d := range demuxers.All() {
+		if d.ProbeName != nil && d.ProbeName(address) > ProbeScoreRetry {
+			return d
+		}
+	}
+	return nil
+}
+
+// probe returns the demuxer with the best score. The result is nil if no demuxer or several demuxers have it. The result undecided
+// tells that a demuxer needs more data.
 //
 // Parameters:
 //   - name: the name of the file.
+//   - contentType: the content type from the server, or empty.
 //   - start: the first bytes of the file.
-func probe(name string, start []byte) (best *DemuxerDescriptor, bestScore int) {
+func probe(name, contentType string, start []byte) (best *DemuxerDescriptor, bestScore int, undecided bool) {
 	// The score for an extension that agrees is larger if a tag hides the start of the format.
 	extensionScore, most := 1, ProbeScoreMax
 	for {
@@ -397,17 +478,25 @@ func probe(name string, start []byte) (best *DemuxerDescriptor, bestScore int) {
 	}
 	for d := range demuxers.All() {
 		score := 0
+		if d.Accepts != nil && !d.Accepts(name, contentType) {
+			continue
+		}
 		if d.Probe != nil || d.ProbeFile != nil {
 			if d.Probe != nil {
 				score = d.Probe(start)
 			} else {
 				score = d.ProbeFile(name, start)
 			}
+			undecided = undecided || score == ProbeUndecided
+			score = max(score, 0)
 			if d.hasExtension(name) {
 				score = max(score, extensionScore)
 			}
 		} else if d.hasExtension(name) {
 			score = ProbeScoreExtension
+		}
+		if slices.ContainsFunc(d.ContentTypes, func(t string) bool { return strings.EqualFold(t, contentType) }) {
+			score = min(score+contentTypeBonus, ProbeScoreMax)
 		}
 		if score > bestScore {
 			best, bestScore = d, score
@@ -415,5 +504,5 @@ func probe(name string, start []byte) (best *DemuxerDescriptor, bestScore int) {
 			best = nil
 		}
 	}
-	return best, min(bestScore, most)
+	return best, min(bestScore, most), undecided
 }

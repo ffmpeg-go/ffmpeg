@@ -30,6 +30,7 @@ import (
 func init() {
 	avfilter.Register(&avfilter.Descriptor{
 		Name: "silenceremove", Description: "Remove silence.",
+		Commands: avfilter.Only("start_mode", "start_threshold", "stop_mode", "stop_threshold"),
 		Options: []string{"start_periods", "start_duration", "start_threshold", "start_silence", "start_mode",
 			"stop_periods", "stop_duration", "stop_threshold", "stop_silence", "stop_mode", "detection", "window", "timestamp"},
 		Inputs: avfilter.AudioPads, Outputs: avfilter.AudioPads, Timeline: avfilter.InternalTimeline, New: newSilenceRemover,
@@ -60,6 +61,8 @@ type silenceOptions struct {
 
 // silenceEditor removes silence from samples with one format.
 type silenceEditor interface {
+	// inherit continues with the state of the editor before a command. The samples have the same type.
+	inherit(previous silenceEditor)
 	// edit returns the samples to keep.
 	//
 	// Parameters:
@@ -134,6 +137,13 @@ func (r *silenceRemover) ConfigureInput(in *avfilter.Link) error {
 	return nil
 }
 
+// Succeed implements [avfilter.Successor].
+func (r *silenceRemover) Succeed(previous avfilter.Filter) {
+	old := previous.(*silenceRemover)
+	r.next = old.next
+	r.editor.inherit(old.editor)
+}
+
 // Activate implements [avfilter.Activator].
 func (r *silenceRemover) Activate() error { return r.context.Step(r.process, nil) }
 
@@ -185,6 +195,14 @@ func newSilenceCutter[T float32 | float64](r *silenceRemover, channels int, lowe
 		start: newSilenceTracker[T](r, &r.start, channels, lowest), stop: newSilenceTracker[T](r, &r.stop, channels, lowest),
 		restart: r.restart,
 	}
+}
+
+// inherit implements [silenceEditor].
+func (s *silenceCutter[T]) inherit(previous silenceEditor) {
+	old := previous.(*silenceCutter[T])
+	s.heard, s.out = old.heard, old.out
+	s.start.inherit(old.start)
+	s.stop.inherit(old.stop)
 }
 
 // started implements [silenceEditor].
@@ -335,6 +353,15 @@ func newSilenceTracker[T float32 | float64](r *silenceRemover, o *silenceOptions
 		}
 	}
 	return t
+}
+
+// inherit continues with the state of a different tracker. Only the threshold and the mode do not change.
+//
+// Parameters:
+//   - previous: the other tracker.
+func (t *silenceTracker[T]) inherit(previous silenceTracker[T]) {
+	previous.threshold, previous.all = t.threshold, t.all
+	*t = previous
 }
 
 // add measures the volume of the next sample of each channel.

@@ -34,6 +34,7 @@ func init() {
 	} {
 		avfilter.Register(&avfilter.Descriptor{
 			Name: v.name, Description: v.description, Options: []string{"inputs", "map"},
+			Commands: avfilter.Only("map"),
 			New: func(c *avfilter.Context, o *avutil.Options) (avfilter.Filter, error) {
 				s := &streamSelector{context: c}
 				count := o.Int("inputs", 2, 2, math.MaxInt32)
@@ -86,6 +87,12 @@ func (s *streamSelector) ConfigureOutput(out *avfilter.Link) error {
 		inputs[i] = avfilter.SyncInput{Level: 1, Before: avfilter.ExtensionStop, After: avfilter.ExtensionStop}
 	}
 	return s.Start(c, avfilter.SyncOptions{RepeatLast: true}, s.send, inputs...)
+}
+
+// Succeed implements [avfilter.Successor].
+func (s *streamSelector) Succeed(previous avfilter.Filter) {
+	s.Synchronizer.Succeed(previous)
+	s.lastPTS = previous.(*streamSelector).lastPTS
 }
 
 // send gives the current frames to the outputs.

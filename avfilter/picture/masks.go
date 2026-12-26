@@ -38,6 +38,7 @@ func init() {
 		}
 		avfilter.Register(&avfilter.Descriptor{
 			Name: name, Description: description, Timeline: avfilter.InternalTimeline, Options: options, Inputs: pads, Outputs: avfilter.VideoPads,
+			Commands: avfilter.Except("mode"),
 			New: func(c *avfilter.Context, o *avutil.Options) (avfilter.Filter, error) {
 				p := &planeCombiner{
 					FormatFilter: pixels.NewFormatFilter(c, blurFormats), planes: o.Int("planes", 15, 0, 15), after: avfilter.ExtensionInfinity,

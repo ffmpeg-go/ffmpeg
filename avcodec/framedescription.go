@@ -67,6 +67,17 @@ func (d FrameMasteringDisplay) Describe(*avutil.Frame, avutil.DescribeOptions) s
 }
 
 // Describe implements [avutil.FrameDescriber].
+func (g FrameGainMap) Describe(*avutil.Frame, avutil.DescribeOptions) string {
+	text := avutil.Format("version=%d, nb_channels=%d, use_base_color_space=%d, base_hdr_headroom=%f, alternate_hdr_headroom=%f, channels={ ",
+		g.Version, g.ChannelCount, g.BaseColors, g.BaseRoom.float(), g.AlternateRoom.float())
+	for _, c := range g.Channels[:g.ChannelCount] {
+		text += avutil.Format("{ gain_map_min=%f, gain_map_max=%f, gamma=%f, base_offset=%f, alternate_offset=%f } ",
+			c.Min.float(), c.Max.float(), c.Gamma.float(), c.BaseOffset.float(), c.AlternateOffset.float())
+	}
+	return text + "}"
+}
+
+// Describe implements [avutil.FrameDescriber].
 func (c FrameContentLight) Describe(*avutil.Frame, avutil.DescribeOptions) string {
 	return fmt.Sprintf("MaxCLL=%d, MaxFALL=%d", c.Max, c.MaxAverage)
 }

@@ -77,7 +77,7 @@ type subtitleStream struct {
 //   - codec: the name of the encoder, or empty for the usual codec of the file format.
 //   - input: the input stream.
 func newSubtitleStream(base streamBase, codec string, input *inputStream) (*subtitleStream, error) {
-	descriptor, err := findEncoder(codec, base.file.format, avcodec.Subtitle)
+	descriptor, err := findEncoder(codec, base.file.format, avcodec.Subtitle, base.file.options.path)
 	if err != nil {
 		return nil, err
 	}

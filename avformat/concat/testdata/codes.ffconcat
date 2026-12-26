@@ -1,0 +1,15 @@
+ffconcat version 1.0
+stream
+exact_stream_id 0x101
+stream_meta language fra
+stream
+stream_codec mpeg2video
+exact_stream_id 256
+stream
+stream_extradata 0102zz
+chapter 1 0 0.6
+chapter 07 0.6 1.2
+file e.ts
+duration 0.6
+file e.ts
+duration 0.6

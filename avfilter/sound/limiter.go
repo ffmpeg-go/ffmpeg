@@ -30,8 +30,9 @@ import (
 func init() {
 	avfilter.Register(&avfilter.Descriptor{
 		Name: "alimiter", Description: "Audio lookahead limiter.",
-		Options: []string{"level_in", "level_out", "limit", "attack", "release", "asc", "asc_level", "level", "latency"},
-		Inputs:  []avfilter.Pad{{Name: "main", Type: avutil.MediaAudio}}, Outputs: avfilter.AudioPads,
+		Commands: avfilter.Except("attack"),
+		Options:  []string{"level_in", "level_out", "limit", "attack", "release", "asc", "asc_level", "level", "latency"},
+		Inputs:   []avfilter.Pad{{Name: "main", Type: avutil.MediaAudio}}, Outputs: avfilter.AudioPads,
 		Timeline: avfilter.GenericTimeline, New: newLimiter,
 	})
 }
@@ -48,6 +49,11 @@ type limiter struct {
 
 	channels int
 	rate     float64 // The number of samples for a full release.
+	limiterMemory
+}
+
+// limiterMemory is the part of a [limiter] that changes with each frame.
+type limiterMemory struct {
 	buffer   []float64
 	position int // The position of the next sample in the buffer.
 
@@ -73,7 +79,7 @@ type limiterFrame struct {
 // newLimiter makes the filter.
 func newLimiter(c *avfilter.Context, o *avutil.Options) (avfilter.Filter, error) {
 	l := &limiter{
-		context: c, gain: 1, nextIn: avutil.NoTimestamp, nextOut: avutil.NoTimestamp,
+		context: c, limiterMemory: limiterMemory{gain: 1, nextIn: avutil.NoTimestamp, nextOut: avutil.NoTimestamp},
 		levelIn: o.Float("level_in", 1, 0.015625, 64), levelOut: o.Float("level_out", 1, 0.015625, 64),
 		limit:  o.Float("limit", 1, 0.0625, 1),
 		attack: o.Float("attack", 5, 0.1, 80) / 1000, release: o.Float("release", 50, 1, 8000) / 1000,
@@ -255,6 +261,11 @@ func (l *limiter) process(samples []float64) {
 		}
 		l.position = position
 	}
+}
+
+// Succeed implements [avfilter.Successor].
+func (l *limiter) Succeed(previous avfilter.Filter) {
+	l.limiterMemory = previous.(*limiter).limiterMemory
 }
 
 // FilterFrame implements [avfilter.FrameFilter].

@@ -13,7 +13,12 @@
 package dv_test
 
 import (
+	"crypto/md5"
 	"encoding/binary"
+	"fmt"
+	"github.com/avsuite-go/ffmpeg/avcodec/dv"
+	"github.com/avsuite-go/ffmpeg/avformat"
+	"slices"
 	"testing"
 
 	"github.com/avsuite-go/ffmpeg/avcodec"
@@ -125,3 +130,51 @@ func FuzzDemuxer(f *testing.F) { formattest.Fuzz(f, "dv", nil, frames(1, 0, "abc
 
 // BenchmarkRead measures the speed of the demuxer.
 func BenchmarkRead(b *testing.B) { formattest.BenchmarkRead(b, "dv", frames(10, 0, "abc")) }
+
+// remux copies the first streams of a file to a new file.
+//
+// Parameters:
+//   - t: the test.
+//   - data: the file.
+//   - streams: the largest number of streams.
+//   - tags: the metadata of the new file.
+func remux(t *testing.T, data []byte, streams int, tags map[string]string) []byte {
+	in, packets := formattest.Read(t, "dv", data, nil)
+	packets = slices.DeleteFunc(packets, func(p *avcodec.Packet) bool { return p.Stream >= streams })
+	in.Streams = in.Streams[:min(streams, len(in.Streams))]
+	f := formattest.Copy(in, packets, nil)
+	addStreams := f.Setup
+	f.Setup = func(out *avformat.Output) {
+		addStreams(out)
+		p := dv.FrameProfile(nil, data)
+		video := out.Streams[0]
+		video.Width, video.Height, video.PixelFormat = p.Width, p.Height, p.Format // The decoder usually gives these values.
+		for key, value := range tags {
+			out.Metadata.Set(key, value)
+		}
+	}
+	return formattest.Write(t, "dv", f)
+}
+
+// TestWrite copies a file and compares the checksums with those of FFmpeg.
+func TestWrite(t *testing.T) {
+	data := frames(4, 0, "\x12\x34\x56")
+	for _, c := range []struct {
+		timecode, date  string
+		alone, complete string // The checksums without and with audio.
+	}{
+		{"02:03:04:05", "", "ec869bbeae180c7c698206c26163ff93", "6fbedc44288ea2f6fd1efbdae0104649"},
+		{"00:59:59:20", "2021-12-31T23:59:58", "c11f2c59afe5d5230c13dfe51a43b015", "b9f2011ef6b3832bff401214661a4184"},
+		{"00:01:59;28", "", "2486e72ceaa6687e426d96eababc5783", "f5a8c4738cf25e9b1624ad93b1317fec"},
+	} {
+		tags := map[string]string{"timecode": c.timecode}
+		if c.date != "" {
+			tags["creation_time"] = c.date
+		}
+		for i, want := range []string{c.alone, c.complete} {
+			if got := fmt.Sprintf("%x", md5.Sum(remux(t, data, i+1, tags))); got != want {
+				t.Errorf("%s: %d streams: incorrect file with the checksum %s", c.timecode, i+1, got)
+			}
+		}
+	}
+}

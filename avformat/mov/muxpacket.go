@@ -110,27 +110,18 @@ func (m *muxer) writeEvent(s *avformat.Stream, p *avcodec.Packet) error {
 // Parameters:
 //   - p: the packet.
 func (t *outputTrack) convertPicture(p *avcodec.Packet) error {
-	const paletteSize = 4 * 256
 	var palette []byte
 	if t.isAligned {
-		bits := int64(t.format.BitsPerCodedSample)
-		if bits == 15 {
-			bits = 16
-		}
-		stride := (int64(t.format.Width)*bits + 15) >> 4 * 2
-		if size := (int64(t.format.Width)*bits + 7) >> 3 * int64(t.format.Height); bits == 8 && int64(len(p.Data)) == size+paletteSize {
-			palette = p.Data[size:]
-		}
-		if err := changeStride(p, t.format.Height, stride, len(palette)); err != nil {
+		var err error
+		if palette, err = avformat.AlignRows(p, t.format, 16); err != nil {
 			return err
 		}
 	}
 	switch {
 	case t.format.PixelFormat == avutil.PixelFormatPAL8 && !t.hasPalette:
-		if side := p.SideData.Get(avcodec.SidePalette); side != nil {
-			if palette = side; len(side) != paletteSize {
-				return fmt.Errorf("the size of the palette is not correct: %w", avutil.ErrInvalidData)
-			}
+		palette, err := avformat.PacketPalette(p, palette)
+		if err != nil {
+			return err
 		}
 		if palette != nil {
 			t.hasPalette = true
@@ -146,30 +137,6 @@ func (t *outputTrack) convertPicture(p *avcodec.Packet) error {
 		}
 		p.SetBuffer(nil, inverse)
 	}
-	return nil
-}
-
-// changeStride changes the size of the rows of a picture.
-//
-// Parameters:
-//   - p: the packet with the picture.
-//   - height: the number of rows.
-//   - stride: the new size of a row in bytes.
-//   - palette: the number of bytes after the picture that contain a palette. The function removes them.
-func changeStride(p *avcodec.Packet, height int, stride int64, palette int) error {
-	if height <= 0 || stride <= 0 || stride > math.MaxInt32/int64(height) {
-		return errors.New("the size of the raw video is not correct")
-	}
-	size, next := len(p.Data)-palette, int(stride)
-	old := size / height
-	if len(p.Data) == next*height || size != old*height {
-		return nil
-	}
-	rows := make([]byte, next*height)
-	for y := range height {
-		copy(rows[y*next:(y+1)*next], p.Data[y*old:(y+1)*old])
-	}
-	p.SetBuffer(nil, rows)
 	return nil
 }
 

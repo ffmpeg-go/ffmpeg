@@ -26,6 +26,7 @@ import (
 func init() {
 	avfilter.Register(&avfilter.Descriptor{
 		Name: "displace", Description: "Displace pixels.", Options: []string{"edge"}, Timeline: avfilter.InternalTimeline,
+		Commands: avfilter.AllOptions,
 		Inputs: []avfilter.Pad{
 			{Name: "source", Type: avutil.MediaVideo}, {Name: "xmap", Type: avutil.MediaVideo}, {Name: "ymap", Type: avutil.MediaVideo},
 		},

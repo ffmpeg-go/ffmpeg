@@ -32,7 +32,7 @@ func WriteFields(dst []byte, stride int, b *Block) {
 		}
 	}
 	for y := range 8 {
-		inverseRow(b[y*8:])
+		inverseRow(b[y*8:], w3, w4, 1<<10, 11)
 	}
 	const (
 		factor1 = 2676 // cos(pi/8) / sqrt(2) * 4096

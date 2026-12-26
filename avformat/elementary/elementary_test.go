@@ -16,6 +16,7 @@ package elementary_test
 
 import (
 	"bytes"
+	"encoding/binary"
 	"io"
 	"testing"
 
@@ -231,7 +232,8 @@ func TestProbeOther(t *testing.T) {
 		{"DNxHD with an unknown code", "", "", dnxhd(1, 1300)},
 		{"VC-1", "vc1", "", join(vc1, unit(0x0E, 1, 2, 3), vc1Picture)},
 		{"VC-1 without an entry point", "", "", join(vc1, vc1Picture)},
-		{"JPEG 2000", "mjpeg_2000", "", join(picture, picture, picture, picture)},
+		// The demuxer for JPEG 2000 pictures has a higher score.
+		{"JPEG 2000", "j2k_pipe", "", join(picture, picture, picture, picture)},
 	} {
 		in, err := avformat.NewInput(&testmedia.Memory{Data: append(c.data, make([]byte, 100)...)}, c.file, avformat.InputOptions{HeaderOnly: true})
 		got := ""
@@ -242,5 +244,34 @@ func TestProbeOther(t *testing.T) {
 		if got != c.want {
 			t.Errorf("%s: got the format %q, want %q (%v)", c.name, got, c.want, err)
 		}
+	}
+}
+
+// TestWriteVC1Test writes a VC-1 test file again.
+func TestWriteVC1Test(t *testing.T) {
+	data := formattest.Load(t, "times.rcv")
+	in, packets := formattest.ReadUntil(t, "vc1test", data, nil, io.EOF)
+	copied := formattest.Write(t, "vc1test", formattest.Copy(in, packets, nil))
+	again, copies := formattest.ReadUntil(t, "vc1test", copied, nil, io.EOF)
+	if got, want := formattest.Describe(again, copies), formattest.Describe(in, packets); got != want {
+		t.Errorf("got:\n%s\nwant:\n%s", got, want)
+	}
+	if got := binary.LittleEndian.Uint32(copied); got != 0xC5000000|uint32(len(packets)) {
+		t.Errorf("incorrect mark and number of pictures: %#x", got)
+	}
+}
+
+// TestWriteCommodore writes video for the Commodore 64.
+func TestWriteCommodore(t *testing.T) {
+	got := formattest.Write(t, "a64", formattest.File{
+		Setup: func(out *avformat.Output) {
+			out.AddStream(avcodec.Parameters{
+				Type: avcodec.Video, ID: "a64_multi", Width: 320, Height: 200, Extradata: make([]byte, 4),
+			}, avutil.Rational{Num: 1, Den: 25})
+		},
+		Packets: formattest.Packets(0, 2, 1, func(i int) ([]byte, bool) { return []byte{1, byte(i)}, true }),
+	})
+	if want := "\x00\x40\x01\x00\x01\x01"; string(got) != want {
+		t.Errorf("got % x, want % x", got, want)
 	}
 }

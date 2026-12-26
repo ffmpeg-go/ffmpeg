@@ -35,6 +35,18 @@ func (d *PixelDescriptor) PlaneHeight(plane, height int) int {
 	return height
 }
 
+// PlaneWidth returns the number of pixels in a row of a plane.
+//
+// Parameters:
+//   - plane: the index of the plane.
+//   - width: the width of the image.
+func (d *PixelDescriptor) PlaneWidth(plane, width int) int {
+	if plane == 1 || plane == 2 {
+		return ceilShift(width, d.ChromaShiftX)
+	}
+	return width
+}
+
 // ceilShift returns v / (1<<shift) and rounds up.
 func ceilShift(v, shift int) int { return (v + 1<<shift - 1) >> shift }
 

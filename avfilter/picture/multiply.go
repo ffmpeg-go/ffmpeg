@@ -26,8 +26,9 @@ import (
 func init() {
 	avfilter.Register(&avfilter.Descriptor{
 		Name: "multiply", Description: "Multiply first video stream with second video stream.", Options: []string{"scale", "offset", "planes"},
-		Inputs:  []avfilter.Pad{{Name: "source", Type: avutil.MediaVideo}, {Name: "factor", Type: avutil.MediaVideo}},
-		Outputs: avfilter.VideoPads, Timeline: avfilter.InternalTimeline,
+		Commands: avfilter.AllOptions,
+		Inputs:   []avfilter.Pad{{Name: "source", Type: avutil.MediaVideo}, {Name: "factor", Type: avutil.MediaVideo}},
+		Outputs:  avfilter.VideoPads, Timeline: avfilter.InternalTimeline,
 		New: func(c *avfilter.Context, o *avutil.Options) (avfilter.Filter, error) {
 			scale, offset := float32(o.Float("scale", 1, 0, 9)), float32(o.Float("offset", 0.5, -1, 1))
 			return &planeCombiner{

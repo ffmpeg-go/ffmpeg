@@ -268,6 +268,66 @@ func exchange(t *testing.T, host string, in, out options) {
 	}
 }
 
+// TestDTLS sends encrypted packets in the two directions.
+func TestDTLS(t *testing.T) {
+	certificate, key := nettest.Certificate(t)
+	server := options{"listen": "1", "cert_file": certificate, "key_file": key}
+	for name, client := range map[string]options{
+		"with authority":       {"ca_file": certificate},
+		"without verification": {"tls_verify": "0", "mtu": "1400"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			ctx, address := nettest.Context(t), fmt.Sprintf("dtls://127.0.0.1:%d", nettest.Port(t, "udp"))
+			sides := make(chan avformat.Resource, 1)
+			go func() {
+				r, err := nettest.Open(ctx, address, avformat.ForReading, server)
+				if err != nil {
+					t.Error(err)
+				}
+				sides <- r
+			}()
+			calling, err := nettest.Open(ctx, address, avformat.ForWriting, client)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer calling.Close()
+			listening := <-sides
+			if listening == nil {
+				return
+			}
+			defer listening.Close()
+			buffer := make([]byte, 2000)
+			for _, size := range []int{1, 1000, calling.(avformat.PacketResource).MaxPacketSize()} {
+				data := testmedia.Noise(size)
+				for _, pair := range [][2]avformat.Resource{{calling, listening}, {listening, calling}} {
+					if _, err := pair[0].Write(data); err != nil {
+						t.Fatal(err)
+					}
+					if n, err := pair[1].Read(buffer); err != nil || !bytes.Equal(buffer[:n], data) {
+						t.Errorf("%d bytes: got %d bytes and error %v", size, n, err)
+					}
+				}
+			}
+		})
+	}
+	t.Run("wrong authority", func(t *testing.T) {
+		ctx, address := nettest.Context(t), fmt.Sprintf("dtls://127.0.0.1:%d", nettest.Port(t, "udp"))
+		go func() {
+			listening := avformat.Access{Context: ctx, Options: server}
+			if r, err := listening.Open(address); err == nil {
+				r.Close()
+			}
+		}()
+		time.Sleep(50 * time.Millisecond) // UDP does not tell when the server is ready.
+		calling := avformat.Access{Context: ctx, Direction: avformat.ForWriting}
+		if w, err := calling.Open(address); err == nil {
+			w.Close()
+			t.Error("a certificate without an authority gives no error")
+		}
+	})
+}
+
 // TestMulticast sends packets to a group, and checks that the input ignores packets that are not for the group.
 func TestMulticast(t *testing.T) {
 	if runtime.GOOS != "linux" {
@@ -354,7 +414,7 @@ func TestBadOptions(t *testing.T) {
 		"tcp://127.0.0.1", "tcp://127.0.0.1:1?listen=2", "tcp://127.0.0.1:1?listen=9", "tls://127.0.0.1:1?listen=1",
 		"tls://127.0.0.1:1?ca_file=/nowhere", "tls://127.0.0.1:1?cert_file=/nowhere", "udp://127.0.0.1:1?ttl=300",
 		"udp://127.0.0.1:0?sources=1.1.1.1&block=2.2.2.2", "udp://239.0.0.1:0?localaddr=203.0.113.9", "unix:/nowhere/x",
-		"httpproxy://127.0.0.1:1/a b",
+		"httpproxy://127.0.0.1:1/a b", "dtls://127.0.0.1:1?listen=1",
 	} {
 		if r, err := avformat.OpenResource(address, false); err == nil {
 			r.Close()

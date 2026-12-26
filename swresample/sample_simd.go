@@ -24,6 +24,7 @@ import (
 	"simd"
 
 	"github.com/avsuite-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/internal/kernel"
 )
 
 func init() {
@@ -44,6 +45,7 @@ func int32ToFloatVector(dst, src []byte, dstStep, srcStep int) {
 			simd.LoadInt32s(in).ConvertToFloat32().Mul(scale).Store(out)
 			in, out = in[width:], out[width:]
 		}
+		kernel.FinishVectors()
 		done := len(src)/4 - len(in)
 		dst, src = dst[4*done:], src[4*done:]
 	}
@@ -74,6 +76,7 @@ func floatToInt32Vector(dst, src []byte, dstStep, srcStep int) {
 			highest.IfElse(v.GreaterEqual(scale), result).Store(out)
 			in, out = in[width:], out[width:]
 		}
+		kernel.FinishVectors()
 		done := len(src)/4 - len(in)
 		dst, src = dst[4*done:], src[4*done:]
 	}

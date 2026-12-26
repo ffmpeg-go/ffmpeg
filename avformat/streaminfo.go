@@ -108,9 +108,6 @@ func (r *readState) absorb(found *avcodec.Parameters) {
 	r.codec = *found
 	r.codec.ID, r.codec.Type, r.codec.Tag = old.ID, old.Type, old.Tag
 	r.codec.SideData = old.SideData
-	if found.Width == 0 || found.Height == 0 {
-		r.codec.Width, r.codec.Height = old.Width, old.Height // The decoder had no header, but the parser can find one.
-	}
 	if len(old.Extradata) > 0 {
 		r.codec.Extradata = old.Extradata // The decoders for LATM find the extradata in the packets.
 	}
@@ -141,6 +138,9 @@ func keepVideo(c, old *avcodec.Parameters) {
 	if c.Width == 0 && c.Height == 0 {
 		c.Width, c.Height = old.Width, old.Height
 	}
+	if c.PixelFormat == avutil.PixelNone {
+		c.VideoDelay = old.VideoDelay // The decoder had no header.
+	}
 	if c.SampleAspect.Num == 0 {
 		c.SampleAspect = old.SampleAspect
 	}
@@ -167,6 +167,9 @@ func keepVideo(c, old *avcodec.Parameters) {
 // The result is false if there is no decoder.
 func (in *Input) openDecoder(s *Stream) bool {
 	r := &s.read
+	if r.codec.ID == avcodec.None {
+		r.codec.ID = s.ID // The demuxer found the codec after the header.
+	}
 	descriptor, err := avcodec.FindDecoder(s.ID)
 	if err != nil {
 		r.info.state, r.info.missing = decoderMissing, s.ID
@@ -683,7 +686,7 @@ func (in *Input) findStreamInfo() {
 	}
 
 	flush := in.options.probeSize > 0
-	atEnd := false
+	var end error // The error that stopped the search.
 	for read := 0; ; {
 		all := !in.MoreStreams
 		for _, s := range in.Streams {
@@ -698,8 +701,7 @@ func (in *Input) findStreamInfo() {
 			break
 		}
 		var next avcodec.Packet
-		if in.readFrame(&next) != nil {
-			atEnd = true
+		if end = in.readFrame(&next); end != nil {
 			break
 		}
 		p := &next
@@ -741,7 +743,7 @@ func (in *Input) findStreamInfo() {
 	for _, s := range in.Streams {
 		in.startInfo(s) // The demuxer can find a stream at the end of the file.
 		r := &s.read
-		if atEnd {
+		if end != nil {
 			if missingProperty(s) != "" && r.info.decoder == nil {
 				if !in.openDecoder(s) {
 					r.describe(s, nil)
@@ -764,9 +766,9 @@ func (in *Input) findStreamInfo() {
 	if in.options.probeSize > 0 {
 		in.estimateTimings(start)
 	}
-	in.InfoErr = nil
+	in.InfoErr = end
 	if len(in.Streams) > 0 {
-		in.InfoErr = errNoParameters
+		in.InfoErr = nil // A stream with a missing property is not an error.
 	}
 	for _, s := range in.Streams {
 		if !s.read.codecReady {
@@ -774,15 +776,11 @@ func (in *Input) findStreamInfo() {
 				s.SampleFormat = s.read.codec.SampleFormat
 			}
 			s.read.codec = s.Parameters
-		} else {
-			in.InfoErr = nil // One packet of a stream is sufficient, although a property is missing.
 		}
 		if missing := missingProperty(s); missing != "" {
 			in.Warn(fmt.Sprintf("Could not find codec parameters for stream %d (%s %s): %s\n"+
 				"Consider increasing the value for the 'analyzeduration' (%d) and 'probesize' (%d) options",
 				s.Index, s.Type, s.ID, missing, in.options.analyze, in.options.probeSize))
-		} else {
-			in.InfoErr = nil
 		}
 	}
 	in.endChapters()

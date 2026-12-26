@@ -46,6 +46,22 @@ type curveSegment struct{ x, y, a, b float64 }
 // envelope follows the volume of a channel.
 type envelope struct{ attack, decay, volume float64 }
 
+// newEnvelope makes an envelope.
+//
+// Parameters:
+//   - attack, decay: the times in seconds.
+//   - volume: the volume before the first sample.
+//   - rate: the sample rate.
+func newEnvelope(attack, decay, volume, rate float64) envelope {
+	speed := func(time float64) float64 {
+		if time > 1/rate {
+			return 1 - libm.Exp(-1/float64(rate*time))
+		}
+		return 1
+	}
+	return envelope{speed(attack), speed(decay), volume}
+}
+
 // update moves the volume in the direction of the volume of a sample.
 //
 // Parameters:
@@ -67,8 +83,7 @@ type compand struct {
 	knee, gain      float64 // In decibels.
 	initial, delay  float64
 
-	segments               []curveSegment
-	lowestIn, lowestOut    float64 // Sounds below the first limit get the second volume.
+	curve                  *transferCurve
 	channels               []envelope
 	past                   [][]float64 // The last samples of each channel, if there is a delay.
 	position, count, limit int         // The position of the oldest sample, the number of samples, and its limit.
@@ -82,25 +97,35 @@ func newCompand(c *avfilter.Context, o *avutil.Options) (avfilter.Filter, error)
 		knee: o.Float("soft-knee", 0.01, 0.01, 900), gain: o.Float("gain", 0, -900, 900),
 		initial: o.Float("volume", 0, -900, 0), delay: o.Float("delay", 0, 0, 20),
 	}
-	number := func(text string) (float64, error) {
-		v, err := strconv.ParseFloat(text, 64)
-		if err != nil || !(v >= 0) {
-			err = fmt.Errorf("%q is not a time", text)
-		}
-		return v, err
-	}
-	point := func(text string) (p [2]float64, err error) {
-		x, y, _ := strings.Cut(text, "/")
-		if p[0], err = strconv.ParseFloat(x, 64); err == nil {
-			p[1], err = strconv.ParseFloat(y, 64)
-		}
-		return p, err
-	}
 	var errs [3]error
-	k.attacks, errs[0] = parseFields(o.String("attacks", "0"), number)
-	k.decays, errs[1] = parseFields(o.String("decays", "0.8"), number)
-	k.points, errs[2] = parseFields(o.String("points", "-70/-70|-60/-20|1/0"), point)
+	k.attacks, errs[0] = parseFields(o.String("attacks", "0"), parseTime)
+	k.decays, errs[1] = parseFields(o.String("decays", "0.8"), parseTime)
+	k.points, errs[2] = parseFields(o.String("points", "-70/-70|-60/-20|1/0"), parsePoint)
 	return k, errors.Join(errs[:]...)
+}
+
+// parseTime converts a time in seconds.
+//
+// Parameters:
+//   - text: the text.
+func parseTime(text string) (float64, error) {
+	v, err := strconv.ParseFloat(text, 64)
+	if err != nil || !(v >= 0) {
+		err = fmt.Errorf("%q is not a time", text)
+	}
+	return v, err
+}
+
+// parsePoint converts a point of a transfer function. There is the character "/" between the input and the output.
+//
+// Parameters:
+//   - text: the text.
+func parsePoint(text string) (p [2]float64, err error) {
+	x, y, _ := strings.Cut(text, "/")
+	if p[0], err = strconv.ParseFloat(x, 64); err == nil {
+		p[1], err = strconv.ParseFloat(y, 64)
+	}
+	return p, err
 }
 
 // parseFields converts the parts of a text. There is a space or the character "|" between the parts.
@@ -136,17 +161,12 @@ func (k *compand) ConfigureOutput(out *avfilter.Link) error {
 		return fmt.Errorf("there are %d attacks and %d decays", attacks, decays)
 	}
 	rate := float64(out.SampleRate)
-	speed := func(time float64) float64 {
-		if time > 1/rate {
-			return 1 - libm.Exp(-1/float64(rate*time))
-		}
-		return 1
-	}
 	for i := range k.channels {
 		source := min(i, attacks-1) // The last times are for all remaining channels.
-		k.channels[i] = envelope{speed(k.attacks[source]), speed(k.decays[source]), libm.Exp10(k.initial / 20)}
+		k.channels[i] = newEnvelope(k.attacks[source], k.decays[source], libm.Exp10(k.initial/20), rate)
 	}
-	if err := k.makeSegments(); err != nil {
+	var err error
+	if k.curve, err = newTransferCurve(k.points, k.knee, k.gain); err != nil {
 		return err
 	}
 	if k.limit = int(k.delay * rate); k.limit > 0 {
@@ -158,22 +178,33 @@ func (k *compand) ConfigureOutput(out *avfilter.Link) error {
 	return nil
 }
 
-// makeSegments calculates the transfer function from the points.
-func (k *compand) makeSegments() error {
+// transferCurve is the function that gives the new volume for each volume.
+type transferCurve struct {
+	segments            []curveSegment
+	lowestIn, lowestOut float64 // Sounds below the first limit get the second volume.
+}
+
+// newTransferCurve calculates the function from its points.
+//
+// Parameters:
+//   - points: the volume of the input and the volume of the output for each point, in decibels.
+//   - knee: the size of the smooth corners in decibels.
+//   - gain: a number to add to each volume of the output, in decibels.
+func newTransferCurve(points [][2]float64, knee, gain float64) (*transferCurve, error) {
 	// Each second segment is for a point. The segments between them are the smooth corners.
-	segments := make([]curveSegment, (len(k.points)+4)*2)
+	segments := make([]curveSegment, (len(points)+4)*2)
 	at := func(i int) *curveSegment { return &segments[2*i] }
-	for i, p := range k.points {
-		if i > 0 && k.points[i-1][0] > p[0] {
-			return errors.New("the input values of the points must increase")
+	for i, p := range points {
+		if i > 0 && points[i-1][0] > p[0] {
+			return nil, errors.New("the input values of the points must increase")
 		}
 		at(i+1).x, at(i+1).y = p[0], p[1]-p[0]
 	}
-	count := len(k.points)
+	count := len(points)
 	if at(count).x != 0 {
 		count++ // Add the point 0/0.
 	}
-	at(0).x, at(0).y = at(1).x-(k.knee+k.knee), at(1).y
+	at(0).x, at(0).y = at(1).x-(knee+knee), at(1).y
 	count++
 
 	// Remove points that are on a line between their neighbors.
@@ -193,17 +224,15 @@ func (k *compand) makeSegments() error {
 	const scale = float64(math.Ln10) / 20
 	for i := 0; i < len(segments); i += 2 {
 		s := &segments[i]
-		s.x, s.y = float64(s.x*scale), float64((s.y+k.gain)*scale)
+		s.x, s.y = float64(s.x*scale), float64((s.y+gain)*scale)
 	}
-	radius := float64(k.knee*math.Ln10) / 20
+	radius := float64(knee*math.Ln10) / 20
 	for i := 4; i < len(segments); i += 2 {
 		roundCorner((*[5]curveSegment)(segments[i-4:]), radius)
 	}
 	// The part after the last point has a constant gain.
 	segments[len(segments)-3].x, segments[len(segments)-3].y = 0, segments[len(segments)-2].y
-	k.segments = segments
-	k.lowestIn, k.lowestOut = libm.Exp(segments[1].x), libm.Exp(segments[1].y)
-	return nil
+	return &transferCurve{segments, libm.Exp(segments[1].x), libm.Exp(segments[1].y)}, nil
 }
 
 // roundCorner replaces the corner between two lines with a curve.
@@ -238,16 +267,16 @@ func roundCorner(s *[5]curveSegment, radius float64) {
 //
 // Parameters:
 //   - volume: the volume of the input.
-func (k *compand) factor(volume float64) float64 {
-	if volume < k.lowestIn {
-		return k.lowestOut
+func (c *transferCurve) factor(volume float64) float64 {
+	if volume < c.lowestIn {
+		return c.lowestOut
 	}
 	in := libm.FastLog(volume)
 	i := 1
-	for i < len(k.segments) && !(in <= k.segments[i].x) {
+	for i < len(c.segments) && !(in <= c.segments[i].x) {
 		i++
 	}
-	s := &k.segments[i-1]
+	s := &c.segments[i-1]
 	in -= s.x
 	return libm.FastExp(s.y + float64(in*(float64(s.a*in)+s.b)))
 }
@@ -265,7 +294,7 @@ func (k *compand) FilterFrame(_ *avfilter.Link, frame *avutil.Frame) error {
 		e, samples := &k.channels[c], avutil.View[float64](plane)
 		for i, x := range samples {
 			e.update(x)
-			samples[i] = float64(x * k.factor(e.volume))
+			samples[i] = float64(x * k.curve.factor(e.volume))
 		}
 	}
 	return k.context.Outputs[0].Push(frame)
@@ -301,7 +330,7 @@ func (k *compand) filterDelayed(frame *avutil.Frame) error {
 		for i, x := range avutil.View[float64](plane) {
 			e.update(x)
 			if i >= fill {
-				dst[i-fill] = float64(past[position] * k.factor(e.volume))
+				dst[i-fill] = float64(past[position] * k.curve.factor(e.volume))
 			}
 			past[position] = x
 			if position++; position == k.limit {
@@ -337,7 +366,7 @@ func (k *compand) RequestFrame(out *avfilter.Link) error {
 	}
 	frame := k.newFrame(min(maxSilence, k.count))
 	for c, plane := range frame.Data {
-		factor := k.factor(k.channels[c].volume)
+		factor := k.curve.factor(k.channels[c].volume)
 		for i, dst := 0, avutil.View[float64](plane); i < len(dst); i++ {
 			dst[i] = float64(k.past[c][(k.position+i)%k.limit] * factor)
 		}

@@ -24,6 +24,12 @@ type frameProperty struct{}
 // DependsOnChannels implements [avutil.FrameData].
 func (frameProperty) DependsOnChannels() bool { return false }
 
+// colorProperty is a [frameProperty] that is about the colors.
+type colorProperty struct{ frameProperty }
+
+// DependsOnColor implements [avutil.ColorDependent].
+func (colorProperty) DependsOnColor() bool { return true }
+
 // These types are the information in [avutil.Frame.SideData] that video decoders find.
 type (
 	// FrameStereo3D tells how a frame contains two views.
@@ -43,12 +49,12 @@ type (
 	}
 	// FrameMasteringDisplay is the display on which the maker of the stream examined the colors.
 	FrameMasteringDisplay struct {
-		frameProperty
+		colorProperty
 		MasteringDisplay
 	}
 	// FrameContentLight is the largest luminance.
 	FrameContentLight struct {
-		frameProperty
+		colorProperty
 		ContentLight
 	}
 	// FrameActiveFormat tells which part of the frame contains the picture. Refer to ETSI TS 101 154.

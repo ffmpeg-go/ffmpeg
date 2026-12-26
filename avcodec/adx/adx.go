@@ -56,7 +56,7 @@ const (
 
 func init() {
 	descriptor := avcodec.Descriptor{Name: string(ID), LongName: longName, ID: ID, Type: avcodec.Audio}
-	avcodec.RegisterDecoder(&avcodec.DecoderDescriptor{Descriptor: descriptor, New: newDecoder})
+	avcodec.RegisterDecoder(&avcodec.DecoderDescriptor{Descriptor: descriptor, ChannelsFromData: true, New: newDecoder})
 	descriptor.Options = []string{"b"}
 	avcodec.RegisterEncoder(&avcodec.EncoderDescriptor{
 		Descriptor: descriptor, SampleFormats: []avutil.SampleFormat{avutil.SampleS16}, New: newEncoder,

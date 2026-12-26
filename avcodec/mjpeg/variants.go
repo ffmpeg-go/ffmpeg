@@ -150,7 +150,7 @@ func (o *shortDecoder) ReadPicture(packet *avcodec.Packet) (*avutil.Frame, error
 	for i, table := range shortQuantizers {
 		file = append(append(file, byte(i)), table[:]...)
 	}
-	file = append(file, usualTables...)
+	file = append(file, UsualTables...)
 	start := len(file)
 	file = append(file, shortHeader...)
 	height, width := o.codedHeight, o.codedWidth

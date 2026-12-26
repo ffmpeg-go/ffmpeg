@@ -14,11 +14,11 @@ package language
 
 import "testing"
 
-// TestConvert examines languages with one, two and three codes, and a code that is not in use now.
+// TestConvert examines languages with one, two and three codes, and codes that FFmpeg does not find.
 func TestConvert(t *testing.T) {
 	for _, c := range [][4]string{
 		{"ger", "ger", "deu", "de"}, {"deu", "ger", "deu", "de"}, {"en", "eng", "eng", "en"}, {"ace", "ace", "ace", ""},
-		{"iw", "heb", "heb", "iw"}, {"sh", "", "", "sh"}, {"xyz", "", "", ""}, {"", "", "", ""},
+		{"chi", "chi", "zho", "zh"}, {"zh", "", "", ""}, {"iw", "", "", ""}, {"xyz", "", "", ""}, {"", "", "", ""},
 	} {
 		for space := range Space(3) {
 			if got := Convert(c[0], space); got != c[1+space] {

@@ -30,7 +30,8 @@ import (
 func init() {
 	avfilter.Register(&avfilter.Descriptor{
 		Name: "bilateral", Description: "Apply Bilateral filter.", Options: []string{"sigmaS", "sigmaR", "planes"},
-		Inputs: avfilter.VideoPads, Outputs: avfilter.VideoPads, Timeline: avfilter.GenericTimeline,
+		Commands: avfilter.AllOptions,
+		Inputs:   avfilter.VideoPads, Outputs: avfilter.VideoPads, Timeline: avfilter.GenericTimeline,
 		New: func(c *avfilter.Context, o *avutil.Options) (avfilter.Filter, error) {
 			return &bilateral{
 				FormatFilter: pixels.NewFormatFilter(c, "yuva444p yuv444p yuv440p yuvj444p yuvj440p yuva422p yuv422p yuva420p yuv420p yuvj422p yuvj420p "+

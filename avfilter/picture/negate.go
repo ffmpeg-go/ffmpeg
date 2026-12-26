@@ -28,7 +28,8 @@ import (
 func init() {
 	avfilter.Register(&avfilter.Descriptor{
 		Name: "negate", Description: "Negate input video.", Options: []string{"components", "negate_alpha"},
-		Inputs: avfilter.VideoPads, Outputs: avfilter.VideoPads, Timeline: avfilter.GenericTimeline,
+		Commands: avfilter.AllOptions,
+		Inputs:   avfilter.VideoPads, Outputs: avfilter.VideoPads, Timeline: avfilter.GenericTimeline,
 		New: func(c *avfilter.Context, o *avutil.Options) (avfilter.Filter, error) {
 			n := &negate{context: c, alpha: o.Bool("negate_alpha", false)}
 			n.selected = avutil.Flags(o, "components", negateAll, map[string]negateFlags{

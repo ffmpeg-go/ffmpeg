@@ -30,7 +30,8 @@ func init() {
 	} {
 		avfilter.Register(&avfilter.Descriptor{
 			Name: v.name, Description: v.description, Options: []string{"mode", "seed"}, Timeline: avfilter.GenericTimeline,
-			Inputs: v.pads, Outputs: v.pads, KeepsSamples: true, New: newPermissions,
+			Commands: avfilter.Except("seed"),
+			Inputs:   v.pads, Outputs: v.pads, KeepsSamples: true, New: newPermissions,
 		})
 	}
 }

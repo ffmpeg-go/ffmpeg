@@ -53,9 +53,10 @@ type outputFile struct {
 	frames  *syncQueue[*avutil.Frame]
 	packets *syncQueue[*avcodec.Packet]
 
-	opened   bool // The program made the file, and all streams have their metadata.
-	started  bool // The file has its header.
-	finished bool // The file needs no more packets.
+	opened    bool // The program made the file, and all streams have their metadata.
+	hasHeader bool
+	started   bool // The file has its header, and it can get packets.
+	finished  bool // The file needs no more packets.
 }
 
 // outputStream is a stream of an output file. It is an [encodedStream], a [subtitleStream] or a [copiedStream].
@@ -144,7 +145,7 @@ func (c *conversion) openOutput(o *fileOptions) error {
 	if err := f.attachFiles(); err != nil {
 		return err
 	}
-	if len(f.streams) == 0 {
+	if len(f.streams) == 0 && !f.format.NoStreams {
 		return errors.New("output file does not contain any stream")
 	}
 	f.addPadding()
@@ -161,14 +162,17 @@ func (c *conversion) openOutput(o *fileOptions) error {
 	f.out.Access = avformat.Access{
 		Direction: avformat.ForWriting, Context: ctx, Options: o.protocolOptions(f.format), Warn: f.out.Warn,
 	}
-	if err := o.checkPrivate(); err != nil {
+	if err := o.checkPrivate(f.out.Warn); err != nil {
 		return err
 	}
 
-	if !f.format.NoFile {
+	_, notNumbered := avformat.NumberedAddress(path, 0)
+	if !f.format.NoFile || f.format.Sequence && notNumbered != nil {
 		if err := c.checkOverwrite(path); err != nil {
 			return err
 		}
+	}
+	if !f.format.NoFile {
 		resource, err := f.out.Access.Open(path)
 		if err != nil {
 			return err
@@ -285,19 +289,40 @@ func (s *streamBase) setReady(base avutil.Rational) error {
 // startIfReady writes the header if all streams are ready, and then the packets that wait.
 func (f *outputFile) startIfReady() error {
 	// The streams that copy packets are ready before the file opens.
-	if f.started || !f.opened || slices.ContainsFunc(f.streams, func(s outputStream) bool { return !s.common().ready }) {
+	if f.hasHeader || !f.opened || slices.ContainsFunc(f.streams, func(s outputStream) bool { return !s.common().ready }) {
 		return nil
 	}
 	if err := f.out.WriteHeader(f.muxerOptions()); err != nil {
 		return fmt.Errorf("could not write header: %w", err)
 	}
-	f.started = true
+	f.hasHeader = true
 	c := f.conversion
 	c.log.Print(cmdutil.LogInfo, "Output #%d: %s, %s", f.index, f.format.Name, f.options.path)
 	for _, stream := range f.streams {
 		s := stream.common()
 		c.log.Print(cmdutil.LogInfo, "  Stream %s: %s", s.name(), cmdutil.Describe(&s.target.Parameters))
 	}
+	if !c.needsDescription() {
+		return f.begin()
+	}
+	// A receiver needs the description of all outputs before their first packets.
+	if slices.ContainsFunc(c.outputs, func(f *outputFile) bool { return !f.hasHeader }) {
+		return nil
+	}
+	if err := c.describeSession(); err != nil {
+		return fmt.Errorf("writing the session description: %w", err)
+	}
+	for _, f := range c.outputs {
+		if err := f.begin(); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// begin starts to write packets. The first packets are those that wait.
+func (f *outputFile) begin() error {
+	f.started = true
 	return f.writeWaiting()
 }
 
@@ -486,7 +511,11 @@ func (s *streamBase) submit(p *avcodec.Packet) error {
 func (s *streamBase) mux(p *avcodec.Packet) error {
 	defer p.Release()
 	f := s.file
-	if f.out.Writer.Size() >= f.limit {
+	size := f.out.Writer.Size()
+	if size == 0 {
+		size = f.out.Writer.Tell()
+	}
+	if size >= f.limit {
 		f.finished = true
 		return errFinished
 	}

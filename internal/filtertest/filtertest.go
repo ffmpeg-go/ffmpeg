@@ -16,7 +16,10 @@ package filtertest
 import (
 	"fmt"
 	"io"
+	"math"
 	"regexp"
+	"runtime"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -164,6 +167,61 @@ func Compare(t *testing.T, text string, formats avfilter.Formats, args ...string
 	})
 }
 
+// exactLibrary tells if the C library of the machine gives the same angles and roots as the port. On ARM, the library uses fused
+// operations for functions such as atan2f, hypotf and cbrtf. Thus their last bits are different.
+var exactLibrary = runtime.GOARCH != "arm64"
+
+// CompareNearly is [Compare] for a picture that depends on the last bits of an angle or a root. If the C library is different, it
+// permits some different bytes in each frame.
+//
+// Parameters:
+//   - text, formats, args: refer to Compare.
+//   - share: the largest part of the bytes of a frame that can be different.
+func CompareNearly(t *testing.T, text string, formats avfilter.Formats, share float64, args ...string) {
+	if exactLibrary {
+		Compare(t, text, formats, args...)
+		return
+	}
+	t.Run(text, func(t *testing.T) {
+		t.Parallel()
+		command := append([]string{"-filter_complex_threads", "1", "-filter_complex", text + "[out]", "-map", "[out]", "-fps_mode", "passthrough",
+			"-c:v", "rawvideo"}, args...)
+		want := reftest.FFmpeg(t, append(command, "-f", "rawvideo", "-")...)
+		g, sink, err := NewGraph(text, formats)
+		defer g.Close()
+		if err != nil {
+			t.Fatal(err)
+		}
+		for number := 0; ; number++ {
+			frame, err := sink.Read()
+			if err == io.EOF {
+				break
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := FrameBytes(t, frame)
+			frame.Release()
+			if len(got) > len(want) {
+				t.Fatalf("frame %d: FFmpeg has only %d bytes", number, len(want))
+			}
+			different := 0
+			for i, v := range got {
+				if v != want[i] {
+					different++
+				}
+			}
+			if limit := int(share * float64(len(got))); different > limit {
+				t.Errorf("frame %d: %d of %d bytes are different, and the limit is %d", number, different, len(got), limit)
+			}
+			want = want[len(got):]
+		}
+		if len(want) != 0 {
+			t.Errorf("FFmpeg has %d more bytes", len(want))
+		}
+	})
+}
+
 // address is the start of a message from a filter in the output of FFmpeg.
 var address = regexp.MustCompile(`(?m)^\[(Parsed_\w+) @ \w+\] `)
 
@@ -172,10 +230,66 @@ var address = regexp.MustCompile(`(?m)^\[(Parsed_\w+) @ \w+\] `)
 // Parameters:
 //   - text: the description of the graph.
 //   - ignored: the messages that the function does not compare, or nil. Each match must end with the end of a line.
-func CompareMessages(t *testing.T, text string, ignored *regexp.Regexp) {
+//   - args: more global arguments for FFmpeg.
+func CompareMessages(t *testing.T, text string, ignored *regexp.Regexp, args ...string) {
+	compareMessages(t, text, ignored, 0, args)
+}
+
+// CompareMessagesNearly is [CompareMessages] for numbers that depend on the last bits of an angle or a root. If the C library is
+// different, it permits small differences.
+//
+// Parameters:
+//   - text, ignored, args: refer to CompareMessages.
+//   - tolerance: the largest difference of a number.
+func CompareMessagesNearly(t *testing.T, text string, ignored *regexp.Regexp, tolerance float64, args ...string) {
+	if exactLibrary {
+		tolerance = 0
+	}
+	compareMessages(t, text, ignored, tolerance, args)
+}
+
+// number is a decimal number in a message.
+var number = regexp.MustCompile(`-?\d+(\.\d+)?`)
+
+// cutMessage removes a message from a text.
+//
+// Parameters:
+//   - text: the text.
+//   - message: one line.
+//   - tolerance: the largest difference of a number.
+func cutMessage(text, message string, tolerance float64) (rest string, found bool) {
+	if before, after, found := strings.Cut(text, message); found || tolerance == 0 {
+		return before + after, found
+	}
+	words, numbers := number.ReplaceAllString(message, "#"), number.FindAllString(message, -1)
+search:
+	for line := range strings.Lines(text) {
+		if number.ReplaceAllString(line, "#") != words {
+			continue
+		}
+		for i, v := range number.FindAllString(line, -1) {
+			a, _ := strconv.ParseFloat(v, 64)
+			b, _ := strconv.ParseFloat(numbers[i], 64)
+			if math.Abs(a-b) > tolerance {
+				continue search
+			}
+		}
+		before, after, _ := strings.Cut(text, line)
+		return before + after, true
+	}
+	return text, false
+}
+
+// compareMessages is [CompareMessages] with a tolerance for the numbers.
+//
+// Parameters:
+//   - text, ignored, args: refer to CompareMessages.
+//   - tolerance: the largest difference of a number.
+func compareMessages(t *testing.T, text string, ignored *regexp.Regexp, tolerance float64, args []string) {
 	t.Run(text, func(t *testing.T) {
 		t.Parallel()
-		command := reftest.Command(t, "-loglevel", "info", "-nostats", "-filter_complex_threads", "1", "-filter_complex", text+"[out]", "-map", "[out]", "-f", "null", "-")
+		all := append([]string{"-loglevel", "info", "-nostats"}, args...)
+		command := reftest.Command(t, append(all, "-filter_complex_threads", "1", "-filter_complex", text+"[out]", "-map", "[out]", "-f", "null", "-")...)
 		output, err := command.CombinedOutput()
 		if err != nil {
 			t.Fatalf("%v: %s", err, output)
@@ -206,11 +320,11 @@ func CompareMessages(t *testing.T, text string, ignored *regexp.Regexp) {
 			if ignored != nil && ignored.MatchString(message) {
 				continue
 			}
-			before, after, found := strings.Cut(want, message)
+			rest, found := cutMessage(want, message, tolerance)
 			if !found {
 				t.Fatalf("FFmpeg does not show %q, but\n%s", message, want)
 			}
-			want = before + after
+			want = rest
 		}
 		if strings.Contains(want, "[Parsed_") {
 			t.Errorf("FFmpeg also shows\n%s", want)

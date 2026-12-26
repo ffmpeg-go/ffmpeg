@@ -1,0 +1,4 @@
+format ffmetadata title=x
+0,ffmetadata,unknown,-99,,0/0,0/0,1/90000,0,180000,0,,foo=bar
+chapter,0,1/50,50,100,title=t
+seek error: seek in format ffmetadata: cannot find the time in the file

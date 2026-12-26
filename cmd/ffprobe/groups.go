@@ -158,7 +158,7 @@ func showGroupParameters(w *textformat.Writer, parameters avformat.GroupParamete
 	}
 }
 
-// showGainMap writes the parameters of a gain map.
+// showGainMap writes the parameters of a gain map. As in FFmpeg, the types of the channels are different for a frame.
 //
 // Parameters:
 //   - g: the parameters.
@@ -168,11 +168,19 @@ func (v sideDataView) showGainMap(g avcodec.GainMap) {
 	w.Integer("use_base_color_space", int64(g.BaseColors))
 	v.rational("base_hdr_headroom", g.BaseRoom)
 	v.rational("alternate_hdr_headroom", g.AlternateRoom)
-	w.Integer("nb_channels", int64(g.ChannelCount))
+	channels := []string{"Gain Map Channel", "Gain Map Channel", "Gain Map Channel"}
+	switch {
+	case v.prefix != "frame":
+		w.Integer("nb_channels", int64(g.ChannelCount))
+	case g.ChannelCount == 1:
+		channels = []string{"RGB"}
+	default:
+		channels = []string{"R", "G", "B"}
+	}
 	w.Begin(v.prefix + "_side_data_components")
 	defer w.End()
-	for _, c := range g.Channels[:g.ChannelCount] {
-		w.BeginType(v.prefix+"_side_data_component", "Gain Map Channel")
+	for i, c := range g.Channels[:g.ChannelCount] {
+		w.BeginType(v.prefix+"_side_data_component", channels[i])
 		v.rational("gain_map_min", c.Min)
 		v.rational("gain_map_max", c.Max)
 		v.rational("gamma", c.Gamma)

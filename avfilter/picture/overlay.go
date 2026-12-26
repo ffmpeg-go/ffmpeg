@@ -31,7 +31,8 @@ import (
 func init() {
 	avfilter.Register(&avfilter.Descriptor{
 		Name: "overlay", Description: "Overlay a video source on top of the input.",
-		Options: []string{"x", "y", "eof_action", "eval", "shortest", "format", "repeatlast", "alpha", "ts_sync_mode"}, Unnamed: 8,
+		Commands: avfilter.Only("x", "y"),
+		Options:  []string{"x", "y", "eof_action", "eval", "shortest", "format", "repeatlast", "alpha", "ts_sync_mode"}, Unnamed: 8,
 		Inputs:  []avfilter.Pad{{Name: "main", Type: avutil.MediaVideo}, {Name: "overlay", Type: avutil.MediaVideo}},
 		Outputs: avfilter.VideoPads, Timeline: avfilter.InternalTimeline, New: newOverlay,
 	})

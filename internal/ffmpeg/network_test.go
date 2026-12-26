@@ -23,6 +23,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"syscall"
 	"testing"
 	"time"
@@ -62,38 +63,53 @@ func connect(t *testing.T, first, second *exec.Cmd) {
 func TestNetworkAgainstFFmpeg(t *testing.T) {
 	dir := t.TempDir()
 	write(t, dir, "in.wav", testmedia.WAVE(48000, 2, testmedia.Audio(48000, 2)))
-	source := filepath.Join(dir, "in.ts")
-	reftest.FFmpeg(t, "-i", filepath.Join(dir, "in.wav"), "-c:a", "mp2", source)
-	want := reftest.FFmpeg(t, "-i", source, "-c", "copy", "-f", "framemd5", "-")
-	send := func(p program, address string) *exec.Cmd {
-		return p(t, "-re", "-readrate_initial_burst", "0.5", "-i", source, "-c", "copy", "-f", "mpegts", address)
+	sources, want := map[string]string{}, map[string][]byte{}
+	for format, options := range map[string][]string{
+		"mpegts": {"-c:a", "mp2"},
+		// A time after 16777 seconds needs more bytes in an RTMP message.
+		"flv": {"-c:a", "aac", "-output_ts_offset", "16776"},
+	} {
+		path := filepath.Join(dir, "in."+format)
+		args := append([]string{"-i", filepath.Join(dir, "in.wav"), "-t", "1.5"}, options...)
+		reftest.FFmpeg(t, append(args, "-f", format, path)...)
+		sources[format], want[format] = path, reftest.FFmpeg(t, "-i", path, "-c", "copy", "-f", "framemd5", "-")
 	}
-	receive := func(p program, address, out string) *exec.Cmd {
-		return p(t, "-i", address, "-c", "copy", "-f", "framemd5", out)
+	send := func(p program, format string, options []string, address string) *exec.Cmd {
+		args := []string{"-re", "-readrate_initial_burst", "0.5", "-copyts", "-i", sources[format], "-c", "copy", "-f", format}
+		return p(t, append(append(args, options...), address)...)
 	}
+	receive := func(p program, options []string, address, out string) *exec.Cmd {
+		return p(t, append(slices.Clone(options), "-i", address, "-c", "copy", "-f", "framemd5", out)...)
+	}
+	listen := []string{"-listen", "1"}
 	for _, test := range []struct {
-		name            string
-		network, format string // The format of the address has a verb for the port.
-		waiting         string // The options of the program that starts first.
-		senderWaits     bool
+		name             string
+		network, address string   // The address has a verb for the port.
+		format           string   // The format of the media.
+		waiting          []string // The options of the program that starts first.
+		senderWaits      bool
 	}{
-		{"TCP server receives", "tcp", "tcp://127.0.0.1:%d", "?listen=1", false},
-		{"TCP server sends", "tcp", "tcp://127.0.0.1:%d", "?listen=1", true},
-		{"UDP", "udp", "udp://127.0.0.1:%d", "?timeout=2000000", false},
+		{"TCP server receives", "tcp", "tcp://127.0.0.1:%d", "mpegts", listen, false},
+		{"TCP server sends", "tcp", "tcp://127.0.0.1:%d", "mpegts", listen, true},
+		{"UDP", "udp", "udp://127.0.0.1:%d", "mpegts", []string{"-timeout", "2000000"}, false},
+		{"HTTP server receives", "tcp", "http://127.0.0.1:%d/a", "mpegts", listen, false},
+		{"HTTP server sends", "tcp", "http://127.0.0.1:%d/a", "mpegts", listen, true},
+		{"RTMP server receives", "tcp", "rtmp://127.0.0.1:%d/app/name", "flv", listen, false},
+		{"RTMP server sends", "tcp", "rtmp://127.0.0.1:%d/app/name", "flv", listen, true},
 	} {
 		for direction, programs := range map[string][2]program{"from the port": {port, reftest.Command}, "to the port": {reftest.Command, port}} {
 			t.Run(test.name+" "+direction, func(t *testing.T) {
 				t.Parallel()
-				address := fmt.Sprintf(test.format, nettest.Port(t, test.network))
+				address := fmt.Sprintf(test.address, nettest.Port(t, test.network))
 				out := filepath.Join(t.TempDir(), "out")
 				if test.senderWaits {
-					connect(t, send(programs[0], address+test.waiting), receive(programs[1], address, out))
+					connect(t, send(programs[0], test.format, test.waiting, address), receive(programs[1], nil, address, out))
 				} else {
-					connect(t, receive(programs[1], address+test.waiting, out), send(programs[0], address))
+					connect(t, receive(programs[1], test.waiting, address, out), send(programs[0], test.format, nil, address))
 				}
 				got, err := os.ReadFile(out)
-				if err != nil || !bytes.Equal(got, want) {
-					t.Errorf("the packets are different, error %v:\n%s\nwant:\n%s", err, got, want)
+				if err != nil || !bytes.Equal(got, want[test.format]) {
+					t.Errorf("the packets are different, error %v:\n%s\nwant:\n%s", err, got, want[test.format])
 				}
 			})
 		}

@@ -28,8 +28,9 @@ import (
 func init() {
 	avfilter.Register(&avfilter.Descriptor{
 		Name: "varblur", Description: "Apply Variable Blur filter.", Timeline: avfilter.InternalTimeline,
-		Options: append([]string{"min_r", "max_r", "planes"}, avfilter.SyncOptionNames...),
-		Inputs:  []avfilter.Pad{{Name: "default", Type: avutil.MediaVideo}, {Name: "radius", Type: avutil.MediaVideo}}, Outputs: avfilter.VideoPads,
+		Commands: avfilter.Only("max_r", "min_r", "planes"),
+		Options:  append([]string{"min_r", "max_r", "planes"}, avfilter.SyncOptionNames...),
+		Inputs:   []avfilter.Pad{{Name: "default", Type: avutil.MediaVideo}, {Name: "radius", Type: avutil.MediaVideo}}, Outputs: avfilter.VideoPads,
 		New: func(c *avfilter.Context, o *avutil.Options) (avfilter.Filter, error) {
 			least, most := o.Int("min_r", 0, 0, 254), o.Int("max_r", 8, 1, 255)
 			b := &variableBlur{least: float32(2*least + 1), most: float32(2*max(most, least+1) + 1)}

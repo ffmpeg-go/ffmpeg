@@ -19,7 +19,11 @@
 
 package swresample
 
-import "simd"
+import (
+	"simd"
+
+	"github.com/avsuite-go/ffmpeg/internal/kernel"
+)
 
 func init() {
 	hardware := !simd.Emulated()
@@ -40,6 +44,7 @@ func mixFloat32Vector(dst []float32, src [][]float32, weights []float32, start f
 		}
 		sum.Store(dst[done:])
 	}
+	kernel.FinishVectors()
 	mixRemainder(dst, src, weights, start, done)
 }
 
@@ -56,6 +61,7 @@ func mixFloat64Vector(dst []float64, src [][]float64, weights []float64, start f
 		}
 		sum.Store(dst[done:])
 	}
+	kernel.FinishVectors()
 	mixRemainder(dst, src, weights, start, done)
 }
 

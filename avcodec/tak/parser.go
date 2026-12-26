@@ -96,7 +96,7 @@ func (p *parser) search(parent *avcodec.Parser, needed int) int {
 		p.next += distance
 		rest = rest[distance:]
 		r, h := bitio.NewLittleReader(rest), p.header
-		if err := h.read(&r); err != nil || !isIntact(rest[:r.Position()/8]) {
+		if err := h.read(&r); err != nil || !IsIntact(rest[:r.Position()/8]) {
 			if !p.started {
 				p.header = h
 			}

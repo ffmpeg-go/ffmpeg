@@ -53,7 +53,7 @@ type tcpOptions struct {
 func (t *tcpOptions) read(o *avutil.Options) {
 	t.listen = o.Int("listen", 0, 0, 2)
 	t.localAddress, t.localPort = o.String("local_addr", ""), o.String("local_port", "")
-	t.timeout = microseconds(o, "timeout", "rw_timeout")
+	t.timeout = Microseconds(o, "timeout", "rw_timeout")
 	t.acceptTimeout = time.Duration(o.Int("listen_timeout", -1, -1, math.MaxInt32)) * time.Millisecond
 	t.sendBuffer = o.Int("send_buffer_size", -1, -1, math.MaxInt32)
 	t.readBuffer = o.Int("recv_buffer_size", -1, -1, math.MaxInt32)

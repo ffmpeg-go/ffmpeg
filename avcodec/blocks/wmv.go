@@ -113,7 +113,7 @@ const (
 //   - b: the coefficients. The function changes these.
 func AddWide(dst []byte, stride int, b *Block) {
 	for y := range 4 {
-		inverseRow(b[8*y:])
+		inverseRow(b[8*y:], w3, w4, 1<<10, 11)
 	}
 	addColumns4(dst, stride, b, 8)
 }
@@ -126,7 +126,7 @@ func AddTall(dst []byte, stride int, b *Block) {
 		inverseRow4(b[8*y:])
 	}
 	for x := range 4 {
-		inverseLine(b[x:], 8, (1<<19)/w4*w4, 20)
+		inverseLine(b[x:], 8, w3, w4, (1<<19)/w4*w4, 20)
 		for y := range 8 {
 			dst[y*stride+x] = clipByte(int32(dst[y*stride+x]) + int32(b[8*y+x]))
 		}

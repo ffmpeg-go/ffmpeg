@@ -86,6 +86,7 @@ type readState struct {
 	noParser    bool            // There is no parser for the codec.
 	describer   *avcodec.Parser // It finds the properties of a stream without a parser and without a decoder.
 	info        *streamInfo
+	hasPackets  bool                    // The demuxer found a packet of the stream.
 	infoPackets int                     // The number of packets that the search for the stream information read.
 	decoded     int                     // The number of frames that the search for the stream information decoded.
 	described   int                     // The number of packets from which a decoder would make a frame.
@@ -177,6 +178,9 @@ func (s *Stream) CanProbe() bool { return s.read.probePackets > 0 }
 // Parameters:
 //   - other: the stream with the times that are known.
 func (s *Stream) ShareClock(other *Stream) { s.read.wrap = other.read.wrap }
+
+// HasParser tells if a parser divides the data of the stream into packets.
+func (s *Stream) HasParser() bool { return s.read.parser != nil }
 
 // Changed tells the program that the demuxer changed the parameters after the header.
 func (s *Stream) Changed() { s.read.codecStale = true }
@@ -375,7 +379,7 @@ func (in *Input) probeCodec(s *Stream, p *avcodec.Packet) {
 //
 // The result is the probe score, or zero if the codec is not known.
 func (in *Input) codecFromData(s *Stream) int {
-	d, score := probe("", s.read.probeData)
+	d, score, _ := probe("", "", s.read.probeData)
 	if d == nil {
 		return 0
 	}
@@ -798,7 +802,8 @@ func (in *Input) completeTimes(s *Stream, parser *avcodec.Parser, p *avcodec.Pac
 
 	length := avutil.Rational{Num: 0, Den: 1}
 	if p.Duration > 0 {
-		length, _ = avutil.Reduce(p.Duration*int64(s.TimeBase.Num), int64(s.TimeBase.Den), math.MaxInt32)
+		// As in FFmpeg, this calculation uses only the lowest 32 bits of the duration.
+		length, _ = avutil.Reduce(int64(int32(p.Duration))*int64(s.TimeBase.Num), int64(s.TimeBase.Den), math.MaxInt32)
 	} else if l := in.frameLength(s, parser, len(p.Data)); l.Num != 0 && l.Den != 0 {
 		length = l
 		p.Duration = avutil.Rescale(1, int64(l.Num)*int64(s.TimeBase.Den), int64(l.Den)*int64(s.TimeBase.Num), avutil.RoundDown)
@@ -833,7 +838,7 @@ func (in *Input) completeTimes(s *Stream, parser *avcodec.Parser, p *avcodec.Pac
 			if p.PTS == avutil.NoTimestamp {
 				p.PTS = r.next
 			}
-			if p.DTS = p.PTS; p.PTS != avutil.NoTimestamp {
+			if p.DTS = p.PTS; p.PTS != avutil.NoTimestamp && length.Num >= 0 {
 				r.next = avutil.AddTime(p.PTS, s.TimeBase, length)
 			}
 		}
@@ -1004,6 +1009,7 @@ func (in *Input) openParser(s *Stream) {
 // Parameters:
 //   - p: the packet. It must be empty.
 func (in *Input) readFrame(p *avcodec.Packet) error {
+	defer in.updateMetadata()
 	for len(in.parsed) == 0 {
 		if err := in.readRaw(p); err != nil {
 			// Get the last frames from the parsers.
@@ -1022,6 +1028,7 @@ func (in *Input) readFrame(p *avcodec.Packet) error {
 		}
 		s := in.Streams[p.Stream]
 		r := &s.read
+		r.hasPackets = true
 		newExtradata := p.SideData.Has(avcodec.SideNewExtradata)
 		if newExtradata || r.codecStale {
 			in.refreshCodec(s, newExtradata)
@@ -1144,6 +1151,18 @@ func compareWrapped(a, b int64, wrapBits int) int64 {
 		c -= modulo
 	}
 	return int64(c)
+}
+
+// updateMetadata gets the new metadata of the resource, for example the title of a song on an internet radio station.
+func (in *Input) updateMetadata() {
+	if tagged, ok := in.Reader.resource.(TaggedResource); ok {
+		if tags := tagged.TakeMetadata(); tags.Len() > 0 {
+			for key, value := range tags.All() {
+				in.Metadata.Set(key, value)
+			}
+			in.MetadataUpdated = true
+		}
+	}
 }
 
 // readWithPTS is ReadPacket for the option genpts. It reads future packets to find a presentation time.

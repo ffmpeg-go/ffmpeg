@@ -192,7 +192,7 @@ func newDecoder(stream *avcodec.Parameters) *decoder {
 
 // useUsualTables sets the Huffman tables of the standard.
 func (d *decoder) useUsualTables() {
-	d.segment = bitio.NewBytes([]byte(usualTables[2:]))
+	d.segment = bitio.NewBytes([]byte(UsualTables[2:]))
 	if err := d.readHuffman(); err != nil {
 		panic(err)
 	}
