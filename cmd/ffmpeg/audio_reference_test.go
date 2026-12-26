@@ -322,3 +322,40 @@ func TestAACAgainstFFmpeg(t *testing.T) {
 	)
 	compareAll(t, input, all)
 }
+
+// TestADPCMAgainstFFmpeg compares the files that the ADPCM encoders make, and the samples of the decoders.
+func TestADPCMAgainstFFmpeg(t *testing.T) {
+	input := t.TempDir()
+	write(t, input, "in.wav", testmedia.WAVE(22050, 2, testmedia.Audio(22050, 2)))
+	var all []comparison
+	// The encoders for IMA AMV and Westwood make streams that a WAV file cannot contain.
+	for _, c := range []struct{ name, options string }{
+		{"ms.wav", "-c:a adpcm_ms"}, {"ms.caf", "-c:a adpcm_ms -ac 1 -block_size 256"}, {"ms.nut", "-c:a adpcm_ms -trellis 2"},
+		{"ima.wav", "-c:a adpcm_ima_wav"}, {"ima.mov", "-c:a adpcm_ima_wav -ac 1 -trellis 3"}, {"ima.mkv", "-c:a adpcm_ima_wav -block_size 512"},
+		{"qt.mov", "-c:a adpcm_ima_qt"}, {"qt.caf", "-c:a adpcm_ima_qt -trellis 1 -ac 1"}, {"yamaha.wav", "-c:a adpcm_yamaha"},
+		{"swf.wav", "-c:a adpcm_swf"}, {"amv.wav", "-c:a adpcm_ima_amv -strict -2"}, {"ima_ws.wav", "-c:a adpcm_ima_ws"},
+		{"out.adx", ""}, {"mono.adx", "-ac 1"}, {"out.g722", "-ar 16000"}, {"g722.wav", "-c:a g722 -ar 16000 -ac 1"},
+		{"g722.mkv", "-c:a g722 -ar 16000 -ac 1 -trellis 3"}, {"g726.wav", "-c:a g726 -ar 8000 -ac 1 -b:a 24k"},
+		{"g726.mkv", "-c:a g726 -strict unofficial -ac 1"},
+	} {
+		// The C version makes the input of the decoder test.
+		arguments := append([]string{"-i", filepath.Join(input, "in.wav")}, strings.Fields(c.options)...)
+		if c.name != "amv.wav" && c.name != "ima_ws.wav" {
+			reftest.FFmpeg(t, append(arguments, "-bitexact", filepath.Join(input, c.name))...)
+			all = append(all, comparison{args: "-i " + c.name + " -f framecrc -"}, comparison{args: "-ss 1.3 -i " + c.name + " -t 0.5 -f framecrc -"})
+			if !strings.HasSuffix(c.name, ".mov") {
+				all = append(all, comparison{args: "-i pipe: -c copy -f framecrc -", stdin: c.name, failure: strings.HasSuffix(c.name, ".g722")})
+			}
+		}
+		all = append(all, comparison{
+			args: "-i in.wav " + c.options + " -bitexact OUT/" + c.name, out: c.name, failure: c.name == "amv.wav" || c.name == "ima_ws.wav",
+		})
+	}
+	all = append(all,
+		comparison{args: "-i in.wav -c:a g726 -ar 8000 -ac 1 -b:a 40k -bitexact -f g726 -"}, comparison{args: "-i in.wav -c:a g726le -ar 8000 -ac 1 -code_size 5 -bitexact -f g726le -"},
+		comparison{args: "-i in.wav -c:a g726 -f null -", failure: true},
+		comparison{args: "-i in.wav -c:a adpcm_argo -trellis 1 -f null -", failure: true}, comparison{args: "-f g726le -code_size 3 -i in.wav -f framecrc -"},
+		comparison{args: "-f g726 -sample_rate 16000 -i in.wav -f framecrc -"}, comparison{args: "-bits_per_codeword 6 -i out.g722 -f framecrc -"},
+	)
+	compareAll(t, input, all)
+}
