@@ -45,6 +45,22 @@ type Sequence struct {
 	FullRange             bool
 }
 
+// FindSequence reads the first sequence header of a stream.
+//
+// Parameters:
+//   - data: the stream.
+func FindSequence(data []byte) (Sequence, error) {
+	for u, err := range Units(data) {
+		if err != nil {
+			return Sequence{}, err
+		}
+		if u.Type == SequenceHeader {
+			return ParseSequence(u.Payload)
+		}
+	}
+	return Sequence{}, fmt.Errorf("there is no AV1 sequence header: %w", avutil.ErrInvalidData)
+}
+
 // ParseSequence reads the payload of a sequence header.
 //
 // Parameters:

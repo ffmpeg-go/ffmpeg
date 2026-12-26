@@ -164,7 +164,7 @@ func differs(first, format string) bool {
 //   - tag: the code.
 func isAVCIntra(tag uint32) bool {
 	switch tagText(tag) {
-	case "ai5p", "ai5q", "ai52", "ai53", "ai55", "ai56", "ai1p", "ai1q", "ai12", "ai13", "ai15", "ai16", "AVin":
+	case "ai5p", "ai5q", "ai52", "ai53", "ai55", "ai56", "ai1p", "ai1q", "ai12", "ai13", "ai15", "ai16", "aivx", "AVin":
 		return true
 	}
 	return false

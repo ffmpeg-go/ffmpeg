@@ -156,6 +156,10 @@ func TestOptions(t *testing.T) {
 		Choice(o, "number", 0, names) != 1 || o.Int("missing", 7, 0, 9) != 7 || o.Err() != nil {
 		t.Errorf("good options are not correct: %v", o.Err())
 	}
+	o = NewOptions(map[string]string{"yes": "1", "no": "off", "auto": "auto"})
+	if o.AutoBool("yes") != 1 || o.AutoBool("no") != 0 || o.AutoBool("auto") != -1 || o.AutoBool("missing") != -1 || o.Err() != nil {
+		t.Errorf("the options with an automatic value are not correct: %v", o.Err())
+	}
 	o = NewOptions(map[string]string{"int": "10", "bool": "?", "choice": "third", "other": ""})
 	o.Int("int", 1, 0, 9)
 	o.Bool("bool", false)
@@ -293,6 +297,9 @@ func TestTimecode(t *testing.T) {
 		timecode, err := ParseTimecode(test.rate, test.start)
 		if err != nil {
 			t.Fatal(err)
+		}
+		if got := timecode.FramesPerSecond(); got != (test.rate.Num+test.rate.Den-1)/test.rate.Den {
+			t.Errorf("%s: got %d frames each second", test.start, got)
 		}
 		if got := timecode.Text(test.frame); got != test.want {
 			t.Errorf("%s + %d: got %s, want %s", test.start, test.frame, got, test.want)

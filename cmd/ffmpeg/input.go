@@ -22,6 +22,7 @@ import (
 	"fmt"
 	"io"
 	"maps"
+	"math"
 	"slices"
 
 	"github.com/ffmpeg-go/ffmpeg/avcodec"
@@ -85,6 +86,7 @@ type inputFile struct {
 
 	// These times are in microseconds.
 	start     int64 // The value of the option -ss, or avutil.NoTimestamp.
+	begin     int64 // The first time of the streams that the program uses, or avutil.NoTimestamp.
 	recording int64 // The longest duration to read, or unlimited.
 	offset    int64 // The value to add to each time.
 
@@ -327,6 +329,31 @@ func findDecoder(name string) (*avcodec.DecoderDescriptor, error) {
 	return decoder, err
 }
 
+// findBegin finds the first time of the streams that the program uses. The other streams of a file with sudden changes of
+// the times can start much earlier. Then the output must not start with a gap. Call it after [inputFile.discardUnused].
+func (f *inputFile) findBegin() {
+	start := f.in.Start
+	if f.begin = start; start == avutil.NoTimestamp || !f.in.Format.Discontinuous {
+		return
+	}
+	begin := int64(math.MaxInt64)
+	for _, s := range f.in.Streams {
+		if s.Discard != avformat.DiscardAll && s.Start != avutil.NoTimestamp {
+			begin = min(begin, avutil.RescaleTime(s.Start, s.TimeBase, avutil.Microseconds))
+		}
+	}
+	if begin == start || begin == math.MaxInt64 {
+		return
+	}
+	f.begin, f.offset = begin, f.options.time("itsoffset", 0)
+	switch c := f.conversion.command; {
+	case !c.flag("copyts", false):
+		f.offset -= max(begin, start+orZero(f.start))
+	case c.flag("start_at_zero", false):
+		f.offset -= begin
+	}
+}
+
 // synchronize changes the offsets of the files for the option -isync.
 func (c *conversion) synchronize() error {
 	for _, f := range c.inputs {
@@ -345,7 +372,7 @@ func (c *conversion) synchronize() error {
 			c.log.Print(cmdutil.LogError, "-isync for input %d references a resynced input %d. Sync not set.", f.index, reference)
 			continue
 		}
-		change := orZero(f.in.Start) - orZero(r.in.Start) + r.options.time("itsoffset", 0)
+		change := orZero(f.begin) - orZero(r.begin) + r.options.time("itsoffset", 0)
 		if !c.command.flag("copyts", false) {
 			change += orZero(f.start) - orZero(r.start)
 		}
@@ -474,7 +501,7 @@ func (s *inputStream) send(p *avcodec.Packet, dts int64) error {
 	if limit != unlimited && f.conversion.command.flag("copyts", false) {
 		limit += orZero(f.start)
 		if !f.conversion.command.flag("start_at_zero", false) {
-			limit += orZero(f.in.Start)
+			limit += orZero(f.begin)
 		}
 	}
 	for _, receiver := range s.copies {

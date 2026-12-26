@@ -82,6 +82,9 @@ func ParseTimecode(rate Rational, text string) (*Timecode, error) {
 	return t, nil
 }
 
+// FramesPerSecond returns the frame rate as an integer.
+func (t *Timecode) FramesPerSecond() int { return t.frames }
+
 // Usual tells if the frame rate is one of the usual rates for timecodes.
 func (t *Timecode) Usual() bool {
 	return slices.Contains([]int{24, 25, 30, 48, 50, 60, 100, 120, 150}, t.frames)

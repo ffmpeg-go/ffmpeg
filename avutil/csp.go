@@ -123,3 +123,20 @@ func (v ColorPrimaries) Gamut() (g Gamut, ok bool) {
 	g, ok = gamuts[v]
 	return g, ok
 }
+
+// DisplayGamma returns the exponent that is approximately the function of a display for a transfer function. The result is
+// zero if it is not known.
+func (v ColorTransfer) DisplayGamma() float64 {
+	switch v {
+	case TransferBT709, TransferSMPTE170M, TransferSMPTE240M, TransferBT1361ECG, TransferBT202010, TransferBT202012,
+		TransferGamma22, TransferIEC6196621, TransferVLog:
+		return 2.2
+	case TransferGamma28:
+		return 2.8
+	case TransferLinear:
+		return 1
+	case TransferSMPTE428:
+		return 2.6
+	}
+	return 0
+}

@@ -58,11 +58,11 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avformat/apetag` | The APE tags at the end of audio files |
 | `avformat/ogg` | Ogg files with Vorbis, Opus, FLAC, Speex, Theora, VP8, Dirac and OGM streams |
 | `avformat/matroska` | Matroska and WebM files, WebM files in chunks, and the manifests of WebM DASH |
-| `avformat/mov` | The demuxer for MP4 and QuickTime files: the atoms, the tables of samples, fragments, edit lists, chapters, timecodes, and encryption. It also reads HEIF and AVIF pictures |
-| `avformat/iamf`, `avutil/iamf` | Immersive audio (IAMF): the demuxer and the muxer, and the description of the audio elements and the mixes. The MP4 demuxer uses the same reader |
+| `avformat/mov` | The demuxer and the muxers for MP4 and QuickTime files: the atoms, the tables of samples, fragments, edit lists, chapters, timecodes, and encryption. The muxers also write 3GP, PSP, iPod, F4V, Smooth Streaming and AVIF files. The demuxer also reads HEIF pictures. The names of the files for the muxers start with `mux` |
+| `avformat/iamf`, `avutil/iamf` | Immersive audio (IAMF): the demuxer and the muxer, and the description of the audio elements and the mixes. The MP4 demuxer and muxer use the same reader and writer |
 | `avformat/mpegts` | MPEG transport streams (`.ts`, `.m2ts`) with their programs and tables |
 | `avformat/elementary` | Files that contain only one video stream, such as `.h264`, `.hevc`, `.m4v` and `.mjpeg`, and files with DVB subtitles or teletext |
-| `avformat/isom` | The parts that MP4 and Matroska have in common: the codes of the codecs, the configuration records of H.264, HEVC, VVC, AV1 and Dolby Vision, the palettes of QuickTime, the channels, the languages, and the descriptors of MPEG-4 |
+| `avformat/isom` | The parts that MP4 and Matroska have in common: the codes of the codecs, the configuration records of H.264, HEVC, VVC, EVC, LCEVC, AV1, VP9, APV and Dolby Vision, the palettes of QuickTime, the channels, the languages, and the descriptors of MPEG-4 |
 | `avformat/raw` | A demuxer for files that contain only the packets of one codec. The parser of the codec finds the packets |
 | `avformat/vorbiscomment` | The metadata of FLAC and Ogg files |
 | `avformat/id3`, `avformat/flacpicture`, `avformat/replaygain`, `avformat/language` | ID3 tags, the pictures of FLAC and Ogg files, the replay gain, and the codes of languages |
@@ -462,7 +462,7 @@ The benchmark of the Matroska demuxer reads 1600 MB in each second, and the benc
 
 The benchmark of the MPEG-TS demuxer reads 2400 MB in each second, and the benchmark of the muxer writes 590 MB in each second.
 
-The benchmark of the MP4 demuxer reads a file with 100 000 samples of 1000 bytes in 25 ms. This is 4000 MB in each second.
+The benchmark of the MP4 demuxer reads a file with 100 000 samples of 1000 bytes in 25 ms. This is 4000 MB in each second. The benchmark of the muxer writes small packets (200 to 3000 bytes) at 300 MB in each second, and at 200 MB in each second with encryption.
 
 The benchmark of the IAMF demuxer reads 8,000 packets in 9 ms. The benchmark of the muxer writes them in 8 ms.
 
@@ -510,6 +510,14 @@ These parts of the containers have a different behaviour:
 - FFmpeg uses its DV demuxer to find the format of DV sound in QuickTime files. The port has no DV demuxer yet, so these streams keep the codec `dvaudio`.
 - If a program seeks in an MP4 file with the option `-seek_streams_individually 0`, FFmpeg can give incorrect presentation times for the other streams. The port gives the correct times.
 - The MP4 demuxer has a limit for the number of samples if the file does not contain data for each of them, and if the input is a pipe. Thus a small damaged file cannot use all memory.
+- The MP4 muxer cannot write tracks with hints for RTP, TTML subtitles from an encoder, and encrypted AV1 and VVC video yet. It gives an error.
+- If the MP4 muxer encrypts a file with fragments, FFmpeg can write a file that no program can read: it does not start the information about the encryption again for each fragment, and the first header does not have this information. The port writes the correct information.
+- FFmpeg also encrypts subtitles in an MP4 file, but the file does not show this. The port does not encrypt them.
+- An encrypted H.264 or HEVC packet can have a maximum of 40 units, because the size of its information is one byte. FFmpeg writes an incorrect size if there are more. The port gives an error.
+- FFmpeg writes APV packets in the fragments of an MP4 file at an incorrect position. The port writes them correctly.
+- If the output of the MP4 muxer is a pipe, FFmpeg writes an incorrect file for `hybrid_fragmented`, and it ignores `global_sidx`. The port writes a usual file with fragments for the first option, and gives an error for the second.
+- FFmpeg stops with an assertion for some streams without presentation times if the MP4 muxer uses negative offsets, for example with `-movflags cmaf`. The port writes the file.
+- The AVIF muxer needs the pixel format of the stream. If the program copies AV1 video, this format is not known yet.
 - `mpegtsraw` reads files that are shorter than 8192 bytes. FFmpeg gives an error for these files.
 
 These parts for devices have a different behaviour:

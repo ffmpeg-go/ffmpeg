@@ -61,7 +61,9 @@ func TestImmersiveAgainstFFmpeg(t *testing.T) {
 		"-i in.wav " + surround + groups + "-c:a flac", "-i in.wav " + mono + "-/stream_group scene.txt -stream_group " + otherMix + " -c:a flac",
 		"-i in.iamf " + copied, "-i in.mp4 " + copied,
 	} {
-		all = append(all, comparison{args: options + " -bitexact OUT/out.iamf", out: "out.iamf"})
+		all = append(all, comparison{args: options + " -bitexact OUT/out.iamf", out: "out.iamf"},
+			comparison{args: options + " -bitexact OUT/out.mp4", out: "out.mp4"},
+			comparison{args: options + " -movflags +frag_every_frame+empty_moov -bitexact OUT/out.mp4", out: "out.mp4"})
 	}
 	for _, options := range []string{
 		"-i in.wav -c:a flac", "-i in.wav -c:a flac -stream_group " + stereoElement, "-i in.wav -c:a flac -streamid 0:0 -stream_group " + quadElement,
