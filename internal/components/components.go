@@ -93,6 +93,7 @@ import (
 	_ "github.com/avsuite-go/ffmpeg/avformat/iamf"
 	_ "github.com/avsuite-go/ffmpeg/avformat/ivf"
 	_ "github.com/avsuite-go/ffmpeg/avformat/matroska"
+	_ "github.com/avsuite-go/ffmpeg/avformat/moq"
 	_ "github.com/avsuite-go/ffmpeg/avformat/mov"
 	_ "github.com/avsuite-go/ffmpeg/avformat/mp3"
 	_ "github.com/avsuite-go/ffmpeg/avformat/mpegps"

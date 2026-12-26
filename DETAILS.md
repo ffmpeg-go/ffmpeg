@@ -134,6 +134,7 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avformat/rtp` | RTP: the muxers `rtp` and `rtp_mpegts`, the conversion of media packets to RTP packets and back, the reports about the quality of the connection, the text that describes a session (SDP), and the protocol `srtp` with encryption |
 | `avformat/rtsp` | The demuxers `rtsp`, `sdp`, `rtp` and `sap`, and the muxers `rtsp` and `sap`: network cameras, media servers, and the announcements of streams in a network |
 | `avformat/webrtc` | WebRTC: the muxer `whip`, which publishes a stream on a server, and the demuxer `whep`, which plays a stream from a server |
+| `avformat/moq` | Media over QUIC: the muxer and the demuxer `moq`, which publish and play live streams with the protocol `moqt` |
 | `swresample` | Conversion of the sample format, the sample rate and the channels, with dither |
 | `swscale` | Conversion of the size, the pixel format and the colors of pictures |
 | `avfilter` | The filter graph: its description, the selection of formats, and the links between the filters |
@@ -1208,6 +1209,35 @@ ffmpeg -i whep://localhost:8889/live/whep -c copy out.mkv
 
 An address with `wheps://` uses HTTPS. For an address with `http://` or `https://`, use the option `-f whep`. The option `authorization` has the password (the bearer token) of the server.
 
+The package `avformat/moq` is a new program from the current drafts of the IETF, because these specifications are not complete: draft 23 of the transport (MOQT), draft 02 of the catalog (MSF) and draft 05 of the media format (LOC). The two sides must have the same version. The packages quic-go and webtransport-go give the connection. The package has these parts:
+
+- `wire`, `message` and `object` have the numbers, the control messages and the media streams.
+- `connection` opens a connection with QUIC or with WebTransport. `session` exchanges the first messages, and starts a goroutine for each stream.
+- `receive` puts the frames in the correct order. Each group of pictures arrives in its own stream, thus a lost packet delays only one group. The option `max_delay` is the longest wait for a missing frame.
+- `catalog` is the list of the tracks as JSON. `format` changes the media packets into the form of LOC and back.
+- `demux` is the demuxer, and `mux` is the muxer.
+
+These commands publish a stream and play it:
+
+```
+ffmpeg -re -i in.mkv -c copy -f moq moqt://localhost:4443/live
+ffmpeg -i moqt://localhost:4443/live -c copy out.mkv
+```
+
+The part after `#` in the address selects a different catalog, such as `moqt://localhost/live#msf:customer-room--catalog`. The options have these functions:
+
+| Option | Function |
+|---|---|
+| `transport` | `quic` (usual), or `webtransport` for servers that support only web browsers |
+| `listen` | The program is the server, and waits for one client. It needs `cert_file` and `key_file` |
+| `authorization` | The token for the server, such as `Bearer 1234`. A user and a password in the address also make a token |
+| `flow` | For the muxer: `publish` sends the tracks to the server (usual). `announce` tells the server which tracks exist, and the server asks for them |
+| `mapping` | For the muxer: `group` sends all frames from a key frame to the next one in one stream (usual). `frame` sends each frame in its own stream |
+| `live` | For the muxer: tells the players if the stream is live |
+| `timeout` | The longest time without data from the other side, in microseconds |
+
+The server MediaMTX needs `mapping=frame`, because it reads only one frame from each stream. The package supports H.264, H.265, AV1, VP8, VP9, AAC, Opus, FLAC, Vorbis, MP3, AC-3, E-AC-3, G.711 and PCM. It does not support tracks with fragmented MP4 (CMSF), and it does not send older frames to a player that starts late. Such a player starts with the next group. A session on one computer transports approximately 600 MB in each second.
+
 The package `avformat/srt` is a new program from the specification of SRT, because FFmpeg uses the library libsrt. It has these parts:
 
 - `packet` has the headers and the numbers of the packets. `greeting` has the messages before the connection is open. `keys` has the encryption.
@@ -1234,7 +1264,7 @@ The protocol `udp` receives packets in a separate goroutine and keeps them in a 
 
 ## Parts that are not from FFmpeg
 
-FFmpeg has no demuxer `whep`, which plays a WebRTC stream from a server. It also has no support for low-latency HLS.
+FFmpeg has no demuxer `whep`, which plays a WebRTC stream from a server. It also has no support for low-latency HLS and for Media over QUIC.
 
 FFmpeg does not have the decoders in this table, or it needs a separate library for them. The port has the code of VLC, and for `hdmv_text_subtitle` also code of libbluray. The parity report does not count them.
 

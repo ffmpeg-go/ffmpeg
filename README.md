@@ -24,6 +24,7 @@ The program also sends and receives live streams:
 - It sends and receives RTP streams for one receiver or for a group of receivers, with encryption if you want it. It also finds the streams that other programs announce on the network.
 - It sends and receives streams with SRT and RIST, which keep the quality on connections that lose data. It can encrypt them with a password.
 - It publishes live streams with WebRTC (WHIP) and plays them (WHEP). Viewers see such a stream in a web browser with a delay of less than one second.
+- It publishes and plays live streams with Media over QUIC, the new standard that brings the short delay of WebRTC to very large audiences. The standard is not final, thus both sides need the same draft version (23).
 - It uses TCP, UDP and encrypted (TLS) connections, and it reads and writes files on web servers.
 
 The project also includes a port of [SoX](https://codeberg.org/sox_ng/sox_ng), the audio tool. Almost all of its effects are ready for Go programs. The [SoX page](sox/README.md) tells you more.
