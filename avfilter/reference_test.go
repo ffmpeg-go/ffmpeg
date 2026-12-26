@@ -1206,11 +1206,18 @@ func TestRateReference(t *testing.T) {
 // TestMeasureReference compares the results of the filters that measure videos. The filter metadata shows them.
 func TestMeasureReference(t *testing.T) {
 	const still = "testsrc2=d=3:s=162x122:r=1,format=yuv422p,fps=10,"
+	const high = "testsrc2=d=0.3:s=192x122:r=10," // For more than 8 bits, the filter xpsnr of FFmpeg needs rows without unused bytes.
 	for _, text := range []string{
 		inputs("yuv420p", 2) + "psnr", inputs("yuv444p10", 2) + "psnr=shortest=1", inputs("gbrp", 2) + "psnr", inputs("gbrap12", 2) + "psnr",
 		inputs("yuv420p", 2) + "ssim", inputs("yuv444p10", 2) + "ssim", inputs("gbrp", 2) + "ssim", inputs("gray", 2) + "ssim",
 		inputs("yuv422p", 2) + "identity", inputs("yuv444p16", 2) + "identity", inputs("yuv422p", 2) + "msad", inputs("gbrp10", 2) + "msad",
 		"testsrc2=d=0.2:s=162x122,format=yuv420p,split,psnr", "testsrc2=d=0.2:s=162x122,format=yuv420p,split,ssim",
+		inputs("yuv420p", 2) + "vif", inputs("yuv422p10", 2) + "vif=shortest=1", inputs("gray16", 2) + "vif", inputs("yuv444p", 2) + "hstack,scale=9:7,split[a],negate[b];[a][b]vif",
+		inputs("yuv420p", 2) + "xpsnr", inputs("gray", 2) + "xpsnr",
+		"testsrc2=d=0.1:s=700x500:r=50,format=yuv410p,split[a],noise=alls=9:allf=t:all_seed=1[b];[a][b]xpsnr",
+		"testsrc2=d=0.2:s=2100x1300:r=10,split[a],noise=alls=9:all_seed=1[b];[a][b]xpsnr", "testsrc2=d=0.1:s=2101x1301:r=50,format=yuv420p,split[a],noise=alls=9:all_seed=1[b];[a][b]xpsnr",
+		high + "format=yuv422p10,split[a],hflip[b];[a][b]xpsnr", high + "format=gbrap12,split[a],hflip[b];[a][b]xpsnr", high + "format=yuv420p16,split[a],noise=alls=9[b];[a][b]xpsnr",
+		"testsrc2=d=0.2:s=16x12,format=yuv420p,split[a],noise=alls=9:all_seed=1[b];[a][b]xpsnr",
 		"color=black:d=1:s=99x99:r=10,format=yuv420p[a];" + inputs("yuv420p", 1) + "null,fps=10,scale=99:99:flags=neighbor,setsar=1[b];[b][a]concat,blackdetect=d=0.3",
 		still + "bbox", still + "format=yuv420p10,negate,bbox=700", still + "format=gray,bbox=255",
 		still + "entropy", still + "format=gbrp10,entropy=diff", still + "format=gray16,entropy",
@@ -1263,7 +1270,7 @@ func TestLineDataReference(t *testing.T) {
 func TestReportReference(t *testing.T) {
 	directory := t.TempDir()
 	for number, text := range []string{
-		inputs("yuv420p", 2) + "psnr=FILE", inputs("gbrap", 2) + "psnr=FILE:2:1", inputs("yuv420p", 2) + "ssim=f=FILE",
+		inputs("yuv420p", 2) + "psnr=FILE", inputs("gbrap", 2) + "psnr=FILE:2:1", inputs("yuv420p", 2) + "ssim=f=FILE", "testsrc2=d=0.3:s=192x122:r=10,format=gbrp10,split[a],hflip[b];[a][b]xpsnr=f=FILE", inputs("gray", 2) + "xpsnr=FILE",
 		"testsrc2=d=0.2:s=162x122,format=yuv420p,split,psnr=FILE", "testsrc2=d=0.3,metadata=add:a:b,metadata=print:file=FILE",
 	} {
 		t.Run(text, func(t *testing.T) {

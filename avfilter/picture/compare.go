@@ -34,42 +34,27 @@ import (
 )
 
 func init() {
-	register := func(name, description string, options []string, aliases map[string]string,
-		make func(c comparison, o *avutil.Options) (avfilter.Filter, error)) {
-		avfilter.Register(&avfilter.Descriptor{
-			Name: name, Description: description, Timeline: avfilter.InternalTimeline,
-			Options: append(options, avfilter.SyncOptionNames...), Aliases: aliases,
-			Inputs:  []avfilter.Pad{{Name: "main", Type: avutil.MediaVideo}, {Name: "reference", Type: avutil.MediaVideo}},
-			Outputs: avfilter.VideoPads,
-			New: func(c *avfilter.Context, o *avutil.Options) (avfilter.Filter, error) {
-				return make(comparison{
-					FormatFilter: pixels.NewFormatFilter(c, blurFormats), options: avfilter.ParseSyncOptions(o),
-					low: math.Inf(1), high: math.Inf(-1),
-				}, o)
-			},
-		})
-	}
 	file := map[string]string{"f": "stats_file"}
-	register("psnr", "Calculate the PSNR between two video streams.", []string{"stats_file", "stats_version", "output_max"}, file, newNoiseRatio)
-	register("ssim", "Calculate the SSIM between two video streams.", []string{"stats_file"}, file, newSimilarity)
+	registerComparison("psnr", "Calculate the PSNR between two video streams.", []string{"stats_file", "stats_version", "output_max"}, file, newNoiseRatio)
+	registerComparison("ssim", "Calculate the SSIM between two video streams.", []string{"stats_file"}, file, newSimilarity)
 	score := func(formats string, score planeScore) func(c comparison, _ *avutil.Options) (avfilter.Filter, error) {
 		return func(c comparison, _ *avutil.Options) (avfilter.Filter, error) {
 			c.Formats = formats
 			return &meanScore{c, score}, nil
 		}
 	}
-	register("identity", "Calculate the Identity between two video streams.", nil, nil, score(blurFormats, rowScores(func(a, b []byte, depth int) float64 {
+	registerComparison("identity", "Calculate the Identity between two video streams.", nil, nil, score(blurFormats, rowScores(func(a, b []byte, depth int) float64 {
 		if depth > 8 {
 			return float64(countEqual(avutil.View[uint16](a), avutil.View[uint16](b)))
 		}
 		return float64(countEqual(a, b))
 	})))
 	differences := rowScores(func(a, b []byte, depth int) float64 { return float64(pixels.SumDifferences(a, b, depth)) })
-	register("msad", "Calculate the MSAD between two video streams.", nil, nil,
+	registerComparison("msad", "Calculate the MSAD between two video streams.", nil, nil,
 		score(blurFormats, func(a, b pixels.RowSet, depth int, size float64) float64 {
 			return differences(a, b, depth, size) / float64(int(1)<<depth-1)
 		}))
-	register("corr", "Calculate the correlation between two video streams.", nil, nil,
+	registerComparison("corr", "Calculate the correlation between two video streams.", nil, nil,
 		score(withoutFormats(blurFormats, "yuv440p10 yuv440p12 yuva422p12 yuva444p12"), func(a, b pixels.RowSet, depth int, size float64) float64 {
 			if depth > 8 {
 				return correlation[uint16](a, b, depth, size)
@@ -78,11 +63,35 @@ func init() {
 		}))
 }
 
+// registerComparison registers a filter that compares two videos.
+//
+// Parameters:
+//   - name, description: the name and the description of the filter.
+//   - options: the names of its options, without the options for the synchronization.
+//   - aliases: the other names of the options.
+//   - create: returns the filter. Its parameter c is the common part, with all formats that the filters for comparisons support.
+func registerComparison(name, description string, options []string, aliases map[string]string,
+	create func(c comparison, o *avutil.Options) (avfilter.Filter, error)) {
+	avfilter.Register(&avfilter.Descriptor{
+		Name: name, Description: description, Timeline: avfilter.InternalTimeline,
+		Options: append(options, avfilter.SyncOptionNames...), Aliases: aliases,
+		Inputs:  []avfilter.Pad{{Name: "main", Type: avutil.MediaVideo}, {Name: "reference", Type: avutil.MediaVideo}},
+		Outputs: avfilter.VideoPads,
+		New: func(c *avfilter.Context, o *avutil.Options) (avfilter.Filter, error) {
+			return create(comparison{
+				FormatFilter: pixels.NewFormatFilter(c, blurFormats), options: avfilter.ParseSyncOptions(o),
+				low: math.Inf(1), high: math.Inf(-1),
+			}, o)
+		},
+	})
+}
+
 // comparison is the common part of the filters that compare two videos. The output is the first video, with the result in its metadata.
 type comparison struct {
 	pixels.FormatFilter
 	avfilter.Synchronizer
 	options avfilter.SyncOptions
+	common  bool           // Compare only while each input has frames, and keep the time base of the first input.
 	file    io.WriteCloser // Receives the result of each frame, or nil.
 
 	letters   string    // The name of each component.
@@ -136,7 +145,7 @@ func (c *comparison) start(out *avfilter.Link, letters [2]string, compare func(m
 	for i, size := range c.sizes {
 		c.weights[i] = size / total
 	}
-	err = c.StartPair(c.Context, c.options, func() error {
+	event := func() error {
 		main, second := c.TakePair()
 		if second != nil {
 			if err := compare(main, second); err != nil {
@@ -144,7 +153,11 @@ func (c *comparison) start(out *avfilter.Link, letters [2]string, compare func(m
 			}
 		}
 		return c.Context.Outputs[0].Push(main)
-	})
+	}
+	if c.common {
+		return c.Start(c.Context, c.options, event, avfilter.SyncInput{Level: 2}, avfilter.SyncInput{Level: 1})
+	}
+	err = c.StartPair(c.Context, c.options, event)
 	out.TimeBase = c.TimeBase
 	if first, second := c.Context.Inputs[0].TimeBase, c.Context.Inputs[1].TimeBase; first.Compare(out.TimeBase) != 0 || second.Compare(out.TimeBase) != 0 {
 		c.Context.Log("not matching timebases found between first input: %d/%d and second input %d/%d, results may be incorrect!",

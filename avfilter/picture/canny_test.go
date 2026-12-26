@@ -126,3 +126,35 @@ func TestChooseKernels(t *testing.T) {
 		})
 	}
 }
+
+// TestActivityKernels compares the versions with vectors of the functions for the filter xpsnr with the plain versions.
+func TestActivityKernels(t *testing.T) {
+	// The planes have eight rows. The block has all values that are not in the border.
+	const height, border = 8, 2
+	prepare := func(rows [][]uint16) (h history, block activityBlock) {
+		width := len(rows[0]) &^ 1
+		for i, plane := range []*[]int16{&h.now, &h.last, &h.secondLast} {
+			*plane = make([]int16, width*height)
+			for x := range *plane {
+				(*plane)[x] = int16(rows[(x/width+i)%len(rows)][x%width])
+			}
+		}
+		h.factors = [2]int16{-2, 1}
+		if width > 2*border {
+			block = activityBlock{border*width + border, width, width - 2*border, height - 2*border}
+		}
+		return h, block
+	}
+	for _, table := range []*kernel.Table[func([]int16, activityBlock) int]{sumDetails, sumWideDetails} {
+		sameRows(t, table, func(f func([]int16, activityBlock) int, rows [][]uint16, _ int) []int {
+			h, block := prepare(rows)
+			return []int{f(h.now, block)}
+		})
+	}
+	for _, table := range []*kernel.Table[func(*history, activityBlock) int]{sumHistory, sumWideHistory} {
+		sameRows(t, table, func(f func(*history, activityBlock) int, rows [][]uint16, _ int) []int {
+			h, block := prepare(rows)
+			return []int{f(&h, block)}
+		})
+	}
+}
