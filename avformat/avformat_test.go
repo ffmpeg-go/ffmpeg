@@ -24,11 +24,11 @@ import (
 
 // TestReader goes to many positions in files and pipes, and compares the bytes with the contents of the file.
 func TestReader(t *testing.T) {
-	data := testmedia.Noise(3 * bufferSize)
+	data := testmedia.Noise(6 * bufferSize)
 	for _, pipe := range []bool{false, true} {
 		r := NewReader(&testmedia.Memory{Data: data, Pipe: pipe})
 		position := 0
-		for _, step := range []int{0, 1, 10, -5, 4000, 100, bufferSize, -7, bufferSize + 1000} {
+		for _, step := range []int{0, 1, 10, -5, 4000, 100, bufferSize, -7, bufferSize + 1000, 2 * bufferSize} {
 			position += step
 			if err := r.Skip(int64(step)); err != nil {
 				t.Fatalf("pipe %t: %v", pipe, err)

@@ -140,7 +140,7 @@ func (m *frameCRC) WriteHeader() error {
 func (m *frameCRC) WritePacket(p *avcodec.Packet) error {
 	w := m.Out.Writer
 	w.Printf("%d, %10d, %10d, %8d, %8d, 0x%08x", p.Stream, p.DTS, p.PTS, p.Duration, len(p.Data), avadler32.Update(0, p.Data))
-	const key, corrupt, discard = 1, 2, 4 // The flags have the same values as in FFmpeg.
+	const key, corrupt, discard, disposable = 1, 2, 4, 16 // The flags have the same values as in FFmpeg.
 	flags := 0
 	if p.Key {
 		flags |= key
@@ -150,6 +150,9 @@ func (m *frameCRC) WritePacket(p *avcodec.Packet) error {
 	}
 	if p.Discard {
 		flags |= discard
+	}
+	if p.Disposable {
+		flags |= disposable
 	}
 	if flags != key {
 		w.Printf(", F=0x%0X", flags)

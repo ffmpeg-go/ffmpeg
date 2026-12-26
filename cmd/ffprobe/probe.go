@@ -22,6 +22,7 @@ import (
 	"fmt"
 	"io"
 	"maps"
+	"math"
 	"slices"
 
 	"github.com/ffmpeg-go/ffmpeg/avcodec"
@@ -234,7 +235,7 @@ func (p *probe) read(w *textformat.Writer, i *interval) error {
 			}
 			target += p.position
 		}
-		if err := p.in.SeekTo(target); err != nil {
+		if err := p.in.SeekRange(nil, math.MinInt64, target, math.MaxInt64, 0); err != nil {
 			return fmt.Errorf("Could not seek to position %d: %w", i.start, err)
 		}
 	}

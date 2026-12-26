@@ -28,6 +28,17 @@ import (
 // oldSize is the number of bytes in an ID3v1 tag, which is at the end of a file.
 const oldSize = 128
 
+// Genre returns the name of a genre, or an empty text.
+//
+// Parameters:
+//   - number: the number in an ID3v1 tag.
+func Genre(number int) string {
+	if number < 0 || number >= len(genres) {
+		return ""
+	}
+	return genres[number]
+}
+
 // genres contains the names of the genres by their numbers.
 var genres = [192]string{
 	"Blues", "Classic Rock", "Country", "Dance", "Disco", "Funk", "Grunge", "Hip-Hop", "Jazz", "Metal", "New Age",
