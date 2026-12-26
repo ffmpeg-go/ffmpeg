@@ -42,14 +42,13 @@ cd "$work/source"
 # The archive of Debian does not contain these two libraries, and the effects do not need them.
 sed -i 's/ libebur128 / /; s/ libgsm / /' Makefile.am
 sed -i 's, libebur128/Makefile libgsm/Makefile , ,' configure.ac
+# With the static library, the program does not need the package libgsm1. CI does not install it if the program is in the cache.
+sed -i 's/ -lgsm"/ -l:libgsm.a"/' configure.ac
 autoreconf --install
 
 # Without -ffp-contract=off, the compiler joins multiplications and additions on ARM, and the results are different.
 ./configure --prefix="$output" --disable-shared --disable-openmp --without-libltdl --without-magic --without-png \
     --without-fftw --without-ladspa --without-ffmpeg --without-ebur128 --without-speexdsp \
     CFLAGS="-O2 -ffp-contract=off"
-
-# CI keeps only the program, and not the library libgsm. Thus the program must contain the library.
-sed -i 's/ -lgsm\b/ -l:libgsm.a/' src/Makefile
 make -j"$(nproc)" SUBDIRS="libdolbyb lpc10 src"
 install -D src/sox_ng "$output/bin/sox_ng"
