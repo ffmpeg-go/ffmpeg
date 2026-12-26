@@ -7,6 +7,7 @@ ffmpeg-go is a direct port of FFmpeg, so it has the same licences.
 | Core module and tools | LGPL 2.1 or later | [LICENSE](LICENSE) |
 | `gpl` module | GPL 2 or later | [gpl/LICENSE](gpl/LICENSE) |
 | `x264` module | GPL 2 or later | [x264/LICENSE](x264/LICENSE) |
+| Gopher images in `branding` | CC BY 4.0 | [branding/README.md](branding/README.md#credit) |
 
 Some files have a different, compatible licence, such as the zlib licence. The top of each such file gives its licence.
 
