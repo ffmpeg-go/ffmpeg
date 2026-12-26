@@ -212,7 +212,8 @@ func digit(c byte) int64 {
 	return math.MaxInt8
 }
 
-// decimalSize returns the number of bytes of a number with a decimal point at the start of text.
+// decimalSize returns the number of bytes of a number with a decimal point at the start of text. It is zero if there is no
+// number, or if the exponent has no digits.
 //
 // Parameters:
 //   - text: the text.
@@ -236,13 +237,13 @@ func decimalSize(text string) int {
 	if digits == 0 {
 		return 0
 	}
-	if end := i; i < len(text) && text[i]|0x20 == 'e' {
+	if i < len(text) && text[i]|0x20 == 'e' {
 		i++
 		if i < len(text) && (text[i] == '-' || text[i] == '+') {
 			i++
 		}
 		if skip() == 0 {
-			return end
+			return 0
 		}
 	}
 	return i
