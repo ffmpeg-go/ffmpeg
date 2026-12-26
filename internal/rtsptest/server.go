@@ -100,11 +100,11 @@ func (s *Server) Record(tb testing.TB, streams []*avformat.Stream, packets []avc
 	}
 	var outputs []*avformat.Output
 	var recorders []*recorder
-	for i, stream := range streams {
+	for _, stream := range streams {
 		r := new(recorder)
 		out := avformat.NewOutput(r, format)
-		out.AddStream(stream.Parameters, stream.TimeBase).Code = rtp.FirstDynamic + i
-		if err := out.WriteHeader(map[string]string{}); err != nil {
+		out.AddStream(stream.Parameters, stream.TimeBase)
+		if err := out.WriteHeader(map[string]string{"strict": "experimental"}); err != nil {
 			tb.Fatal(err)
 		}
 		outputs, recorders = append(outputs, out), append(recorders, r)

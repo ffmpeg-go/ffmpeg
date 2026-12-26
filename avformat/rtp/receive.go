@@ -338,14 +338,17 @@ func (r *Receiver) Receive(packet []byte) {
 		r.read(packet)
 	} else if distance := int16(number - r.last); distance < 0 {
 		r.warn("RTP: dropping old packet received too late")
-	} else if distance <= 1 {
+	} else if distance == 1 {
 		r.read(packet)
-	} else {
+	} else if distance > 1 {
 		at := len(r.queue)
 		for at > 0 && int16(number-r.queue[at-1].number) < 0 {
 			at--
 		}
-		r.queue = slices.Insert(r.queue, at, waiting{slices.Clone(packet), number, time.Now()})
+		// A network can deliver a packet two times. FFmpeg uses both.
+		if at == 0 || r.queue[at-1].number != number {
+			r.queue = slices.Insert(r.queue, at, waiting{slices.Clone(packet), number, time.Now()})
+		}
 		if len(r.queue) >= r.queueSize {
 			r.warn("jitter buffer full")
 			r.SkipMissing()

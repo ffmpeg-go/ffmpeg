@@ -120,9 +120,15 @@ func TestRTPAgainstFFmpeg(t *testing.T) {
 	}
 }
 
-// TestRTSPPlayAgainstFFmpeg compares the packets that the two programs receive from a server.
-func TestRTSPPlayAgainstFFmpeg(t *testing.T) {
-	in, err := avformat.OpenInput(rtspInput(t), avformat.InputOptions{})
+// newSessionServer starts a server that sends the streams of a file.
+//
+// Parameters:
+//   - t: the test.
+//   - path: the file.
+//   - server: the server without its streams.
+func newSessionServer(t *testing.T, path string, server *rtsptest.Server) *rtsptest.Server {
+	t.Helper()
+	in, err := avformat.OpenInput(path, avformat.InputOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -137,31 +143,70 @@ func TestRTSPPlayAgainstFFmpeg(t *testing.T) {
 		}
 		packets = append(packets, p)
 	}
-	server := rtsptest.Server{User: "me:secret"}
 	server.Record(t, in.Streams, packets)
-	rtsptest.Start(t, &server)
-	address := strings.Replace(server.Address(), "//", "//me:secret@", 1)
+	return rtsptest.Start(t, server)
+}
+
+// comparePlay compares the packets that the two programs receive from a server.
+//
+// Parameters:
+//   - t: the test.
+//   - options: the options of the input, with spaces between them.
+//   - address: the address.
+func comparePlay(t *testing.T, options, address string) {
+	t.Helper()
+	// receive returns the packets that a program gets. The programs can read the streams in a different order.
+	receive := func(p program) []byte {
+		var log bytes.Buffer
+		cmd := p(t, append(strings.Fields(options), "-i", address, "-map", "0", "-c", "copy", "-f", "framemd5", "-")...)
+		cmd.Stderr = &log
+		text, err := cmd.Output()
+		if err != nil {
+			t.Fatalf("%v: %v\n%s", cmd.Args, err, log.Bytes())
+		}
+		lines := bytes.Split(text, []byte("\n"))
+		slices.SortFunc(lines, bytes.Compare)
+		return bytes.Join(lines, []byte("\n"))
+	}
+	if want, got := receive(reftest.Command), receive(port); !bytes.Equal(got, want) {
+		t.Errorf("got:\n%s\nwant:\n%s", got, want)
+	}
+}
+
+// TestRTSPPlayAgainstFFmpeg receives a session with each transport.
+func TestRTSPPlayAgainstFFmpeg(t *testing.T) {
+	server := newSessionServer(t, rtspInput(t), &rtsptest.Server{User: "me:secret"})
 	for _, options := range []string{
 		"-rtsp_transport udp", "-rtsp_transport tcp", "-rtsp_transport udp_multicast", "-rtsp_transport http", "-allowed_media_types audio",
 		"-ss 1 -rtsp_transport tcp",
 	} {
 		t.Run(options, func(t *testing.T) {
-			// receive returns the packets that a program gets. The programs can read the two streams in a different order.
-			receive := func(p program) []byte {
-				var log bytes.Buffer
-				cmd := p(t, append(strings.Fields(options), "-i", address, "-c", "copy", "-f", "framemd5", "-")...)
-				cmd.Stderr = &log
-				text, err := cmd.Output()
-				if err != nil {
-					t.Fatalf("%v: %v\n%s", cmd.Args, err, log.Bytes())
-				}
-				lines := bytes.Split(text, []byte("\n"))
-				slices.SortFunc(lines, bytes.Compare)
-				return bytes.Join(lines, []byte("\n"))
-			}
-			if want, got := receive(reftest.Command), receive(port); !bytes.Equal(got, want) {
-				t.Errorf("got:\n%s\nwant:\n%s", got, want)
-			}
+			comparePlay(t, options, strings.Replace(server.Address(), "//", "//me:secret@", 1))
+		})
+	}
+}
+
+// TestRTPFormatsAgainstFFmpeg receives a stream in each payload format that both programs can receive.
+func TestRTPFormatsAgainstFFmpeg(t *testing.T) {
+	const (
+		video = "-f lavfi -i testsrc2=s=352x288:r=25:d=0.6 -g 5 -c:v "
+		audio = "-f lavfi -i sine=d=1:r=48000 -c:a "
+		phone = "-f lavfi -i sine=d=1:r=8000 -c:a "
+	)
+	const data = "../.."
+	for name, args := range map[string]string{
+		"aac": audio + "aac", "mp2": audio + "mp2", "opus": audio + "opus -strict -2 -ac 2", "vorbis": audio + "vorbis -strict -2 -ac 2",
+		"alaw": phone + "pcm_alaw", "mulaw": phone + "pcm_mulaw", "s16": audio + "pcm_s16be", "s24": audio + "pcm_s24be",
+		"g722": "-f lavfi -i sine=d=1:r=16000 -c:a g722",
+		"h261": video + "h261", "h263": video + "h263", "h263p": video + "h263p", "mpeg1": video + "mpeg1video", "mpeg2": video + "mpeg2video -bf 2",
+		"mpeg4": video + "mpeg4", "mjpeg": video + "mjpeg -pix_fmt yuvj420p -huffman default", "raw": video + "rawvideo -pix_fmt uyvy422 -r 5",
+		"h264": "-i " + data + "/avcodec/h264/testdata/cabac.h264 -c copy -bsf setts=ts=N*48000", "hevc": "-i " + data + "/avcodec/hevc/testdata/lossless.hevc -c copy -bsf setts=ts=N*48000",
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			path := filepath.Join(t.TempDir(), "in.nut")
+			reftest.FFmpeg(t, append(strings.Fields(args), "-bitexact", path)...)
+			comparePlay(t, "-rtsp_transport tcp", newSessionServer(t, path, new(rtsptest.Server)).Address())
 		})
 	}
 }
