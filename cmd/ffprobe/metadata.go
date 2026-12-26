@@ -60,26 +60,77 @@ func (p *probe) showSideData(w *textformat.Writer, prefix string, stream *avcode
 //
 // Parameters:
 //   - w: the output.
+//   - s: the stream of the frame.
 //   - list: the information.
-func (p *probe) showFrameData(w *textformat.Writer, list avutil.FrameDataList) {
+func (p *probe) showFrameData(w *textformat.Writer, s *avformat.Stream, list avutil.FrameDataList) {
 	if len(list) == 0 || !p.selection.section("frame_side_data_list") {
 		return
 	}
 	w.Begin("frame_side_data_list")
 	defer w.End()
+	v := sideDataView{p, w, &s.Parameters, "frame"}
 	for _, data := range list {
 		w.BeginType("frame_side_data", data.FrameDataName())
 		w.String("side_data_type", data.FrameDataName())
-		if info, found := data.(avutil.DownmixInfo); found {
-			w.String("preferred_downmix_type", info.Preferred.String())
-			w.Decibel("center_mix_level_db", info.Center)
-			w.Decibel("center_mix_level_ltrt_db", info.CenterLtRt)
-			w.Decibel("surround_mix_level_db", info.Surround)
-			w.Decibel("surround_mix_level_ltrt_db", info.SurroundLtRt)
-			w.Decibel("lfe_mix_level_db", info.LowFrequency)
-		}
+		v.showOfFrame(data, s.AverageRate)
 		w.End()
 	}
+}
+
+// showOfFrame writes the fields for one type of information about a frame. It writes nothing for the types that FFmpeg does
+// not show.
+//
+// Parameters:
+//   - data: the information.
+//   - rate: the frame rate.
+func (v sideDataView) showOfFrame(data avutil.FrameData, rate avutil.Rational) {
+	w := v.w
+	switch info := data.(type) {
+	case avutil.DownmixInfo:
+		w.String("preferred_downmix_type", info.Preferred.String())
+		w.Decibel("center_mix_level_db", info.Center)
+		w.Decibel("center_mix_level_ltrt_db", info.CenterLtRt)
+		w.Decibel("surround_mix_level_db", info.Surround)
+		w.Decibel("surround_mix_level_ltrt_db", info.SurroundLtRt)
+		w.Decibel("lfe_mix_level_db", info.LowFrequency)
+	case avcodec.FrameDisplayMatrix:
+		v.showMatrix(info.DisplayMatrix)
+	case avcodec.FrameActiveFormat:
+		w.Integer("active_format", int64(info.Format))
+	case avcodec.FrameTimecodes:
+		w.Begin("timecodes")
+		defer w.End()
+		for _, code := range info.Codes[:info.Count] {
+			w.Begin("timecode")
+			w.String("value", code.Text(rate))
+			w.End()
+		}
+	case avcodec.FrameMasteringDisplay:
+		v.showMastering(info.MasteringDisplay)
+	case avcodec.FrameContentLight:
+		v.showLight(info.ContentLight)
+	case avcodec.FrameAmbientViewing:
+		v.showAmbient(info.AmbientViewing)
+	}
+}
+
+// showLight writes the largest luminance.
+//
+// Parameters:
+//   - c: the luminance.
+func (v sideDataView) showLight(c avcodec.ContentLight) {
+	v.w.Integer("max_content", int64(c.Max))
+	v.w.Integer("max_average", int64(c.MaxAverage))
+}
+
+// showAmbient writes the light around the display.
+//
+// Parameters:
+//   - a: the light.
+func (v sideDataView) showAmbient(a avcodec.AmbientViewing) {
+	v.rational("ambient_illuminance", a.Illuminance)
+	v.rational("ambient_light_x", a.X)
+	v.rational("ambient_light_y", a.Y)
 }
 
 // show writes the fields for one type of side data. It writes nothing for the types that FFmpeg does not show.
@@ -102,16 +153,9 @@ func (v sideDataView) show(s avcodec.SideData) {
 	case avcodec.SideHDR10Plus:
 		showStructure(data, v.showHDR10Plus)
 	case avcodec.SideContentLightLevel:
-		showStructure(data, func(c avcodec.ContentLight) {
-			w.Integer("max_content", int64(c.Max))
-			w.Integer("max_average", int64(c.MaxAverage))
-		})
+		showStructure(data, v.showLight)
 	case avcodec.SideAmbientViewing:
-		showStructure(data, func(a avcodec.AmbientViewing) {
-			v.rational("ambient_illuminance", a.Illuminance)
-			v.rational("ambient_light_x", a.X)
-			v.rational("ambient_light_y", a.Y)
-		})
+		showStructure(data, v.showAmbient)
 	case avcodec.SideCPBProperties:
 		showStructure(data, func(c avcodec.CodedPicture) {
 			w.Integer("max_bitrate", c.MaxRate)

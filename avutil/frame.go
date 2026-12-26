@@ -12,7 +12,10 @@
 
 package avutil
 
-import "slices"
+import (
+	"math/bits"
+	"slices"
+)
 
 // Frame holds decoded audio or video.
 //
@@ -38,8 +41,10 @@ type Frame struct {
 	Color         Color
 	Interlaced    bool
 	TopFieldFirst bool // The top field is shown first. This is important only for an interlaced frame.
-	Picture       PictureType
-	Crop          Crop
+	// ExtraFields is the number of additional fields for which a device shows the frame. The usual time is two fields.
+	ExtraFields int
+	Picture     PictureType
+	Crop        Crop
 
 	// These fields are for audio.
 	SampleFormat SampleFormat
@@ -56,8 +61,8 @@ type Frame struct {
 	surface *Surface // It is nil if the frame is not in the memory of a device. Then Data is empty.
 }
 
-// Crop is the part of the image at each side that a device must not show. Only a frame in a device has it, because it is
-// not possible to change the start of its planes.
+// Crop is the part of the image at each side that a device must not show. A frame in a device has it, because it is not
+// possible to change the start of its planes. A decoder can also give it to a program that calls [Frame.ApplyCrop].
 type Crop struct{ Left, Top, Right, Bottom int }
 
 // PictureType tells which other pictures a codec used for the data of a picture.
@@ -129,6 +134,49 @@ func (f *Frame) Writable() bool {
 	return f.buffer != nil && f.buffer.references.Load() == 1 && !f.buffer.readOnly
 }
 
+// ApplyCrop removes the parts of the image that a device must not show. It does not copy samples.
+//
+// Parameters:
+//   - exact: remove all columns at the left side. If false, the function can keep some of them, so that the address of each
+//     row stays a multiple of 32.
+func (f *Frame) ApplyCrop(exact bool) {
+	c, d := f.Crop, f.PixelFormat.Descriptor()
+	if c == (Crop{}) {
+		return
+	}
+	f.Crop = Crop{}
+	if c.Left+c.Right >= f.Width || c.Top+c.Bottom >= f.Height {
+		return
+	}
+	steps := d.PixelSteps()
+	// column returns the distance in bytes from the start of a row to the first visible sample.
+	column := func(plane int) int {
+		if plane == 1 || plane == 2 {
+			return c.Left >> d.ChromaShiftX * steps[plane]
+		}
+		return c.Left * steps[plane]
+	}
+	const alignment = 5
+	if c.Left != 0 && !exact {
+		lowest := bits.UintSize
+		for plane := range f.Data {
+			lowest = min(lowest, bits.TrailingZeros(uint(column(plane))))
+		}
+		if lowest < alignment {
+			c.Left &^= 1<<(alignment+bits.TrailingZeros(uint(c.Left))-lowest) - 1
+		}
+	}
+	for plane := range f.Data {
+		top := c.Top
+		if plane == 1 || plane == 2 {
+			top >>= d.ChromaShiftY
+		}
+		f.Data[plane] = f.Data[plane][top*f.Linesize[plane]+column(plane):]
+	}
+	f.Width -= c.Left + c.Right
+	f.Height -= c.Top + c.Bottom
+}
+
 // Type returns the type of the frame.
 func (f *Frame) Type() MediaType {
 	switch {
@@ -147,7 +195,7 @@ func (f *Frame) Type() MediaType {
 func (f *Frame) CopyProperties(src *Frame) {
 	f.PTS, f.Duration = src.PTS, src.Duration
 	f.SampleAspect, f.Color = src.SampleAspect, src.Color
-	f.Interlaced, f.TopFieldFirst = src.Interlaced, src.TopFieldFirst
+	f.Interlaced, f.TopFieldFirst, f.ExtraFields = src.Interlaced, src.TopFieldFirst, src.ExtraFields
 	f.Key, f.Picture, f.Crop = src.Key, src.Picture, src.Crop
 	f.Metadata = Dict{}
 	f.Metadata.Merge(&src.Metadata)

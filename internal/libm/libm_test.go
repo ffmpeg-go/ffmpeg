@@ -128,6 +128,33 @@ func TestSpecial(t *testing.T) {
 	}
 }
 
+// TestQuick checks that the fast calculation gives the same results as the accurate series.
+func TestQuick(t *testing.T) {
+	slow := 0
+	const count = 200000
+	for i := range count {
+		angle := float64(i-count/2) * (math.Pi / 4 / (count / 2))
+		r := double{angle, angle * 0x1p-55}
+		square := r.mul(r)
+		square = double{-square.high, -square.low}
+		for _, c := range []struct {
+			first   double
+			p       *taylor
+			divisor int
+		}{{r, &sineSeries, 2}, {double{1, 0}, &cosineSeries, 1}} {
+			got, ok := quick(c.first, square, c.p)
+			if want := series(c.first, square, c.divisor, 2).high; ok && got != want {
+				t.Fatalf("%g: got %x, want %x", r.high, got, want)
+			} else if !ok {
+				slow++
+			}
+		}
+	}
+	if slow > count/10 {
+		t.Errorf("%d of %d results are not fast", slow, 2*count)
+	}
+}
+
 // BenchmarkSin measures one call.
 func BenchmarkSin(b *testing.B) {
 	for i := range b.N {
@@ -143,8 +170,8 @@ func TestSinglePrecision(t *testing.T) {
 		end  float64
 		want uint32
 	}{
-		{"Sin32", Sin32, 120, 0x80936a80},
-		{"Cos32", Cos32, 120, 0x2ced05a1},
+		{"Sin32", Sin32, 1e9, 0x9684e5af},
+		{"Cos32", Cos32, 1e9, 0xe610eae9},
 		{"Cbrt32", Cbrt32, math.Inf(1), 0x050dd0c4},
 		{"Atan32", Atan32, math.Inf(1), 0x2ffcfd5a},
 		{"Log232", Log232, math.Inf(1), 0xa0e9b57c},
@@ -176,7 +203,8 @@ func TestSinglePrecision(t *testing.T) {
 	if sum != 0x1ab60866 {
 		t.Errorf("Atan232: got the checksum %08x", sum)
 	}
-	for _, tt := range []struct{ y, x, want float32 }{{0, 0, 0}, {0, 1, 0}, {1, 0, math.Pi / 2}, {0, -1, math.Pi}} {
+	negativeZero := float32(math.Copysign(0, -1))
+	for _, tt := range []struct{ y, x, want float32 }{{0, 0, 0}, {0, 1, 0}, {1, 0, math.Pi / 2}, {0, -1, math.Pi}, {negativeZero, -1, -math.Pi}, {-1, 0, -math.Pi / 2}, {-1, 1, -math.Pi / 4}} {
 		if got := Atan232(tt.y, tt.x); got != tt.want {
 			t.Errorf("Atan232(%v, %v) is %v, not %v", tt.y, tt.x, got, tt.want)
 		}

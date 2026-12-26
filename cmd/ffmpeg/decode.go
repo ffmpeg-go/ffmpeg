@@ -132,6 +132,9 @@ func (d *decoder) decode(p *avcodec.Packet) error {
 		return nil
 	}
 	emit := func(frame *avutil.Frame) error {
+		if frame.Surface() == nil && d.stream.options.flag("apply_cropping", true) {
+			frame.ApplyCrop(true) // The filters do not need aligned rows.
+		}
 		frame, err := d.retrieve(frame.Take())
 		if err != nil {
 			return err
@@ -293,7 +296,7 @@ func (d *decoder) estimateDuration(frame *avutil.Frame, base avutil.Rational) in
 	}
 	codecDuration := int64(0)
 	if rate := s.FrameRate; rate.Num > 0 && rate.Den > 0 {
-		codecDuration = avutil.RescaleTime(1, rate.Inverse(), base)
+		codecDuration = avutil.RescaleTime(int64(frame.ExtraFields+2), rate.Mul(avutil.Rational{Num: 2, Den: 1}).Inverse(), base)
 	}
 	if codecDuration > 0 && !hasTimes {
 		return codecDuration

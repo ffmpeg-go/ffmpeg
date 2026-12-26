@@ -46,6 +46,15 @@ func TestParseSamples(t *testing.T) {
 	}
 }
 
+// TestParseCount checks the numbers without a unit.
+func TestParseCount(t *testing.T) {
+	for text, want := range map[string]int64{"7": 7, "7s": 7, "7t": 70000, "1:0": 600000, ".5": 5000, "1e3": 1000, "1.5e3+2": 1502} {
+		if got, rest, err := ParseCount(text, 10000); err != nil || got != want || rest != "" {
+			t.Errorf("%q: got %d (%v), want %d", text, got, err, want)
+		}
+	}
+}
+
 // TestPosition checks the origins of positions.
 func TestPosition(t *testing.T) {
 	known := &Signal{Rate: 100, Channels: 2, Length: 2000}

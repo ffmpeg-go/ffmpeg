@@ -127,3 +127,79 @@ func addDropped(frame, fps int) int {
 	d, m := frame/tenMinutes, frame%tenMinutes
 	return frame + 9*dropped*d + dropped*((m-dropped)/(tenMinutes/10))
 }
+
+// BinaryTimecode is a timecode of SMPTE ST 12-1, in which each decimal digit has its own bits. For more than 30 frames per
+// second, the number of the frame counts pairs, and a different bit selects the frame of the pair.
+type BinaryTimecode uint32
+
+// These bits of a [BinaryTimecode] are not digits.
+const (
+	timecodeDrops     = 1 << 30
+	timecodeSecond    = 1 << 23 // The second frame of a pair.
+	timecodeSecond50  = 1 << 7  // The same for 50 frames per second.
+	timecodeMostPairs = 40
+)
+
+// secondFrame returns the bit for the second frame of a pair, or zero if the rate does not have pairs.
+//
+// Parameters:
+//   - rate: the number of frames in one second.
+func secondFrame(rate Rational) BinaryTimecode {
+	switch {
+	case rate.Num <= 30*rate.Den:
+		return 0
+	case rate.Num == 50*rate.Den:
+		return timecodeSecond50
+	}
+	return timecodeSecond
+}
+
+// NewBinaryTimecode makes a timecode.
+//
+// Parameters:
+//   - rate: the number of frames in one second.
+//   - drop: the timecode omits some numbers.
+//   - hours, minutes, seconds, frame: the time.
+func NewBinaryTimecode(rate Rational, drop bool, hours, minutes, seconds, frame int) (t BinaryTimecode) {
+	if pair := secondFrame(rate); pair != 0 {
+		if frame%2 == 1 {
+			t |= pair
+		}
+		frame /= 2
+	}
+	if drop {
+		t |= timecodeDrops
+	}
+	// The hours have the lowest bits.
+	for i, value := range [4]int{hours % 24, min(max(minutes, 0), 59), min(max(seconds, 0), 59), frame % timecodeMostPairs} {
+		t |= BinaryTimecode(value/10<<4|value%10) << (8 * i)
+	}
+	return t
+}
+
+// Text returns the timecode with hours, minutes, seconds and frames.
+//
+// Parameters:
+//   - rate: the number of frames in one second.
+func (t BinaryTimecode) Text(rate Rational) string {
+	// number reads two digits.
+	number := func(shift int, mask BinaryTimecode) int {
+		digits := t >> shift & mask
+		if digits&0xF > 9 || digits>>4 > 9 {
+			return 0
+		}
+		return int(digits>>4*10 + digits&0xF)
+	}
+	frame := number(24, 0x3F)
+	if pair := secondFrame(rate); pair != 0 {
+		frame *= 2
+		if t&pair != 0 {
+			frame++
+		}
+	}
+	separator := ':'
+	if t&timecodeDrops != 0 {
+		separator = ';'
+	}
+	return fmt.Sprintf("%02d:%02d:%02d%c%02d", number(0, 0x3F), number(8, 0x7F), number(16, 0x7F), separator, frame)
+}

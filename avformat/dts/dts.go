@@ -89,7 +89,8 @@ func probe(data []byte) int {
 	if substreams.count > frames {
 		return avformat.ProbeScoreExtension + 1
 	}
-	if most, total := counts.Most(); most > frames && len(data)/most < mostSpace && most*4 > total*3 && change/changes > leastChange {
+	most, total := counts.Most()
+	if most > frames && len(data)/most < mostSpace && most*4 > total*3 && change/changes > leastChange {
 		return avformat.ProbeScoreExtension + 1
 	}
 	return 0

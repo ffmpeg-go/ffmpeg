@@ -460,8 +460,9 @@ func (s *channelSplit) Negotiate() error {
 
 // Activate implements [avfilter.Activator].
 func (s *channelSplit) Activate() error {
-	return s.context.Distribute(func(output int, frame *avutil.Frame) {
-		source := s.sources[output]
-		frame.Data, frame.Layout = frame.Data[source:source+1], s.context.Outputs[output].Layout
+	return s.context.Distribute(func(output int, frame *avutil.Frame) (*avutil.Frame, error) {
+		source, channel := s.sources[output], frame.Share()
+		channel.Data, channel.Layout = channel.Data[source:source+1], s.context.Outputs[output].Layout
+		return channel, nil
 	})
 }

@@ -43,7 +43,8 @@ var testStreams = []testStream{
 	{"lossless stereo", func(n int) [][]byte { return losslessStream{rate: 12, masks: []speakerMask{maskStereo}}.frames(n) }},
 	{"lossless 192 kHz", func(n int) [][]byte { return losslessStream{rate: 14, masks: []speakerMask{maskStereo}}.frames(n) }},
 	{"lossless 7.1", func(n int) [][]byte {
-		return losslessStream{rate: 13, masks: []speakerMask{mask51, 1<<rearLeft | 1<<rearRight}, hasMix: true, hasLowBits: true}.frames(n)
+		masks := []speakerMask{mask51, 1<<rearLeft | 1<<rearRight}
+		return losslessStream{rate: 13, masks: masks, hasMix: true, hasLowBits: true}.frames(n)
 	}},
 	{"core and lossless", func(n int) [][]byte {
 		packets := losslessStream{rate: 12, masks: []speakerMask{maskStereo}, hasResidue: true}.frames(n)
@@ -83,7 +84,8 @@ func testSignal(channels, first int, r *rand.Rand) []int32 {
 //   - layout: the layout of the channels.
 //   - options: the options of the encoder.
 func coreFrames(count int, layout avutil.ChannelLayout, options map[string]string) (packets [][]byte) {
-	e, err := newEncoder(&avcodec.Parameters{SampleRate: 48000, SampleFormat: avutil.SampleS32, Layout: layout}, avutil.NewOptions(options))
+	parameters := avcodec.Parameters{SampleRate: 48000, SampleFormat: avutil.SampleS32, Layout: layout}
+	e, err := newEncoder(&parameters, avutil.NewOptions(options))
 	if err != nil {
 		panic(err)
 	}

@@ -132,6 +132,9 @@ func (s optionSet) forDecoder(d *avcodec.Descriptor, file *fileOptions) *avutil.
 	if flags, _ := s.text("flags2"); d.Type == avcodec.Audio && strings.Trim(flags, "+") == "skip_manual" {
 		values["skip_manual"] = "1"
 	}
+	if slices.Contains(d.Options, "apply_cropping") {
+		values["apply_cropping"] = "0" // The program removes the invisible parts.
+	}
 	return avutil.NewOptions(values)
 }
 

@@ -171,7 +171,9 @@ func (d *delayFinder) reset() {
 //   - s: the sequence parameter set.
 //   - position: the position of the frame in the output order.
 //   - bidirectional: true if the frame is a B-frame.
-func (d *delayFinder) add(s *SPS, position int, bidirectional bool) {
+//
+// The result is true if the position is before all others. Then the output order starts again.
+func (d *delayFinder) add(s *SPS, position int, bidirectional bool) bool {
 	if s.HasRestrictions {
 		d.delay = max(d.delay, s.ReorderFrames)
 	}
@@ -195,7 +197,10 @@ func (d *delayFinder) add(s *SPS, position int, bidirectional bool) {
 	if later == mostFrames {
 		d.reset()
 		d.last[0] = position
-	} else if !s.HasRestrictions {
+		return true
+	}
+	if !s.HasRestrictions {
 		d.delay = max(d.delay, later)
 	}
+	return false
 }

@@ -47,6 +47,7 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avcodec/pcm`, `avcodec/flac`, `avcodec/mpegaudio`, `avcodec/rawvideo` | The codecs. `mpegaudio` has the decoders for MP1, MP2, MP3 and MP3 in MPEG-4 (up to 8 channels), and the MP2 encoders |
 | `avcodec/lame` | The MP3 encoder `libmp3lame`. It is a port of LAME 3.100, and does not need the C library |
 | `avcodec/ac3` | The decoders and the encoders for AC-3 and E-AC-3, with floating-point and fixed-point numbers, the parser, and the bitstream filter `eac3_core` |
+| `avcodec/dca` | The decoder for DTS, DTS-HD and DTS Express, the encoder for DTS, the parser, and the bitstream filter `dca_core`. Each part of a stream has its own files: the core (`core*.go`), the lossless extension (`lossless*.go`) and DTS Express (`express*.go`) |
 | `avcodec/aac` | The decoders for AAC, HE-AAC and USAC (xHE-AAC) with floating-point numbers, the decoders for AAC and HE-AAC with fixed-point numbers, the decoder for LATM, the encoder for AAC, the parsers, and the bitstream filter `aac_adtstoasc` |
 | `avcodec/adpcm` | The ADPCM decoders and encoders, for WAV and QuickTime files and for many games. `internal/adpcm` has the parts that all of them use. A codec is an entry in a table, and it gives only the functions that are different |
 | `avcodec/adx`, `avcodec/g722`, `avcodec/g726` | The decoders and the encoders for ADX, G.722 and G.726, and the parser for ADX |
@@ -59,7 +60,10 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avcodec/dovi` | The metadata of Dolby Vision: a reader and a writer for the RPUs, and the configuration of a stream. The bitstream filters `dovi_rpu` and `dovi_split` in `avcodec/bsf` use it |
 | `avcodec/h2645` | The parts of the syntax that H.264, HEVC and VVC have in common: the units of a packet, the messages, and the usability information |
 | `avcodec/nal`, `avcodec/mpeg4audio` | The parts of these streams that the containers need: units with start codes (H.264, HEVC, VVC), and the configuration of AAC |
-| `avcodec/h264`, `avcodec/hevc`, `avcodec/vvc`, `avcodec/mpegvideo`, `avcodec/mpeg4video`, `avcodec/h263`, `avcodec/h261`, `avcodec/mjpeg` | The parsers of these video codecs. They also find the properties of a stream (size, pixel format, colors, frame rate) while the decoders are not in the port yet. `avcodec/h264`, `avcodec/hevc`, `avcodec/vvc` and `avcodec/mpegvideo` also have the syntax of all headers for `avcodec/cbs`, and the bitstream filters `h264_metadata`, `hevc_metadata`, `vvc_metadata` and `mpeg2_metadata`. Other bitstream filters in these packages are `h264_redundant_pps`, `imxdump`, `mpeg4_unpack_bframes`, `mjpeg2jpeg`, `mjpegadump`, `jpegapp` and `media100_to_mjpegb` |
+| `avcodec/h264` | The decoder for H.264 also has the profiles with 10 bits, 4:2:2 and 4:4:4, and fields. [The H.264 decoder](#the-h264-decoder) describes its parts. The parser, the syntax of the headers and the filters are in the same package |
+| `avcodec/conceal` | The repair of pictures that have damaged or lost macroblocks. A decoder gives its data through the interface `conceal.Codec` |
+| `avcodec/sei` | The messages in a video stream that become side data of frames, such as captions, HDR data and stereo 3D |
+| `avcodec/h264`, `avcodec/hevc`, `avcodec/vvc`, `avcodec/mpegvideo`, `avcodec/mpeg4video`, `avcodec/h263`, `avcodec/h261`, `avcodec/mjpeg` | The parsers of these video codecs. If the port has no decoder for a codec, the parser also finds the properties of a stream (size, pixel format, colors, frame rate). `avcodec/h264`, `avcodec/hevc`, `avcodec/vvc` and `avcodec/mpegvideo` also have the syntax of all headers for `avcodec/cbs`, and the bitstream filters `h264_metadata`, `hevc_metadata`, `vvc_metadata` and `mpeg2_metadata`. Other bitstream filters in these packages are `h264_redundant_pps`, `imxdump`, `mpeg4_unpack_bframes`, `mjpeg2jpeg`, `mjpegadump`, `jpegapp` and `media100_to_mjpegb` |
 | `avcodec/apv`, `avcodec/lcevc` | The syntax of all headers of APV and of the LCEVC enhancement for `avcodec/cbs`, the parsers, and the bitstream filters `apv_metadata` and `lcevc_metadata`. `avcodec/lcevc` also has the merger that adds the LCEVC data to the packets of the base stream |
 | `avcodec/evc` | The headers of EVC, the parser, and the bitstream filter `evc_frame_merge` |
 | `avcodec/prores`, `avcodec/hap`, `avcodec/dv` | The bitstream filters `prores_metadata`, `hapqa_extract` and `dv_error_marker`. The decoders are not in the port yet |
@@ -69,7 +73,7 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avcodec/xiph` | The three headers of Vorbis and Theora in the global header of a stream |
 | `avcodec/wrapped` | A codec that sends a frame through the packet functions without a copy |
 | `avformat` | The interfaces for demuxers, muxers and protocols, the work that all formats have in common, and buffered input and output |
-| `avformat/wav`, `avformat/flac`, `avformat/mp3`, `avformat/ac3`, `avformat/aac`, `avformat/pcm`, `avformat/rawvideo` | The file formats |
+| `avformat/wav`, `avformat/flac`, `avformat/mp3`, `avformat/ac3`, `avformat/dts`, `avformat/aac`, `avformat/pcm`, `avformat/rawvideo` | The file formats |
 | `avformat/rawaudio` | Files that contain only ADX, G.722 or G.726 packets |
 | `avformat/apetag` | The APE tags at the end of audio files |
 | `avformat/ogg` | Ogg files with Vorbis, Opus, FLAC, Speex, Theora, VP8, Dirac and OGM streams |
@@ -213,6 +217,15 @@ A filter with more than one input embeds `avfilter.Synchronizer`. It collects th
 
 A filter with more than one output uses `Context.Distribute` to send each frame to all outputs, or `Context.Route` to select one output for each frame. A picture filter that changes each value independently of its position embeds `table` in `avfilter/picture`. The filters `lut` and `negate` are examples.
 
+These common parts are for more picture filters:
+
+- `Synchronizer.StartPair` and `TakePair`: a filter with a main picture and a second picture. The filters `overlay` and `blend` are examples.
+- `eachRGBRow`: one function for packed and planar RGB formats. The filter `colorkey` is an example.
+- `planeFilter`: a filter with the option `planes`, such as `gblur`.
+- `deinterlacer`: a filter that makes a full picture from each field. A new filter supplies only `rowFilter`, which calculates one row.
+
+To add a transition to the filter `xfade`, write its name in `transitionNames`. If the transition mixes the pictures with a factor for each position, add it to `mixtures`. If it shows a picture in a rectangle, add it to `layouts`.
+
 ### The command
 
 The command sends all frames through a filter graph, also if the user gives no filter. The graph then changes the rate, the size and the format for the encoder. Only `-c copy` sends the packets directly to the output.
@@ -232,6 +245,23 @@ The command sends all frames through a filter graph, also if the user gives no f
 The C version uses one thread for each file, decoder, graph and encoder. The port does one step at a time in one goroutine: it finds the output with the earliest time and does the work that this output needs. Thus the output is always the same. With `-shortest`, the output of the C version can be different each time.
 
 Some functions use more goroutines for one step. An example is the picture scaler.
+
+### The H.264 decoder
+
+The type `decoder` divides a packet into units and controls the pictures. The type `slice` decodes the macroblocks of one slice. These are the steps:
+
+| File | Function |
+| --- | --- |
+| `decoder.go` | Reads the units, starts and ends pictures, and puts the frames in the order of the output |
+| `header.go`, `references.go`, `marking.go` | Read the header of a slice, make the lists of reference pictures, and change the pictures that the decoder keeps |
+| `syntaxblock.go` | Reads a macroblock. The interface `symbols` gives the elements |
+| `arithmetic.go`, `runs.go` | The two implementations of `symbols`: CABAC and CAVLC |
+| `mvpred.go`, `direct.go` | Calculate the motion vectors |
+| `paint.go`, `predict.go`, `motion.go`, `transform.go` | Make the samples. The type `samplePainter` is generic, with one version for 8 bits and one for more bits |
+| `loopfilter.go`, `deblock.go` | Filter the edges of the blocks when all macroblocks near them are complete |
+| `repair.go` | Connects the decoder to `avcodec/conceal` |
+
+`kernels.go` has the table of the functions with vector code. The decoder uses one core.
 
 ### The picture scaler
 
@@ -368,6 +398,13 @@ This table compares the decoders for an AC-3 file of 9.4 minutes and an E-AC-3 f
 | `ac3_fixed` | 1682 | 1859 | 2341 |
 | `eac3` | 893 | 1372 | 1731 |
 
+This table compares the DTS decoder. The core and the lossless file contain audio with 5.1 and 7.1 channels. The lossless extension uses most of its time to read the bits of the residuals. Each result depends on the one before it, so vector code does not help there.
+
+| File | C version | Port, vector code | Port, plain Go |
+| --- | ---: | ---: | ---: |
+| Core, 2.1 minutes | 540 | 1182 | 1375 |
+| DTS-HD Master Audio (lossless), 12.5 seconds | 185 | 303 | 300 |
+
 This table compares the decoders for an AAC file of 9 minutes at 48 kHz, with 2 channels.
 
 | Decoder | C version | Port, vector code | Port, plain Go |
@@ -440,6 +477,13 @@ This table compares the MP3 encoder `libmp3lame` for 1 minute of audio at 48 kHz
 | `-abr 1 -b:a 128k` | 735 | 857 | 1134 |
 | `-q:a 2` | 637 | 792 | 1306 |
 | `-q:a 2 -compression_level 7` | 333 | 464 | 492 |
+
+This table compares the DTS encoder for 15 seconds of audio at 48 kHz, with 5.1 channels. As in FFmpeg, the encoder is experimental. Thus it needs the option `-strict experimental`. With `-dca_adpcm 1`, it calculates the errors of 4096 predictors for each subband.
+
+| Options | C version | Port, vector code | Port, plain Go |
+| --- | ---: | ---: | ---: |
+| None | 690 | 624 | 1032 |
+| `-dca_adpcm 1` | 5414 | 5145 | 15638 |
 
 This table compares the methods of the AAC encoder (`-aac_coder`) for 1 minute of audio at 48 kHz, with 2 channels. The usual method is `nmr`.
 
@@ -537,6 +581,21 @@ These are the times of some picture filters for one second of 1280x720 video in 
 | `select` with `scene` | 0.4 | 1 |
 | `drawbox` of 900x500, not filled | 24 | 4 |
 | `drawgrid` | 79 | 9 |
+| `yadif` | 36 | 62 |
+| `bwdif` (50 frames) | 22 | 95 |
+| `curves=vintage`, `gbrp` | 26 | 23 |
+| `chromakey`, `yuva420p` | 600 | 280 |
+| `colorkey`, `rgba` | 86 | 174 |
+| `colorchannelmixer`, `gbrp` | 52 | 156 |
+| `gblur=5` | 48 | 135 |
+| `avgblur=5` | 33 | 69 |
+| `unsharp` | 94 | 62 |
+| `hue=30` | 9 | 15 |
+| `rotate=PI/6` | 185 | 214 |
+| `tblend=average` | 5 | 18 |
+| `xfade=fade`, `yuv444p` | 27 | 20 |
+| `xfade=slideleft`, `yuv444p` | 115 | 7 |
+| `xfade=radial`, `yuv444p` | 331 | 702 |
 
 These are the times for the table that changes HDR video (`bt2020`, `smpte2084`) to `bt709`. The calculation uses 4 cores, and occurs one time for each stream.
 
@@ -548,6 +607,18 @@ These are the times for the table that changes HDR video (`bt2020`, `smpte2084`)
 | `absolute_colorimetric` | 890 |
 
 The table then converts one 1920x1080 frame in 22 ms on one core.
+
+This table shows the time to decode video with H.264, from the start of the command to its end. The values are the median time of 7 runs, in milliseconds, on one core of a 2.1 GHz Intel Xeon. The C version used one thread.
+
+| Video | C version, assembly code | C version, C code | Port, vector code | Port, plain Go |
+| --- | ---: | ---: | ---: | ---: |
+| 100 frames of 1280x720, CABAC | 347 | 648 | 836 | 1169 |
+| 100 frames of 1280x720, CAVLC, fields | 272 | 569 | 719 | 1034 |
+| 13 frames of 1920x1080, CABAC | 76 | 103 | 209 | 241 |
+
+The vector code calculates the samples between two samples 6 to 10 times faster than the plain code. It filters the edges of the blocks 3 to 7 times faster. After this, the arithmetic decoding uses the most time (approximately 15%).
+
+If the program changes between SSE and AVX instructions, a function can become 10 times slower. Go uses SSE instructions to copy or to clear an array. Thus do not put vectors in an array or in a structure, and do not copy an array in a function with 256-bit vectors.
 
 A vector shift by a variable number of bits is very slow in Go 1.27, because it mixes SSE and AVX instructions. Use `ShiftRight` with a vector of shifts. This change made the scaler 3 to 7 times faster.
 
@@ -583,9 +654,16 @@ These parts have a different behaviour:
 - The command does not show the chapters and the ID3 tags of a WAV file.
 - The command does not find the size of a PNG picture in an audio file, because the decoder for this format is not in the port yet. FLAC files contain the size. For MP3 files, copy only the audio (`-map 0:a`).
 - H.264 streams with flexible macroblock order, which FFmpeg cannot decode, can have a different number of delayed frames (`has_b_frames`).
+- The H.264 decoder does not add film grain to the pictures. It does not export the parameters of the grain, the quantizers (`-export_side_data venc_params`) or the motion vectors.
+- The H.264 decoder ignores the messages for HDR10+ and HDR Vivid, and the messages about the use of energy.
+- The H.264 decoder repairs damaged pictures as FFmpeg does with one thread (`-threads 1`). With more threads, FFmpeg can give different samples.
+- FFmpeg uses incorrect sizes when it repairs a damaged H.264 picture with more than 8 bits, or with the formats 4:2:2 and 4:4:4. The port repairs all formats correctly.
+- If an H.264 slice is damaged, the assembly code and the C code of FFmpeg can give different samples, because coefficients stay in the memory. The port agrees with the assembly code or with the C code, but not always with the two. If a damaged slice overlaps the next one, FFmpeg filters some edges two times. The port filters them one time.
+- If a damaged H.264 slice is too short, FFmpeg can read the bytes after it. The port reads zeros.
 - If a frame of MPEG audio or AC-3 is too short for its contents, the decoder reads zeros. FFmpeg reads the bytes that are in the memory after the frame.
 - FFmpeg does not calculate the windows for USAC frames of 768 samples, and thus its output has gaps. This program calculates them.
 - If the samples are much too loud (for example 6 times the full scale), the AC-3 encoders limit some mantissas. FFmpeg writes numbers with too many bits, which damage the data before them.
+- If the data of a DTS Express stream ends too early, FFmpeg reads some bits after the end. The port reads zeros.
 - The MP3 encoder makes the same files as LAME, if the C compiler does not change the order of floating-point operations. With `-ffast-math`, which LAME selects for some compilers, the C library makes files that are a little different.
 - If the bit rate for AAC is too low for a frame and the option `-bt 0` is set, the encoder writes a larger frame. FFmpeg does not stop its search in this case.
 - In an expression, a minus sign before `while`, `taylor` or `root` changes the sign of the result. FFmpeg ignores it.
@@ -594,6 +672,12 @@ These parts have a different behaviour:
 - The filter `overlay` gives the same result as FFmpeg with one filter thread (`-filter_complex_threads 1`). With more threads, FFmpeg gives a different result each time when the main picture has transparency and colors at a lower resolution, because two threads use the same rows.
 - If the overlay picture is premultiplied, the filter `overlay` uses the formula in the C code of FFmpeg. The x86 assembly code of FFmpeg uses the formula for straight alpha for some formats.
 - The filters `drawbox` and `drawgrid` do not have the option `box_source`.
+- The filters `blend`, `tblend` and `gblur` do not support the formats with 32-bit floating-point values.
+- The filter `chromakey` gives the same result as FFmpeg with one filter thread. At the edges of the picture, FFmpeg uses values of the pixel before it, and thus its result depends on the number of threads.
+- The filters `alphaextract` and `extractplanes` read the correct alpha of the format `ya8`. FFmpeg reads the alpha of the next pixel.
+- For 14-bit formats, the filter `yadif` gives the same result as the C code of FFmpeg. The x86 assembly code of FFmpeg has an overflow and gives a different result.
+- The filters `yadif` and `bwdif` copy closed captions from the source frame. FFmpeg divides the captions between the output frames.
+- It is not possible to change the options of a filter while it operates.
 - The resampler corrects two defects of FFmpeg. FFmpeg gives incorrect sound when it mixes three channels or more with 32-bit integers, and when it uses noise shaping for 32-bit output.
 - A float sample that is much too large becomes the largest integer, as in the C code of FFmpeg. The assembly code of FFmpeg gives the lowest integer.
 - A float sample that is exactly between two 16-bit integers becomes the even integer, as in the C code and the x86 assembly code of FFmpeg. The ARM assembly code of FFmpeg rounds it up. Thus the comparison tests on ARM disable that code with `-cpuflags 0`.
@@ -602,7 +686,6 @@ These parts of the containers have a different behaviour:
 
 - If a VVC picture has several subpictures, FFmpeg writes an incorrect bit depth in the configuration record. The port writes the correct one.
 - If the HEVC parameter sets contain the timing of a decoder, FFmpeg can read the values after it from an incorrect position. The port reads them from the correct position.
-- The demuxer for MPEG-TS does not find the sample rate of Opus and DTS streams yet, because it needs their parsers.
 - For HEIF and AVIF files, the MP4 demuxer finds the pictures, the tiles, the gain maps and the EXIF metadata. The decoders for these pictures are not in the port yet.
 - If an IAMF parameter corrects the gain of more than seven channels, FFmpeg writes an incorrect bit, and its demuxer cannot read the values. The port writes the bit that the demuxer expects.
 - If a part of a mix in `-stream_group` does not start with `submix=`, FFmpeg shows an error but writes the file. The port stops. With the property `map`, the other properties that you give have priority over the properties of the source.
@@ -629,7 +712,6 @@ These parts of the containers have a different behaviour:
 - The filter `lcevc_merge` has two inputs, and thus `-bsf` cannot use it. The command `ffmpeg` of the port has the same function for a stream group in an input file. If the LCEVC stream ends before the base stream, FFmpeg loses the last packets of the base stream. If the base stream also has a filter from `-bsf`, FFmpeg writes no packets. The port writes all packets.
 - The filter `h264_metadata` shows one half of the rotation in a message when it moves the rotation to the packet. The port does the same, because the output must agree.
 - If the metadata of Dolby Vision contains negative coefficients in the form of floating-point numbers, the filter `dovi_rpu` of FFmpeg writes incorrect values. The port writes the correct values.
-- The filter `dts2pts` starts with the number of delayed frames of the stream. FFmpeg decodes the first pictures to find this number if the headers of H.264 do not contain it. The port has no decoder yet, and thus some presentation times can be different for such a stream.
 - FFmpeg stops with an error when it encrypts an AV1 picture that has several groups of tiles. The port writes the picture.
 - If a Media 100 packet has no second field, the filter `media100_to_mjpegb` gives an error. FFmpeg writes a field from incorrect data.
 - If a NUT file has synchronization points with the time of the clock (`-syncpoints timestamped`) and no index, FFmpeg compares that time with the position of a seek. The port uses the time of the stream.
@@ -670,6 +752,8 @@ The tests in `cmd/ffmpeg` and `cmd/ffprobe` run the port and the C program with 
 Each container has the tests from `internal/formattest`: it writes a file and reads it again, reads damaged files, and measures the speed.
 
 The ADPCM codecs have the files `testdata/decoders.txt` and `testdata/encoders.txt`. Each line is one codec with its parameters, and the checksum that FFmpeg gives for a constant input. The two C programs in `internal/codectest/testdata` calculate these checksums with the libraries of FFmpeg. To compare again, compile them and set `DECODE_REFERENCE` and `ENCODE_REFERENCE` to their paths.
+
+A decoder for video has the test streams in its directory `testdata`, and the file `decoded.txt` with the checksum of the frames for each stream. `codectest.CheckVideoList` examines them. If `FFMPEG_REFERENCE` is set, it also decodes the streams with the C version and compares all samples. The tests of H.264 also make random streams with a mixture of fields, frames and all types of motion. `scripts/fate.sh` with the target `fate-h264` examines the official conformance streams.
 
 To look for bad input that causes a failure, run a fuzz test. For example: `go test ./avformat/wav -fuzz FuzzDemuxer -fuzztime 1m -fuzzminimizetime 1x`. Without the last option, the fuzzer uses most of the time to make its files smaller.
 

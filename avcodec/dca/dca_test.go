@@ -60,7 +60,8 @@ func decode(tb testing.TB, options map[string]string, packets [][]byte) (sum uin
 			for _, plane := range f.Data {
 				sum = crc32.Update(sum, crc32.IEEETable, plane[:f.Samples*f.SampleFormat.Size()])
 			}
-			last = avutil.Frame{Samples: f.Samples, SampleRate: f.SampleRate, Layout: f.Layout, SampleFormat: f.SampleFormat, SideData: f.SideData}
+			last = avutil.Frame{Samples: f.Samples, SampleRate: f.SampleRate, Layout: f.Layout}
+			last.SampleFormat, last.SideData = f.SampleFormat, f.SideData
 			return nil
 		})
 		if err != nil {
@@ -77,7 +78,8 @@ func TestDecode(t *testing.T) {
 		for i, options := range variants {
 			got, last := decode(t, options, packets)
 			if want := checksums[s.name][i]; got != want {
-				t.Errorf("%s, %v: the checksum is %#x, not %#x (%d samples, %s, %d Hz)", s.name, options, got, want, last.Samples, last.Layout, last.SampleRate)
+				t.Errorf("%s, %v: the checksum is %#x, not %#x (%d samples, %s, %d Hz)",
+					s.name, options, got, want, last.Samples, last.Layout, last.SampleRate)
 			}
 		}
 	}

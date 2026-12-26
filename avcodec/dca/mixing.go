@@ -96,7 +96,9 @@ func (t mixType) isStereo() bool { return t == mixLoRo || t == mixLtRt }
 //   - speakers: the speaker for each channel.
 //   - samples: the samples of the speakers.
 //   - convert: the function that converts the samples of one channel.
-func store[D int16 | int32 | float32, S any](f *avutil.Frame, format avutil.SampleFormat, speakers []speaker, samples *[speakerCount][]S, convert func(dst []D, src []S)) {
+func store[D int16 | int32 | float32, S any](
+	f *avutil.Frame, format avutil.SampleFormat, speakers []speaker, samples *[speakerCount][]S, convert func(dst []D, src []S),
+) {
 	f.SampleFormat = format
 	f.AllocateAudio()
 	for i, s := range speakers {

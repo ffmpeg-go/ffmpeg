@@ -140,6 +140,28 @@ func (s *Synchronizer) Start(c *Context, options SyncOptions, event func() error
 	return nil
 }
 
+// StartPair prepares the synchronization of two inputs. The first one decides the times of the output. The second one
+// has the picture that changes the picture of the first one.
+//
+// Parameters: refer to [Synchronizer.Start]. The function event gets the frames from [Synchronizer.TakePair].
+func (s *Synchronizer) StartPair(c *Context, options SyncOptions, event func() error) error {
+	return s.Start(c, options, event,
+		SyncInput{Level: 2, Before: ExtensionStop, After: ExtensionInfinity},
+		SyncInput{Level: 1, Before: ExtensionNone, After: ExtensionInfinity},
+	)
+}
+
+// TakePair returns the frames of the two inputs for the current event. The first frame belongs to the caller, and it has
+// the time for the output. The second frame is nil if there is no frame, or if the timeline disables the filter.
+func (s *Synchronizer) TakePair() (main, second *avutil.Frame) {
+	main = s.Take(0)
+	main.PTS = avutil.RescaleTime(s.PTS, s.TimeBase, s.context.Outputs[0].TimeBase)
+	if !s.context.Disabled {
+		second = s.Current(1)
+	}
+	return main, second
+}
+
 // commonTimeBase returns a time base that can show the times of two inputs.
 //
 // Parameters:

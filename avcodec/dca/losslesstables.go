@@ -28,7 +28,7 @@ var reflections = [128]int32{
 	65466, 65470, 65474, 65478, 65481, 65485, 65488, 65491,
 }
 
-// bandFilter contains the coefficients of the filter that joins two frequency bands. The first four have 22 bits after the point,
+// bandFilter contains the coefficients of the filter that joins two bands. The first four have 22 bits after the point,
 // and the others have 23 bits.
 var bandFilter = [20]int32{
 	868669, -5931642, -1228483, 4194304, -20577, 122631, -393647, 904476, -1696305, 2825313, -4430736, 6791313, 41153,

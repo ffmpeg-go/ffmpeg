@@ -87,7 +87,8 @@ var jointScaleFactors = [129]int32{
 	4390455, 4650611, 4926176, 5218066,
 }
 
-// scaleAdjustments contains the corrections of the scale factors for the quantizers with a codebook, with 22 bits after the point.
+// scaleAdjustments contains the corrections of the scale factors for the quantizers with a codebook. They have 22 bits after
+// the point.
 var scaleAdjustments = [4]int32{
 	4194304, 4718592, 5242880, 6029312,
 }

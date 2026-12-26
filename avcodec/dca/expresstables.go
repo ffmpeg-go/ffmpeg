@@ -152,7 +152,7 @@ var toneEnvelope = [32]float32{
 	0.9903926, 0.9975924, 1,
 }
 
-// toneSpread contains the values of the 11 coefficients near the frequency of a tone, for 32 positions between two coefficients.
+// toneSpread contains the values of the 11 coefficients near the frequency of a tone, for 32 positions between two of them.
 var toneSpread = [32][11]float32{
 	{-0.01179, 0.04281, 0.46712, 0.46345, -3.94525, 3.94525, -0.46345, -0.46712, -0.04281, 0.01179, -0.00299},
 	{-0.00929, 0.04882, 0.45252, 0.37972, -3.85446, 4.03189, -0.55069, -0.4804, -0.03599, 0.01445, -0.00229},

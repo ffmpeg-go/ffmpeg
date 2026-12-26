@@ -13,6 +13,7 @@
 package audiodsp
 
 import (
+	"github.com/ffmpeg-go/ffmpeg/internal/kernel"
 	"math"
 	"math/rand/v2"
 	"slices"
@@ -93,6 +94,40 @@ func TestKernels(t *testing.T) {
 			}
 		}
 	}
+}
+
+// testMulAddFused compares all versions of a function with the plain version. The versions can round differently.
+//
+// Parameters:
+//   - table: the versions.
+//   - tolerance: the largest difference.
+func testMulAddFused[T float32 | float64](t *testing.T, table *kernel.Table[func(dst, src []T, factor T)], tolerance float64) {
+	random := rand.New(rand.NewPCG(1, 2))
+	for _, size := range []int{0, 1, 3, 7, 8, 9, 31, 1024} {
+		src := make([]T, size)
+		for i := range src {
+			src[i] = T(random.Float64()*2 - 1)
+		}
+		want := make([]T, size)
+		mulAdd(want, src, 0.3)
+		mulAdd(want, src, 0.7)
+		for name, f := range table.All() {
+			got := make([]T, size)
+			f(got, src, 0.3)
+			f(got, src, 0.7)
+			for i, v := range got {
+				if math.Abs(float64(v-want[i])) > tolerance {
+					t.Fatalf("%s: sample %d of %d is %v, want %v", name, i, size, v, want[i])
+				}
+			}
+		}
+	}
+}
+
+// TestMulAddFused tests the functions for the two sample formats.
+func TestMulAddFused(t *testing.T) {
+	testMulAddFused(t, MulAddFused, 1e-7)
+	testMulAddFused(t, MulAddFused64, 1e-15)
 }
 
 // TestWindow makes sure that a window and an overlap keep the energy of a signal, and that the integers agree with the

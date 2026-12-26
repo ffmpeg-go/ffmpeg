@@ -82,7 +82,7 @@ type encoderSubband struct {
 	predictor int                                // The index in predictors, or a negative number.
 	history   [historySize]int32                 // The first samples, with the point of the predictors.
 	level     int32                              // The level of the largest sample.
-	coded     int32                              // The level of the largest number to quantize. It is lower if there is a predictor.
+	coded     int32                              // The level of the largest number to quantize. A predictor makes it lower.
 
 	quantizer  int
 	candidates [encoderQuantizers]candidate // The results for each quantizer.
