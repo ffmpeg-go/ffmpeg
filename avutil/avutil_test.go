@@ -221,13 +221,16 @@ func TestImageSizes(t *testing.T) {
 
 // TestLayouts checks the text of layouts that are not in the table of standard layouts.
 func TestLayouts(t *testing.T) {
-	for text, want := range map[string]string{"FL+FR": "stereo", "FL+LFE": "2 channels (FL+LFE)", "0x3": "stereo", "3c": "2.1", "3C": "3 channels", "2 channels (FL+LFE)": "2 channels (FL+LFE)"} {
+	for text, want := range map[string]string{"FL+FR": "stereo", "FL+LFE": "2 channels (FL+LFE)", "0x3": "stereo", "3c": "2.1", "3C": "3 channels", "2 channels (FL+LFE)": "2 channels (FL+LFE)",
+		"FR+FL": "2 channels (FR+FL)", "ambisonic 1+stereo": "ambisonic 1+stereo", "UNK+UNK": "2 channels",
+		"ambisonic 1+FR+FL+UNK+USR60": "ambisonic 1+4 channels (FR+FL+UNK+USR60)", "AMBI1+AMBI0": "2 channels (AMBI1+AMBI0)",
+		"FL+UNSD": "2 channels (FL+UNSD)"} {
 		l, err := ParseLayout(text)
 		if err != nil || l.String() != want {
 			t.Errorf("%s: got %q and error %v, want %q", text, l, err, want)
 		}
 	}
-	for _, text := range []string{"3 channels (FL+LFE)", "2 channels (FL+LFE", "x channels (FL+LFE)", "2 channels (FL+LFE)."} {
+	for _, text := range []string{"3 channels (FL+LFE)", "2 channels (FL+LFE", "x channels (FL+LFE)", "2 channels (FL+LFE).", "ambisonic x", "ambisonic 32", "ambisonic 1+AMBI4", "FL+XX"} {
 		if l, err := ParseLayout(text); err == nil {
 			t.Errorf("%s: got %v, not an error", text, l)
 		}
@@ -270,5 +273,35 @@ func TestTablesAgainstFFmpeg(t *testing.T) {
 		if got := fmt.Sprint(d.Components, d.BitsPerPixel()); got != row[2]+" "+row[3] {
 			t.Errorf("%s: got %s, want %s %s", f, got, row[2], row[3])
 		}
+	}
+}
+
+// TestTimecode compares timecodes with the values of FFmpeg.
+func TestTimecode(t *testing.T) {
+	ntsc := Rational{Num: 30000, Den: 1001}
+	for _, test := range []struct {
+		start string
+		rate  Rational
+		frame int
+		want  string
+	}{
+		{"00:00:59;29", ntsc, 1, "00:01:00;02"},
+		{"00:09:59;29", ntsc, 1, "00:10:00;00"},
+		{"01:02:03:04", Rational{Num: 25, Den: 1}, 22, "01:02:04:01"},
+		{"00:00:00:00", Rational{Num: 120, Den: 1}, 7, "00:00:00:007"},
+	} {
+		timecode, err := ParseTimecode(test.rate, test.start)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := timecode.Text(test.frame); got != test.want {
+			t.Errorf("%s + %d: got %s, want %s", test.start, test.frame, got, test.want)
+		}
+	}
+	if _, err := ParseTimecode(Rational{Num: 25, Den: 1}, "00:00:00;00"); err == nil {
+		t.Error("a drop frame timecode with 25 frames per second must be an error")
+	}
+	if _, err := ParseTimecode(ntsc, "10:00"); err == nil {
+		t.Error("an incomplete timecode must be an error")
 	}
 }

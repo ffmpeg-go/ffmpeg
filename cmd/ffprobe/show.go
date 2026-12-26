@@ -118,7 +118,7 @@ func (p *probe) showPixelFormat(w *textformat.Writer, f avutil.PixelFormat) {
 //   - w: the output.
 //   - l: the layout.
 func showLayout(w *textformat.Writer, l avutil.ChannelLayout) {
-	w.StringOr("channel_layout", l.String(), l.Mask != 0, "unknown")
+	w.StringOr("channel_layout", l.String(), l.Known(), "unknown")
 }
 
 // showPacket writes the section for a packet.

@@ -86,9 +86,11 @@ func (m *parser) readHeaders(p *avcodec.Parser, stream *avcodec.Parameters, data
 	}
 	m.started = true
 	err := h.Read(stream, data, false)
-	stream.VideoDelay = 1
-	if h.LowDelay {
-		stream.VideoDelay = 0
+	if len(data) > 0 { // The extradata does not change the delay. This gives the same start times as FFmpeg.
+		stream.VideoDelay = 1
+		if h.LowDelay {
+			stream.VideoDelay = 0
+		}
 	}
 	if stream.Width == 0 || stream.Height == 0 {
 		stream.Width, stream.Height = h.Width, h.Height

@@ -1093,7 +1093,7 @@ demuxer,mm,core,yes,todo,,libavformat/mm.c,
 demuxer,mmf,core,yes,todo,,libavformat/mmf.c,
 demuxer,mods,core,yes,todo,,libavformat/mods.c,
 demuxer,moflex,core,yes,todo,,libavformat/moflex.c,
-demuxer,mov,core,yes,todo,,libavformat/mov.c libavformat/mov_chan.c libavformat/mov_esds.c libavformat/qtpalette.c libavformat/replaygain.c libavformat/dovi_isom.c libavformat/dvdclut.c libavformat/ac3_channel_layout_tab.c,iso_media riffdec
+demuxer,mov,core,yes,in_progress,avformat/mov,libavformat/mov.c libavformat/mov_chan.c libavformat/mov_esds.c libavformat/qtpalette.c libavformat/replaygain.c libavformat/dovi_isom.c libavformat/dvdclut.c libavformat/ac3_channel_layout_tab.c,iso_media riffdec
 demuxer,mp3,core,yes,done,avformat/mp3,libavformat/mp3dec.c libavformat/replaygain.c,mpegaudio_parser
 demuxer,mpc,core,yes,todo,,libavformat/mpc.c libavformat/apetag.c libavformat/img2.c,
 demuxer,mpc8,core,yes,todo,,libavformat/mpc8.c libavformat/apetag.c libavformat/img2.c,

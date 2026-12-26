@@ -180,6 +180,8 @@ type Packet struct {
 
 	Discard bool // True if a decoder needs the packet, but its frames must not be shown.
 
+	Disposable bool // True if other packets can be decoded without this packet.
+
 	SideData SideDataList
 
 	// Frame is the contents of a packet of the codec [WrappedFrame], which has no data. It is nil for other codecs.

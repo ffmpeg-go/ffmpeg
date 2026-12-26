@@ -115,9 +115,15 @@ func (r *Reader) Keep(n int64) {
 	}
 }
 
+// keeps tells if the buffer must keep the bytes that the program used. An input that is not seekable keeps them while the
+// buffer is small. Thus the program can read a short file that has its tables at the end.
+func (r *Reader) keeps() bool {
+	return r.position < r.kept || !r.Seekable() && r.end <= bufferSize
+}
+
 // refill reads the next bytes into the buffer after the program used all of it. The result is false at the end of the input.
 func (r *Reader) refill() bool {
-	if r.next == r.end && r.position >= r.kept {
+	if r.next == r.end && !r.keeps() {
 		r.next, r.end = 0, 0
 	} else if len(r.buffer)-r.end < bufferSize {
 		buffer := make([]byte, 2*len(r.buffer)+bufferSize)
@@ -135,7 +141,7 @@ func (r *Reader) refill() bool {
 //   - n: the number of bytes.
 func (r *Reader) Peek(n int) []byte {
 	if r.end-r.next < n {
-		if r.position < r.kept {
+		if r.keeps() {
 			for next := r.next; r.end-next < n && r.refill(); {
 			}
 			r.eof = false
@@ -180,7 +186,7 @@ func (r *Reader) Read(p []byte) int {
 	for done < len(p) {
 		if r.next == r.end {
 			// Read a large block directly, and a small block through the buffer.
-			if left := p[done:]; len(left) >= len(r.buffer) && r.position >= r.kept {
+			if left := p[done:]; len(left) >= len(r.buffer) && !r.keeps() {
 				n := r.receive(left)
 				if n == 0 {
 					return done
@@ -298,18 +304,42 @@ func (r *Reader) Tag() string { return string(r.field(4)) }
 // The error is [io.EOF] if there are no more bytes.
 func (r *Reader) ReadPacket(p *avcodec.Packet, size int) error {
 	p.Position = r.Tell()
-	p.Allocate(size)
-	n := r.Read(p.Data)
-	if n == 0 {
+	usable := size
+	if size > largePacket && r.size >= 0 {
+		usable = int(max(min(int64(size), r.size-p.Position), 1))
+	}
+	if usable > largePacket && r.size < 0 {
+		data, _ := io.ReadAll(io.LimitReader(packetReader{r}, int64(size)))
+		p.Allocate(len(data))
+		copy(p.Data, data)
+	} else {
+		p.Allocate(usable)
+		p.Data = p.Data[:r.Read(p.Data)]
+	}
+	n := len(p.Data)
+	if n == 0 && size > 0 {
 		p.Release()
 		if r.err != nil {
 			return r.err
 		}
 		return io.EOF
 	}
-	if n < size {
-		p.Data = p.Data[:n]
-		p.Corrupt = true
-	}
+	p.Corrupt = p.Corrupt || n < size
 	return nil
+}
+
+// largePacket is the size of the packets for which the reader does not trust the size in the file. A damaged file can give a
+// size that is much larger than the memory.
+const largePacket = 5_000_000
+
+// packetReader is a [Reader] with the usual interface of the standard library.
+type packetReader struct{ r *Reader }
+
+// Read implements [io.Reader].
+func (p packetReader) Read(b []byte) (int, error) {
+	n := p.r.Read(b)
+	if n == 0 && len(b) > 0 {
+		return 0, io.EOF
+	}
+	return n, nil
 }

@@ -52,14 +52,14 @@ func CodecString(p *avcodec.Parameters) string {
 // h264String returns the name for H.264. For the parameter, refer to CodecString.
 func h264String(p *avcodec.Parameters) string {
 	data := p.Extradata
-	if len(data) < 8 {
+	if len(data) < 4 {
 		return ""
 	}
 	const sequenceParameters = 7
 	switch {
-	case binary.BigEndian.Uint32(data) == 1 && data[4]&0x1F == sequenceParameters:
+	case len(data) >= 8 && binary.BigEndian.Uint32(data) == 1 && data[4]&0x1F == sequenceParameters:
 		data = data[5:]
-	case binary.BigEndian.Uint32(data)>>8 == 1 && data[3]&0x1F == sequenceParameters:
+	case len(data) >= 7 && binary.BigEndian.Uint32(data)>>8 == 1 && data[3]&0x1F == sequenceParameters:
 		data = data[4:]
 	case data[0] == 1:
 		data = data[1:]

@@ -100,6 +100,27 @@ func FromColorCode[T ColorPrimaries | ColorTransfer | ColorSpace](code int) T {
 	return T(code)
 }
 
+// KnownColor is the same as [FromColorCode], but the result is the unspecified value if FFmpeg has no name for the code.
+//
+// Parameters:
+//   - code: the code.
+func KnownColor[T ColorPrimaries | ColorTransfer | ColorSpace](code int) T {
+	v := FromColorCode[T](code)
+	var names colorNames
+	switch any(v).(type) {
+	case ColorPrimaries:
+		names = colorPrimariesNames
+	case ColorTransfer:
+		names = colorTransferNames
+	case ColorSpace:
+		names = colorSpaceNames
+	}
+	if _, known := names[int(v)]; !known {
+		return T(0)
+	}
+	return v
+}
+
 // ColorCode converts a color property to the code of ITU-T H.273.
 //
 // Parameters:
