@@ -163,6 +163,26 @@ func TestAC3EncodersAgainstFFmpeg(t *testing.T) {
 	compareAll(t, input, all)
 }
 
+// TestAACEncoderAgainstFFmpeg compares the encoder for AAC.
+func TestAACEncoderAgainstFFmpeg(t *testing.T) {
+	input := t.TempDir()
+	writeAudio(t, input)
+	var all []comparison
+	for _, coder := range []string{"fast", "twoloop", "nmr"} {
+		for _, options := range []string{
+			"-i sound.wav", "-i many.wav -b:a 200k", "-i sound.wav -ac 1 -b:a 24k", "-i sound.wav -q:a 0.6 -cutoff 12000",
+			"-i many.wav -ac 8 -aac_pce 1 -aac_tns 0", "-i sound.wav -b:a 320k -aac_is 0 -aac_pns 0 -aac_ms 1",
+		} {
+			all = append(all, comparison{args: options + " -c:a aac -aac_coder " + coder + " OUT/a.aac", out: "a.aac", plain: true})
+		}
+	}
+	all = append(all,
+		comparison{args: "-i sound.wav -c:a aac -aac_rc abr -aac_nmr_speed 0 -b:a 96k OUT/a.latm", out: "a.latm", plain: true},
+		comparison{args: "-i sound.wav -c:a aac -bitexact -f framecrc -", plain: true},
+	)
+	compareAll(t, input, all)
+}
+
 // TestAACAgainstFFmpeg compares the decoders for AAC, and the files with this audio. The encoder of FFmpeg makes the streams.
 func TestAACAgainstFFmpeg(t *testing.T) {
 	input := t.TempDir()
