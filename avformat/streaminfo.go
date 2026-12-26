@@ -214,7 +214,10 @@ func (r *readState) describe(s *Stream, p *avcodec.Packet) {
 	case r.codec.PixelFormat != avutil.PixelNone && r.codec.Width > 0 && s.delayKnown():
 		return
 	case parser == r.describer:
+		// The parser of AV1 finds the aspect of the samples, but a decoder does not.
+		aspect := r.codec.SampleAspect
 		parser.Parse(&r.codec, p.Data, p.PTS, p.DTS, p.Position)
+		r.codec.SampleAspect = aspect
 	}
 	r.info.delayExact = parser.Describe(&r.codec)
 	if r.codec.Width > 0 { // A decoder cannot decode the packets before the header.

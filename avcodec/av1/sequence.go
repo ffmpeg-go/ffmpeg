@@ -13,15 +13,15 @@
 // MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
 // Lesser General Public License for more details.
 
-// Ported to Go from libavformat/av1.c in FFmpeg 9.1.
+// Ported to Go from libavformat/av1.c and libavcodec/cbs_av1.c in FFmpeg 9.1.
 
 package av1
 
 import (
 	"fmt"
 
+	"github.com/ffmpeg-go/ffmpeg/avcodec/cbs"
 	"github.com/ffmpeg-go/ffmpeg/avutil"
-	"github.com/ffmpeg-go/ffmpeg/internal/bitio"
 )
 
 // These are the profiles.
@@ -42,7 +42,7 @@ type Sequence struct {
 	Primaries             avutil.ColorPrimaries
 	Transfer              avutil.ColorTransfer
 	Space                 avutil.ColorSpace
-	FullRange             bool
+	FullRange             bool // It is false for the color space sRGB, because the header has no value for it.
 }
 
 // FindSequence reads the first sequence header of a stream.
@@ -65,127 +65,56 @@ func FindSequence(data []byte) (Sequence, error) {
 //
 // Parameters:
 //   - payload: the payload.
-func ParseSequence(payload []byte) (s Sequence, err error) {
-	size := bitLength(payload)
-	r := bitio.NewReader(payload[:(size+7)/8])
-	s.Profile = uint8(r.Bits(3))
-	r.Skip(1) // The stream is one picture.
-	reduced := r.Flag()
-	if reduced {
-		s.Level = uint8(r.Bits(5))
-	} else {
-		s.readOperatingPoints(&r)
+func ParseSequence(payload []byte) (Sequence, error) {
+	var raw RawSequenceHeader
+	c := cbs.NewReader(payload)
+	if err := cbs.Try(func() { new(syntax).sequenceHeaderOBU(c, &raw) }); err != nil {
+		return Sequence{}, err
 	}
-	widthBits, heightBits := int(r.Bits(4))+1, int(r.Bits(4))+1
-	r.Skip(widthBits + heightBits)
-	if !reduced && r.Flag() {
-		r.Skip(4 + 3) // The sizes of the frame numbers.
+	if c.Position() != bitLength(payload) {
+		return Sequence{}, fmt.Errorf("the size of the AV1 sequence header is not correct: %w", avutil.ErrInvalidData)
 	}
-	r.Skip(3) // The size of a superblock and the intra tools.
-	if !reduced {
-		skipTools(&r)
+	color := &raw.ColorConfig
+	s := Sequence{
+		Profile: uint8(raw.SeqProfile), Level: uint8(raw.SeqLevelIdx[0]), BitDepth: uint8(color.bitDepth()),
+		Monochrome: color.MonoChrome, HalfWidth: color.SubsamplingX, HalfHeight: color.SubsamplingY,
+		SamplePosition: uint8(color.ChromaSamplePosition), HasColor: color.ColorDescriptionPresentFlag,
+		Primaries: avutil.FromColorCode[avutil.ColorPrimaries](color.ColorPrimaries),
+		Transfer:  avutil.FromColorCode[avutil.ColorTransfer](color.TransferCharacteristics),
+		Space:     avutil.FromColorCode[avutil.ColorSpace](color.MatrixCoefficients), FullRange: color.ColorRange && !color.isSRGB(),
 	}
-	r.Skip(3) // Super resolution, the directional filter, and the restoration.
-	s.readColor(&r)
-	r.Skip(1) // Film grain.
-	if r.Position() != size {
-		return s, fmt.Errorf("the size of the AV1 sequence header is not correct: %w", avutil.ErrInvalidData)
+	if raw.SeqTier[0] {
+		s.Tier = 1
 	}
 	return s, nil
 }
 
-// readOperatingPoints reads the times and the operating points. The level and the tier come from the first point.
-//
-// Parameters:
-//   - r: the header.
-func (s *Sequence) readOperatingPoints(r *bitio.Reader) {
-	delayBits, hasModel := 0, false
-	if r.Flag() { // The header has the unit of time.
-		r.Skip(32 + 32)
-		if r.Flag() {
-			r.UE() // The duration of a picture.
-		}
-		if hasModel = r.Flag(); hasModel {
-			delayBits = int(r.Bits(5)) + 1
-			r.Skip(32 + 5 + 5)
-		}
-	}
-	hasDelay := r.Flag()
-	for i := range int(r.Bits(5)) + 1 {
-		r.Skip(12)
-		level, tier := uint8(r.Bits(5)), uint8(0)
-		if level > 7 {
-			tier = uint8(r.Bit())
-		}
-		if hasModel && r.Flag() {
-			r.Skip(2*delayBits + 1)
-		}
-		if hasDelay && r.Flag() {
-			r.Skip(4)
-		}
-		if i == 0 {
-			s.Level, s.Tier = level, tier
-		}
-	}
-}
-
-// skipTools reads the flags of the tools for inter prediction.
-//
-// Parameters:
-//   - r: the header.
-func skipTools(r *bitio.Reader) {
-	r.Skip(4)
-	orderHint := r.Flag()
-	if orderHint {
-		r.Skip(2)
-	}
-	if screenContent := r.Flag() || r.Flag(); screenContent && !r.Flag() {
-		r.Skip(1)
-	}
-	if orderHint {
-		r.Skip(3)
-	}
-}
-
-// readColor reads the format of the samples and the colors.
-//
-// Parameters:
-//   - r: the header.
-func (s *Sequence) readColor(r *bitio.Reader) {
-	high := r.Flag()
-	twelve := s.Profile == profileProfessional && high && r.Flag()
-	switch s.BitDepth = 8; {
-	case twelve:
-		s.BitDepth = 12
-	case high:
-		s.BitDepth = 10
-	}
-	s.Monochrome = s.Profile != profileHigh && r.Flag()
-	if s.HasColor = r.Flag(); s.HasColor {
-		s.Primaries = avutil.FromColorCode[avutil.ColorPrimaries](int(r.Bits(8)))
-		s.Transfer = avutil.FromColorCode[avutil.ColorTransfer](int(r.Bits(8)))
-		s.Space = avutil.FromColorCode[avutil.ColorSpace](int(r.Bits(8)))
-	}
+// bitDepth returns the number of bits in a sample.
+func (h *RawColorConfig) bitDepth() int {
 	switch {
-	case s.Monochrome:
-		s.FullRange, s.HalfWidth, s.HalfHeight = r.Flag(), true, true
-		return
-	case s.Primaries == avutil.PrimariesBT709 && s.Transfer == avutil.TransferIEC6196621 && s.Space == avutil.SpaceRGB:
-	default:
-		s.FullRange = r.Flag()
-		switch {
-		case s.Profile == profileMain:
-			s.HalfWidth, s.HalfHeight = true, true
-		case s.Profile == profileHigh:
-		case twelve:
-			s.HalfWidth = r.Flag()
-			s.HalfHeight = s.HalfWidth && r.Flag()
-		default:
-			s.HalfWidth = true
-		}
-		if s.HalfWidth && s.HalfHeight {
-			s.SamplePosition = uint8(r.Bits(2))
-		}
+	case h.TwelveBit:
+		return 12
+	case h.HighBitdepth:
+		return 10
 	}
-	r.Skip(1) // The quantizers of the two chroma planes can be different.
+	return 8
+}
+
+// isSRGB tells if the samples are red, green and blue in the color space sRGB.
+func (h *RawColorConfig) isSRGB() bool {
+	const primariesBT709, transferSRGB, matrixIdentity = 1, 13, 0
+	return h.ColorPrimaries == primariesBT709 && h.TransferCharacteristics == transferSRGB && h.MatrixCoefficients == matrixIdentity
+}
+
+// distance returns the number of frames between two frames, from their order hints. The result is negative if the first
+// frame is before the second frame.
+//
+// Parameters:
+//   - a, b: the order hints.
+func (h *RawSequenceHeader) distance(a, b int) int {
+	if !h.EnableOrderHint {
+		return 0
+	}
+	half := 1 << h.OrderHintBitsMinus1
+	return (a-b)&(half-1) - (a-b)&half
 }

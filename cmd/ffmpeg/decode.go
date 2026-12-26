@@ -68,7 +68,7 @@ func newDecoder(s *inputStream) (*decoder, error) {
 	d := &decoder{stream: s, last: noInstant, rescaler: avutil.DeltaRescaler{Next: avutil.NoTimestamp}}
 	var err error
 	if name, given := s.options.text("c"); given {
-		d.descriptor, err = findDecoder(name)
+		d.descriptor, err = cmdutil.FindDecoder(name)
 	} else {
 		d.descriptor, err = avcodec.FindDecoder(s.ID)
 	}

@@ -159,7 +159,7 @@ func (p *probe) open() (err error) {
 		own := &stream{Stream: s, descriptor: p.decoders[s.Type], options: p.codec}
 		own.selected = p.commandLine.streams == nil || p.commandLine.streams.Matches(&p.in.Contents, i)
 		if !own.selected {
-			s.Discard = avformat.DiscardAll
+			s.Discard = avcodec.DiscardAll
 		}
 		p.streams = append(p.streams, own)
 		if own.descriptor == nil {

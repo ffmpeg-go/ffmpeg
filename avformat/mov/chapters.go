@@ -84,7 +84,7 @@ func (d *demuxer) readChapterPicture(t *track) {
 //   - t: the track.
 func (d *demuxer) readChapterTitles(t *track) {
 	s := t.stream
-	s.Type, s.ID, s.Discard = avcodec.Data, avcodec.BinaryData, avformat.DiscardAll
+	s.Type, s.ID, s.Discard = avcodec.Data, avcodec.BinaryData, avcodec.DiscardAll
 	for i, e := range s.Entries {
 		end := s.Duration
 		if i+1 < len(s.Entries) {

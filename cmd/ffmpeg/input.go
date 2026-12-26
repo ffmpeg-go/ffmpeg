@@ -108,7 +108,7 @@ type inputStream struct {
 	rate    avutil.Rational // The frame rate that replaces the times in the file. Usually zero.
 	scale   float64         // Each time is multiplied by this value.
 	off     bool            // The user disabled the stream.
-	discard avformat.Discard
+	discard avcodec.Discard
 	filter  avcodec.BitstreamFilter // The filter from the option -bsf, or nil.
 	base    avutil.Rational         // The time base of the packets at the output of the filter.
 
@@ -238,7 +238,7 @@ func (f *inputFile) addStream(s *avformat.Stream, index int) error {
 	}
 	f.streams = append(f.streams, i)
 	if name, given := o.text("c"); given {
-		decoder, err := findDecoder(name)
+		decoder, err := cmdutil.FindDecoder(name)
 		if err != nil {
 			return err
 		}
@@ -247,15 +247,15 @@ func (f *inputFile) addStream(s *avformat.Stream, index int) error {
 		}
 		s.ID = decoder.ID
 	}
-	if i.discard = avformat.DiscardNone; i.off {
-		i.discard = avformat.DiscardAll
+	if i.discard = avcodec.DiscardNone; i.off {
+		i.discard = avcodec.DiscardAll
 	}
 	if text, given := o.text("discard"); given {
 		var err error
 		if i.discard, err = avformat.ParseDiscard(text); err != nil {
 			return err
 		}
-		i.off = i.discard == avformat.DiscardAll
+		i.off = i.discard == avcodec.DiscardAll
 	}
 	if o.number("drop_changed", 0) != 0 && o.number("reinit_filter", -1) > 0 {
 		return errors.New("the options -drop_changed and -reinit_filter are mutually exclusive")
@@ -283,8 +283,7 @@ func (s *inputStream) openFilter() error {
 	if own.Aspect.Num != 0 {
 		own.SampleAspect = own.Aspect
 	}
-	format := avcodec.BitstreamFormat{Parameters: own.Parameters, TimeBase: own.TimeBase}
-	filter, err := avcodec.ParseBitstreamFilters(description, &format)
+	filter, format, err := s.file.conversion.newFilter(description, own.Parameters, own.TimeBase)
 	if err != nil {
 		return fmt.Errorf("stream #%d:%d: %w", s.file.index, s.index, err)
 	}
@@ -315,20 +314,6 @@ func (s *inputStream) readLayout() error {
 	return nil
 }
 
-// findDecoder finds a decoder from its name or from the name of its codec.
-//
-// Parameters:
-//   - name: the name.
-func findDecoder(name string) (*avcodec.DecoderDescriptor, error) {
-	decoder, err := avcodec.DecoderByName(name)
-	if err != nil {
-		if byID, idErr := avcodec.FindDecoder(avcodec.ID(name)); idErr == nil {
-			return byID, nil
-		}
-	}
-	return decoder, err
-}
-
 // findBegin finds the first time of the streams that the program uses. The other streams of a file with sudden changes of
 // the times can start much earlier. Then the output must not start with a gap. Call it after [inputFile.discardUnused].
 func (f *inputFile) findBegin() {
@@ -338,7 +323,7 @@ func (f *inputFile) findBegin() {
 	}
 	begin := int64(math.MaxInt64)
 	for _, s := range f.in.Streams {
-		if s.Discard != avformat.DiscardAll && s.Start != avutil.NoTimestamp {
+		if s.Discard != avcodec.DiscardAll && s.Start != avutil.NoTimestamp {
 			begin = min(begin, avutil.RescaleTime(s.Start, s.TimeBase, avutil.Microseconds))
 		}
 	}
@@ -593,13 +578,13 @@ func (f *inputFile) discardUnused() {
 	for i, s := range f.streams {
 		// The filter of a stream can have its own copy of the description.
 		if f.in.Streams[i].Discard = s.discard; !s.live() {
-			f.in.Streams[i].Discard = avformat.DiscardAll
+			f.in.Streams[i].Discard = avcodec.DiscardAll
 		}
 	}
 	for _, p := range f.in.Programs {
-		p.Discard = avformat.DiscardAll
+		p.Discard = avcodec.DiscardAll
 		if slices.ContainsFunc(p.Streams, func(i int) bool { return f.streams[i].live() }) {
-			p.Discard = avformat.DiscardDefault
+			p.Discard = avcodec.DiscardDefault
 		}
 	}
 }

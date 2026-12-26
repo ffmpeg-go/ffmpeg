@@ -17,6 +17,7 @@ package components
 import (
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/aac"
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/ac3"
+	_ "github.com/ffmpeg-go/ffmpeg/avcodec/av1"
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/bsf"
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/dvbsub"
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/flac"
@@ -47,6 +48,7 @@ import (
 	_ "github.com/ffmpeg-go/ffmpeg/avformat/file"
 	_ "github.com/ffmpeg-go/ffmpeg/avformat/flac"
 	_ "github.com/ffmpeg-go/ffmpeg/avformat/iamf"
+	_ "github.com/ffmpeg-go/ffmpeg/avformat/ivf"
 	_ "github.com/ffmpeg-go/ffmpeg/avformat/matroska"
 	_ "github.com/ffmpeg-go/ffmpeg/avformat/mov"
 	_ "github.com/ffmpeg-go/ffmpeg/avformat/mp3"

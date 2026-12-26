@@ -351,7 +351,7 @@ func (d *demuxer) readDurations(a atom) error {
 		// Such samples have the same time as the first sample of the other streams, thus the program would seek for each packet.
 		d.warn("All samples in data stream index:id [%d:%d] have zero duration, stream set to be discarded by default. "+
 			"Override using AVStream->discard or -discard for ffmpeg command.", s.Index, t.id)
-		s.Discard = avformat.DiscardAll
+		s.Discard = avcodec.DiscardAll
 	}
 	t.endTime = total
 	return nil

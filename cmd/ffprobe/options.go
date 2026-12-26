@@ -217,7 +217,7 @@ func (c *commandLine) setDecoder(kind, name string) error {
 	if !found {
 		return fmt.Errorf("invalid media specifier '%s'. The specifiers are a, v, s and d", kind)
 	}
-	decoder, err := avcodec.DecoderByName(name)
+	decoder, err := cmdutil.FindDecoder(name)
 	if err != nil {
 		return err
 	}

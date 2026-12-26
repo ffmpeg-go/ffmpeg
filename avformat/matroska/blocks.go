@@ -238,7 +238,7 @@ func (d *demuxer) readBlock(b *block, simple bool) error {
 		return fmt.Errorf("the header of a block is not correct: %w", avutil.ErrInvalidData)
 	}
 	s := t.stream
-	if s == nil || s.Discard >= avformat.DiscardAll {
+	if s == nil || s.Discard >= avcodec.DiscardAll {
 		return nil
 	}
 	b.duration = min(b.duration, math.MaxInt64)

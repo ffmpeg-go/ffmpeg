@@ -124,7 +124,7 @@ func (d *PacketReader) readFrame(in *avformat.Input, r *avformat.Reader, u unit,
 			p.SideData.Set(side, data)
 		}
 	}
-	p.Discard = p.Discard || s.Discard == avformat.DiscardAll
+	p.Discard = p.Discard || s.Discard == avcodec.DiscardAll
 	p.Stream = s.Index
 	return nil
 }

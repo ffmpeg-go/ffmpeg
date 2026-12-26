@@ -192,8 +192,8 @@ const (
 func readMuxOptions(mode outputMode, o *avutil.Options) (p muxOptions) {
 	const most, automatic = math.MaxInt32, -1
 	if mode == modeAVIF {
-		p.scale, p.loops = o.Int("movie_timescale", 1000, 0, most), o.Int("loop", 0, 0, most)
-		p.useEdits, p.fragment, p.omitProfiles, p.writeTimecodes = automatic, 1, true, 0
+		p.scale, p.loops = o.Int("movie_timescale", 1000, 1, most), o.Int("loop", 0, 0, most)
+		p.useEdits, p.fragment, p.omitProfiles, p.writeTimecodes = 0, 1, true, 0
 		p.flags = delayMovie
 		return p
 	}
