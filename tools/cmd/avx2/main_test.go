@@ -22,9 +22,9 @@ import (
 
 // TestFind examines the output of the disassembler for functions with AVX2, with 512 bits, and with the package simd.
 func TestFind(t *testing.T) {
-	assembly := `TEXT example/a.rowAVX2(SB) /src/a_simd_amd64.go
-  a_simd_amd64.go:74	0x956af8		c5d571d504		VPSRLW $0x4, Y5, Y5
-  a_simd_amd64.go:75	0x956afd		62f27e2810ed		VPMOVUSWB Y5, X5
+	assembly := `TEXT example/a.rowAVX2(SB) /src/a_vector.go
+  a_vector.go:74	0x956af8		c5d571d504		VPSRLW $0x4, Y5, Y5
+  a_vector.go:75	0x956afd		62f27e2810ed		VPMOVUSWB Y5, X5
 TEXT example/a.rowAsm(SB) /src/a_amd64.s
   a_amd64.s:9	0x956b10		62f17c281000		VMOVUPS 0(AX), Y0
 TEXT example/a.rowVector@simd512(SB) /src/a.go
@@ -35,7 +35,7 @@ TEXT example/a.cleanVector@simd256(SB) /src/a.go
 TEXT example/a.dirtyVector@simd256(SB) /src/a.go
   a.go:32	0x7b7010		c5d571d504		VPSRLW $0x4, Y5, Y5
 `
-	want := []string{"example/a.rowAVX2: a_simd_amd64.go:75: VPMOVUSWB Y5, X5", "example/a.rowAsm: a_amd64.s:9: VMOVUPS 0(AX), Y0",
+	want := []string{"example/a.rowAVX2: a_vector.go:75: VPMOVUSWB Y5, X5", "example/a.rowAsm: a_amd64.s:9: VMOVUPS 0(AX), Y0",
 		"example/a.dirtyVector@simd256: there is no call of kernel.FinishVectors"}
 	if got := find([]byte(assembly)); !slices.Equal(got, want) {
 		t.Errorf("got %q, want %q", got, want)
@@ -45,7 +45,7 @@ TEXT example/a.dirtyVector@simd256(SB) /src/a.go
 // TestSymbols makes sure that the expression finds the functions, the methods and the function literals of a file, but not other
 // functions.
 func TestSymbols(t *testing.T) {
-	file := filepath.Join(t.TempDir(), "a_simd_amd64.go")
+	file := filepath.Join(t.TempDir(), "a_vector.go")
 	if err := os.WriteFile(file, []byte("package a\nfunc row() {}\nfunc (t *table) add() {}\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
