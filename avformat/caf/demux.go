@@ -225,7 +225,7 @@ func (d *demuxer) readChunk(tag string, size int64) (last bool, err error) {
 			return false, damaged("the data is too large")
 		}
 	case "chan":
-		s.Layout, err = isom.ReadChannels(r, size, s.Layout, d.in.Detection&avformat.DetectExplode != 0, d.in.Warn)
+		s.Layout, err = isom.ReadChannels(r, size, s.Layout, d.in.Strict >= avutil.ComplianceStrict, d.in.Warn)
 	case "kuki":
 		err = d.readCookie(size)
 	case "pakt":

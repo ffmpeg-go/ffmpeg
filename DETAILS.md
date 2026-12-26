@@ -93,6 +93,10 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avformat/wav`, `avformat/flac`, `avformat/mp3`, `avformat/ac3`, `avformat/dts`, `avformat/aac`, `avformat/pcm`, `avformat/rawvideo` | The file formats |
 | `avformat/textsub` | The demuxers and the muxers for ASS, SRT and WebVTT files, and the demuxers for PJS, SubViewer 1, VPlayer, Spruce STL, EBU STL, TTML and USF files |
 | `avformat/rawaudio` | Files that contain only ADX, G.722, G.726, MLP or TrueHD packets |
+| `avformat/aiff`, `avformat/au`, `avformat/voc`, `avformat/ircam` | Files with PCM and simple compressed audio. The package `avformat/wav` also has the Wave64 format |
+| `avformat/amr`, `avformat/aea` | Speech from mobile telephones, and ATRAC1 audio from MiniDisc |
+| `avformat/ape`, `avformat/wavpack`, `avformat/tta`, `avformat/dsf` | Files of the lossless formats Monkey's Audio, WavPack and True Audio, and DSD audio |
+| `avformat/musepack` | Musepack files of the versions 7 and 8 |
 | `avformat/apetag` | The APE tags at the end of audio files |
 | `avformat/ogg` | Ogg files with Vorbis, Opus, FLAC, Speex, Theora, VP8, Dirac and OGM streams |
 | `avformat/matroska` | Matroska and WebM files, WebM files in chunks, and the manifests of WebM DASH |

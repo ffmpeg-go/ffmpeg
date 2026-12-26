@@ -235,6 +235,9 @@ func (r *Reader) Bytes(size int64) ([]byte, error) {
 // SeekTo goes to a position in the input. It can go forward if the input is not seekable, because it can read
 // the bytes and discard them.
 //
+// A position after the end of the file is not an error, but the program cannot read there. As in FFmpeg, it is an error in a
+// file that is not larger than the buffer, and then the position does not change.
+//
 // Parameters:
 //   - position: the number of bytes from the start of the input.
 func (r *Reader) SeekTo(position int64) error {
@@ -247,6 +250,10 @@ func (r *Reader) SeekTo(position int64) error {
 		return nil
 	}
 	if r.Seekable() {
+		if size := r.Size(); position > size && size >= 0 && size <= bufferSize && position <= size+bufferSize {
+			r.eof = true
+			return io.EOF
+		}
 		if _, err := r.resource.Seek(position, io.SeekStart); err != nil {
 			return err
 		}

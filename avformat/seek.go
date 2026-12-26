@@ -283,6 +283,19 @@ func timeAt(d TimeReader, s *Stream, position, limit int64) (at, time int64) {
 // place is a position in the file and its time.
 type place struct{ position, time int64 }
 
+// SeekIndex goes to the position of a time in the index of a stream. It is for demuxers that fill the index from the header of
+// the file. The result is the number of the entry.
+//
+// Parameters:
+//   - s, time, flags: refer to Seek.
+func (in *Input) SeekIndex(s *Stream, time int64, flags SeekFlags) (int, error) {
+	i := s.Entries.Search(time, flags)
+	if i < 0 {
+		return 0, errNoPosition
+	}
+	return i, in.Reader.SeekTo(s.Entries[i].Position)
+}
+
 // SeekBinary finds a time with a binary search.
 //
 // Parameters:

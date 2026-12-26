@@ -115,6 +115,7 @@ func readField(in *avformat.Input) bool {
 		return false
 	}
 	// The size can be larger than the file.
+	start := r.Tell()
 	data := make([]byte, min(size, max(r.Size()-r.Tell(), 0)))
 	r.Read(data)
 	text, contents, _ := bytes.Cut(data, []byte{0})
@@ -130,6 +131,7 @@ func readField(in *avformat.Input) bool {
 	var s *avformat.Stream
 	if id := cover.CodecForName(name); id != "" {
 		s = in.AddPicture(id, contents)
+		s.Picture.Position = start + int64(len(data)-len(contents))
 	} else {
 		s = in.AddStream(avcodec.Parameters{Type: avcodec.Attachment, Extradata: contents}, avutil.Rational{Num: 1, Den: 90000})
 	}

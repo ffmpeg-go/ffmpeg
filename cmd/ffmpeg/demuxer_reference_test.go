@@ -133,3 +133,41 @@ func TestYUV4MPEGMuxerAgainstFFmpeg(t *testing.T) {
 	all = append(all, comparison{args: "-i altref.ivf -pix_fmt yuv420p12le -f yuv4mpegpipe -", failure: true})
 	compareAll(t, "../../avcodec/vp9/testdata", all)
 }
+
+// TestAudioFilesAgainstFFmpeg compares the demuxers for common audio files with the C version.
+func TestAudioFilesAgainstFFmpeg(t *testing.T) {
+	const sound = "-f lavfi -i sine=440:d=3:r=44100"
+	var files []madeFile
+	for name, options := range map[string]string{
+		"plain.aiff": "-ac 2 -c:a pcm_s16be", "float.aiff": "-ac 6 -c:a pcm_f32be", "ima.aifc": "-c:a adpcm_ima_qt -f aiff",
+		"plain.au": "-ac 2 -c:a pcm_s24be", "g726.au": "-ar 8000 -c:a adpcm_g726le -b:a 24k",
+		"plain.w64": "-ac 2 -c:a pcm_s16le", "ms.w64": "-ac 2 -c:a adpcm_ms", "mp2.w64": "-c:a mp2",
+		"plain.voc": "-ac 2 -c:a pcm_s16le", "bytes.voc": "-c:a pcm_u8", "plain.sf": "-ac 2 -c:a pcm_s16le",
+		"stereo.wv": "-ac 2 -c:a wavpack", "surround.wv": "-ac 6 -c:a wavpack", "stereo.tta": "-ac 2 -c:a tta",
+	} {
+		// The demuxer goes back in the file to find the channels of WavPack.
+		files = append(files, madeFile{name: name, inputs: sound, options: options, noPipe: name == "surround.wv"})
+	}
+	compareDemuxers(t, files)
+}
+
+// TestAudioMuxersAgainstFFmpeg compares the muxers for common audio files with the C version.
+func TestAudioMuxersAgainstFFmpeg(t *testing.T) {
+	input := t.TempDir()
+	writeAudio(t, input)
+	const tags = " -metadata title=T -metadata artist=A -metadata comment=odd "
+	var all []comparison
+	for _, options := range []string{
+		"-f aiff", "-f aiff -write_id3v2 1", "-c:a pcm_f32be -f aiff", "-c:a pcm_alaw -f au", "-f au", "-f w64", "-c:a pcm_f32le -f w64",
+		"-f voc", "-c:a pcm_u8 -f voc", "-f ircam", "-c:a pcm_f32le -f ircam",
+	} {
+		all = append(all,
+			comparison{args: "-i sound.wav" + tags + options + " OUT/a", out: "a"}, comparison{args: "-i sound.wav" + tags + options + " -"})
+	}
+	compareAll(t, input, all)
+	for _, file := range []struct{ name, format string }{
+		{"amr/testdata/nb.amr", "amr"}, {"aea/testdata/stereo.aea", "aea"}, {"tta/testdata/stereo.tta", "tta"}, {"wavpack/testdata/surround.wv", "wv"},
+	} {
+		compareAll(t, "../../avformat", []comparison{{args: "-i " + file.name + " -c copy" + tags + "-f " + file.format + " OUT/a", out: "a"}})
+	}
+}

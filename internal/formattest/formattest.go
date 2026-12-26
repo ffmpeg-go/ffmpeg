@@ -14,6 +14,7 @@
 package formattest
 
 import (
+	"bytes"
 	"errors"
 	"io"
 	"math/rand/v2"
@@ -156,6 +157,47 @@ func CheckReferenceUntil(t *testing.T, format, name string, end error) {
 	got := Describe(ReadUntil(t, format, Load(t, name), nil, end))
 	if want := string(Load(t, name+".txt")); got != want {
 		t.Errorf("%s: got\n%swant\n%s", name, got, want)
+	}
+}
+
+// CheckFiles does the same as [CheckReference] for some files. It also reads the files with errors in them.
+//
+// Parameters:
+//   - t: the test.
+//   - format: the name of the format, or empty to find it from the data.
+//   - names: the names of the files.
+func CheckFiles(t *testing.T, format string, names ...string) {
+	t.Helper()
+	for _, name := range names {
+		t.Run(name, func(t *testing.T) {
+			CheckReference(t, format, name)
+			Damage(t, format, Load(t, name), nil)
+		})
+	}
+}
+
+// CheckCopy copies the packets and the metadata of files to new files. FFmpeg made the files, and the new files must be equal
+// to them.
+//
+// Parameters:
+//   - t: the test.
+//   - format: the name of the format.
+//   - options: the options of the muxer. The map can be nil.
+//   - names: the names of the files in the directory testdata.
+func CheckCopy(t *testing.T, format string, options map[string]string, names ...string) {
+	t.Helper()
+	for _, name := range names {
+		want := Load(t, name)
+		in, packets := Read(t, format, want, nil)
+		f := Copy(in, packets, options)
+		addStreams := f.Setup
+		f.Setup = func(out *avformat.Output) {
+			addStreams(out)
+			out.Metadata.Merge(&in.Metadata)
+		}
+		if got := Write(t, format, f); !bytes.Equal(got, want) {
+			t.Errorf("%s: got %d bytes, want %d equal bytes: %.200q", name, len(got), len(want), got)
+		}
 	}
 }
 

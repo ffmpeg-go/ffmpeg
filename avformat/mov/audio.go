@@ -294,7 +294,7 @@ func (d *demuxer) readChannels(a atom) error {
 	}
 	d.r.Skip(4)
 	s := t.stream
-	strict := d.in.Strict > avutil.ComplianceUnofficial
+	strict := d.in.Strict >= avutil.ComplianceStrict
 	if layout, err := isom.ReadChannels(d.r, a.size-4, s.Layout, strict, d.in.Warn); err == nil {
 		s.Layout = layout
 	}
