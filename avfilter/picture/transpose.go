@@ -21,6 +21,7 @@ package picture
 import (
 	"github.com/ffmpeg-go/ffmpeg/avfilter"
 	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/ffmpeg-go/ffmpeg/internal/kernel"
 )
 
 func init() {
@@ -151,15 +152,15 @@ const transposeBlock = 16
 func transposePlane(dst, src view, step int) {
 	switch step {
 	case 1:
-		transposeValues[uint8](dst, src)
+		transposeValues(dst, src, transposeBytes.Best)
 	case 2:
-		transposeValues[uint16](dst, src)
+		transposeValues(dst, src, transposeWords.Best)
 	case 4:
-		transposeValues[uint32](dst, src)
+		transposeValues(dst, src, transposeLongs.Best)
 	case 8:
-		transposeValues[uint64](dst, src)
+		transposeValues(dst, src, transposeSquare[uint64])
 	default:
-		transposeBytes(dst, src, step)
+		transposePixels(dst, src, step)
 	}
 }
 
@@ -167,28 +168,68 @@ func transposePlane(dst, src view, step int) {
 //
 // Parameters:
 //   - dst, src: the planes. The width of src is the height of dst.
-func transposeValues[T uint8 | uint16 | uint32 | uint64](dst, src view) {
-	for top := 0; top < src.height; top += transposeBlock {
-		var rows [transposeBlock][]T // The rows of the source are the columns of the result.
-		count := min(transposeBlock, src.height-top)
-		for i := range count {
-			rows[i] = avutil.View[T](src.row(top + i))[:src.width]
-		}
-		for y := range dst.height {
-			line := avutil.View[T](dst.row(y))[top:][:count]
-			for i := range line {
-				line[i] = rows[i&(transposeBlock-1)][y]
-			}
+//   - f: the function for a square.
+func transposeValues[T uint8 | uint16 | uint32 | uint64](dst, src view, f squareFunc[T]) {
+	transposeRows(rowsOf[T](dst), rowsOf[T](src), f)
+}
+
+// rowsOf returns the rows of a plane.
+//
+// Parameters:
+//   - v: the plane.
+func rowsOf[T uint8 | uint16 | uint32 | uint64](v view) [][]T {
+	rows := make([][]T, v.height)
+	for y := range rows {
+		rows[y] = avutil.View[T](v.row(y))[:v.width]
+	}
+	return rows
+}
+
+// transposeRows exchanges the rows and the columns of a plane.
+//
+// Parameters:
+//   - dst, src: the rows. The width of src is the number of rows in dst.
+//   - f: the function for a square.
+func transposeRows[T any](dst, src [][]T, f squareFunc[T]) {
+	for top := 0; top < len(dst); top += transposeBlock {
+		for left := 0; left < len(src); left += transposeBlock {
+			f(dst, src, left, top, min(transposeBlock, len(src)-left), min(transposeBlock, len(dst)-top))
 		}
 	}
 }
 
-// transposeBytes is [transposeValues] for pixels with a different size.
+// squareFunc transposes a part of a plane. The part has a maximum of [transposeBlock] rows and columns.
+//
+// Parameters:
+//   - dst, src: the rows of the planes.
+//   - left, top: the position in dst.
+//   - width, height: the size of the part in dst.
+type squareFunc[T any] func(dst, src [][]T, left, top, width, height int)
+
+// These functions have versions with vectors.
+var (
+	transposeBytes = kernel.New[squareFunc[uint8]](transposeSquare[uint8])
+	transposeWords = kernel.New[squareFunc[uint16]](transposeSquare[uint16])
+	transposeLongs = kernel.New[squareFunc[uint32]](transposeSquare[uint32])
+)
+
+// transposeSquare is a [squareFunc] for all types.
+//
+// Parameters: refer to squareFunc.
+func transposeSquare[T any](dst, src [][]T, left, top, width, height int) {
+	for x, row := range src[left : left+width] {
+		for y, v := range row[top : top+height] {
+			dst[top+y][left+x] = v
+		}
+	}
+}
+
+// transposePixels is [transposeValues] for pixels with a different size.
 //
 // Parameters:
 //   - dst, src: the planes.
 //   - size: the number of bytes in a pixel.
-func transposeBytes(dst, src view, size int) {
+func transposePixels(dst, src view, size int) {
 	for top := 0; top < src.height; top += transposeBlock {
 		count := min(transposeBlock, src.height-top)
 		for i := range count {
