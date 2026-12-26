@@ -64,11 +64,11 @@ func (c Channel) String() string {
 	return fmt.Sprintf("USR%d", c)
 }
 
-// parseChannel returns the channel with a name.
+// ParseChannel returns the channel with a name.
 //
 // Parameters:
 //   - name: the name, as in [Channel.String].
-func parseChannel(name string) (Channel, error) {
+func ParseChannel(name string) (Channel, error) {
 	for c, known := range channelNames {
 		if known == name && name != "" {
 			return Channel(c), nil
@@ -213,7 +213,7 @@ var layoutNames = [...]struct{ name, channels string }{
 func parseChannels(list string) (ChannelLayout, error) {
 	var channels []Channel
 	for name := range strings.SplitSeq(list, "+") {
-		c, err := parseChannel(name)
+		c, err := ParseChannel(name)
 		if err != nil {
 			return ChannelLayout{}, err
 		}

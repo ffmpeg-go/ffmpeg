@@ -243,6 +243,6 @@ func (e *encoder) Encode(frame *avutil.Frame, emit func(*avcodec.Packet) error) 
 			e.format.encode(packet.Data[p*size:][:size], plane)
 		}
 	}
-	packet.SetTimes(frame)
+	packet.SetAudioTimes(frame, 0)
 	return emit(&packet)
 }

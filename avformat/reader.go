@@ -291,6 +291,19 @@ func (r *Reader) Big32() uint32 { return binary.BigEndian.Uint32(r.field(4)) }
 // Big64 reads a big-endian number of 8 bytes.
 func (r *Reader) Big64() uint64 { return binary.BigEndian.Uint64(r.field(8)) }
 
+// LEB128 reads a number that has 7 bits in each byte. The byte with the low bits is first, and the largest bit of a byte tells
+// if more bytes follow. The number has 8 bytes at most, and the function ignores the bits that are not in the result.
+func (r *Reader) LEB128() (number uint32) {
+	for shift := 0; shift < 56; shift += 7 {
+		b := r.Byte()
+		number |= uint32(b&0x7F) << shift
+		if b&0x80 == 0 {
+			break
+		}
+	}
+	return number
+}
+
 // Tag reads a chunk identifier of 4 characters.
 func (r *Reader) Tag() string { return string(r.field(4)) }
 

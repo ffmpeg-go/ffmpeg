@@ -1002,7 +1002,7 @@ demuxer,hevc,core,yes,done,avformat/elementary,libavformat/hevcdec.c libavformat
 demuxer,hls,core,yes,todo,,libavformat/hls.c libavformat/hls_sample_encryption.c libavformat/ac3_channel_layout_tab.c,aac_demuxer ac3_demuxer adts_header ac3_parser eac3_demuxer mov_demuxer mpegts_demuxer
 demuxer,hnm,core,yes,todo,,libavformat/hnm.c,
 demuxer,hxvs,core,yes,todo,,libavformat/hxvs.c,h264_parser hevc_parser
-demuxer,iamf,core,yes,todo,,libavformat/iamfdec.c,iamfdec
+demuxer,iamf,core,yes,done,avformat/iamf,libavformat/iamfdec.c,iamfdec
 demuxer,ico,core,yes,todo,,libavformat/icodec.c,
 demuxer,idcin,core,yes,todo,,libavformat/idcin.c,
 demuxer,idf,core,yes,todo,,libavformat/bintext.c libavformat/sauce.c,
@@ -1321,7 +1321,7 @@ muxer,hash,core,yes,done,avformat/checksum,libavformat/hashenc.c,
 muxer,hds,core,yes,todo,,libavformat/hdsenc.c,flv_muxer
 muxer,hevc,core,yes,done,avformat/elementary,libavformat/rawenc.c,
 muxer,hls,core,yes,todo,,libavformat/hlsenc.c libavformat/hlsplaylist.c,mov_muxer mpegts_muxer webvtt_muxer
-muxer,iamf,core,yes,todo,,libavformat/iamfenc.c,iamfenc
+muxer,iamf,core,yes,done,avformat/iamf,libavformat/iamfenc.c,iamfenc
 muxer,ico,core,yes,todo,,libavformat/icoenc.c,
 muxer,ilbc,core,yes,todo,,libavformat/ilbc.c libavformat/rawenc.c,
 muxer,image2,core,yes,todo,,libavformat/img2enc.c libavformat/img2.c,
@@ -1705,7 +1705,7 @@ filter,bwdif_vulkan,gpu,no,todo,,libavfilter/vf_bwdif_vulkan.c libavfilter/yadif
 filter,cas,core,yes,todo,,libavfilter/vf_cas.c,
 filter,ccrepack,core,yes,todo,,libavfilter/vf_ccrepack.c,
 filter,cellauto,core,yes,todo,,libavfilter/vsrc_cellauto.c,
-filter,channelmap,core,yes,todo,,libavfilter/af_channelmap.c,
+filter,channelmap,core,yes,done,avfilter/sound,libavfilter/af_channelmap.c,
 filter,channelsplit,core,yes,todo,,libavfilter/af_channelsplit.c,
 filter,chorus,core,yes,todo,,libavfilter/af_chorus.c libavfilter/generate_wave_table.c,
 filter,chromaber_vulkan,gpu,no,todo,,libavfilter/vf_chromaber_vulkan.c libavfilter/vulkan.c libavfilter/vulkan_filter.c,vulkan spirv_compiler
@@ -1963,7 +1963,7 @@ filter,pal100bars,core,yes,todo,,libavfilter/vsrc_testsrc.c,
 filter,pal75bars,core,yes,todo,,libavfilter/vsrc_testsrc.c,
 filter,palettegen,core,yes,todo,,libavfilter/vf_palettegen.c libavfilter/palette.c,
 filter,paletteuse,core,yes,todo,,libavfilter/vf_paletteuse.c libavfilter/framesync.c libavfilter/palette.c,
-filter,pan,core,yes,todo,,libavfilter/af_pan.c,swresample
+filter,pan,core,yes,done,avfilter/sound,libavfilter/af_pan.c,swresample
 filter,perlin,core,yes,todo,,libavfilter/vsrc_perlin.c libavfilter/perlin.c,
 filter,perms,core,yes,todo,,libavfilter/f_perms.c,
 filter,perspective,gpl,yes,todo,,libavfilter/vf_perspective.c,gpl

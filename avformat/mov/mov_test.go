@@ -32,10 +32,10 @@ import (
 	_ "github.com/ffmpeg-go/ffmpeg/internal/components"
 )
 
-// TestRead compares the results with those of FFmpeg, which made the files. They contain MPEG-4 video with AAC audio, or
-// uncompressed video and audio.
+// TestRead compares the results with those of FFmpeg, which made the files. They contain MPEG-4 video with AAC audio,
+// uncompressed video and audio, or one track with four streams of immersive audio.
 func TestRead(t *testing.T) {
-	for _, name := range []string{"movie.mp4", "fragments.mp4", "cmaf.mp4", "quicktime.mov"} {
+	for _, name := range []string{"movie.mp4", "fragments.mp4", "cmaf.mp4", "quicktime.mov", "immersive.mp4"} {
 		formattest.CheckReference(t, "", name)
 	}
 }
@@ -268,7 +268,7 @@ func TestPipe(t *testing.T) {
 
 // TestDamaged reads files with errors.
 func TestDamaged(t *testing.T) {
-	for _, name := range []string{"movie.mp4", "fragments.mp4", "cmaf.mp4", "encrypted.mp4", "quicktime.mov"} {
+	for _, name := range []string{"movie.mp4", "fragments.mp4", "cmaf.mp4", "encrypted.mp4", "quicktime.mov", "immersive.mp4"} {
 		formattest.Damage(t, "mov", formattest.Load(t, name), nil)
 	}
 	formattest.Damage(t, "mov", describedFile(), nil)
@@ -278,7 +278,7 @@ func TestDamaged(t *testing.T) {
 // FuzzDemuxer reads files that the fuzzer makes.
 func FuzzDemuxer(f *testing.F) {
 	files := [][]byte{describedFile(), pictureFile()}
-	for _, name := range []string{"movie.mp4", "fragments.mp4", "cmaf.mp4", "encrypted.mp4"} {
+	for _, name := range []string{"movie.mp4", "fragments.mp4", "cmaf.mp4", "encrypted.mp4", "immersive.mp4"} {
 		files = append(files, formattest.Load(f, name))
 	}
 	formattest.Fuzz(f, "mov", nil, files...)

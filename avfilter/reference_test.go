@@ -255,6 +255,7 @@ func TestVideoReference(t *testing.T) {
 // TestAudioReference compares the audio filters and sources with FFmpeg.
 func TestAudioReference(t *testing.T) {
 	noise := "aevalsrc='mod(n*n,777)/777-0.5|random(0)-0.5':d=0.5"
+	four := "aevalsrc='sin(n/9)|sin(n/7)|sin(n/5)|sin(n/3)':c=quad:d=0.1"
 	for codec, graphs := range map[string][]string{
 		"pcm_s16le": {
 			"sine=d=1",
@@ -276,6 +277,10 @@ func TestAudioReference(t *testing.T) {
 			"sine=d=1,apad=whole_dur=1.5:packet_size=1000",
 			"sine=d=1,apad,atrim=end=2",
 			"sine=d=0.5[a];sine=d=0.3:f=1000[b];[a][b]concat=v=0:a=1",
+			"sine=d=0.1,aformat=cl=stereo,pan=4.0|c0=0.5*c0+0.7*c1|c1=c1-c0|c3<c0+3*c1",
+			"sine=d=0.1,aformat=cl=5.1,pan=stereo|FL<FL+0.5*FC+.6e0*SL|FR < FR + 0.5*FC - 0.6*SR",
+			"sine=d=0.1,aformat=cl=stereo,pan=5.1|FC=FR|LFE=FL|c0=FL",
+			"sine=d=0.1,aformat=cl=stereo,pan=mono|c0=c0 + c7",
 			"testsrc2=d=1.3[a];sine=d=0.1[b];testsrc2=d=0.3[c];sine=d=0.9[d];[a][b][c][d]concat=2:1:1[v][x];[v]nullsink;[x]anull",
 		},
 		"pcm_s32le": {
@@ -291,6 +296,14 @@ func TestAudioReference(t *testing.T) {
 			"sine=d=1,volume=0.3:enable='gte(t,0.5)'",
 			"sine=d=1,volume='1-t':eval=frame",
 			noise + ",volume=volume=-6dB",
+			four + ",channelmap=3|2|1|0",
+			four + ",channelmap=0|0|2:3.0",
+			four + ",channelmap=map=FL-FR|FR-FL",
+			four + ",channelmap=BL|BR",
+			four + ",channelmap=1-FC|0-LFE|3-FL",
+			four + ",channelmap=channel_layout=stereo",
+			four + ",pan=stereo|c0=c3|c1=c2",
+			four + ",pan=mono|c0=.25*c0+.25*c1+.25*c2-.25*c3",
 		},
 		"pcm_f64le": {
 			noise,

@@ -157,7 +157,7 @@ func init() {
 	define(forInput|forStream, valueNumber, "itsscale")
 	define(forInput|forStream, valueText, "hwaccel hwaccel_device hwaccel_output_format discard")
 
-	define(forOutput, valueText, "map attach program streamid")
+	define(forOutput, valueText, "map attach program stream_group streamid")
 	define(forOutput|forMetadata, valueText, "metadata map_metadata keep_metadata")
 	define(forOutput, valueNone, "shortest")
 	define(forOutput, valueNumber, "shortest_buf_duration muxdelay muxpreload")

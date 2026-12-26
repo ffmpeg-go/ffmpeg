@@ -56,14 +56,24 @@ func writeInputs(t *testing.T) {
 	t.Chdir(dir)
 }
 
-// writeChapters writes the file chapters.ogg, which has two streams with metadata and two chapters, and the file bits.aac,
-// which shows its bit rate only in its frames.
+// writeChapters writes the file chapters.ogg, which has two streams with metadata and two chapters, the file bits.aac,
+// which shows its bit rate only in its frames, and the files immersive.iamf and immersive.mp4 with IAMF sound.
 func writeChapters(t *testing.T) {
 	t.Helper()
 	reftest.FFmpeg(t, "-i", "tags.wav", "-map", "0", "-map", "0", "-c", "flac", "-bitexact", "-metadata:s", "language=ger",
 		"-metadata:s:0", "CHAPTER001=00:00:00.000", "-metadata:s:0", "CHAPTER001NAME=One", "-metadata:s:0", "CHAPTER002=00:00:00.700",
 		"-disposition:1", "default", "-serial_offset", "1", "chapters.ogg")
 	reftest.FFmpeg(t, "-i", "tags.wav", "-c", "aac", "-bitexact", "bits.aac")
+	for _, name := range []string{"immersive.iamf", "immersive.mp4"} {
+		reftest.FFmpeg(t, "-i", "tags.wav", "-filter_complex", "[0]asplit=4[a][b][c][d];[a]aformat=cl=stereo[x];[b]aformat=cl=stereo[y]",
+			"-map", "[x]", "-map", "[y]", "-map", "[c]", "-map", "[d]", "-c:a", "flac",
+			"-bitexact", "-streamid", "0:0", "-streamid", "1:1", "-streamid", "2:2", "-streamid", "3:3",
+			"-stream_group", "type=iamf_audio_element:id=5:st=0:st=1:st=2:st=3:default_w=3,demixing=parameter_id=998:dmixp_mode=2,"+
+				"recon_gain=parameter_id=101,layer=ch_layout=stereo,layer=ch_layout=5.1(side):flags=recon_gain:output_gain_flags=FL:output_gain=0.5",
+			"-stream_group", "type=iamf_mix_presentation:id=9:stg=0:annotations=en-us=Mix,submix=parameter_id=100:parameter_rate=8000:default_mix_gain=0.7|"+
+				"element=stg=0:parameter_id=100:annotations=en-us=Part|layout=sound_system=stereo:integrated_loudness=1.0:true_peak=0.3|layout=layout_type=binaural",
+			name)
+	}
 }
 
 // TestAgainstFFprobe compares the output and the exit code with the C version. The first word in a line can be "FAIL",
@@ -154,6 +164,10 @@ FAIL -show_entries stream=index -select_streams disp:default chapters.ogg
 -show_entries stream=index -select_streams g:i:0x5:v groups.mov
 FAIL -show_entries stream=index -select_streams g:#7 groups.mov
 FAIL -show_entries stream=index -select_streams g:9 groups.mov
+-show_stream_groups -show_streams -show_format immersive.iamf
+-show_stream_groups -show_packets immersive.iamf -of json
+-show_stream_groups -show_streams -show_format immersive.mp4
+-show_packets -show_data_hash md5 -select_streams g:0:1 immersive.mp4
 -sections`), "\n")
 	for _, format := range []string{"default", "compact", "csv", "flat", "ini", "json", "xml"} {
 		tests = append(tests, "-show_format -show_streams -show_packets -show_frames tags.wav -of "+format,

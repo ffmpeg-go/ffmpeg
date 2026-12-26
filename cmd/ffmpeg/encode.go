@@ -42,6 +42,19 @@ type encodedStream struct {
 	flushed    bool
 }
 
+// fixFrameSize makes the last frame of a stream as large as the other frames. The function has no effect on a stream without
+// an encoder.
+//
+// Parameters:
+//   - stream: the position of the stream.
+func (f *outputFile) fixFrameSize(stream int) {
+	if s, isEncoded := f.streams[stream].(*encodedStream); isEncoded {
+		d := *s.descriptor
+		d.AnyFrameSize, d.SmallLastFrame = false, false
+		s.descriptor = &d
+	}
+}
+
 // newEncodedStream makes a stream with an encoder.
 //
 // Parameters:

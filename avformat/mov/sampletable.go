@@ -340,10 +340,14 @@ func (d *demuxer) readDurations(a atom) error {
 		return err
 	}
 
-	s.Frames = samples
-	if total != 0 {
+	// FFmpeg gives these values to the last stream of the track, and then replaces them with the values of the first stream.
+	replaced := t.immersive != nil && len(t.immersive.streams) > 1
+	if !replaced {
+		s.Frames = samples
+	}
+	if total != 0 && !replaced {
 		s.Duration = min(s.Duration, total)
-	} else if len(t.durations) != 0 && s.Type == avcodec.Data {
+	} else if total == 0 && len(t.durations) != 0 && s.Type == avcodec.Data {
 		// Such samples have the same time as the first sample of the other streams, thus the program would seek for each packet.
 		d.warn("All samples in data stream index:id [%d:%d] have zero duration, stream set to be discarded by default. "+
 			"Override using AVStream->discard or -discard for ffmpeg command.", s.Index, t.id)

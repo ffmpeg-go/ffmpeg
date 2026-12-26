@@ -153,6 +153,9 @@ func (f *outputFile) setMetadata() error {
 	for i, s := range f.out.Streams {
 		f.removeStale(i, &s.Metadata)
 	}
+	if err := f.addGroups(); err != nil {
+		return err
+	}
 	if err := f.addPrograms(); err != nil {
 		return err
 	}
@@ -259,33 +262,28 @@ func (f *outputFile) copyChapters(withMetadata bool) error {
 // addPrograms makes the programs from the options -program. The value has the form "title=TEXT:program_num=N:st=N:st=N".
 func (f *outputFile) addPrograms() error {
 	for i, given := range f.options.optionSet["program"] {
-		type entry struct{ key, value string }
-		var entries []entry
 		code := int64(i + 1)
-		for rest := given.text; rest != ""; rest = strings.TrimPrefix(rest, ":") {
-			var e entry
-			if e.key, rest = avutil.NextToken(rest, "="); rest == "" {
-				return fmt.Errorf("Error parsing program specification %s", given.text)
-			}
-			e.value, rest = avutil.NextToken(rest[1:], ":")
-			entries = append(entries, e)
-			if e.key == "program_num" {
-				var err error
-				if code, _, err = cmdutil.LeadingNumber(e.value); err != nil {
+		entries, err := avutil.ParsePairs(given.text, "=", ":")
+		if err != nil {
+			return fmt.Errorf("Error parsing program specification %s: %w", given.text, err)
+		}
+		for _, e := range entries {
+			if e[0] == "program_num" {
+				if code, _, err = cmdutil.LeadingNumber(e[1]); err != nil {
 					return err
 				}
 			}
 		}
 		program := f.out.AddProgram(int(code))
 		for _, e := range entries {
-			switch e.key {
+			switch key, value := e[0], e[1]; key {
 			case "program_num":
 			case "title":
-				program.Metadata.Set("title", e.value)
+				program.Metadata.Set("title", value)
 			case "st":
-				stream, _, err := cmdutil.LeadingNumber(e.value)
+				stream, _, err := cmdutil.LeadingNumber(value)
 				if err != nil {
-					return fmt.Errorf("the program %d has the stream %q, which is not a number", code, e.value)
+					return fmt.Errorf("the program %d has the stream %q, which is not a number", code, value)
 				}
 				if stream < 0 || stream >= int64(len(f.out.Streams)) {
 					f.conversion.log.Print(cmdutil.LogError, "stream index %d is greater than stream count %d", stream, len(f.out.Streams))
@@ -293,7 +291,7 @@ func (f *outputFile) addPrograms() error {
 				}
 				f.out.AddToProgram(int(code), int(stream))
 			default:
-				return fmt.Errorf("Unknown program key %s.", e.key)
+				return fmt.Errorf("Unknown program key %s.", key)
 			}
 		}
 	}
