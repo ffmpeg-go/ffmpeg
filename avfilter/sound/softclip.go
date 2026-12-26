@@ -28,6 +28,7 @@ import (
 func init() {
 	registerEffects(effectKind{
 		name: "asoftclip", description: "Audio Soft Clipper.", options: []string{"type", "threshold", "output", "param", "oversample"},
+		commands: avfilter.AllOptions,
 		timeline: avfilter.GenericTimeline, formats: realFormats,
 		make: func(o *avutil.Options) (processor, error) {
 			s := &softClipper{

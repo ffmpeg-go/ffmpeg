@@ -14,6 +14,7 @@ package bitio
 
 import (
 	"math"
+	"math/bits"
 	"math/rand/v2"
 	"slices"
 	"testing"
@@ -167,6 +168,10 @@ func TestVLC(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		sv, err := NewSwappedVLC(size, CodesFromLengths[uint8](lengths, nil))
+		if err != nil {
+			t.Fatal(err)
+		}
 		reversed := CodesFromLengths[uint8](lengths, nil)
 		for i, c := range reversed {
 			reversed[i].Bits = 0
@@ -178,8 +183,11 @@ func TestVLC(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		r, lr := NewReader(data), NewLittleReader(little)
+		r, lr, sr := NewReader(data), NewLittleReader(little), NewLittleReader(little)
 		for i, want := range symbols {
+			if got := sr.VLC(sv); got != int32(want) {
+				t.Fatalf("size %d, swapped symbol %d: got %d, want %d", size, i, got, want)
+			}
 			if got := r.VLC(v); got != int32(want) {
 				t.Fatalf("size %d, symbol %d: got %d, want %d", size, i, got, want)
 			}
@@ -291,5 +299,52 @@ func TestExpGolomb(t *testing.T) {
 	}
 	if r = NewReader([]byte{0xE5, 0x8E, 0x26}); r.LEB128() != 624485 || r.Left() != 0 {
 		t.Error("the LEB128 number is not correct")
+	}
+}
+
+// TestHuffmanCodes checks the sequence of the nodes with the same number.
+func TestHuffmanCodes(t *testing.T) {
+	counts := []uint32{1, 1, 2, 4, 4}
+	for _, test := range []struct {
+		isSumFirst, isLastFirst bool
+		want                    []Code
+	}{
+		{false, false, []Code{{0, 2, 2}, {2, 3, 0}, {3, 3, 1}, {2, 2, 3}, {3, 2, 4}}},
+		{true, true, []Code{{0, 1, 3}, {8, 4, 1}, {9, 4, 0}, {5, 3, 2}, {3, 2, 4}}},
+	} {
+		if got := HuffmanCodes(counts, test.isSumFirst, test.isLastFirst); !slices.Equal(got, test.want) {
+			t.Errorf("%+v: got %v", test, got)
+		}
+	}
+}
+
+// TestInterleaved compares the codes with a plain version of the reader.
+func TestInterleaved(t *testing.T) {
+	random := rand.New(rand.NewPCG(1, 2))
+	for range 2000 {
+		var w Writer
+		want := random.Uint32() >> (5 + random.IntN(27))
+		for i := bits.Len32(want+1) - 2; i >= 0; i-- {
+			w.Bits(2, (want+1)>>i&1)
+		}
+		w.Bits(1, 1)
+		w.Bits(3, 5)
+		data := w.Bytes()
+		r := NewReader(data)
+		if v := r.Interleaved(); v != want || r.Bits(3) != 5 {
+			t.Fatalf("Interleaved() = %d, want %d", v, want)
+		}
+		r = NewReader(data)
+		signed := int(want+1) >> 1
+		if want&1 == 0 {
+			signed = -signed
+		}
+		if v, ok := r.SignedInterleaved(); ok != (want < 1<<16-1) || ok && v != signed {
+			t.Fatalf("SignedInterleaved() = %d, %v, want %d for %d", v, ok, signed, want)
+		}
+	}
+	r := NewReader(make([]byte, 9))
+	if _, ok := r.SignedInterleaved(); ok || r.Position() != 8 {
+		t.Errorf("a code without an end: %v at %d", ok, r.Position())
 	}
 }

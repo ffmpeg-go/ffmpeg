@@ -17,6 +17,8 @@
 
 package h264
 
+import "github.com/avsuite-go/ffmpeg/avcodec/intra"
+
 // edge is a line between two blocks. The filter changes the samples on its two sides.
 type edge struct {
 	at     int // The position of the first sample after the edge.
@@ -56,7 +58,7 @@ func between(v, most int32) int32 { return min(max(v, -most), most) }
 //   - e: the edge.
 //   - l: the thresholds.
 //   - most: the largest value of a sample.
-func deblockLuma[P sample](pix []P, e edge, l *limits, most int32) {
+func deblockLuma[P intra.Sample](pix []P, e edge, l *limits, most int32) {
 	at, step := e.at, e.across
 	for _, strength := range l.strengths {
 		if strength < 0 {
@@ -79,8 +81,8 @@ func deblockLuma[P sample](pix []P, e edge, l *limits, most int32) {
 					most0++
 				}
 				delta := between(((q0-p0)*4+p1-q1+4)>>3, most0)
-				pix[at-step] = P(clip(p0+delta, most))
-				pix[at] = P(clip(q0-delta, most))
+				pix[at-step] = P(intra.Clip(p0+delta, most))
+				pix[at] = P(intra.Clip(q0-delta, most))
 			}
 			at += e.along
 		}
@@ -90,7 +92,7 @@ func deblockLuma[P sample](pix []P, e edge, l *limits, most int32) {
 // deblockLumaStrong filters an edge of luma next to a macroblock without motion.
 //
 // Parameters: refer to [deblockLuma].
-func deblockLumaStrong[P sample](pix []P, e edge, l *limits) {
+func deblockLumaStrong[P intra.Sample](pix []P, e edge, l *limits) {
 	at, step := e.at, e.across
 	for range 4 * e.run {
 		p0, p1 := int32(pix[at-step]), int32(pix[at-2*step])
@@ -122,7 +124,7 @@ func deblockLumaStrong[P sample](pix []P, e edge, l *limits) {
 // deblockChroma filters an edge of chroma with a usual strength.
 //
 // Parameters: refer to [deblockLuma].
-func deblockChroma[P sample](pix []P, e edge, l *limits, most int32) {
+func deblockChroma[P intra.Sample](pix []P, e edge, l *limits, most int32) {
 	at, step := e.at, e.across
 	for _, strength := range l.strengths {
 		if strength < 0 {
@@ -134,8 +136,8 @@ func deblockChroma[P sample](pix []P, e edge, l *limits, most int32) {
 			q0, q1 := int32(pix[at]), int32(pix[at+step])
 			if distance(p0, q0) < l.alpha && distance(p1, p0) < l.beta && distance(q1, q0) < l.beta {
 				delta := between(((q0-p0)*4+p1-q1+4)>>3, strength+1)
-				pix[at-step] = P(clip(p0+delta, most))
-				pix[at] = P(clip(q0-delta, most))
+				pix[at-step] = P(intra.Clip(p0+delta, most))
+				pix[at] = P(intra.Clip(q0-delta, most))
 			}
 			at += e.along
 		}
@@ -145,7 +147,7 @@ func deblockChroma[P sample](pix []P, e edge, l *limits, most int32) {
 // deblockChromaStrong filters an edge of chroma next to a macroblock without motion.
 //
 // Parameters: refer to [deblockLuma].
-func deblockChromaStrong[P sample](pix []P, e edge, l *limits) {
+func deblockChromaStrong[P intra.Sample](pix []P, e edge, l *limits) {
 	at, step := e.at, e.across
 	for range 4 * e.run {
 		p0, p1 := int32(pix[at-step]), int32(pix[at-2*step])

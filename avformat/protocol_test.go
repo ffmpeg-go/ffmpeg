@@ -17,6 +17,7 @@ package avformat
 
 import (
 	"bytes"
+	"os"
 	"strings"
 	"testing"
 
@@ -47,6 +48,25 @@ func TestSplitAddress(t *testing.T) {
 	a := SplitAddress("http://us%3Aer:pa%40ss@h/")
 	if name, password, found := a.Credentials(); name != "us:er" || password != "pa@ss" || !found {
 		t.Errorf("got the credentials %q, %q, %t", name, password, found)
+	}
+}
+
+// TestResolveAddress uses the examples in testdata/addresses.txt. They are the results of the test "url" of FFmpeg.
+func TestResolveAddress(t *testing.T) {
+	data, err := os.ReadFile("testdata/addresses.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for line := range strings.Lines(string(data)) {
+		given, want, _ := strings.Cut(strings.TrimSpace(line), "=>")
+		base, relative, _ := strings.Cut(given, " ")
+		base, relative, want = strings.TrimPrefix(base, "(null)"), strings.TrimSpace(relative), strings.TrimSpace(want)
+		if onWindows && strings.ContainsAny(line, `\:`) && !strings.HasPrefix(base, "http://") || onWindows && strings.HasSuffix(relative, "file") {
+			continue // The examples are for systems without drives.
+		}
+		if got := ResolveAddress(base, relative); got != want {
+			t.Errorf("%s with %s: got %s, want %s", base, relative, got, want)
+		}
 	}
 }
 

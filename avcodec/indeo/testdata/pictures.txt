@@ -1,0 +1,14 @@
+indeo2/iskate.nut yuv410p 160x120 4 0d414c07 0
+indeo2/vpar.nut yuv410p 160x120 3 416f78ee 0
+indeo3/cubes.nut yuv410p 160x120 6 2c73516b 0
+indeo3/openingh.nut yuv410p 320x188 1 511470a0 0
+indeo3/r0.avi yuv410p 64x48 6 af0cfd6d 0
+indeo3/r1.avi yuv410p 32x32 6 721d8334 0
+indeo4/four1.avi yuv410p 52x38 12 62aca43a 4
+indeo4/four3.avi yuv410p 34x36 14 ca7b7105 2
+indeo4/one0.avi yuv410p 48x32 15 58048921 0
+indeo4/one2.avi yuv410p 80x40 15 61851c0d 0
+indeo5/four1.avi yuv410p 52x38 14 01481304 0
+indeo5/four3.avi yuv410p 33x35 14 e20b1548 0
+indeo5/one0.avi yuv410p 48x32 9 0165358c 0
+indeo5/one2.avi yuv410p 80x40 9 f2c08561 0

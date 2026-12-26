@@ -1,0 +1,6 @@
+1,0,0,0,9,498,K__
+1,40,40,0,16,798,K__
+1,80,80,0,37,1098,K__
+1,120,120,0,200,1398,K__
+0,mjpeg,unknown,-99,0x3,0,0,0,N/A,none,unknown,unspecified,unknown,1000/1,0/0,1/1000,N/A,N/A,0,,
+1,wmv3,unknown,-99,0x1,16,8,0,N/A,none,unknown,unspecified,unknown,25/1,25/1,1/1000,0,N/A,4,,

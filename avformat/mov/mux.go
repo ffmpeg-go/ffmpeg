@@ -106,16 +106,15 @@ func init() {
 		}
 		avformat.RegisterMuxer(&d)
 	}
-	// FFmpeg uses H.264 instead of MPEG-4 only if it has the external library for it.
 	name := func(name, long string) avformat.Descriptor { return avformat.Descriptor{Name: name, LongName: long} }
 	quickTimeTags := avformat.TagTables{isom.VideoTags, isom.AudioTags, isom.SubtitleTags, isom.DataTags}
 	register(modeMOV, []string{"mov"}, avformat.MuxerDescriptor{
 		Descriptor: name("mov", "QuickTime / MOV"), VariableRate: true,
-		AudioCodec: "aac", VideoCodec: "mpeg4", Tags: quickTimeTags,
+		AudioCodec: "aac", VideoCodec: "mpeg4", PreferredVideoCodec: avcodec.H264, Tags: quickTimeTags,
 	})
 	register(modeMP4, []string{"mp4"}, avformat.MuxerDescriptor{
 		Descriptor: name("mp4", "MP4 (MPEG-4 Part 14)"), VariableRate: true,
-		AudioCodec: "aac", VideoCodec: "mpeg4", Tags: avformat.TagTables{mp4Tags},
+		AudioCodec: "aac", VideoCodec: "mpeg4", PreferredVideoCodec: avcodec.H264, Tags: avformat.TagTables{mp4Tags},
 	})
 	register(mode3GP, []string{"3gp"}, avformat.MuxerDescriptor{
 		Descriptor: name("3gp", "3GP (3GPP file format)"), AudioCodec: "amr_nb", VideoCodec: "h263",
@@ -127,7 +126,7 @@ func init() {
 	})
 	register(modePSP, []string{"mp4", "psp"}, avformat.MuxerDescriptor{
 		Descriptor: name("psp", "PSP MP4 (MPEG-4 Part 14)"),
-		AudioCodec: "aac", VideoCodec: "mpeg4", Tags: avformat.TagTables{mp4Tags},
+		AudioCodec: "aac", VideoCodec: "mpeg4", PreferredVideoCodec: avcodec.H264, Tags: avformat.TagTables{mp4Tags},
 	})
 	register(modeIPod, []string{"m4v", "m4a", "m4b"}, avformat.MuxerDescriptor{
 		Descriptor: name("ipod", "iPod H.264 MP4 (MPEG-4 Part 14)"),
@@ -896,17 +895,8 @@ func (m *muxer) mixTracks() {
 
 // readCreationTime reads the creation time from the metadata.
 func (m *muxer) readCreationTime() {
-	const key = "creation_time"
-	text, found := m.out.Metadata.Get(key)
-	if !found {
-		return
-	}
-	date, err := avutil.ParseDate(text)
-	if err != nil {
-		m.warn("Failed to parse %s %s", key, text)
-		return
-	}
-	if seconds := date.Unix(); seconds != 0 {
+	date, found := m.out.CreationTime()
+	if seconds := date.Unix(); found && seconds != 0 {
 		m.time = uint64(seconds + epoch)
 	}
 }

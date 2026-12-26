@@ -50,6 +50,12 @@ func (b *Bytes) Skip(n int) { b.Seek(b.pos + n) }
 // Rest returns the bytes that remain.
 func (b *Bytes) Rest() []byte { return b.data[b.pos:] }
 
+// Last returns the bytes before the position.
+//
+// Parameters:
+//   - n: the number of bytes. The result has fewer bytes if the position is near the start of the data.
+func (b *Bytes) Last(n int) []byte { return b.data[max(b.pos-n, 0):b.pos] }
+
 // Next returns the next bytes and moves the position after them. The result is shorter if there are not as many bytes.
 //
 // Parameters:

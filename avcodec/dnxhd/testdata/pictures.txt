@@ -1,0 +1,9 @@
+dnxhd/444_gbrp10.nut gbrp10le 256x120 1 5f290a74 0
+dnxhd/444_yuv444p10.nut yuv444p10le 256x120 1 b10ce6e5 0
+dnxhd/fields10.nut yuv422p10le 1920x1080 1 452cc2d1 0
+dnxhd/fields8.nut yuv422p 1920x1080 1 719149d7 0
+dnxhd/hq_yuv422p.nut yuv422p 256x120 1 5118f677 0
+dnxhd/hqx_yuv422p10.nut yuv422p10le 256x120 1 337ed224 0
+dnxhd/lb_yuv422p.nut yuv422p 256x120 1 1191133d 0
+dnxhd/p720.nut yuv422p 1280x720 1 003a4eed 0
+dnxhd/sq_yuv422p.nut yuv422p 256x120 1 1191133d 0

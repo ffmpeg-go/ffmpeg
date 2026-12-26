@@ -1,4 +1,4 @@
-// Tests of the demuxer for MPEG program streams
+// Tests of the demuxer and the muxers for MPEG program streams
 //
 // This file is part of ffmpeg-go.
 //
@@ -69,6 +69,22 @@ func TestDisc(t *testing.T) {
 	}
 }
 
+// TestWrite copies files and compares the checksums with those of FFmpeg.
+func TestWrite(t *testing.T) {
+	for _, c := range []struct{ format, first, second string }{
+		{"mpeg", "e4d54c76ffa7db14c9240298ae33eb1f", "d471213bd4661bafd5bb0ff9b938247d"},
+		{"vcd", "82187312307ee9e9fe559acbde682cfd", "a365ba0b730b794bd9ad73906af5ee5a"},
+		{"vob", "830c32cfda99e178a79d803cab2e4da2", "d7baa4f26b8632387c7721029d3873b1"},
+		{"svcd", "5142158269664a7e6b6c3d4167d649f6", "c45d3c95e5cdab3634c3809f157ec84a"},
+		{"dvd", "3172752f76c1c6ff6042e4878440bc3b", "638e3bf13ac645c62d2ab531928e01f2"},
+	} {
+		t.Run(c.format, func(t *testing.T) {
+			formattest.CheckRemux(t, c.format, nil, files[0], c.first)
+			formattest.CheckRemux(t, c.format, nil, files[1], c.second)
+		})
+	}
+}
+
 // TestSeek goes to a time. The file has no index, thus the demuxer searches for the times.
 func TestSeek(t *testing.T) {
 	in, _ := formattest.Read(t, "", formattest.Load(t, "video.mpg"), nil)
@@ -102,4 +118,10 @@ func FuzzDemuxer(f *testing.F) {
 // BenchmarkRead measures the speed of the demuxer.
 func BenchmarkRead(b *testing.B) {
 	formattest.BenchmarkRead(b, "mpeg", formattest.Load(b, "video.mpg"))
+}
+
+// BenchmarkWrite measures the speed of the muxer.
+func BenchmarkWrite(b *testing.B) {
+	in, packets := formattest.Read(b, "", formattest.Load(b, files[0]), nil)
+	formattest.BenchmarkWrite(b, "vob", formattest.Copy(in, packets, nil))
 }

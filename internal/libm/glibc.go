@@ -135,6 +135,14 @@ func Atan32(x float32) float32 {
 	return float32(math.Copysign(float64(v), float64(x)))
 }
 
+// Hypot32 returns the square root of x*x + y*y with the accuracy of the function hypotf in the GNU C Library.
+//
+// Parameters:
+//   - x, y: the lengths of two sides of a triangle with a right angle.
+func Hypot32(x, y float32) float32 {
+	return float32(math.Sqrt(float64(float64(x)*float64(x)) + float64(float64(y)*float64(y))))
+}
+
 // Atan232 returns the angle of the point (x, y) with the accuracy of the function atan2f in the GNU C Library.
 //
 // Parameters:
@@ -146,7 +154,10 @@ func Atan232(y, x float32) float32 {
 	if x == 0 && y != 0 {
 		return math.Pi / 2
 	}
-	if y == 0 && x >= 0 {
+	if y == 0 {
+		if math.Signbit(float64(x)) {
+			return math.Pi
+		}
 		return 0
 	}
 	angle := Atan32(float32(math.Abs(float64(y / x))))

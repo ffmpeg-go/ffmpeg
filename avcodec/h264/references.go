@@ -18,6 +18,7 @@
 package h264
 
 import (
+	"github.com/avsuite-go/ffmpeg/avcodec/intra"
 	"math"
 	"slices"
 	"unsafe"
@@ -80,7 +81,7 @@ type picture struct {
 //
 // Parameters:
 //   - p: the picture. Its depth must agree with the type.
-func samplesOf[P sample](p *picture) *[3][]P {
+func samplesOf[P intra.Sample](p *picture) *[3][]P {
 	if unsafe.Sizeof(P(0)) == 1 {
 		return (*[3][]P)(unsafe.Pointer(&p.bytes))
 	}
@@ -147,10 +148,10 @@ func (p *picture) allocate(id int32) {
 func (p *picture) fillGray(first int) {
 	for plane := first; plane < 3; plane++ {
 		if p.depth == 8 {
-			fillBlock(p.bytes[plane], 0, 0, len(p.bytes[plane]), 1, 128)
+			intra.Fill(p.bytes[plane], 0, 0, len(p.bytes[plane]), 1, 128)
 			continue
 		}
-		fillBlock(p.words[plane], 0, 0, len(p.words[plane]), 1, 1<<(p.depth-1))
+		intra.Fill(p.words[plane], 0, 0, len(p.words[plane]), 1, 1<<(p.depth-1))
 	}
 }
 

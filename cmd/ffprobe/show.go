@@ -293,7 +293,7 @@ func (p *probe) showStream(w *textformat.Writer, index int, section string) erro
 	w.Begin(section)
 	defer w.End()
 	w.Integer("index", int64(index))
-	w.StringOr("codec_name", string(s.ID), s.ID != avcodec.None, "unknown")
+	w.StringOr("codec_name", string(s.ID), s.ID.Info().ID != avcodec.None, "unknown")
 	if !p.bitExact {
 		longName := s.ID.Info().LongName
 		w.StringOr("codec_long_name", longName, longName != "", "unknown")
@@ -339,7 +339,7 @@ func (p *probe) showStream(w *textformat.Writer, index int, section string) erro
 			w.String(v.Name, v.Value)
 		}
 	}
-	w.StringOr("id", fmt.Sprintf("0x%x", s.Code), p.in.Format.ShowCodes, "N/A")
+	w.StringOr("id", fmt.Sprintf("0x%x", uint32(s.Code)), p.in.Format.ShowCodes, "N/A")
 	rate, average := s.BaseRate, s.AverageRate
 	rate.Den, average.Den = max(rate.Den, 0), max(average.Den, 0)
 	w.Rational("r_frame_rate", rate, "/")
@@ -530,7 +530,7 @@ func (p *probe) showFormat(w *textformat.Writer) error {
 		duration = avutil.NoTimestamp
 	}
 	w.Time("duration", duration, avutil.Microseconds)
-	if in.Format.NoFile {
+	if !in.HasFile() {
 		w.Missing("size", "N/A")
 	} else {
 		w.Quantity("size", in.Size(), textformat.Byte)

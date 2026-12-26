@@ -313,12 +313,16 @@ func localPosition(shift, position int) int {
 	return (position + 128) >> shift
 }
 
-// keepsPositions tells if the source and the output have the same size and the same chroma positions.
+// keepsPositions tells if the source and the output have the same size and the same chroma positions, and if there is no
+// additional filter.
 //
 // Parameters:
 //   - src, dst: the formats.
 //   - sameSize: true if the sizes are equal.
 func (j *job) keepsPositions(src, dst format, sameSize bool) bool {
+	if len(j.options.LumaFilter) > 1 {
+		return false
+	}
 	if !sameSize || src.isGray() {
 		return sameSize
 	}
@@ -474,11 +478,11 @@ func (s *scalerSetup) makeFilters(j *job) error {
 		if step < 10 || step > math.MaxInt32 {
 			return errors.New("the ratio of the sizes is too large")
 		}
-		algorithm := luma
+		algorithm, blur := luma, o.LumaFilter
 		if isChroma {
-			algorithm = chroma
+			algorithm, blur = chroma, nil
 		}
-		filter, err := newFilterBank(axis{source, target, step, unity, from, to, algorithm, o.Parameters, accurate})
+		filter, err := newFilterBank(axis{source, target, step, unity, from, to, algorithm, o.Parameters, accurate, blur})
 		if isChroma {
 			g.chroma, g.chromaStep = filter, int(step)
 		} else {

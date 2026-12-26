@@ -3,4 +3,4 @@
 0,80,80,0,22,93,K__
 0,120,120,0,23,123,___
 0,160,160,0,24,154,K__
-0,wmv3,unknown,-99,,64,48,0,N/A,none,unknown,unspecified,unknown,25/1,25/1,1/1000,0,N/A,4,,
+0,wmv3,Main,-99,,64,48,0,N/A,yuv420p,unknown,left,unknown,25/1,25/1,1/1000,0,N/A,4,,

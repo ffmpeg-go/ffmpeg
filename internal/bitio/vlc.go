@@ -54,6 +54,10 @@ func NewLittleVLC(size int, codes []Code) (*VLC, error) {
 	return newVLC(size, codes, true)
 }
 
+// NewSwappedVLC makes a table for a [LittleReader] from codes in which the last bit is the lowest one, as for [NewVLC]. The
+// functions that calculate codes from their lengths give such codes.
+func NewSwappedVLC(size int, codes []Code) (*VLC, error) { return newVLC(size, codes, true) }
+
 // MustVLC makes a table from constant data, and panics if the data is not correct.
 //
 // Parameters:
@@ -85,7 +89,7 @@ func Codes[L, V ~uint8 | ~uint16 | ~uint32](lengths []L, values []V) []Code {
 // Parameters:
 //   - lengths: the lengths. A negative length reserves codes that have no meaning.
 //   - symbols: the symbols, or nil if the symbol is the index.
-func CodesFromLengths[S ~int8 | ~uint8 | ~int16 | ~uint16](lengths []int8, symbols []S) []Code {
+func CodesFromLengths[S ~int8 | ~uint8 | ~int16 | ~uint16 | ~int32](lengths []int8, symbols []S) []Code {
 	var codes []Code
 	next := uint64(0) // The next code, with its first bit at bit 31.
 	for i, length := range lengths {
@@ -102,6 +106,21 @@ func CodesFromLengths[S ~int8 | ~uint8 | ~int16 | ~uint16](lengths []int8, symbo
 		}
 	}
 	return codes
+}
+
+// CodesFromCounts is [CodesFromLengths] for a list that starts with the shortest codes.
+//
+// Parameters:
+//   - counts: the number of codes with one bit, with two bits, and so on.
+//   - symbols: refer to CodesFromLengths.
+func CodesFromCounts[S ~int8 | ~uint8 | ~int16 | ~uint16](counts []int, symbols []S) []Code {
+	var lengths []int8
+	for i, count := range counts {
+		for range count {
+			lengths = append(lengths, int8(i+1))
+		}
+	}
+	return CodesFromLengths(lengths, symbols)
 }
 
 // errVLC shows that a code is the start of another code, or that it does not fit its length.
@@ -184,41 +203,47 @@ func (v *VLC) add(size int, codes []Code, little bool) (int, error) {
 	return start, nil
 }
 
+// Find returns the symbol and the number of bits of the first code in a window. If the code does not exist, the symbol is -1.
+//
+// Parameters:
+//   - window: the bits from [Reader.Window]. The first bit is the highest one.
+func (v *VLC) Find(window uint64) (symbol int32, length int) {
+	e := v.entries[window>>(64-uint(v.bits))]
+	if e.length >= 0 {
+		return e.symbol, int(e.length)
+	}
+	return v.findLong(e, window)
+}
+
+// findLong is [VLC.Find] for a code that needs more than one level.
+//
+// Parameters:
+//   - e: the entry of the first level.
+//   - window: the bits.
+func (v *VLC) findLong(e vlcEntry, window uint64) (symbol int32, length int) {
+	for used := uint(v.bits); e.length < 0; {
+		window <<= used
+		length += int(used)
+		used = uint(-e.length)
+		e = v.entries[uint64(e.symbol)+window>>(64-used)]
+	}
+	return e.symbol, length + int(e.length)
+}
+
 // VLC reads one code and returns its symbol. If the code does not exist, the result is -1.
 //
 // Parameters:
 //   - v: the table.
 func (r *Reader) VLC(v *VLC) int32 {
-	window := r.window()
-	e := v.entries[window>>(64-uint(v.bits))]
-	if e.length >= 0 {
-		r.pos += int(e.length)
-		return e.symbol
-	}
-	return r.longVLC(v, e, window)
-}
-
-// longVLC is [Reader.VLC] for a code that needs more than one level.
-//
-// Parameters:
-//   - v: the table.
-//   - e: the entry of the first level.
-//   - window: the next bits.
-func (r *Reader) longVLC(v *VLC, e vlcEntry, window uint64) int32 {
-	for used := uint(v.bits); e.length < 0; {
-		window <<= used
-		r.pos += int(used)
-		used = uint(-e.length)
-		e = v.entries[uint64(e.symbol)+window>>(64-used)]
-	}
-	r.pos += int(e.length)
-	return e.symbol
+	symbol, length := v.Find(r.window())
+	r.pos += length
+	return symbol
 }
 
 // VLC reads one code and returns its symbol. If the code does not exist, the result is -1.
 //
 // Parameters:
-//   - v: the table from [NewLittleVLC].
+//   - v: the table from [NewLittleVLC] or [NewSwappedVLC].
 func (r *LittleReader) VLC(v *VLC) int32 {
 	window := r.window()
 	used := uint(v.bits)

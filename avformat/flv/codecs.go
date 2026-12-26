@@ -31,12 +31,24 @@ const (
 	audioStereo    = 0x01
 	audio16Bits    = 0x02
 	audioRateMask  = 0x0C
+	rate11025      = 0x04
+	rate22050      = 0x08
+	rate44100      = 0x0C
 	audioCodecMask = 0xF0
 	audioEnhanced  = 0x90 // The tag has the header of enhanced RTMP.
 )
 
 // videoCodecMask is the part of the first byte of a video tag with the codec or the packet type.
 const videoCodecMask = 0x0F
+
+// videoEnhanced shows in the first byte of a video tag that the tag has the header of enhanced RTMP.
+const videoEnhanced = 0x80
+
+// These channels have a different number in the file and in the masks of the port.
+const (
+	equalChannels = 18 // The channels before this one have the same number.
+	lowFrequency2 = 35 // The number in the masks of the channel 18 in the file. Five more channels follow it.
+)
 
 // audioCodec is an entry in the table of the audio codecs.
 type audioCodec struct {
@@ -282,8 +294,6 @@ func (d *demuxer) setAudio(s *avformat.Stream, t *tag) (configured bool, err err
 //   - s: the stream.
 //   - t: the tag.
 func (d *demuxer) readChannels(s *avformat.Stream, t *tag) error {
-	// These channels have the same number in the file and in the masks of the port.
-	const equal, lowFrequency2 = 18, 35
 	r := d.in.Reader
 	order, count := r.Byte(), int(r.Byte())
 	t.size -= 2
@@ -296,10 +306,10 @@ func (d *demuxer) readChannels(s *avformat.Stream, t *tag) error {
 		channels := make([]avutil.Channel, count)
 		for i := range channels {
 			switch id := avutil.Channel(r.Byte()); {
-			case id < equal:
+			case id < equalChannels:
 				channels[i] = id
 			case id <= 23:
-				channels[i] = id - equal + lowFrequency2
+				channels[i] = id - equalChannels + lowFrequency2
 			case id == 0xFE:
 				channels[i] = avutil.ChannelUnused
 			default:
@@ -311,7 +321,7 @@ func (d *demuxer) readChannels(s *avformat.Stream, t *tag) error {
 	case channelOrderNative:
 		mask := uint64(r.Big32())
 		t.size -= 4
-		if mask = mask&0x3FFFF | mask&0xFC0000<<(lowFrequency2-equal); mask == 0 {
+		if mask = mask&0x3FFFF | mask&0xFC0000<<(lowFrequency2-equalChannels); mask == 0 {
 			t.unchecked = true
 			return errTag
 		}

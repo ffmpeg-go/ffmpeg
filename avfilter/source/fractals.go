@@ -20,7 +20,6 @@ package source
 
 import (
 	"math"
-	"math/rand/v2"
 
 	"github.com/avsuite-go/ffmpeg/avfilter"
 	"github.com/avsuite-go/ffmpeg/avutil"
@@ -55,11 +54,7 @@ func init() {
 		name: "sierpinski", description: "Render a Sierpinski fractal.", size: [2]int{640, 480}, formats: pixels("rgb0"),
 		options: []string{"size", "rate", "seed", "jump", "type"},
 		make: func(o *avutil.Options) painter {
-			seed := o.Int("seed", -1, -1, math.MaxUint32)
-			if seed < 0 {
-				seed = int(rand.Uint32())
-			}
-			s := &sierpinski{random: lfg.New(uint32(seed)), jump: o.Int("jump", 100, 1, 10000), mask: middleDigits}
+			s := &sierpinski{random: lfg.New(randomSeed(o, "seed")), jump: o.Int("jump", 100, 1, 10000), mask: middleDigits}
 			if o.NamedInt("type", 0, 0, 1, map[string]int{"carpet": 0, "triangle": 1}) == 1 {
 				s.mask = func(v int) uint32 { return uint32(v) }
 			}

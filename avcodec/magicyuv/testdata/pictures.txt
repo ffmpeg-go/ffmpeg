@@ -1,0 +1,9 @@
+magicyuv/gbrap14.avi gbrap14le 53x44 6 1e9c8c4b 0
+magicyuv/gbrap_median.avi gbrap 100x76 3 1e77afe0 0
+magicyuv/gbrp_left.avi gbrp 100x76 3 7e50e486 0
+magicyuv/gray10.avi gray10le 53x44 6 7048fae1 0
+magicyuv/magy_yuv400_gradient_interlaced.avi gray 208x232 1 2e3da837 0
+magicyuv/magy_yuv422_median_interlaced.avi yuv422p 208x232 1 fc6ccf60 0
+magicyuv/magy_yuv4444_left_interlaced.avi yuva444p 208x232 1 bddffbc7 0
+magicyuv/yuv420p10.avi yuv420p10le 53x44 6 659781cf 0
+magicyuv/yuv420p_gradient.avi yuv420p 100x76 3 67b38bb7 0

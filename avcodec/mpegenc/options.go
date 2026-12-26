@@ -534,6 +534,9 @@ func (e *encoder) setParameters(frames *avcodec.Parameters) {
 	}
 	p.BitRate = o.bitRate
 	p.RateLimits = avcodec.RateLimits{Min: o.smallest, Max: o.largest, Buffer: int64(o.buffer)}
+	p.SideData.Set(avcodec.SideCPBProperties, avcodec.PackSideData(avcodec.CodedPicture{
+		MaxRate: p.RateLimits.Max, MinRate: p.RateLimits.Min, AverageRate: p.BitRate, BufferSize: p.RateLimits.Buffer, Delay: math.MaxUint64,
+	}))
 }
 
 // Parameters implements [avcodec.Encoder].

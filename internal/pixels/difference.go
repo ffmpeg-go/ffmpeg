@@ -30,6 +30,9 @@ var sumWordDifferences = kernel.New(sumDifferences[uint16])
 // sumByteSquares is the function [sumSquares] for bytes.
 var sumByteSquares = kernel.New(sumSquares[uint8])
 
+// sumWordSquares is the function [sumSquares] for values with at most 15 bits.
+var sumWordSquares = kernel.New(sumSquares[uint16])
+
 // SumDifferences adds the absolute differences between two rows.
 //
 // Parameters:
@@ -60,8 +63,11 @@ func sumDifferences[T uint8 | uint16](a, b []T) (sum uint64) {
 //   - a, b: the rows. Their lengths must be equal.
 //   - depth: the number of bits in a value. It must not be larger than 16.
 func SumSquares(a, b []byte, depth int) uint64 {
-	if depth > 8 {
+	if depth > 15 {
 		return sumSquares(avutil.View[uint16](a), avutil.View[uint16](b))
+	}
+	if depth > 8 {
+		return sumWordSquares.Best(avutil.View[uint16](a), avutil.View[uint16](b))
 	}
 	return sumByteSquares.Best(a, b)
 }

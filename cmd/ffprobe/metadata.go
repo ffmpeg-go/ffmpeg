@@ -120,6 +120,8 @@ func (v sideDataView) showOfFrame(data avutil.FrameData, rate avutil.Rational) {
 		w.Integer("size", int64(len(info.Data)))
 	case avcodec.FrameEXIF:
 		w.Integer("size", int64(len(info.Data)))
+	case avcodec.FrameGainMap:
+		v.showGainMap(info.GainMap)
 	}
 }
 

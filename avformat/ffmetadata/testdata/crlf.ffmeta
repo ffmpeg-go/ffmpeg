@@ -1,0 +1,9 @@
+;FFMETADATA1
+title=x
+[STREAM]
+foo=bar
+[CHAPTER]
+TIMEBASE=1/50
+START=50
+END=100
+title=t

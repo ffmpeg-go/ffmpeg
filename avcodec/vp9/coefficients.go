@@ -18,6 +18,8 @@
 
 package vp9
 
+import "github.com/avsuite-go/ffmpeg/avcodec/vpx"
+
 // The kinds of transforms. The first word is for the vertical direction and the second word is for the horizontal direction.
 const (
 	cosineCosine = iota
@@ -223,7 +225,7 @@ func setAll(flags []bool, value bool) {
 
 // tokenReader decodes the coefficients of transform blocks that have the same properties.
 type tokenReader struct {
-	coder         *rangeCoder
+	coder         *vpx.Coder
 	probabilities *[6][6][11]uint8
 	counts        *tokenCounts
 	factors       [2]int32 // For the first coefficient and the others.
@@ -259,30 +261,30 @@ func (r *tokenReader) read(out []int32, order *scanOrder, context int) int {
 	var symbol bool
 	for i := range order.steps {
 		step := &order.steps[i]
-		if c.left < 15+3*7 {
-			c.fill() // This is sufficient for the subsequent four symbols.
+		if c.Left < 15+3*7 {
+			c.Fill() // This is sufficient for the subsequent four symbols.
 		}
 		if !afterZero {
-			c.coderState, symbol = c.decide(p[0])
+			c.State, symbol = c.Decide(p[0])
 			n.more[number(symbol)]++
 			if !symbol {
 				return i
 			}
 		}
-		c.coderState, symbol = c.decide(p[1])
+		c.State, symbol = c.Decide(p[1])
 		size := uint8(0)
 		if afterZero = !symbol; afterZero {
 			n.values[0]++
 		} else {
 			var value int32
-			if c.coderState, symbol = c.decide(p[2]); !symbol {
+			if c.State, symbol = c.Decide(p[2]); !symbol {
 				n.values[1]++
 				value, size = 1, 1
 			} else {
 				n.values[2]++
 				value, size = r.readLarge(p)
 			}
-			if c.bit(128) {
+			if c.Bit(128) {
 				value = -value
 			}
 			value *= factor
@@ -319,16 +321,16 @@ func (r *tokenReader) readLarge(p *[11]uint8) (value int32, size uint8) {
 	c := r.coder
 	kind := 0
 	switch {
-	case !c.bit(p[3]):
-		if !c.bit(p[4]) {
+	case !c.Bit(p[3]):
+		if !c.Bit(p[4]) {
 			return 2, 2
 		}
-		return 3 + int32(c.number(p[5])), 3
-	case !c.bit(p[6]):
-		kind, size = c.number(p[7]), 4
+		return 3 + int32(c.Number(p[5])), 3
+	case !c.Bit(p[6]):
+		kind, size = c.Number(p[7]), 4
 	default:
-		first := c.number(p[8])
-		kind, size = 2+2*first+c.number(p[9+first]), 5
+		first := c.Number(p[8])
+		kind, size = 2+2*first+c.Number(p[9+first]), 5
 	}
 	large := &largeNumbers[kind]
 	bits := large.bits
@@ -336,7 +338,7 @@ func (r *tokenReader) readLarge(p *[11]uint8) (value int32, size uint8) {
 		bits = bits[12-r.depth:] // The samples with a larger depth have more bits.
 	}
 	for _, p := range bits {
-		value = value<<1 | int32(c.number(p))
+		value = value<<1 | int32(c.Number(p))
 	}
 	return large.base + value, size
 }

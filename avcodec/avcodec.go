@@ -64,7 +64,7 @@ type Parameters struct {
 	Width, Height int
 	SampleAspect  avutil.Rational // The width of a pixel divided by its height. Zero if it is not known.
 	FrameRate     avutil.Rational // Zero if it is not known.
-	TimeBase      avutil.Rational // The time base of the frames for an encoder. Zero in all other cases.
+	TimeBase      avutil.Rational // The time base of the frames for an encoder, or of the packets for a video decoder.
 	Color         avutil.Color
 	FieldOrder    FieldOrder
 	VideoDelay    int // The number of frames that a decoder must keep to put the frames in the correct order.
@@ -427,6 +427,10 @@ type EncoderDescriptor struct {
 	// SmallLastFrame is true if the last audio frame can have fewer samples than FrameSize. If it is false, [OpenEncoder]
 	// fills the last frame with silence.
 	SmallLastFrame bool
+
+	// StatisticsFile is true if the encoder reads and writes the statistics of two passes itself. The option "stats" then has the
+	// path of the file. If it is false, refer to [StatisticsEncoder].
+	StatisticsFile bool
 
 	// New makes an encoder for frames with the given format.
 	New func(frames *Parameters, options *avutil.Options) (Encoder, error)

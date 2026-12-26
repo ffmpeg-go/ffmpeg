@@ -157,12 +157,12 @@ func accept(ctx context.Context, listener net.Listener, timeout time.Duration) (
 	return conn, err
 }
 
-// microseconds reads an option with a number of microseconds. The result is negative if there is no such option.
+// Microseconds reads an option with a number of microseconds. The result is negative if there is no such option.
 //
 // Parameters:
 //   - o: the options.
 //   - names: the names of the option. The first name that the user gave has priority.
-func microseconds(o *avutil.Options, names ...string) time.Duration {
+func Microseconds(o *avutil.Options, names ...string) time.Duration {
 	result := -1
 	for _, name := range names {
 		if value := o.Int(name, -1, -1, 1<<53); result < 0 {

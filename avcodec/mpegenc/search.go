@@ -84,7 +84,9 @@ func (p point) between(low, high point) bool {
 }
 
 // medianPoint returns the median of each coordinate.
-func medianPoint(a, b, c point) point { return point{median(a.x, b.x, c.x), median(a.y, b.y, c.y)} }
+func medianPoint(a, b, c point) point {
+	return point{blocks.Median(a.x, b.x, c.x), blocks.Median(a.y, b.y, c.y)}
+}
 
 // comparer is a method to compare blocks with its options.
 type comparer struct {

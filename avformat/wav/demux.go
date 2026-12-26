@@ -62,7 +62,8 @@ type demuxer struct {
 	order        binary.ByteOrder // The byte order of the sizes and of the header.
 	unaligned    int64            // 1 if the file starts at an odd position.
 	ignoreLength bool
-	hasBursts    bool // The samples contain a compressed stream.
+	hasBursts    bool                                    // The samples contain a compressed stream.
+	next         func(r *avformat.Reader) (int64, error) // Finds the next "data" chunk and returns its size.
 
 	// These fields come from the header.
 	stream      *avformat.Stream // Nil before the "fmt " chunk.
@@ -103,6 +104,7 @@ func open(in *avformat.Input, options *avutil.Options) (avformat.Demuxer, error)
 		dataStart:    -1,
 		ignoreLength: options.Bool("ignore_length", false),
 	}
+	d.next = d.nextData
 	packetSize := options.Int("max_size", 0, 0, 1<<22)
 
 	if err := d.readFileHeader(in); err != nil {
@@ -135,6 +137,16 @@ func open(in *avformat.Input, options *avutil.Options) (avformat.Demuxer, error)
 	in.Metadata.ToGeneric(broadcastNames)
 	in.Metadata.ToGeneric(riff.InfoNames)
 
+	d.startSamples(in, packetSize)
+	return d, nil
+}
+
+// startSamples prepares the function that reads the samples.
+//
+// Parameters:
+//   - in: the input. Its reader is at the first sample.
+//   - packetSize: the largest number of bytes in a packet, or zero for the usual number.
+func (d *demuxer) startSamples(in *avformat.Input, packetSize int) {
 	d.PCMDemuxer = avformat.NewPCMDemuxer(in, d.stream)
 	if packetSize == 0 {
 		packetSize = avformat.PCMPacketSize(&d.stream.Parameters)
@@ -143,7 +155,6 @@ func open(in *avformat.Input, options *avutil.Options) (avformat.Demuxer, error)
 	if block := d.stream.BlockAlign; block > 1 {
 		d.PacketSize = max(d.PacketSize, block) / block * block
 	}
-	return d, nil
 }
 
 // readFileHeader reads the identifier of the file, and the sizes in an RF64 or BW64 file.
@@ -236,7 +247,7 @@ func (d *demuxer) readChunk(in *avformat.Input, tag string, size int64) (next in
 		}
 	case "ID3 ", "id3 ":
 		tag := id3.Read(in, "ID3")
-		in.Metadata.Merge(&tag.Metadata)
+		in.Metadata.AddAll(&tag.Metadata)
 		tag.Apply(in)
 	case "cue ":
 		return next, d.readCues(in, size)
@@ -369,7 +380,12 @@ func (d *demuxer) finishStream(fileSize int64) {
 			p.ID = avcodec.PCMF24LE
 		}
 	}
-	if p.ID == avcodec.PCMS16LE {
+	d.probeSamples()
+}
+
+// probeSamples makes the program examine PCM samples, because they can be the packets of a compressed stream.
+func (d *demuxer) probeSamples() {
+	if d.stream.ID == avcodec.PCMS16LE {
 		d.stream.ProbeCodec(avformat.ProbeScoreExtension + 1)
 		d.stream.LimitProbe(maxProbePackets)
 	}
@@ -410,7 +426,7 @@ func (d *demuxer) ReadPacket(p *avcodec.Packet) error {
 	}
 	for left <= 0 {
 		var err error
-		if left, err = d.nextData(r); err != nil {
+		if left, err = d.next(r); err != nil {
 			return err
 		}
 		d.dataEnd = r.Tell() + left

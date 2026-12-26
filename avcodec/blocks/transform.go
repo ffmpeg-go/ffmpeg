@@ -21,7 +21,11 @@
 // movement of blocks by parts of a pixel.
 package blocks
 
-import "github.com/avsuite-go/ffmpeg/internal/kernel"
+import (
+	"encoding/binary"
+
+	"github.com/avsuite-go/ffmpeg/internal/kernel"
+)
 
 // Block has the pixels or the coefficients of a square with eight rows.
 type Block = [64]int16
@@ -34,7 +38,11 @@ var (
 	Subtract = kernel.New(subtractPixels)
 	Add      = kernel.New(addPixels)
 	Write    = kernel.New(writePixels)
+	AddValue = kernel.New(addValue)
 	AddMean  = kernel.New(addMean) // Inverse and Add for a block that has only the first coefficient.
+
+	ForwardDeep = kernel.New(forwardDCTDeep) // Forward for pixels with 9 or 10 bits.
+	InverseDeep = kernel.New(inverseDCTDeep) // Inverse for pixels with 9 or 10 bits.
 )
 
 // readPixels copies pixels to a block.
@@ -98,12 +106,39 @@ func writePixels(dst []byte, stride int, b *Block) {
 //   - dst, stride: refer to [addPixels].
 //   - mean: the coefficient.
 func addMean(dst []byte, stride int, mean int16) {
-	v := inverseMean(mean)
+	addValue(dst, stride, inverseMean(mean))
+}
+
+// addValue adds a number to pixels.
+//
+// Parameters:
+//   - dst, stride: refer to [addPixels].
+//   - v: the number.
+func addValue(dst []byte, stride int, v int32) {
 	for y := range 8 {
 		d := dst[y*stride:][:8]
 		for x := range d {
 			d[x] = clipByte(int32(d[x]) + v)
 		}
+	}
+}
+
+// WriteMean writes the inverse transform of a block that has only the first coefficient.
+//
+// Parameters:
+//   - dst, stride: refer to [addPixels].
+//   - mean: the coefficient.
+func WriteMean(dst []byte, stride int, mean int16) { fill(dst, stride, clipByte(inverseMean(mean))) }
+
+// fill writes the same value to all pixels of a block.
+//
+// Parameters:
+//   - dst, stride: refer to [addPixels].
+//   - v: the value.
+func fill(dst []byte, stride int, v uint8) {
+	row := uint64(v) * 0x0101010101010101
+	for y := range 8 {
+		binary.LittleEndian.PutUint64(dst[y*stride:], row)
 	}
 }
 
@@ -140,6 +175,20 @@ func forwardDCT(b *Block) {
 	}
 	for x := range 8 {
 		forwardLine(b[x:], 8, 4, 13+4)
+	}
+}
+
+// forwardDCTDeep is [forwardDCT] for pixels with 9 or 10 bits. The coefficients are four times as large as in the usual
+// definition of the transform.
+//
+// Parameters:
+//   - b: the block.
+func forwardDCTDeep(b *Block) {
+	for y := range 8 {
+		forwardLine(b[y*8:][:8], 1, -1, 13-1)
+	}
+	for x := range 8 {
+		forwardLine(b[x:], 8, 2, 13+2)
 	}
 }
 
@@ -189,6 +238,10 @@ const (
 	w5 = 12873
 	w6 = 8867
 	w7 = 4520
+
+	// The transform for 9 and 10 bits uses these values.
+	w3Deep = 19265
+	w4Deep = 16384
 )
 
 // inverseDCT transforms the coefficients in a block to pixels.
@@ -197,17 +250,39 @@ const (
 //   - b: the block.
 func inverseDCT(b *Block) {
 	for y := range 8 {
-		row := (*[8]int16)(b[y*8:])
-		if row[1]|row[2]|row[3]|row[4]|row[5]|row[6]|row[7] == 0 {
-			v := row[0] << 3 // The result is not the same as with the constants.
-			*row = [8]int16{v, v, v, v, v, v, v, v}
-			continue
-		}
-		inverseLine(row[:], 1, 1<<10, 11)
+		inverseRow(b[y*8:], w3, w4, 1<<10, 11)
 	}
 	for x := range 8 {
-		inverseLine(b[x:], 8, (1<<19)/w4*w4, 20)
+		inverseLine(b[x:], 8, w3, w4, (1<<19)/w4*w4, 20)
 	}
+}
+
+// inverseDCTDeep is [inverseDCT] for pixels with 9 or 10 bits.
+//
+// Parameters:
+//   - b: the block.
+func inverseDCTDeep(b *Block) {
+	for y := range 8 {
+		inverseRow(b[y*8:], w3Deep, w4Deep, 1<<11, 12)
+	}
+	for x := range 8 {
+		inverseLine(b[x:], 8, w3Deep, w4Deep, 1<<18, 19)
+	}
+}
+
+// inverseRow transforms a row.
+//
+// Parameters:
+//   - b: the row.
+//   - w3, w4, round, shift: refer to [inverseLine].
+func inverseRow(b []int16, w3, w4, round int32, shift uint) {
+	row := (*[8]int16)(b)
+	if row[1]|row[2]|row[3]|row[4]|row[5]|row[6]|row[7] == 0 {
+		v := row[0] << (14 - shift) // The result is not the same as with the constants.
+		*row = [8]int16{v, v, v, v, v, v, v, v}
+		return
+	}
+	inverseLine(row[:], 1, w3, w4, round, shift)
 }
 
 // inverseLine transforms one row or column.
@@ -215,9 +290,10 @@ func inverseDCT(b *Block) {
 // Parameters:
 //   - v: the values.
 //   - step: the distance between two values.
+//   - w3, w4: the constants that depend on the number of bits.
 //   - round: the value to add before the shift.
 //   - shift: the number of bits to remove.
-func inverseLine(v []int16, step int, round int32, shift uint) {
+func inverseLine(v []int16, step int, w3, w4, round int32, shift uint) {
 	_ = v[7*step]
 	at := func(i int) int32 { return int32(v[i*step]) }
 	even0, even4, even2, even6 := at(0)*w4+round, at(4)*w4, at(2), at(6)
@@ -234,4 +310,10 @@ func inverseLine(v []int16, step int, round int32, shift uint) {
 	v[step], v[6*step] = int16((a1+b1)>>shift), int16((a1-b1)>>shift)
 	v[2*step], v[5*step] = int16((a2+b2)>>shift), int16((a2-b2)>>shift)
 	v[3*step], v[4*step] = int16((a3+b3)>>shift), int16((a3-b3)>>shift)
+}
+
+// Zigzag has the position of each coefficient in the sequence that most codecs use. The first step is to the right.
+var Zigzag = [64]uint8{
+	0, 1, 8, 16, 9, 2, 3, 10, 17, 24, 32, 25, 18, 11, 4, 5, 12, 19, 26, 33, 40, 48, 41, 34, 27, 20, 13, 6, 7, 14, 21, 28,
+	35, 42, 49, 56, 57, 50, 43, 36, 29, 22, 15, 23, 30, 37, 44, 51, 58, 59, 52, 45, 38, 31, 39, 46, 53, 60, 61, 54, 47, 55, 62, 63,
 }

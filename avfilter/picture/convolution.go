@@ -39,7 +39,8 @@ func init() {
 	}
 	avfilter.Register(&avfilter.Descriptor{
 		Name: "convolution", Description: "Apply convolution filter.", Options: options,
-		Inputs: avfilter.VideoPads, Outputs: avfilter.VideoPads, Timeline: avfilter.GenericTimeline,
+		Commands: avfilter.AllOptions,
+		Inputs:   avfilter.VideoPads, Outputs: avfilter.VideoPads, Timeline: avfilter.GenericTimeline,
 		New: func(c *avfilter.Context, o *avutil.Options) (avfilter.Filter, error) {
 			f := &convolution{FormatFilter: pixels.NewFormatFilter(c, blurFormats)}
 			var err error
@@ -256,7 +257,8 @@ type edges struct {
 func registerEdges(name, description string, detector func() edgeDetector) {
 	avfilter.Register(&avfilter.Descriptor{
 		Name: name, Description: description, Options: []string{"planes", "scale", "delta"},
-		Inputs: avfilter.VideoPads, Outputs: avfilter.VideoPads, Timeline: avfilter.GenericTimeline,
+		Commands: avfilter.AllOptions,
+		Inputs:   avfilter.VideoPads, Outputs: avfilter.VideoPads, Timeline: avfilter.GenericTimeline,
 		New: func(c *avfilter.Context, o *avutil.Options) (avfilter.Filter, error) {
 			return &edges{
 				planeFilter: newPlaneFilter(c, o), detector: detector(),

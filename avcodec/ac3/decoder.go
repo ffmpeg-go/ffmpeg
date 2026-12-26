@@ -443,8 +443,13 @@ func (d *decoder[T, O]) decodeBlocks(err error) error {
 			}
 		}
 		for i := range d.outputChannels {
-			target := &d.targets[order[i]]
-			d.last[i], *target = (*target)[:blockSize], (*target)[blockSize:]
+			d.last[i] = d.targets[order[i]][:blockSize]
+		}
+		// In a damaged stream, the channels of the header and of the output can be different. Then the list has too many zeros.
+		for i := range d.outputChannels {
+			if target := &d.targets[order[i]]; i == 0 || order[i] != 0 {
+				*target = (*target)[blockSize:]
+			}
 		}
 	}
 	for i := range d.outputChannels {

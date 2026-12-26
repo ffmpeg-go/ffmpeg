@@ -24,6 +24,7 @@ package avcodec
 import (
 	"encoding/binary"
 	"math"
+	"strings"
 
 	"github.com/avsuite-go/ffmpeg/avutil"
 )
@@ -247,6 +248,23 @@ type CodedPicture struct {
 	MaxRate, MinRate, AverageRate int64
 	BufferSize                    int64
 	Delay                         uint64 // The largest value if it is not known.
+}
+
+// QualityStats is the contents of [SideQualityStats]: the quality of an encoded picture.
+type QualityStats struct {
+	Lambda        int // The Lagrange factor. It is the quantizer multiplied by 118 for most codecs.
+	Picture       avutil.PictureType
+	SquaredErrors []int // The sum of the squared errors of each plane. It is empty if the user does not need it.
+}
+
+// Pack returns the bytes of the side data.
+func (q QualityStats) Pack() []byte {
+	data := binary.LittleEndian.AppendUint32(nil, uint32(q.Lambda))
+	data = append(data, byte(max(0, strings.IndexByte("?IPB", byte(q.Picture)))), byte(len(q.SquaredErrors)), 0, 0)
+	for _, v := range q.SquaredErrors {
+		data = binary.LittleEndian.AppendUint64(data, uint64(v))
+	}
+	return data
 }
 
 // ProducerTime is the contents of [SideProducerTime]: the time at which the producer made a packet.

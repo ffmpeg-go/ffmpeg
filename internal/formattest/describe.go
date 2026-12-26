@@ -66,7 +66,7 @@ func Describe(in *avformat.Input, packets []*avcodec.Packet) string {
 func describeStream(out *strings.Builder, s *avformat.Stream) {
 	code := ""
 	if s.Code != 0 {
-		code = fmt.Sprintf("0x%x", s.Code)
+		code = fmt.Sprintf("0x%x", uint32(s.Code))
 	}
 	fmt.Fprintf(out, "%d,%s,%s,%d,%s", s.Index, cmp.Or(s.ID, "unknown"), cmp.Or(s.ID.ProfileName(s.Profile), "unknown"), s.Level.Or(-99), code)
 	switch s.Type {

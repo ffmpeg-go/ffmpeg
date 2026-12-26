@@ -180,3 +180,34 @@ func BenchmarkDecode(b *testing.B) {
 		})
 	}
 }
+
+// TestShortOutput decompresses to outputs of all small sizes. A step of the fast loop must not write after the end of the output.
+func TestShortOutput(t *testing.T) {
+	var text []byte
+	for i := range 60 {
+		text = append(append(text, byte(i), byte(i*4)), bytes.Repeat([]byte{byte(64 + i)}, 259+i%3)...)
+	}
+	var packed bytes.Buffer
+	w := zlib.NewWriter(&packed)
+	w.Write(text)
+	w.Close()
+	for size := 1; size < 600; size++ {
+		var d inflate.Decoder
+		d.Reset(inflate.Zlib)
+		var got []byte
+		block := make([]byte, size)
+		for source := packed.Bytes(); ; {
+			written, read, err := d.Decode(block, source)
+			got, source = append(got, block[:written]...), source[read:]
+			if err == io.EOF {
+				break
+			}
+			if err != nil {
+				t.Fatalf("size %d: %v", size, err)
+			}
+		}
+		if !bytes.Equal(got, text) {
+			t.Fatalf("size %d: incorrect data", size)
+		}
+	}
+}

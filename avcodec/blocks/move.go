@@ -59,6 +59,20 @@ var HalfPels = func() (table [Modes][Sizes][4]*kernel.Table[HalfPel]) {
 	return table
 }()
 
+// SmallHalfPels has the functions of [HalfPels] for blocks with 4 and 2 columns. As in FFmpeg, one of them is not correct: for 2
+// columns, half a pixel to the right and down, Average is the same as Put.
+var SmallHalfPels = func() (table [Modes][2][4]HalfPel) {
+	for size, width := range []int{4, 2} {
+		for mode := range Modes {
+			for position := range 4 {
+				table[mode][size][position] = newHalfPel(mode, width, position)
+			}
+		}
+	}
+	table[Average][1][3] = table[Put][1][3]
+	return table
+}()
+
 // newHalfPel makes the plain version of a function in [HalfPels].
 //
 // Parameters:
@@ -143,6 +157,13 @@ func averageBlocks(dst []byte, dstStride int, a []byte, aStride int, b []byte, b
 	}
 }
 
+// AverageNoRound calculates the average of two blocks with the size 8x8, and rounds down.
+//
+// Parameters: refer to averageBlocks.
+func AverageNoRound(dst []byte, dstStride int, a []byte, aStride int, b []byte, bStride int) {
+	averageBlock.Best(dst, dstStride, a, aStride, b, bStride, 8, 8, 0)
+}
+
 // QuarterFilter has the memory for the steps of a move by quarters of a pixel.
 type QuarterFilter struct {
 	horizontal [16 * 17]byte
@@ -190,6 +211,42 @@ func (f *QuarterFilter) Move(mode Mode, dst, src []byte, stride, width, position
 	}
 	for y := range width {
 		copy(dst[y*stride:][:width], block[y*blockStride:])
+	}
+}
+
+// MoveOld is [QuarterFilter.Move] with the error of old versions of FFmpeg. If both parts of the position are in the middle between
+// two half pixels, they used the average of more pixels.
+//
+// Parameters: refer to Move.
+func (f *QuarterFilter) MoveOld(mode Mode, dst, src []byte, stride, width, position int) {
+	right, down := position&3, position>>2
+	if right&1 == 0 || down == 0 {
+		f.Move(mode, dst, src, stride, width, position)
+		return
+	}
+	round := uint32(1)
+	if mode == PutNoRound {
+		round = 0
+	}
+	var middle [16 * 16]byte // The pixels that are half a pixel to the right and down.
+	filterRows.Best(f.horizontal[:], src, stride, width, width+1, round)
+	filterColumns.Best(f.vertical[:], src[right>>1:], stride, width, round)
+	filterColumns.Best(middle[:], f.horizontal[:], 16, width, round)
+	corner, horizontal := src[down>>1*stride+right>>1:], f.horizontal[down>>1*16:]
+	for y := range width {
+		row, full, across, along, both := dst[y*stride:][:width], corner[y*stride:], horizontal[y*16:], f.vertical[y*16:], middle[y*16:]
+		for x := range row {
+			var v uint32
+			if down == 2 {
+				v = (uint32(along[x]) + uint32(both[x]) + round) >> 1
+			} else {
+				v = (uint32(full[x]) + uint32(across[x]) + uint32(along[x]) + uint32(both[x]) + 1 + round) >> 2
+			}
+			if mode == Average {
+				v = (uint32(row[x]) + v + 1) >> 1
+			}
+			row[x] = byte(v)
+		}
 	}
 }
 
@@ -266,3 +323,19 @@ func filterLine(dst []byte, line *[23]int32, step int, round int32) {
 
 // clipByte limits a value to the range of a byte.
 func clipByte(v int32) byte { return byte(min(max(v, 0), 255)) }
+
+// Median returns the number that is between two other numbers.
+//
+// Parameters:
+//   - a, b, c: the numbers.
+func Median[T int | int16 | int32](a, b, c T) T { return max(min(a, b), min(max(a, b), c)) }
+
+// Draft4 calculates the transform of 4 values that was in the first drafts of H.264. SVQ3 and RealVideo 3 and 4 use it.
+//
+// Parameters:
+//   - a, b, c, d: the values.
+func Draft4(a, b, c, d int32) (w, x, y, z int32) {
+	even, odd := 13*(a+c), 13*(a-c)
+	low, high := 7*b-17*d, 17*b+7*d
+	return even + high, odd + low, odd - low, even - high
+}

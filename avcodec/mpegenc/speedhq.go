@@ -28,6 +28,7 @@ import (
 	"sync"
 
 	"github.com/avsuite-go/ffmpeg/avcodec"
+	"github.com/avsuite-go/ffmpeg/avcodec/mpegtables"
 	"github.com/avsuite-go/ffmpeg/avutil"
 	"github.com/avsuite-go/ffmpeg/internal/bitio"
 )
@@ -50,17 +51,17 @@ const speedHQSlices = 4
 // codes are the same, but SpeedHQ writes the last bit first.
 var speedHQExtras = [10]struct {
 	run, level int
-	code       code
+	code       mpegtables.Code
 }{
-	{1, 19, code{0x0300, 13}}, {1, 20, code{0x1D00, 13}}, {2, 6, code{0x0180, 12}}, {2, 7, code{0x0280, 12}}, {2, 8, code{0x0C80, 12}},
-	{2, 9, code{0x0080, 12}}, {2, 10, code{0x0B00, 13}}, {2, 11, code{0x1300, 13}}, {3, 5, code{0x0D80, 12}}, {4, 4, code{0x0B80, 12}},
+	{1, 19, mpegtables.Code{Bits: 0x0300, Length: 13}}, {1, 20, mpegtables.Code{Bits: 0x1D00, Length: 13}}, {2, 6, mpegtables.Code{Bits: 0x0180, Length: 12}}, {2, 7, mpegtables.Code{Bits: 0x0280, Length: 12}}, {2, 8, mpegtables.Code{Bits: 0x0C80, Length: 12}},
+	{2, 9, mpegtables.Code{Bits: 0x0080, Length: 12}}, {2, 10, mpegtables.Code{Bits: 0x0B00, Length: 13}}, {2, 11, mpegtables.Code{Bits: 0x1300, Length: 13}}, {3, 5, mpegtables.Code{Bits: 0x0D80, Length: 12}}, {4, 4, mpegtables.Code{Bits: 0x0B80, Length: 12}},
 }
 
 // These are the tables of SpeedHQ. The first bit in the bitstream is the lowest bit of a code.
 var (
 	speedHQCodes   [lengthCount]signedCode // The code of each coefficient. The length is zero if there is no code.
 	speedHQLengths lengthTable             // The lengths for the trellis quantizer.
-	speedHQSizes   [2][12]code             // The codes for the sizes of the mean values of luma and chroma blocks.
+	speedHQSizes   [2][12]mpegtables.Code  // The codes for the sizes of the mean values of luma and chroma blocks.
 )
 
 // signedCode is the code of a coefficient with its sign. It can have 17 bits.
@@ -71,17 +72,19 @@ type signedCode struct {
 
 // makeSpeedHQTables calculates the tables of SpeedHQ.
 var makeSpeedHQTables = sync.OnceFunc(func() {
-	reverse := func(c code) code { return code{bits.Reverse16(c.bits) >> (16 - c.length), c.length} }
+	reverse := func(c mpegtables.Code) mpegtables.Code {
+		return mpegtables.Code{Bits: bits.Reverse16(c.Bits) >> (16 - c.Length), Length: c.Length}
+	}
 	for i := range speedHQSizes[0] {
-		speedHQSizes[0][i], speedHQSizes[1][i] = reverse(lumaSizeCodes[i]), reverse(chromaSizeCodes[i])
+		speedHQSizes[0][i], speedHQSizes[1][i] = reverse(mpegtables.LumaSizeCodes[i]), reverse(mpegtables.ChromaSizeCodes[i])
 	}
-	add := func(run, level int, c code) {
+	add := func(run, level int, c mpegtables.Code) {
 		index := run*2*maxLevel + maxLevel
-		speedHQCodes[index+level] = signedCode{uint32(c.bits), c.length + 1}
-		speedHQCodes[index-level] = signedCode{uint32(c.bits) | 1<<c.length, c.length + 1}
+		speedHQCodes[index+level] = signedCode{uint32(c.Bits), c.Length + 1}
+		speedHQCodes[index-level] = signedCode{uint32(c.Bits) | 1<<c.Length, c.Length + 1}
 	}
-	for i, c := range intraCoefficientCodes[:coefficientCount] {
-		add(int(coefficientRuns[i]), int(coefficientLevels[i]), reverse(c))
+	for i, c := range mpegtables.IntraCoefficientCodes[:mpegtables.CoefficientCount] {
+		add(int(mpegtables.CoefficientRuns[i]), int(mpegtables.CoefficientLevels[i]), reverse(c))
 	}
 	for _, extra := range speedHQExtras {
 		add(extra.run, extra.level, extra.code)
@@ -128,9 +131,9 @@ func newSpeedHQ(frames *avcodec.Parameters, o *avutil.Options) (avcodec.Encoder,
 	e.properties = properties{
 		format: h, family: familySpeedHQ, mpegMatrix: true, interleaved: speedHQSlices, lowDelay: true, progressive: true,
 		lumaMeanScales: &mpeg12MeanScales[3], chromaMeanScales: &mpeg12MeanScales[3], firstMean: 1024,
-		vectorCosts: &costs261, smallestRange: 16, scan: newScan(zigzagOrder), unquantize: unquantizeMPEG1,
+		vectorCosts: &costs261, smallestRange: 16, scan: newScan(mpegtables.ZigzagOrder), unquantize: unquantizeMPEG1,
 		lengths: codeLengths{intra: runLengths{&speedHQLengths, &speedHQLengths}},
-		tables:  quantizerTables{minLevel: -2048, maxLevel: 2047, intraMatrix: intraMatrix, interMatrix: intraMatrix},
+		tables:  quantizerTables{minLevel: -2048, maxLevel: 2047, intraMatrix: mpegtables.IntraMatrix, interMatrix: mpegtables.IntraMatrix},
 	}
 	e.options.pictureGroup, e.options.packetSize = 0, 0 // All pictures are I-pictures, and there are no packets.
 	e.parameters.ID = avcodec.SpeedHQ
@@ -185,13 +188,13 @@ func (h *speedHQ) writeMacroblock(s *slice, _ point) {
 //   - w: the output.
 //   - codes: the codes for the size of the difference.
 //   - difference: the difference.
-func writeSpeedHQMean(w *bitio.LittleWriter, codes *[12]code, difference int) {
+func writeSpeedHQMean(w *bitio.LittleWriter, codes *[12]mpegtables.Code, difference int) {
 	size := bits.Len(uint(absolute(difference)))
 	if difference < 0 {
 		difference--
 	}
 	c := codes[size]
-	w.Bits(int(c.length)+size, uint32(c.bits)|uint32(difference)&(1<<size-1)<<c.length)
+	w.Bits(int(c.Length)+size, uint32(c.Bits)|uint32(difference)&(1<<size-1)<<c.Length)
 }
 
 // writeSpeedHQBlock writes the coefficients of a block after the mean value.

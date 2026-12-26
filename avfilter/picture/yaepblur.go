@@ -28,7 +28,8 @@ import (
 func init() {
 	avfilter.Register(&avfilter.Descriptor{
 		Name: "yaepblur", Description: "Yet another edge preserving blur filter.", Timeline: avfilter.GenericTimeline,
-		Options: []string{"radius", "planes", "sigma"}, Aliases: map[string]string{"r": "radius", "p": "planes", "s": "sigma"},
+		Commands: avfilter.AllOptions,
+		Options:  []string{"radius", "planes", "sigma"}, Aliases: map[string]string{"r": "radius", "p": "planes", "s": "sigma"},
 		Inputs: avfilter.VideoPads, Outputs: avfilter.VideoPads,
 		New: func(c *avfilter.Context, o *avutil.Options) (avfilter.Filter, error) {
 			return &varianceBlur{

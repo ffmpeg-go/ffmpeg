@@ -37,7 +37,8 @@ func init() {
 	}
 	avfilter.Register(&avfilter.Descriptor{
 		Name: "blend", Description: "Blend two video frames into each other.",
-		Options: append(options[:len(options):len(options)], avfilter.SyncOptionNames...), Timeline: avfilter.InternalTimeline,
+		Commands: avfilter.Except("eof_action", "shortest", "repeatlast", "ts_sync_mode"),
+		Options:  append(options[:len(options):len(options)], avfilter.SyncOptionNames...), Timeline: avfilter.InternalTimeline,
 		Inputs:  []avfilter.Pad{{Name: "top", Type: avutil.MediaVideo}, {Name: "bottom", Type: avutil.MediaVideo}},
 		Outputs: avfilter.VideoPads,
 		New: func(c *avfilter.Context, o *avutil.Options) (avfilter.Filter, error) {
@@ -46,7 +47,8 @@ func init() {
 	})
 	avfilter.Register(&avfilter.Descriptor{
 		Name: "tblend", Description: "Blend successive frames.", Options: options, Timeline: avfilter.InternalTimeline,
-		Inputs: avfilter.VideoPads, Outputs: avfilter.VideoPads,
+		Commands: avfilter.AllOptions,
+		Inputs:   avfilter.VideoPads, Outputs: avfilter.VideoPads,
 		New: func(c *avfilter.Context, o *avutil.Options) (avfilter.Filter, error) {
 			return &blendPrevious{combiner: newCombiner(c, o)}, nil
 		},
@@ -446,6 +448,11 @@ type blendPrevious struct {
 
 // ConfigureInput implements [avfilter.InputConfigurer].
 func (b *blendPrevious) ConfigureInput(in *avfilter.Link) error { return b.prepare(in.PixelFormat) }
+
+// Succeed implements [avfilter.Successor].
+func (b *blendPrevious) Succeed(previous avfilter.Filter) {
+	b.previous = previous.(*blendPrevious).previous
+}
 
 // FilterFrame implements [avfilter.FrameFilter].
 func (b *blendPrevious) FilterFrame(_ *avfilter.Link, frame *avutil.Frame) (err error) {

@@ -76,7 +76,8 @@ func registerMorphology(name, description string, calculate *kernel.Table[neighb
 	}
 	avfilter.Register(&avfilter.Descriptor{
 		Name: name, Description: description, Options: options,
-		Inputs: avfilter.VideoPads, Outputs: avfilter.VideoPads, Timeline: avfilter.GenericTimeline,
+		Commands: avfilter.AllOptions,
+		Inputs:   avfilter.VideoPads, Outputs: avfilter.VideoPads, Timeline: avfilter.GenericTimeline,
 		New: func(c *avfilter.Context, o *avutil.Options) (avfilter.Filter, error) {
 			m := &morphology{FormatFilter: pixels.NewFormatFilter(c, blurFormats), calculate: calculate, neighbors: 255}
 			if selectable {

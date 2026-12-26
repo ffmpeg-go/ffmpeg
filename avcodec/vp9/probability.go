@@ -46,7 +46,7 @@ const (
 	partitionSplit
 )
 
-// The trees for [rangeCoder.tree].
+// The trees for the method Tree of [vpx.Coder].
 var (
 	partitionTree = [][2]int8{{-partitionNone, 1}, {-partitionHorizontal, 2}, {-partitionVertical, -partitionSplit}}
 	segmentTree   = [][2]int8{{1, 2}, {3, 4}, {5, 6}, {0, -1}, {-2, -3}, {-4, -5}, {-6, -7}}

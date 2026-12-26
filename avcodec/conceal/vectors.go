@@ -40,12 +40,27 @@ type motion struct {
 //
 // Parameters:
 //   - mb: the number of the macroblock.
-func (r *repairer[P]) needsVector(mb int) bool { return r.isDamaged(mb) && !r.codec.IsIntra(mb) }
+func (r *repairer[P]) needsVector(mb int) bool {
+	return r.isDamaged(mb, Motion) && !r.codec.IsIntra(mb)
+}
+
+// repeatMotion moves the macroblocks that have correct vectors and no differences.
+func (r *repairer[P]) repeatMotion() {
+	codec, isPartCodec := r.codec.(PartCodec)
+	if !isPartCodec {
+		return
+	}
+	for mb := range r.states {
+		if r.isDamaged(mb, Texture) && !r.isDamaged(mb, Motion) && !r.codec.IsIntra(mb) {
+			codec.PredictCorrect(mb)
+		}
+	}
+}
 
 // repeatPrevious copies all damaged macroblocks with motion from the previous picture.
 func (r *repairer[P]) repeatPrevious() {
 	for mb := range r.states {
-		if r.needsVector(mb) {
+		if r.needsVector(mb) && (!r.picture.Bidirectional || r.isDamaged(mb, Texture)) {
 			r.codec.Predict(mb, Vector{}, 0)
 		}
 	}
@@ -212,7 +227,11 @@ func (r *repairer[P]) selectVector(mb int, known []progress, candidates []motion
 	best, bestScore := candidates[0], int(^uint(0)>>1)
 	luma := &r.picture.Planes[0]
 	at := luma.start(mb%r.width*2, mb/r.width*2)
+	try, isTryCodec := r.codec.(TryCodec)
 	for _, m := range candidates {
+		if isTryCodec {
+			try.TryMotion(mb, m.vector)
+		}
 		if m.reference < 0 {
 			continue
 		}

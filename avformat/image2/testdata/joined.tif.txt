@@ -1,0 +1,2 @@
+0,0,0,1,2136,0,K__
+0,tiff,unknown,-99,,0,0,0,N/A,none,unknown,unspecified,unknown,25/1,25/1,1/25,N/A,N/A,0,,

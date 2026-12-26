@@ -223,12 +223,12 @@ func (t *tile) decodeReferences(above, left *neighbor) {
 	b.compound = h.compound == compoundAlways
 	if h.compound == compoundPerBlock {
 		context := h.compoundContext(above, left)
-		b.compound = c.bit(t.used.compound[context])
+		b.compound = c.Bit(t.used.compound[context])
 		t.counts.compound[context][number(b.compound)]++
 	}
 	if b.compound {
 		context := h.pairContext(above, left)
-		bit := c.number(t.used.pair[context])
+		bit := c.Number(t.used.pair[context])
 		t.counts.pair[context][bit]++
 		fixed := number(h.signs[h.fixed])
 		b.references[fixed], b.references[1-fixed] = h.fixed, h.variable[bit]
@@ -236,11 +236,11 @@ func (t *tile) decodeReferences(above, left *neighbor) {
 	}
 
 	context := h.firstContext(above, left)
-	bit := c.number(t.used.single[context][0])
+	bit := c.Number(t.used.single[context][0])
 	t.counts.single[context][0][bit]++
 	if bit == 1 {
 		context = h.secondContext(above, left)
-		bit = c.number(t.used.single[context][1])
+		bit = c.Number(t.used.single[context][1])
 		t.counts.single[context][1][bit]++
 		bit++
 	}
@@ -278,7 +278,7 @@ func (t *tile) decodeMotion(above, left *neighbor, still bool) (filter int) {
 	}
 	context := motionContext(t.above[b.column+offset].mode, t.left[b.row&7+offset].mode)
 	decode := func(i int) {
-		b.modes[i] = uint8(c.tree(motionTree, t.used.motionModes[context][:]))
+		b.modes[i] = uint8(c.Tree(motionTree, t.used.motionModes[context][:]))
 		t.counts.motionModes[context][b.modes[i]-modeNearest]++
 	}
 	switch {
@@ -292,7 +292,7 @@ func (t *tile) decodeMotion(above, left *neighbor, still bool) (filter int) {
 	b.filter = h.filter
 	if h.filter == filterPerBlock {
 		context := filterContext(above, left)
-		filter = c.tree(filterTree, t.used.filters[context][:])
+		filter = c.Tree(filterTree, t.used.filters[context][:])
 		t.counts.filters[context][filter]++
 		b.filter = [3]int{filterRegular, filterSmooth, filterSharp}[filter]
 	}
@@ -570,7 +570,7 @@ func toEven(v int16) int16 { return v / 2 * 2 }
 //   - v: the prediction.
 //   - eighths: the difference can have units of 1/8 sample.
 func (t *tile) decodeDifference(v vector, eighths bool) vector {
-	joint := t.coder.tree(jointTree, t.used.joint[:])
+	joint := t.coder.Tree(jointTree, t.used.joint[:])
 	t.counts.joint[joint]++
 	if joint >= 2 {
 		v.y += t.decodeComponent(0, eighths)
@@ -588,32 +588,32 @@ func (t *tile) decodeDifference(v vector, eighths bool) vector {
 //   - eighths: the difference can have units of 1/8 sample.
 func (t *tile) decodeComponent(index int, eighths bool) int16 {
 	c, p, n := t.coder, &t.used.components[index], &t.counts.components[index]
-	sign := c.number(p.sign)
+	sign := c.Number(p.sign)
 	n.sign[sign]++
-	class := c.tree(classTree, p.classes[:])
+	class := c.Tree(classTree, p.classes[:])
 	n.classes[class]++
 
 	size, base := 0, 0
 	fractions, eighth := p.fractions[:], p.eighth
 	fractionCounts, eighthCounts := &n.fractions, &n.eighth
 	if class == 0 {
-		size = c.number(p.small)
+		size = c.Number(p.small)
 		n.small[size]++
 		fractions, eighth = p.smallFractions[size][:], p.smallEighth
 		fractionCounts, eighthCounts = &n.smallFractions[size], &n.smallEighth
 	} else {
 		for i := range class {
-			bit := c.number(p.bits[i])
+			bit := c.Number(p.bits[i])
 			n.bits[i][bit]++
 			size |= bit << uint(i)
 		}
 		base = 8 << uint(class)
 	}
-	fraction := c.tree(fractionTree, fractions)
+	fraction := c.Tree(fractionTree, fractions)
 	fractionCounts[fraction]++
 	last := 1
 	if eighths {
-		last = c.number(eighth)
+		last = c.Number(eighth)
 	}
 	eighthCounts[last]++ // The reference decoder also counts a value that is not in the stream.
 	value := int16(base + size<<3 + fraction<<1 + last + 1)

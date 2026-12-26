@@ -135,13 +135,20 @@ func (in *Input) shareTimings() {
 	}
 }
 
+// usualBitRate is the rate of a codec before the program gives it the parameters of a stream, in bits in one second.
+const usualBitRate = 128_000
+
 // estimateFromBitRate calculates the durations from the bit rate and the size of the file.
 func (in *Input) estimateFromBitRate() {
 	if in.bitRate <= 0 {
 		sum := int64(0)
 		for _, s := range in.Streams {
-			if s.BitRate <= 0 && s.read.codec.BitRate > 0 {
-				s.BitRate = s.read.codec.BitRate
+			rate := s.read.codec.BitRate
+			if !s.read.codecReady {
+				rate = usualBitRate // As in FFmpeg, a stream without packets has the usual rate of a new codec.
+			}
+			if s.BitRate <= 0 && rate > 0 {
+				s.BitRate = rate
 			}
 			if s.BitRate > 0 && s.BitRate <= math.MaxInt64-sum {
 				sum += s.BitRate

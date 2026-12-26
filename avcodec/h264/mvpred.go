@@ -17,6 +17,8 @@
 
 package h264
 
+import "github.com/avsuite-go/ffmpeg/avcodec/intra"
+
 // leftRowSets has the rows in the left macroblock for each combination of fields and frames.
 var leftRowSets = [4][4]uint8{
 	{0, 1, 2, 3},
@@ -198,7 +200,7 @@ func (s *slice) predictSkipped() {
 func (s *slice) predictMode(at int) int8 {
 	mode := min(s.cache.modes[at-1], s.cache.modes[at-cacheWidth])
 	if mode < 0 {
-		return predictMean
+		return intra.Mean
 	}
 	return mode
 }
@@ -409,7 +411,7 @@ func (s *slice) findSamples(t blockType) {
 	// other returns the mode for a neighbor that has no modes.
 	other := func(neighbor blockType) int8 {
 		if neighbor.has(usable) {
-			return predictMean
+			return intra.Mean
 		}
 		return -1
 	}

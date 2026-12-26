@@ -14,8 +14,8 @@ package libm
 
 import "math"
 
-// The methods and the constants in this file are from the files s_tanh.c, s_tanhf.c, s_expm1.c, s_expm1f.c, s_tanf.c, k_tanf.c, s_erff.c
-// and e_acosf.c in the version 2.39 of the GNU C Library. In the functions for float32, almost all steps are in single precision, and the rounding errors of each step are a part of the
+// The methods and the constants in this file are from the files e_acosf.c, e_asinf.c, s_tanh.c, s_tanhf.c, s_expm1.c, s_expm1f.c, s_tanf.c, k_tanf.c and s_erff.c in
+// the version 2.39 of the GNU C Library. In the functions for float32, almost all steps are in single precision, and the rounding errors of each step are a part of the
 // result. This is the notice of the files:
 //
 // Copyright (C) 1993 by Sun Microsystems, Inc. All rights reserved.
@@ -133,6 +133,93 @@ func (g *growth[F]) tanh(x F) F {
 	return result
 }
 
+// Sinh32 returns the hyperbolic sine of x with the accuracy of the function sinhf in the GNU C Library.
+//
+// Parameters:
+//   - x: the argument.
+func Sinh32(x float32) float32 {
+	size, half := max(x, -x), float32(math.Copysign(.5, float64(x)))
+	switch {
+	case size != size || size < 0x1p-28:
+		return x
+	case size >= 22:
+		return half * Exp32(size)
+	}
+	t := singleGrowth.expm1(size)
+	if size < 1 {
+		return half * (2*t - float32(t*t)/(t+1))
+	}
+	return half * (t + t/(t+1))
+}
+
+// Asinh32 returns the inverse hyperbolic sine of x with the accuracy of the function asinhf in the GNU C Library.
+//
+// Parameters:
+//   - x: the argument.
+func Asinh32(x float32) float32 {
+	size := max(x, -x)
+	root := func(v float32) float32 { return float32(math.Sqrt(float64(v))) }
+	square := float32(size * size)
+	var result float32
+	switch {
+	case size != size || size < 0x1p-15:
+		return x
+	case size > 0x1p15:
+		result = Log32(size) + 6.9314718246e-01
+	case size > 2:
+		result = Log32(2*size + 1/(root(square+1)+size))
+	default:
+		result = log1p32(size + square/(1+root(1+square)))
+	}
+	return float32(math.Copysign(float64(result), float64(x)))
+}
+
+// logarithmTerms has the coefficients of the function log1pf.
+var logarithmTerms = [...]float32{
+	6.6666668653e-01, 4.0000000596e-01, 2.8571429849e-01, 2.2222198546e-01, 1.8183572590e-01, 1.5313838422e-01, 1.4798198640e-01,
+}
+
+// log1p32 returns the natural logarithm of 1 + x with the accuracy of the function log1pf in the GNU C Library.
+//
+// Parameters:
+//   - x: a number from 2^-15 to 2^20.
+func log1p32(x float32) float32 {
+	part, rest, power := x, float32(0), 0
+	if x >= .41421356 {
+		sum := 1 + x
+		bits := math.Float32bits(sum)
+		power = int(bits>>23) - 127
+		if power > 0 {
+			rest = 1 - (sum - x)
+		} else {
+			rest = x - (sum - 1)
+		}
+		rest /= sum
+		exponent := uint32(127)
+		if bits &= 1<<23 - 1; bits >= 0x3504f7 {
+			power++
+			exponent--
+		}
+		part = math.Float32frombits(bits|exponent<<23) - 1
+	}
+	high, low := float32(float32(power)*singleGrowth.ln2High), float32(float32(power)*singleGrowth.ln2Low)
+	half := float32(float32(.5*part) * part)
+	if part == 0 {
+		return high + (rest + low)
+	}
+	if max(part, -part) < 0x1p-20 {
+		r := float32(half * (1 - float32(float32(2.0/3)*part)))
+		return high - ((r - (low + rest)) - part)
+	}
+	s := part / (2 + part)
+	z := float32(s * s)
+	r := float32(s * (half + float32(z*horner(logarithmTerms[:], z))))
+	if power == 0 {
+		return part - (half - r)
+	}
+	return high - ((half - (r + (low + rest))) - part)
+}
+
 // Tanh32 returns the hyperbolic tangent of x with the accuracy of the function tanhf in the GNU C Library.
 //
 // Parameters:
@@ -154,14 +241,15 @@ var tangentTerms = [...]float32{
 // Tan32 returns the tangent of x with the accuracy of the function tanf in the GNU C Library.
 //
 // Parameters:
-//   - x: the angle in radians, from 0 to 2.3.
+//   - x: the angle in radians, from -100 to 100.
 func Tan32(x float32) float32 {
-	if x <= math.Pi/4 {
+	if max(x, -x) <= math.Pi/4 {
 		return tangent(x, 0, false)
 	}
-	rest := float64(x) - math.Pi/2
+	quarters := math.Round(float64(x) / (math.Pi / 2))
+	rest := float64(x) - float64(quarters*(math.Pi/2))
 	first := float32(rest)
-	return tangent(first, float32(rest-float64(first)), true)
+	return tangent(first, float32(rest-float64(first)), int(quarters)&1 != 0)
 }
 
 // tangent returns the tangent of x+rest, or the negative reciprocal of it.
@@ -260,40 +348,84 @@ func Erf32(x float32) float32 {
 	return result
 }
 
-// arcTerms and arcDivisor contain the coefficients for the arc cosine.
-var (
-	arcTerms   = [...]float32{1.6666667163e-01, -3.2556581497e-01, 2.0121252537e-01, -4.0055535734e-02, 7.9153501429e-04, 3.4793309169e-05}
-	arcDivisor = [...]float32{1, -2.4033949375, 2.0209457874, -6.8828397989e-01, 7.7038154006e-02}
-)
+// Asin32 returns the arc sine of x with the accuracy of the function asinf in the GNU C Library.
+//
+// Parameters:
+//   - x: the sine.
+func Asin32(x float32) float32 {
+	const (
+		high    = float32(1.57079637050628662109375)
+		low     = float32(-4.37113900018624283e-8)
+		quarter = float32(0.785398185253143310546875)
+	)
+	// series returns the rest of the Taylor series for the square of a number.
+	series := func(t float32) float32 {
+		v := 2.417951451e-2 + float32(t*4.216630880e-2)
+		v = 4.547037598e-2 + float32(t*v)
+		v = 7.495297643e-2 + float32(t*v)
+		return float32(t * (1.666675248e-1 + float32(t*v)))
+	}
+	size := max(x, -x)
+	switch {
+	case size == 1:
+		return float32(x*high) + float32(x*low)
+	case !(size < 1):
+		return float32(math.NaN())
+	case size < 0x1p-27:
+		return x
+	case size < .5:
+		return x + float32(x*series(float32(x*x)))
+	}
+	t := float32((1 - size) * .5)
+	p, root := series(t), float32(math.Sqrt(float64(t)))
+	var v float32
+	if math.Float32bits(size) >= 0x3f79999a {
+		v = high - (float32(2*(root+float32(root*p))) - low)
+	} else {
+		w := math.Float32frombits(math.Float32bits(root) &^ 0xfff)
+		c := (t - float32(w*w)) / (root + w)
+		p = float32(float32(2*root)*p) - (low - float32(2*c))
+		v = quarter - (p - (quarter - float32(2*w)))
+	}
+	if x < 0 {
+		return -v
+	}
+	return v
+}
 
 // Acos32 returns the arc cosine of x with the accuracy of the function acosf in the GNU C Library.
 //
 // Parameters:
-//   - x: the cosine, from -1 to 1.
+//   - x: the cosine.
 func Acos32(x float32) float32 {
-	const pi, halfPi, rest = 3.1415925026, 1.5707962513, 7.5497894159e-08 // The rest is the low part of pi/2.
-	ratio := func(z float32) float32 { return float32(z*horner(arcTerms[:], z)) / horner(arcDivisor[:], z) }
-	switch size := max(x, -x); {
-	case !(size <= 1):
-		return float32(math.NaN())
+	const (
+		halfTurn = float32(3.1415925026e+00)
+		high     = float32(1.5707962513e+00) // One half of halfTurn, and the rest of the exact value.
+		low      = float32(7.5497894159e-08)
+	)
+	numerator := [...]float32{1.6666667163e-01, -3.2556581497e-01, 2.0121252537e-01, -4.0055535734e-02, 7.9153501429e-04, 3.4793309169e-05}
+	denominator := [...]float32{1, -2.4033949375e+00, 2.0209457874e+00, -6.8828397989e-01, 7.7038154006e-02}
+	// rest returns the relative difference between a small angle and its sine. Its parameter is the square of the sine.
+	rest := func(t float32) float32 { return float32(t*horner(numerator[:], t)) / horner(denominator[:], t) }
+	size := max(x, -x)
+	switch {
 	case x == 1:
 		return 0
 	case x == -1:
-		return float32(pi) + 2*float32(rest)
-	case size < 0.5:
-		if size <= 0x1p-57 {
-			return float32(halfPi) + float32(rest)
-		}
-		return halfPi - (x - (rest - float32(x*ratio(float32(x*x)))))
-	case x < 0:
-		z := float32((1 + x) * 0.5)
-		root := float32(math.Sqrt(float64(z)))
-		return pi - float32(2*(root+(float32(ratio(z)*root)-rest)))
-	default:
-		z := float32((1 - x) * 0.5)
-		root := float32(math.Sqrt(float64(z)))
-		high := math.Float32frombits(math.Float32bits(root) &^ 0xfff)
-		low := (z - float32(high*high)) / (root + high)
-		return float32(2 * (high + (float32(ratio(z)*root) + low)))
+		return halfTurn + float32(2*low)
+	case !(size < 1):
+		return float32(math.NaN())
+	case size <= 0x1p-26:
+		return high + low
+	case size < .5:
+		return high - (x - (low - float32(x*rest(float32(x*x)))))
 	}
+	t := float32((1 - size) * .5)
+	root, r := float32(math.Sqrt(float64(t))), rest(t)
+	if x < 0 {
+		return halfTurn - float32(2*(root+(float32(r*root)-low)))
+	}
+	top := math.Float32frombits(math.Float32bits(root) &^ 0xfff)
+	c := (t - float32(top*top)) / (root + top)
+	return float32(2 * (top + (float32(r*root) + c)))
 }

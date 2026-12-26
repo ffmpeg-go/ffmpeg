@@ -15,6 +15,7 @@ package cmdutil
 import (
 	"fmt"
 	"io"
+	"sync"
 )
 
 // LogLevel selects the messages to show. A larger value shows more messages. The values are the same as in
@@ -48,10 +49,12 @@ func ParseLogLevel(s string) (LogLevel, error) {
 	return LogLevel(n), nil
 }
 
-// Logger shows messages.
+// Logger shows messages. Several goroutines can use it at the same time.
 type Logger struct {
 	Level LogLevel
 	Out   io.Writer
+
+	lock sync.Mutex // Protects Out.
 }
 
 // Print shows a message on its own line.
@@ -61,6 +64,8 @@ type Logger struct {
 //   - format, values: refer to [fmt.Printf].
 func (l *Logger) Print(level LogLevel, format string, values ...any) {
 	if level <= l.Level {
+		l.lock.Lock()
+		defer l.lock.Unlock()
 		fmt.Fprintf(l.Out, format+"\n", values...)
 	}
 }

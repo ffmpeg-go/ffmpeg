@@ -146,8 +146,8 @@ func (d *decoder) decodeFrame(packet *avcodec.Packet) (*picture, error) {
 	if err != nil {
 		return nil, err
 	}
-	coder, ok := newRangeCoder(raw.Data, raw.HeaderSizeInBytes)
-	if !ok || raw.HeaderSizeInBytes > len(raw.Data) || coder.bit(128) {
+	coder, ok := vpx.NewCoder(raw.Data, raw.HeaderSizeInBytes)
+	if !ok || raw.HeaderSizeInBytes > len(raw.Data) || coder.Bit(128) {
 		return nil, invalid("header")
 	}
 	h.readModel(&coder, &d.models[raw.FrameContextIdx], &w.used)
@@ -341,7 +341,7 @@ func (d *decoder) prepareWork(f format) {
 // Parameters:
 //   - data: the data after the header.
 //   - columns, rows: the number of tiles.
-func splitTiles(data []byte, columns, rows int) (coders []rangeCoder, err error) {
+func splitTiles(data []byte, columns, rows int) (coders []vpx.Coder, err error) {
 	for i := range columns * rows {
 		size := len(data)
 		if i < columns*rows-1 {
@@ -354,8 +354,8 @@ func splitTiles(data []byte, columns, rows int) (coders []rangeCoder, err error)
 		if size > len(data) {
 			return coders, invalid("size of a tile")
 		}
-		coder, ok := newRangeCoder(data, size)
-		if !ok || coder.bit(128) {
+		coder, ok := vpx.NewCoder(data, size)
+		if !ok || coder.Bit(128) {
 			return coders, invalid("start of a tile")
 		}
 		coders = append(coders, coder)

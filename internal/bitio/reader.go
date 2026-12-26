@@ -75,6 +75,10 @@ func (r *Reader) window() uint64 {
 	return r.lastWindow()
 }
 
+// Window returns the next bits and does not move the position. The first one is the highest bit of the result. At least 57 bits
+// are correct. With [VLC.Find], a decoder can read some small numbers from one window.
+func (r *Reader) Window() uint64 { return r.window() }
+
 // lastWindow is window for a position near the end.
 func (r *Reader) lastWindow() uint64 {
 	var b [8]byte

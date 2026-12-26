@@ -1,0 +1,12 @@
+8bps/24.avi gbrp 50x18 1 fa40d4ac 0
+8bps/32.avi gbrap 50x18 1 6b9edf01 0
+8bps/8.avi pal8 50x18 1 4b5eb113 0
+qtrle/argb.avi argb 50x34 3 516709fe 0
+qtrle/pal1.avi pal8 64x20 3 2409a1e5 0
+qtrle/pal2.avi pal8 64x20 3 c0b369bd 0
+qtrle/pal4.avi pal8 64x20 3 0797147d 0
+qtrle/pal8.avi pal8 64x20 3 eb301e58 0
+qtrle/rgb24.avi rgb24 50x34 3 9083caa1 0
+qtrle/rgb555.avi rgb555le 50x34 3 b976e826 0
+rpza/random.avi rgb555le 50x34 4 5ba36c05 0
+smc/random.avi pal8 50x34 5 fbe9b342 0

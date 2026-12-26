@@ -35,7 +35,8 @@ func init() {
 	}
 	avfilter.Register(&avfilter.Descriptor{
 		Name: "pseudocolor", Description: "Make pseudocolored video frames.",
-		Options: []string{"c0", "c1", "c2", "c3", "index", "preset", "opacity"}, Aliases: map[string]string{"i": "index", "p": "preset"},
+		Commands: avfilter.AllOptions,
+		Options:  []string{"c0", "c1", "c2", "c3", "index", "preset", "opacity"}, Aliases: map[string]string{"i": "index", "p": "preset"},
 		Inputs: avfilter.VideoPads, Outputs: avfilter.VideoPads, Timeline: avfilter.GenericTimeline,
 		New: func(c *avfilter.Context, o *avutil.Options) (avfilter.Filter, error) {
 			p := &pseudoColor{

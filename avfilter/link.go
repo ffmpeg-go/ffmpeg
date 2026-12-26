@@ -486,6 +486,12 @@ func (l *Link) guessEnd(status error) int64 {
 	return end
 }
 
+// CurrentTime returns the time of the last frame that left the queue, in microseconds. Without a time, the result is
+// [avutil.NoTimestamp].
+func (l *Link) CurrentTime() int64 {
+	return avutil.RescaleTime(l.currentPTS, l.TimeBase, avutil.Microseconds)
+}
+
 // ready tells if the queue has a complete frame for the destination.
 func (l *Link) ready() bool {
 	return len(l.queue) > 0 && (l.samples >= l.MinSamples || l.statusIn != nil)

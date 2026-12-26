@@ -44,3 +44,19 @@ func TestParseDate(t *testing.T) {
 		t.Errorf("now: %v, %v", got, err)
 	}
 }
+
+// TestFormatClock compares the text with that of the C library.
+func TestFormatClock(t *testing.T) {
+	const format = "%a|%A|%b|%B|%c|%C|%d|%D|%e|%F|%g|%G|%h|%H|%I|%j|%k|%l|%m|%M|%p|%P|%r|%R|%s|%S|%T|%u|%U|%V|%w|%W|%x|%X|%y|%Y|%z|%Z|%%"
+	for seconds, want := range map[int64]string{
+		1137023999: "Wed|Wednesday|Jan|January|Wed Jan 11 23:59:59 2006|20|11|01/11/06|11|2006-01-11|06|2006|Jan|23|11|011|23|11|01|59|PM|pm|11:59:59 PM|23:59|1137023999|59|23:59:59|3|02|02|3|02|01/11/06|23:59:59|06|2006|+0000|UTC|%",
+		1735736465: "Wed|Wednesday|Jan|January|Wed Jan  1 13:01:05 2025|20|01|01/01/25| 1|2025-01-01|25|2025|Jan|13|01|001|13| 1|01|01|PM|pm|01:01:05 PM|13:01|1735736465|05|13:01:05|3|00|01|3|00|01/01/25|13:01:05|25|2025|+0000|UTC|%",
+	} {
+		if got := FormatClock(format, time.Unix(seconds, 0).UTC()); got != want {
+			t.Errorf("got  %s\nwant %s", got, want)
+		}
+	}
+	if got := FormatClock("a%n%t%", time.Unix(0, 0)); got != "a\n\t%" {
+		t.Errorf("got %q", got)
+	}
+}

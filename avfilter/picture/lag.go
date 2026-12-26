@@ -30,7 +30,8 @@ func init() {
 	const floats = "grayf32 gbrpf32 gbrapf32"
 	avfilter.Register(&avfilter.Descriptor{
 		Name: "lagfun", Description: "Slowly update darker pixels.", Options: []string{"decay", "planes"},
-		Inputs: avfilter.VideoPads, Outputs: avfilter.VideoPads, Timeline: avfilter.InternalTimeline,
+		Commands: avfilter.AllOptions,
+		Inputs:   avfilter.VideoPads, Outputs: avfilter.VideoPads, Timeline: avfilter.InternalTimeline,
 		New: func(c *avfilter.Context, o *avutil.Options) (avfilter.Filter, error) {
 			l := &lag{planeFilter: newPlaneFilter(c, o), decay: float32(o.Float("decay", 0.95, 0, 1))}
 			l.Formats = pixels.GrayFormats + "yuv410p yuv411p yuv420p yuv422p yuv440p yuv444p yuvj420p yuvj422p yuvj440p yuvj444p yuvj411p " +
@@ -40,8 +41,9 @@ func init() {
 	})
 	avfilter.Register(&avfilter.Descriptor{
 		Name: "amplify", Description: "Amplify changes between successive video frames.",
-		Options: []string{"radius", "factor", "threshold", "tolerance", "low", "high", "planes"},
-		Inputs:  avfilter.VideoPads, Outputs: avfilter.VideoPads, Timeline: avfilter.InternalTimeline,
+		Commands: avfilter.Except("radius"),
+		Options:  []string{"radius", "factor", "threshold", "tolerance", "low", "high", "planes"},
+		Inputs:   avfilter.VideoPads, Outputs: avfilter.VideoPads, Timeline: avfilter.InternalTimeline,
 		New: func(c *avfilter.Context, o *avutil.Options) (avfilter.Filter, error) {
 			number := func(name string, value float64) float32 { return float32(o.Float(name, value, 0, math.MaxUint16)) }
 			a := &amplify{
@@ -61,6 +63,11 @@ type lag struct {
 	planeFilter
 	decay float32      // The factor for the old value in each frame.
 	old   [4][]float32 // The values of the last frame.
+}
+
+// Succeed implements [avfilter.Successor].
+func (l *lag) Succeed(previous avfilter.Filter) {
+	l.old = previous.(*lag).old
 }
 
 // FilterFrame implements [avfilter.FrameFilter].
@@ -121,6 +128,12 @@ type amplify struct {
 	threshold, tolerance float32 // The filter changes only the differences between these values.
 	low, high            float32 // The largest decrease and the largest increase.
 	full                 bool
+}
+
+// Succeed implements [avfilter.Successor].
+func (a *amplify) Succeed(previous avfilter.Filter) {
+	old := previous.(*amplify)
+	a.frames, a.full = old.frames, old.full
 }
 
 // FilterFrame implements [avfilter.FrameFilter].

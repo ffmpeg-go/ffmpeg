@@ -65,7 +65,7 @@ func (m *parser) findEnd(data []byte) int {
 		switch {
 		case !c.Started:
 			c.Started = code == codePicture
-		case code != codeSlice && code != codeExtension:
+		case code != CodeSlice && code != codeExtension:
 			c.Started, c.State64 = false, ^uint64(0)
 			return i - 3
 		}
@@ -98,7 +98,7 @@ func (m *parser) readHeaders(p *avcodec.Parser, stream *avcodec.Parameters, data
 	if units := h.FrameRate.Num; p.CodecTimes && err == nil && units > 0 {
 		p.PTS = avutil.RescaleTime(h.Time, avutil.Rational{Num: 1, Den: units}, avutil.Rational{Num: 1, Den: clock})
 	}
-	p.Picture = h.Picture
+	p.Picture = h.Type
 }
 
 // Describe implements [avcodec.Describer].
@@ -109,11 +109,10 @@ func (m *parser) Describe(stream *avcodec.Parameters) bool {
 		return false
 	}
 	stream.Width, stream.Height = h.Width, h.Height
-	if !h.layer.studio {
+	if !h.IsStudio {
 		stream.PixelFormat = avutil.PixelFormatYUV420P
 	}
-	if h.layer.objectType == 0 && !h.layer.hasControl && !h.hasDivX && h.pictures == 1 {
-		h.LowDelay = true // Some old encoders do not write this information.
+	if h.pictures == 1 && h.fixDelay() {
 		stream.VideoDelay = 0
 	}
 	return true

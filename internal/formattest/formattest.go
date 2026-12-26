@@ -14,8 +14,12 @@
 package formattest
 
 import (
+	"bytes"
+	"crypto/md5"
+	"encoding/hex"
 	"errors"
 	"io"
+	"maps"
 	"math/rand/v2"
 	"os"
 	"path/filepath"
@@ -58,8 +62,9 @@ func Write(tb testing.TB, format string, f File) []byte {
 		tb.Fatal(err)
 	}
 	for _, p := range f.Packets {
-		p.Rescale(bases[p.Stream], out.Streams[p.Stream].TimeBase)
-		if err := out.WritePacket(&p); err != nil {
+		shared := p.Share() // The output releases the packet.
+		shared.Rescale(bases[p.Stream], out.Streams[p.Stream].TimeBase)
+		if err := out.WritePacket(shared); err != nil {
 			tb.Fatal(err)
 		}
 	}
@@ -159,6 +164,107 @@ func CheckReferenceUntil(t *testing.T, format, name string, end error) {
 	}
 }
 
+// CheckFiles does the same as [CheckReference] for some files. It also reads the files with errors in them.
+//
+// Parameters:
+//   - t: the test.
+//   - format: the name of the format, or empty to find it from the data.
+//   - names: the names of the files.
+func CheckFiles(t *testing.T, format string, names ...string) {
+	t.Helper()
+	for _, name := range names {
+		t.Run(name, func(t *testing.T) {
+			CheckReference(t, format, name)
+			Damage(t, format, Load(t, name), nil)
+		})
+	}
+}
+
+// CheckCopy copies the packets and the metadata of files to new files. FFmpeg made the files, and the new files must be equal
+// to them.
+//
+// Parameters:
+//   - t: the test.
+//   - format: the name of the format.
+//   - options: the options of the muxer. The map can be nil.
+//   - names: the names of the files in the directory testdata.
+func CheckCopy(t *testing.T, format string, options map[string]string, names ...string) {
+	t.Helper()
+	for _, name := range names {
+		want := Load(t, name)
+		in, packets := Read(t, format, want, nil)
+		f := Copy(in, packets, options)
+		addStreams := f.Setup
+		f.Setup = func(out *avformat.Output) {
+			addStreams(out)
+			out.Metadata.Merge(&in.Metadata)
+		}
+		if got := Write(t, format, f); !bytes.Equal(got, want) {
+			t.Errorf("%s: got %d bytes, want %d equal bytes: %.200q", name, len(got), len(want), got)
+		}
+	}
+}
+
+// CheckRemux copies a file to a different file as "ffmpeg -i FILE -map 0 -c copy -bitexact" does it. Then it compares the
+// checksum of the result.
+//
+// Parameters:
+//   - t: the test.
+//   - format: the name of the new format.
+//   - options: the options of the muxer. The map can be nil.
+//   - name: the name of the file in the directory testdata.
+//   - want: the MD5 checksum of the file that FFmpeg makes.
+func CheckRemux(t *testing.T, format string, options map[string]string, name, want string) {
+	t.Helper()
+	if got := remux(t, format, options, "", Load(t, name), nil); got != want {
+		t.Errorf("%s: incorrect file with the checksum %s", name, got)
+	}
+}
+
+// remux copies a file to a different format. It returns the MD5 checksum of the result.
+//
+// Parameters:
+//   - t: the test.
+//   - format: the name of the new format.
+//   - options: the options of the muxer. The map can be nil.
+//   - from: the name of the format of the file, or empty to find it from the data.
+//   - data: the file.
+//   - prepare: changes the input before the copy, or is nil.
+func remux(t *testing.T, format string, options map[string]string, from string, data []byte, prepare func(*avformat.Input)) string {
+	t.Helper()
+	in, err := open(from, &testmedia.Memory{Data: data}, nil)
+	if err != nil {
+		t.Error(err)
+		return ""
+	}
+	defer in.Close()
+	packets, _ := readAll(in, -1) // Some files end with an error. The checksum shows if packets are missing.
+	if prepare != nil {
+		prepare(in)
+	}
+	f := Copy(in, packets, options)
+	addStreams := f.Setup
+	f.Setup = func(out *avformat.Output) {
+		addStreams(out)
+		out.Metadata.Merge(&in.Metadata)
+		out.Metadata.Delete("creation_time")
+		out.Metadata.Delete("encoder")
+		out.Chapters = in.Chapters
+		out.Duration = in.Duration()
+		for i, s := range in.Streams {
+			if s.Duration > 0 {
+				out.Streams[i].Duration = s.Duration
+			}
+			out.Streams[i].SampleAspect = s.SampleAspect
+			if s.Aspect.Num != 0 {
+				out.Streams[i].SampleAspect = s.Aspect
+			}
+		}
+	}
+	sum := md5.Sum(Write(t, format, f))
+	return hex.EncodeToString(sum[:])
+}
+
 // open opens a file.
 //
 // Parameters:
@@ -166,14 +272,24 @@ func CheckReferenceUntil(t *testing.T, format, name string, end error) {
 //   - file: the file.
 //   - options: refer to [Read].
 func open(format string, file avformat.Resource, options map[string]string) (*avformat.Input, error) {
-	o := avformat.InputOptions{Private: options}
-	if format != "" {
-		var err error
-		if o.Format, err = avformat.DemuxerByName(format); err != nil {
-			return nil, err
-		}
+	o, err := inputOptions(format, options)
+	if err != nil {
+		return nil, err
 	}
 	return avformat.NewInput(file, "", o)
+}
+
+// inputOptions returns the options to open a file. They also permit the formats that are experimental.
+//
+// Parameters:
+//   - format, options: refer to [Read].
+func inputOptions(format string, options map[string]string) (o avformat.InputOptions, err error) {
+	o.Private = map[string]string{"strict": "experimental"}
+	maps.Copy(o.Private, options)
+	if format != "" {
+		o.Format, err = avformat.DemuxerByName(format)
+	}
+	return o, err
 }
 
 // readAll reads packets until an error occurs.
@@ -228,8 +344,20 @@ func CheckDamaged(tb testing.TB, format string, data []byte, pipe bool) {
 //   - file: the correct file.
 //   - repair: corrects the checksums, so that the demuxer reads the data with the errors. It can be nil.
 func Damage(t *testing.T, format string, file []byte, repair func([]byte)) {
+	damage(t, format, file, repair, 400)
+}
+
+// damage does the work of [Damage].
+//
+// Parameters:
+//   - t: the test.
+//   - format: the name of the format.
+//   - file: the correct file.
+//   - repair: corrects the checksums. It can be nil.
+//   - copies: the number of copies.
+func damage(t *testing.T, format string, file []byte, repair func([]byte), copies int) {
 	random := rand.New(rand.NewPCG(1, 2))
-	for i := range 400 {
+	for i := range copies {
 		data := append([]byte(nil), file...)
 		for range 1 + i%4 {
 			// Most errors must be in the headers, because they have the largest effect.

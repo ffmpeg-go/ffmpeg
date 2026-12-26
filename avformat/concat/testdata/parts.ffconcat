@@ -1,0 +1,11 @@
+ffconcat version 1.0
+file c.mkv
+inpoint 0.1
+outpoint 0.4
+file_packet_meta key 'a  value'
+file c.mkv
+duration 0:00.6
+file_packet_metadata name=value
+file c.mkv
+inpoint 0.2
+outpoint 0.5

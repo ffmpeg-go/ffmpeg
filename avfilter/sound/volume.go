@@ -44,8 +44,9 @@ func gain[T float32 | float64](samples []T, factor T) {
 func init() {
 	avfilter.Register(&avfilter.Descriptor{
 		Name: "volume", Description: "Change input volume.",
-		Options: []string{"volume", "precision", "eval", "replaygain", "replaygain_preamp", "replaygain_noclip"},
-		Inputs:  avfilter.AudioPads, Outputs: avfilter.AudioPads, Timeline: avfilter.GenericTimeline,
+		Commands: avfilter.Only("volume"),
+		Options:  []string{"volume", "precision", "eval", "replaygain", "replaygain_preamp", "replaygain_noclip"},
+		Inputs:   avfilter.AudioPads, Outputs: avfilter.AudioPads, Timeline: avfilter.GenericTimeline,
 		New: newVolume,
 	})
 }
@@ -142,6 +143,14 @@ func (v *volume) update() error {
 		v.gain = float64(v.fixed) / 256
 	}
 	return nil
+}
+
+// Succeed implements [avfilter.Successor].
+func (v *volume) Succeed(previous avfilter.Filter) {
+	old := previous.(*volume)
+	for _, i := range []int{volumeStartPTS, volumeStart, volumeConsumed} {
+		v.values[i] = old.values[i]
+	}
 }
 
 // FilterFrame implements [avfilter.FrameFilter].
