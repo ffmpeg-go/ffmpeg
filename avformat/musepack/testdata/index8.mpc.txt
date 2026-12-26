@@ -39,5 +39,5 @@
 0,37,37,1,370,7929,K__
 0,38,38,1,86,8302,K__
 0,39,39,1,155,8392,K__
-0,musepack8,unknown,-99,,48000,2,2 channels,0/0,0/0,12/125,0,40,2,,
+0,musepack8,unknown,-99,,48000,2,stereo,0/0,0/0,12/125,0,40,2,,
 1,mjpeg,unknown,-99,,0,0,0,N/A,none,unknown,unspecified,unknown,90000/1,0/0,1/90000,0,345600,0,attached_pic,Cover Art (Front)=cover.jpg
