@@ -27,53 +27,34 @@ func init() {
 		Name: "epx", Description: "Scale the input using EPX algorithm.", Options: []string{"n"},
 		Inputs: avfilter.VideoPads, Outputs: avfilter.VideoPads,
 		New: func(c *avfilter.Context, o *avutil.Options) (avfilter.Filter, error) {
-			return &epx{pixels.NewFormatFilter(c, "rgba bgra argb abgr"), o.Int("n", 3, 2, 3)}, nil
+			return &enlarger{FormatFilter: pixels.NewFormatFilter(c, "rgba bgra argb abgr"), blockMaker: epx{}, factor: o.Int("n", 3, 2, 3)}, nil
 		},
 	})
 }
 
-// epx replaces each pixel with 2x2 or 3x3 pixels. The color of a corner changes if the two pixels adjacent to it are equal.
-type epx struct {
-	pixels.FormatFilter
-	factor int
-}
+// epx changes the color of a corner if the two pixels adjacent to it are equal.
+type epx struct{}
 
-// ConfigureOutput implements [avfilter.OutputConfigurer].
-func (e *epx) ConfigureOutput(out *avfilter.Link) error {
-	in := e.Context.Inputs[0]
-	out.Width, out.Height = in.Width*e.factor, in.Height*e.factor
-	return nil
-}
-
-// FilterFrame implements [avfilter.FrameFilter].
-func (e *epx) FilterFrame(_ *avfilter.Link, frame *avutil.Frame) error {
-	return pixels.Draw(e.Context, frame, func(out *avutil.Frame) {
-		src, dst := pixels.PlaneRows(frame)[0], pixels.PlaneRows(out)[0]
-		row := func(y int) []uint32 { return avutil.View[uint32](src.Row(min(max(y, 0), frame.Height-1))) }
-		var rows [3][]uint32
-		for y := range frame.Height {
-			for i := range e.factor {
-				rows[i] = avutil.View[uint32](dst.Row(y*e.factor + i))
-			}
-			if e.factor == 2 {
-				enlarge2(rows[0], rows[1], row(y-1), row(y), row(y+1))
-			} else {
-				enlarge3(rows, row(y-1), row(y), row(y+1))
-			}
-		}
-	})
+// makeBlocks implements blockMaker.
+func (epx) makeBlocks(dst [][]uint32, rows *nearRows) {
+	above, row, below := rows.colors[nearReach-1], rows.colors[nearReach], rows.colors[nearReach+1]
+	if len(dst) == 2 {
+		enlarge2(dst[0], dst[1], above, row, below)
+	} else {
+		enlarge3(dst, above, row, below)
+	}
 }
 
 // enlarge2 makes two rows of the output.
 //
 // Parameters:
 //   - first, second: receive the rows.
-//   - above, row, below: the row of the input and the adjacent rows.
+//   - above, row, below: the row of the input and the adjacent rows. Refer to [nearRows].
 func enlarge2(first, second, above, row, below []uint32) {
-	for x, e := range row {
-		b, h := above[x], below[x]
-		d, f := row[max(x-1, 0)], row[min(x+1, len(row)-1)]
-		p, q := first[2*x:][:2], second[2*x:][:2]
+	for i := range len(row) - 2*nearReach {
+		x := i + nearReach
+		b, d, e, f, h := above[x], row[x-1], row[x], row[x+1], below[x]
+		p, q := first[2*i:][:2], second[2*i:][:2]
 		p[0], p[1], q[0], q[1] = e, e, e, e
 		if b == h || d == f {
 			continue
@@ -98,16 +79,16 @@ func enlarge2(first, second, above, row, below []uint32) {
 // Parameters:
 //   - dst: receives the rows.
 //   - above, row, below: refer to [enlarge2].
-func enlarge3(dst [3][]uint32, above, row, below []uint32) {
-	for x, e := range row {
-		p, q, r := dst[0][3*x:][:3], dst[1][3*x:][:3], dst[2][3*x:][:3]
+func enlarge3(dst [][]uint32, above, row, below []uint32) {
+	for index := range len(row) - 2*nearReach {
+		x := index + nearReach
+		e, p, q, r := row[x], dst[0][3*index:][:3], dst[1][3*index:][:3], dst[2][3*index:][:3]
 		p[0], p[1], p[2], q[0], q[1], q[2], r[0], r[1], r[2] = e, e, e, e, e, e, e, e, e
-		left, right := max(x-1, 0), min(x+1, len(row)-1)
-		b, d, f, h := above[x], row[left], row[right], below[x]
+		b, d, f, h := above[x], row[x-1], row[x+1], below[x]
 		if b == h || d == f {
 			continue
 		}
-		a, c, g, i := above[left], above[right], below[left], below[right]
+		a, c, g, i := above[x-1], above[x+1], below[x-1], below[x+1]
 		if d == b {
 			p[0] = d
 		}
