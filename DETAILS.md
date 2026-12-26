@@ -717,6 +717,12 @@ These are the times of some picture filters for one second of 1280x720 video in 
 | `epx` | 139 | 289 |
 | `entropy` | 43 | 62 |
 | `floodfill` | 38 | 182 |
+| `selectivecolor` with two ranges | 212 | 348 |
+| `atadenoise` | 55 | 149 |
+| `bilateral` | 153 | 275 |
+| `framerate=60` | 10 | 19 |
+
+For one picture, `nlmeans` needs 377 ms in the C version and 401 ms in the port. For each position in the research window, FFmpeg calculates the sum of the squared differences from the corner of the picture to each pixel. The port keeps only one row of sums and moves it down. Thus it needs less memory.
 
 The filter `median` has three algorithms. For 25 values or less, it uses a sorting network that operates on full rows. For formats with more than 12 bits, and for 5 rows or less, it moves one histogram along the row. In the other cases, it keeps a histogram for each column, and the time does not depend on the radius. The benchmark `BenchmarkMedian` compares them.
 
@@ -869,6 +875,7 @@ These parts have a different behaviour:
 - With the option `block_size`, the filter `crossfeed` does not send an empty frame before the first block. It fills a short last block with silence. FFmpeg uses samples of an older block and sends too many samples.
 - If the timeline disables the filter `crossfeed` with the option `block_size`, the port sends the correct samples for each frame. FFmpeg sends the samples of the next block.
 - The filter `chorus` does not accept negative delays or depths.
+- The filter `framerate` mixes all chroma rows. If the height of the video is odd, FFmpeg does not write the last chroma row of a mixed frame.
 - The filter `thistogram` makes a copy of its picture before it draws again. FFmpeg draws in frames that are already at the output, thus these frames can show later values.
 - The filter `gradfun` gives the result of the C code of FFmpeg. If the option `strength` is larger than approximately 32, the assembly code of FFmpeg has an overflow, and it makes black dots.
 - The filter `tonemap` gets the peak from the option `peak` or from the transfer function. It does not use the light levels in the frame.

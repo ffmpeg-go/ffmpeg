@@ -10,6 +10,7 @@ The general rules are in [../DETAILS.md](../DETAILS.md).
 | `typea` | `dolbya`, a new implementation |
 | `typeb` | `dolbyb`, a port of the effect of sox_ng and of its library libdolbyb |
 | `typec` | `dolbyc`, a new implementation |
+| `types` | `dolbys`, a new implementation |
 | `internal/compander` | The parts of the new implementations: filters, side paths, stages and the effect |
 | `internal/tapetest` | Tests that compare a new implementation with published values |
 
@@ -106,6 +107,34 @@ These are the stages of the encoder:
 
 The data sheets do not show the speed of the control. The effect uses the parts of the control circuit of Dolby B. A sudden change of the level can thus have a small error on a real tape.
 
+### The effect `dolbys`
+
+US patent 5185806 gives the equations of the filters, the attenuators and the time constants. These are the stages of the encoder:
+
+1. A stage for a high level. It has a side path for high frequencies and one for low frequencies. Its main path decreases very low and very high frequencies.
+2. A stage for a low level, with a side path for high frequencies.
+3. The modulation control. It measures the output of the encoder and does not change it. A loud sound outside of a band decreases the sensitivity of that band. This keeps the noise reduction at the other frequencies.
+
+A side path for high frequencies has two parts that operate together ("action substitution"): a band with a variable gain and a filter that slides. At each frequency, the output is approximately that of the part with the larger output.
+
+The control has two integrators. Usually it changes slowly, which prevents distortion. A sudden loud sound goes to the last integrator directly. During the first 0.25 ms of such a sound, high frequencies can become up to 18 dB louder. Keep the level of the input of the encoder low enough, or the effect must clip these samples.
+
+The patent does not give some of the gains. They come from a calculation that brings the response as near as possible to 784 points of the figures 16 and 19 in the paper of S. Cossette. The patent gives the time constants of the integrators, but not the speed of the control for sudden changes. The effect uses the time constant of Dolby B for them (0.27 ms). The levels at which this fast control starts are estimates. A sudden change of the level can thus have a small error on a real tape.
+
+This is the mean error of the encoder, compared with the two figures:
+
+| Test | 44.1 kHz | 48 kHz | 96 kHz |
+| --- | ---: | ---: | ---: |
+| One sine wave, 25 Hz to 16 kHz, -60 to 0 dB (figure 16) | 0.5 dB | 0.5 dB | 0.3 dB |
+| A quiet sine wave beside a loud one (figure 19) | | 0.8 dB | 0.8 dB |
+
+The largest error is less than 1 dB for one sine wave below 10 kHz, and less than 2 dB in the other tests. At a sample rate of 96 kHz, the filters are more accurate above 10 kHz.
+
+These are the sources:
+
+- R. Dolby, US patent 5185806, the preferred embodiment in the figures 17 to 21.
+- S. Cossette, *A New Analog Recording Process for Use with Consumer Recording Formats*, preprint 3004 of the Audio Engineering Society, 1990.
+
 ## Speed
 
 This table shows the time for 10 seconds of 44.1 kHz stereo audio on one core of a 2.1 GHz Intel Xeon, in milliseconds. Run `go test ./sox/dolby/... -bench .` to measure it again. SoX does not have the types other than Dolby B.
@@ -118,3 +147,5 @@ This table shows the time for 10 seconds of 44.1 kHz stereo audio on one core of
 | `dolbya` | | 105 |
 | `dolbyc -e` | | 92 |
 | `dolbyc` | | 143 |
+| `dolbys -e` | | 235 |
+| `dolbys` | | 230 |

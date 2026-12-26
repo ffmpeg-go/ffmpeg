@@ -56,11 +56,13 @@ type generator struct {
 // kind describes a source of pictures.
 type kind struct {
 	name, description string
-	first, last       []string          // The options before and after the options that all sources have.
-	aliases           map[string]string // The short names of the options in first and last.
-	formats           func() avfilter.Formats
-	fixed             bool // The user cannot select the size.
-	still             bool // All pictures are equal.
+	first, last       []string                // The options before and after the options that all sources have.
+	aliases           map[string]string       // The short names of the options in first and last.
+	formats           func() avfilter.Formats // It is nil if the painter has a method with this name.
+	options           []string                // All options, if they are not first, size, rate, duration, sar and last.
+	size              [2]int                  // The usual size. If it is zero, the painter must set the size.
+	fixed             bool                    // The user cannot select the size.
+	still             bool                    // All pictures are equal.
 	make              func(o *avutil.Options) painter
 }
 
@@ -69,21 +71,40 @@ type kind struct {
 // Parameters:
 //   - k: the description of the source.
 func register(k kind) {
+	k.size = [2]int{320, 240}
+	registerSized(k)
+}
+
+// registerSized adds a source that has its own usual size.
+//
+// Parameters:
+//   - k: the description of the source.
+func registerSized(k kind) {
 	names, options := map[string]string{"r": "rate", "d": "duration"}, slices.Clone(k.first)
 	if !k.fixed {
 		names["s"], options = "size", append(options, "size")
 	}
 	maps.Copy(names, k.aliases)
 	options = append(append(options, "rate", "duration", "sar"), k.last...)
+	if k.options != nil {
+		options = k.options
+		maps.DeleteFunc(names, func(_, name string) bool { return !slices.Contains(options, name) })
+	}
 	avfilter.Register(&avfilter.Descriptor{
 		Name: k.name, Description: k.description, Options: options, Aliases: names, Outputs: avfilter.VideoPads,
 		New: func(c *avfilter.Context, o *avutil.Options) (avfilter.Filter, error) {
-			size := [2]int{320, 240}
+			size := k.size
 			if !k.fixed {
 				size = avfilter.OptionSize(o, "size", size)
 			}
+			painter, formats := k.make(o), avfilter.Formats{}
+			if f, ok := painter.(interface{ formats() avfilter.Formats }); ok {
+				formats = f.formats()
+			} else {
+				formats = k.formats()
+			}
 			return &generator{
-				context: c, painter: k.make(o), formats: k.formats(), width: size[0], height: size[1], still: k.still,
+				context: c, painter: painter, formats: formats, width: size[0], height: size[1], still: k.still,
 				rate:     avutil.Option(o, "rate", avutil.Rational{Num: 25, Den: 1}, avutil.ParseFrameRate),
 				aspect:   avutil.Option(o, "sar", avutil.Rational{Num: 1, Den: 1}, avfilter.ParseFraction),
 				duration: o.Duration("duration", -1),
