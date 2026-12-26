@@ -63,7 +63,7 @@ func (e *engine[P]) encode(in *Picture) ([]Unit, *Picture, error) {
 	}
 	if len(e.shared.current) == 0 {
 		e.state = h.frameState
-		return e.finish(oldest, h)
+		return e.finish(oldest, h, 0)
 	}
 	h.source = e.shared.current.shift()
 	if h.frameIndex == 0 {
@@ -79,6 +79,7 @@ func (e *engine[P]) encode(in *Picture) ([]Unit, *Picture, error) {
 	}
 	h.startZone()
 	h.startPicture()
+	quantizerPlus := h.output.quantizerPlus
 	e.state = h.frameState
 	switch {
 	case h.frameThreads > 1:
@@ -88,7 +89,7 @@ func (e *engine[P]) encode(in *Picture) ([]Unit, *Picture, error) {
 	default:
 		h.writeSlices()
 	}
-	return e.finish(oldest, h)
+	return e.finish(oldest, h, quantizerPlus)
 }
 
 // addPicture copies a picture and gives it to the lookahead.
@@ -376,9 +377,11 @@ func (h *coder[P]) startSlices(quantizer int) {
 // Parameters:
 //   - h: the thread of the oldest picture.
 //   - current: the thread of the last picture.
+//   - quantizerPlus: the quantizer of the last picture plus one, or zero if there is none. With frame threads, x264 reports this
+//     quantizer and not the quantizer of the oldest picture.
 //
 // The results are the results of [engine.encode].
-func (e *engine[P]) finish(h, current *coder[P]) ([]Unit, *Picture, error) {
+func (e *engine[P]) finish(h, current *coder[P], quantizerPlus int) ([]Unit, *Picture, error) {
 	if h.frameThreads > 1 {
 		h.wait()
 	}
@@ -415,7 +418,7 @@ func (e *engine[P]) finish(h, current *coder[P]) ([]Unit, *Picture, error) {
 	h.totals = e.threads[0].totals
 	picture := &Picture{
 		Type: f.kind, Keyframe: f.keyframe, Structure: f.structure, PTS: out.pts, DTS: out.dts, Opaque: f.opaque,
-		QuantizerPlus: out.quantizerPlus, Timing: f.timing,
+		QuantizerPlus: quantizerPlus, Timing: f.timing,
 	}
 	picture.Quality.CRF = float64(out.quality)
 	h.updateTotals(picture, size)

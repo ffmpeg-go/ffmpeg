@@ -246,6 +246,9 @@ type MuxerDescriptor struct {
 	// These are the usual codecs of the format, or empty if the format cannot have such a stream.
 	AudioCodec, VideoCodec, SubtitleCodec avcodec.ID
 
+	// PreferredVideoCodec replaces VideoCodec if the program has an encoder for it. It can be empty.
+	PreferredVideoCodec avcodec.ID
+
 	// Tags lists the codes of the codecs in the file. It is empty if the format does not use codes.
 	Tags TagTables
 
@@ -277,6 +280,11 @@ func (d *MuxerDescriptor) UsualCodec(t avcodec.MediaType) avcodec.ID {
 	case avcodec.Audio:
 		return d.AudioCodec
 	case avcodec.Video:
+		if d.PreferredVideoCodec != "" {
+			if _, err := avcodec.FindEncoder(d.PreferredVideoCodec); err == nil {
+				return d.PreferredVideoCodec
+			}
+		}
 		return d.VideoCodec
 	case avcodec.Subtitle:
 		return d.SubtitleCodec

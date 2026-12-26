@@ -19,7 +19,6 @@
 package mpegenc
 
 import (
-	"encoding/binary"
 	"errors"
 	"fmt"
 	"math"
@@ -585,7 +584,8 @@ func (e *encoder) encodeCurrent(emit func(*avcodec.Packet) error) error {
 		p.SideData.Set(avcodec.SideH263Macroblocks, e.macroblockInfo)
 		e.macroblockInfo = nil
 	}
-	p.SideData.Set(avcodec.SideQualityStats, makeQualityStats(e.current.quality, first.errors[:errorCount], e.kind))
+	stats := avcodec.QualityStats{Lambda: e.current.quality, Picture: e.kind, SquaredErrors: first.errors[:errorCount]}
+	p.SideData.Set(avcodec.SideQualityStats, stats.Pack())
 	e.setBufferDelay(p)
 	e.totalBits += int64(e.frameBits)
 	if !e.lowDelay && e.kind != avutil.PictureB {
@@ -598,21 +598,6 @@ func (e *encoder) encodeCurrent(emit func(*avcodec.Packet) error) error {
 	copy(p.Data, e.output)
 	defer p.Release()
 	return emit(p)
-}
-
-// makeQualityStats makes the side data with the quality of a picture.
-//
-// Parameters:
-//   - lambda: the Lagrange factor.
-//   - squares: the sum of the squared errors of each plane. It is empty if the user does not need it.
-//   - kind: the type of the picture.
-func makeQualityStats(lambda int, squares []int, kind avutil.PictureType) []byte {
-	data := binary.LittleEndian.AppendUint32(nil, uint32(lambda))
-	data = append(data, byte(kindIndex(kind)), byte(len(squares)), 0, 0)
-	for _, v := range squares {
-		data = binary.LittleEndian.AppendUint64(data, uint64(v))
-	}
-	return data
 }
 
 // isTooLarge tells if a picture does not fit in the buffer of the decoder and a larger quantizer is possible.

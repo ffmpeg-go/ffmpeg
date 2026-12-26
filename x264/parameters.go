@@ -589,6 +589,19 @@ func PresetParameters(name, tune string) (*Parameters, error) {
 	return p, nil
 }
 
+// LimitReferences reduces the number of reference pictures to the limit of the level.
+//
+// Parameters:
+//   - width, height: the size of the pictures.
+func (p *Parameters) LimitReferences(width, height int) {
+	size := ((width + 15) >> 4) * ((height + 15) >> 4)
+	for i := range levels {
+		if levels[i].number == p.Level {
+			p.References = max(1, min(p.References, levels[i].buffer/size))
+		}
+	}
+}
+
 // ApplyFastFirstPass selects faster settings if the encoder only writes statistics.
 func (p *Parameters) ApplyFastFirstPass() {
 	if !p.Rate.WriteStatistics || p.Rate.ReadStatistics {
