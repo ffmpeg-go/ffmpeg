@@ -166,14 +166,8 @@ func parsePlace(text string, named bool) (p channelPlace, err error) {
 
 // Negotiate implements [avfilter.Negotiator].
 func (m *channelMap) Negotiate() error {
-	var planar []avutil.SampleFormat
-	for _, f := range avutil.SampleFormats() {
-		if f.Planar() {
-			planar = append(planar, f)
-		}
-	}
 	m.context.Outputs[0].From.Layouts = avfilter.NewList(m.layout)
-	m.context.SetCommon(avfilter.Formats{SampleFormats: avfilter.NewList(planar...)})
+	m.context.SetCommon(avfilter.Formats{SampleFormats: planarFormats()})
 	return nil
 }
 

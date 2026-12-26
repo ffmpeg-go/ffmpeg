@@ -100,36 +100,7 @@ func (discard) FilterFrame(_ *avfilter.Link, frame *avutil.Frame) error {
 type split struct{ context *avfilter.Context }
 
 // Activate implements [avfilter.Activator].
-func (s *split) Activate() error {
-	c := s.context
-	in := c.Inputs[0]
-	var open []*avfilter.Link
-	for _, out := range c.Outputs {
-		if !out.Closed() {
-			open = append(open, out)
-		}
-	}
-	if open == nil {
-		in.Close()
-		return nil
-	}
-	if frame := in.Next(); frame != nil {
-		defer frame.Release()
-		for _, out := range open {
-			if err := out.Push(frame.Share()); err != nil {
-				return err
-			}
-		}
-		return nil
-	}
-	if status, pts := in.Status(); status != nil {
-		for _, out := range open {
-			out.Finish(status, pts)
-		}
-		return nil
-	}
-	return c.ForwardRequest()
-}
+func (s *split) Activate() error { return s.context.Distribute(nil) }
 
 // ConfigureOutput implements [avfilter.OutputConfigurer]. The graph copies all properties from the input.
 func (s *split) ConfigureOutput(*avfilter.Link) error { return nil }

@@ -204,11 +204,13 @@ func (c *Context) Step(process func(frame *avutil.Frame) (*avutil.Frame, error),
 	return c.ForwardRequest()
 }
 
-// StopIfClosed closes the input of a filter if its output gets no more frames. The filter has one input and one
-// output. The result tells if this occurred. Then the filter has no more work.
+// StopIfClosed closes the inputs of a filter if its only output gets no more frames. The result tells if this occurred.
+// Then the filter has no more work.
 func (c *Context) StopIfClosed() bool {
 	if status := c.Outputs[0].statusIn; status != nil {
-		c.Inputs[0].CloseWith(status)
+		for _, in := range c.Inputs {
+			in.CloseWith(status)
+		}
 		return true
 	}
 	return false
@@ -224,6 +226,41 @@ func (c *Context) ForwardRequest() error {
 		in.Request()
 	}
 	return nil
+}
+
+// Distribute is the activation of a filter with one input that sends each frame to all outputs.
+//
+// Parameters:
+//   - change: changes the copy of the frame for an output. The copies share the samples. It can be nil.
+func (c *Context) Distribute(change func(output int, frame *avutil.Frame)) error {
+	in := c.Inputs[0]
+	if !slices.ContainsFunc(c.Outputs, func(out *Link) bool { return !out.Closed() }) {
+		in.Close()
+		return nil
+	}
+	if frame := in.Next(); frame != nil {
+		defer frame.Release()
+		for i, out := range c.Outputs {
+			if out.Closed() {
+				continue
+			}
+			copied := frame.Share()
+			if change != nil {
+				change(i, copied)
+			}
+			if err := out.Push(copied); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+	if status, pts := in.Status(); status != nil {
+		for _, out := range c.Outputs {
+			out.Finish(status, pts)
+		}
+		return nil
+	}
+	return c.ForwardRequest()
 }
 
 // FrameSupplier is a filter that can supply the memory for the frames of its input. Thus the filter before it can write
