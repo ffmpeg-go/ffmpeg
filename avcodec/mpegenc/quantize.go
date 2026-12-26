@@ -18,7 +18,13 @@
 
 package mpegenc
 
-import "github.com/ffmpeg-go/ffmpeg/internal/kernel"
+import (
+	"github.com/ffmpeg-go/ffmpeg/avcodec/blocks"
+	"github.com/ffmpeg-go/ffmpeg/internal/kernel"
+)
+
+// block has the pixels or the coefficients of a square with eight rows.
+type block = blocks.Block
 
 // These are the scales of the numbers in the quantizer.
 const (
@@ -182,7 +188,7 @@ type blockPlan struct {
 //
 // Parameters: refer to [quantizer].
 func (s *slice) begin(b *block, n, qscale int) blockPlan {
-	forwardTransform.Best(b)
+	blocks.Forward.Best(b)
 	s.noise.apply(b, s.intra)
 	if !s.intra {
 		return blockPlan{

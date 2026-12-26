@@ -660,14 +660,14 @@ func (a *arithmeticSymbols) coefficients(kind coefficientKind, plane, index int,
 	return nil
 }
 
-// positions reads the positions of the coefficients in a block. It returns their number.
+// positionsPlain reads the positions of the coefficients in a block. It returns their number.
 //
 // Parameters:
 //   - significant: the first context for the flags that show a coefficient.
 //   - last: the first context for the flags that show the last coefficient.
 //   - offsets, ends: the offset of the two contexts for each position.
 //   - to: the function writes the positions here.
-func (a *arithmetic) positions(significant, last int, offsets, ends []uint8, to *[64]uint8) int {
+func (a *arithmetic) positionsPlain(significant, last int, offsets, ends []uint8, to *[64]uint8) int {
 	count := 0
 	ends = ends[:len(offsets)]
 	for i, offset := range offsets {

@@ -22,6 +22,7 @@ import (
 	"math"
 
 	"github.com/ffmpeg-go/ffmpeg/avcodec"
+	"github.com/ffmpeg-go/ffmpeg/avcodec/blocks"
 	"github.com/ffmpeg-go/ffmpeg/avutil"
 	"github.com/ffmpeg-go/ffmpeg/internal/bitio"
 )
@@ -127,11 +128,11 @@ func (s *slice) updateQuantizer() {
 // Parameters:
 //   - source, prediction: the pixels of the macroblock. The prediction is nil for an intra macroblock.
 func (s *slice) isInterlacedBetter(source, prediction []byte) bool {
-	compare, stride := s.compareFields.difference[size16], s.stride
+	compare, stride := s.compareFields.difference[blocks.Size16], s.stride
 	a, b := prediction, source
 	bias := 400
 	if prediction == nil {
-		compare, a, b = s.compareFields.single[size16], source, source
+		compare, a, b = s.compareFields.single[blocks.Size16], source, source
 	} else if s.options.compareFields == compareVSSE {
 		bias = 800
 	}
@@ -158,7 +159,7 @@ func (s *slice) encodeMacroblock(v point) {
 	s.interlaced = s.options.flags.Has(avcodec.FlagFieldTransform) && s.isInterlacedBetter(source.pixels(0, 0), prediction)
 	s.setPlaces(s.interlaced)
 
-	blocks, count := s.coefficients, s.blockCount
+	count := s.blockCount
 	if s.options.gray {
 		count = 4
 		skip[4], skip[5] = true, true
@@ -168,11 +169,11 @@ func (s *slice) encodeMacroblock(v point) {
 	for i, place := range s.places[:count] {
 		pixels := source.pixels(place.plane, place.offset)
 		if s.intra {
-			readBlock.Best(&blocks[i], pixels, place.stride)
+			blocks.Read.Best(&s.coefficients[i], pixels, place.stride)
 			continue
 		}
 		predicted := s.output.pixels(place.plane, place.offset)
-		subtractBlocks.Best(&blocks[i], pixels, predicted, place.stride)
+		blocks.Subtract.Best(&s.coefficients[i], pixels, predicted, place.stride)
 		if isQuiet && !skip[i] {
 			skip[i] = sad8.Best(pixels, predicted, place.stride, 8) < limit
 		}
@@ -181,7 +182,7 @@ func (s *slice) encodeMacroblock(v point) {
 	if s.options.gray && s.intra {
 		for i := 4; i < s.blockCount; i++ {
 			s.lastIndex[i] = 0
-			blocks[i][0] = int16((1024 + s.chromaScale/2) / s.chromaScale)
+			s.coefficients[i][0] = int16((1024 + s.chromaScale/2) / s.chromaScale)
 		}
 	}
 	s.format.writeMacroblock(s, v)
@@ -432,9 +433,9 @@ func (s *slice) measureError() (sum int) {
 	width, height := min(16, s.width-16*s.mbX), min(16, s.height-16*s.mbY)
 	if width == 16 && height == 16 {
 		compare := &s.compareResult.difference
-		return compare[size16](s, s.input.pixels(0, 0), s.output.pixels(0, 0), s.stride, 16) +
-			compare[size8](s, s.input.pixels(1, 0), s.output.pixels(1, 0), s.chromaStride, 16>>s.chromaShift) +
-			compare[size8](s, s.input.pixels(2, 0), s.output.pixels(2, 0), s.chromaStride, 16>>s.chromaShift)
+		return compare[blocks.Size16](s, s.input.pixels(0, 0), s.output.pixels(0, 0), s.stride, 16) +
+			compare[blocks.Size8](s, s.input.pixels(1, 0), s.output.pixels(1, 0), s.chromaStride, 16>>s.chromaShift) +
+			compare[blocks.Size8](s, s.input.pixels(2, 0), s.output.pixels(2, 0), s.chromaStride, 16>>s.chromaShift)
 	}
 	errors := s.measureSquares()
 	return errors[0] + errors[1] + errors[2]
