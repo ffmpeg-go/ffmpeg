@@ -432,12 +432,13 @@ To add a type of device, make a module in `gpu`:
 
 | Level | How to select it |
 | --- | --- |
+| Assembly | The build tag `ffasm`, together with `GOEXPERIMENT=simd`. Only for amd64 processors with AVX2 |
 | Go vector package | `GOEXPERIMENT=simd`. The Makefile and CI set this variable |
 | Plain Go | Automatic, if the build or the processor does not support the vector code |
 
 Go 1.27 enables its vector package only when `GOEXPERIMENT=simd` is set. If your program imports this library, set the variable in your own build. Without it, the library still operates, but it uses the slower plain Go code.
 
-Assembly and cgo will be opt-in build tags. No component uses them now.
+With `make ASM=1` or `go build -tags ffasm`, a program also contains assembly code. The MPEG video encoders, the VP9 decoder and the H.264 decoder use it for some functions. CI tests this level on amd64. Cgo will be a different opt-in build tag. No component uses it now.
 
 ### Add an accelerated function
 
@@ -455,7 +456,18 @@ These rules prevent slow vector code on amd64:
 - Use `pixels.View` to read and write the rows of a block. It examines the size of the block one time. A slice needs a check for each row.
 - If a function with 256-bit vectors returns a number, put the calculation in an inner function with `//go:noinline`. If you do not, the compiler can move vector instructions after `ClearAVXUpperBits`.
 
-`avutil/adler32` is a complete example. These are the median speeds of three methods for one CIF video frame of 152,064 bytes. The test used Go 1.27.5 on one core of a 2.1 GHz Intel Xeon with AVX-512.
+### Add an assembly function
+
+Write assembly only if a benchmark of the full command shows that the vector code is too slow.
+
+1. Put the assembly in `*_asm_amd64.s`, with the build constraint `ffasm && goexperiment.simd`. Write the name of the FFmpeg file at its start. Make sure that the license of this file is the LGPL. Some files are only for the GPL.
+2. Declare the functions in `*_asm_amd64.go`, and write a Go function that examines the sizes. The assembly does not examine them.
+3. Add the functions to the tables in `addAssembly`. The `init` function of the vector code calls it last, thus the assembly becomes the best version. A second file with an empty `addAssembly` is for programs without assembly.
+4. End each function with `VZEROUPPER`. The Go code that calls it has SSE instructions.
+5. Put all macros before the first function. If you do not, `go vet` reports errors that are not correct. A `TEXT` line cannot be in a macro.
+6. If a function gets a pointer to a local variable, call the assembly directly and use `//go:noescape`. A call through a variable puts the local variable on the heap. This made the trial for H.264 slower.
+
+`avutil/adler32` is a complete example of vector code. These are the median speeds of three methods for one CIF video frame of 152,064 bytes. The test used Go 1.27.5 on one core of a 2.1 GHz Intel Xeon with AVX-512.
 
 | Method | Speed (GB/s) |
 | --- | ---: |
@@ -936,17 +948,17 @@ The benchmark `BenchmarkKernels` measures each function that has vector code.
 
 If the upper half of a vector register contains data, each change between SSE and AVX instructions is very slow. On a 2.1 GHz Intel Xeon (Emerald Rapids), it needs approximately 50 ns. Go uses SSE instructions to clear and to copy arrays. Go also restores the full registers after it stops a goroutine, and it does not clear the upper halves. Thus a function with only 128-bit vectors can be slow too. [Add an accelerated function](#add-an-accelerated-function) has the rules that prevent this. They made the MPEG-4 encoder 1.4 times faster.
 
-This table compares the vector code with a trial of Go assembly for the slowest functions. It shows the CPU time of the full command on one core of a 2.1 GHz Intel Xeon, in milliseconds. The values are the median of 5 runs for the encoders and 9 runs for the decoders. The results of the decoders change by up to 10% between runs.
+This table compares the vector code with the first assembly code. It shows the CPU time of the full command on one core of a 2.1 GHz Intel Xeon, in milliseconds. The values are the median of 5 runs for the encoders and 9 runs for the decoders. The results of the decoders change by up to 10% between runs.
 
-| Command | C version, assembly code | Port, vector code | Port, trial of assembly |
+| Command | C version, assembly code | Port, vector code | Port, assembly |
 | --- | ---: | ---: | ---: |
 | Encode `mpeg2video` | 171 | 444 | 441 |
 | Encode `mpeg4 -bf 2` | 290 | 871 | 685 |
 | Encode `mpeg4 -bf 2 -flags +qpel` | 1162 | 2926 | 2569 |
-| Decode H.264, 720p, 12 Mbit/s | 553 | 1138 | 1124 |
+| Decode H.264, 720p, 12 Mbit/s | 553 | 1048 | 970 |
 | Decode VP9, 1080p | 358 | 811 | 843 |
 
-The assembly functions were up to 3 times faster than the vector functions, but the effect on the decoders was too small to measure. The trial is not in the repository.
+The assembly functions were up to 3 times faster than the vector functions, but the effect on the VP9 decoder was too small to measure.
 
 A vector shift by a variable number of bits is very slow in Go 1.27, because it mixes SSE and AVX instructions. Use `ShiftRight` with a vector of shifts. This change made the scaler 3 to 7 times faster.
 
