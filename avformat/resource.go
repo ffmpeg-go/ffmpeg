@@ -24,8 +24,6 @@ import (
 	"io"
 	"strconv"
 	"strings"
-
-	"github.com/ffmpeg-go/ffmpeg/internal/registry"
 )
 
 // Resource is an open file, pipe or network connection.
@@ -41,6 +39,32 @@ type Resource interface {
 	// Size returns the number of bytes, or -1 if it is not known.
 	Size() int64
 }
+
+// PacketResource is a resource that sends its data in packets, such as a UDP socket.
+type PacketResource interface {
+	Resource
+
+	// MaxPacketSize returns the largest number of bytes that one call to Write can send, or zero if there is no limit.
+	MaxPacketSize() int
+}
+
+// ShortSeeker is a seekable resource with slow seek operations, such as a file on a web server.
+type ShortSeeker interface {
+	// ShortSeek returns the number of bytes for which it is faster to read the data than to do a seek operation.
+	ShortSeek() int64
+}
+
+// NotSeekable has the methods of [Resource] that a stream of bytes does not support. Embed it in the type of the stream.
+type NotSeekable struct{}
+
+// Seek implements [Resource].
+func (NotSeekable) Seek(int64, int) (int64, error) { return 0, errors.ErrUnsupported }
+
+// Seekable implements [Resource].
+func (NotSeekable) Seekable() bool { return false }
+
+// Size implements [Resource].
+func (NotSeekable) Size() int64 { return -1 }
 
 // nowhere is the resource of a format that does not use a file. It has no contents, and it discards the output.
 type nowhere struct{}
@@ -80,46 +104,6 @@ func (memory) Seekable() bool { return true }
 
 // Size implements [Resource].
 func (m memory) Size() int64 { return m.Reader.Size() }
-
-// Protocol opens the addresses that start with its name and a colon.
-type Protocol struct {
-	Name string
-
-	// Open opens an address. If write is true, it makes a new resource for output.
-	Open func(address string, write bool) (Resource, error)
-}
-
-var protocols registry.Registry[Protocol]
-
-// RegisterProtocol adds a protocol. Call it only from an init function.
-func RegisterProtocol(p *Protocol) { protocols.Add(p.Name, p) }
-
-// Protocols returns the names of all protocols in order.
-func Protocols() []string {
-	var names []string
-	for p := range protocols.All() {
-		names = append(names, p.Name)
-	}
-	return names
-}
-
-// OpenResource opens an address. The part before the first colon selects the protocol. An address without a
-// known form of protocol name is the path of a file.
-//
-// Parameters:
-//   - address: the address, such as "sound.wav", "file:sound.wav" or "pipe:1".
-//   - write: true for output.
-func OpenResource(address string, write bool) (Resource, error) {
-	name := "file"
-	if prefix, _, found := strings.Cut(address, ":"); found && isProtocolName(prefix) {
-		name = prefix
-	}
-	p := protocols.Get(name)
-	if p == nil {
-		return nil, fmt.Errorf("protocol %q not found", name)
-	}
-	return p.Open(address, write)
-}
 
 // NumberedAddress returns the address of one file in a sequence of files.
 //
@@ -161,20 +145,4 @@ func NumberedAddress(pattern string, number int64) (string, error) {
 		return "", incorrect
 	}
 	return address.String(), nil
-}
-
-// isProtocolName tells if the text before a colon can be the name of a protocol.
-//
-// Parameters:
-//   - s: the text. One letter is a Windows drive, not a protocol.
-func isProtocolName(s string) bool {
-	if len(s) < 2 {
-		return false
-	}
-	for _, c := range []byte(s) {
-		if !('a' <= c && c <= 'z' || 'A' <= c && c <= 'Z' || '0' <= c && c <= '9' || strings.IndexByte("+-.", c) >= 0) {
-			return false
-		}
-	}
-	return true
 }

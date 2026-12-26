@@ -2178,7 +2178,7 @@ protocol,ftp,core,yes,todo,,libavformat/ftp.c,tcp_protocol
 protocol,gopher,core,yes,todo,,libavformat/gopher.c,tcp_protocol
 protocol,gophers,core,no,todo,,libavformat/gopher.c,tls_protocol
 protocol,http,core,yes,todo,,libavformat/http.c libavformat/httpauth.c libavformat/httpcookie.c,tcp_protocol
-protocol,httpproxy,core,yes,todo,,libavformat/http.c libavformat/httpauth.c libavformat/httpcookie.c,tcp_protocol
+protocol,httpproxy,core,yes,done,avformat/network,libavformat/http.c libavformat/httpauth.c libavformat/httpcookie.c,tcp_protocol
 protocol,https,core,no,todo,,libavformat/http.c libavformat/httpauth.c libavformat/httpcookie.c,tls_protocol
 protocol,icecast,core,yes,todo,,libavformat/icecast.c,http_protocol
 protocol,ipfs_gateway,core,no,todo,,libavformat/ipfsgateway.c,https_protocol
@@ -2211,12 +2211,12 @@ protocol,sctp,core,no,todo,,libavformat/sctp.c,struct_sctp_event_subscribe struc
 protocol,shared,core,yes,todo,,libavformat/shared.c,atomics_native
 protocol,srtp,core,yes,todo,,libavformat/srtpproto.c libavformat/srtp.c,rtp_protocol srtp
 protocol,subfile,core,yes,todo,,libavformat/subfile.c,
-protocol,tcp,core,yes,todo,,libavformat/tcp.c,network
+protocol,tcp,core,yes,done,avformat/network,libavformat/tcp.c,network
 protocol,tee,core,yes,todo,,libavformat/teeproto.c libavformat/tee_common.c,
-protocol,tls,core,no,todo,,libavformat/tls.c,gnutls openssl schannel securetransport libtls mbedtls tcp_protocol
-protocol,udp,core,yes,todo,,libavformat/udp.c libavformat/ip.c,network
+protocol,tls,core,no,done,avformat/network,libavformat/tls.c,gnutls openssl schannel securetransport libtls mbedtls tcp_protocol
+protocol,udp,core,yes,done,avformat/network,libavformat/udp.c libavformat/ip.c,network
 protocol,udplite,core,yes,todo,,libavformat/udp.c libavformat/ip.c,network
-protocol,unix,core,yes,todo,,libavformat/unix.c,sys_un_h network
+protocol,unix,core,yes,done,avformat/network,libavformat/unix.c,sys_un_h network
 protocol,windows_handle,core,no,todo,,libavformat/file.c,windows_h open_osfhandle GetStdHandle
 indev,alsa,wrappers,no,todo,,libavdevice/alsa_dec.c libavdevice/alsa.c libavdevice/timefilter.c,alsa
 indev,android_camera,wrappers,no,todo,,libavdevice/android_camera.c,android camera2ndk mediandk pthreads

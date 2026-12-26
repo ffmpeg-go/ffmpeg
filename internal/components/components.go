@@ -73,6 +73,7 @@ import (
 	_ "github.com/ffmpeg-go/ffmpeg/avformat/mov"
 	_ "github.com/ffmpeg-go/ffmpeg/avformat/mp3"
 	_ "github.com/ffmpeg-go/ffmpeg/avformat/mpegts"
+	_ "github.com/ffmpeg-go/ffmpeg/avformat/network"
 	_ "github.com/ffmpeg-go/ffmpeg/avformat/null"
 	_ "github.com/ffmpeg-go/ffmpeg/avformat/nut"
 	_ "github.com/ffmpeg-go/ffmpeg/avformat/ogg"
