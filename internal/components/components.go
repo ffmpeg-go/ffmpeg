@@ -127,6 +127,7 @@ import (
 	_ "github.com/avsuite-go/ffmpeg/avformat/recorder"
 	_ "github.com/avsuite-go/ffmpeg/avformat/rm"
 	_ "github.com/avsuite-go/ffmpeg/avformat/spdif"
+	_ "github.com/avsuite-go/ffmpeg/avformat/swf"
 	_ "github.com/avsuite-go/ffmpeg/avformat/textsub"
 	_ "github.com/avsuite-go/ffmpeg/avformat/tta"
 	_ "github.com/avsuite-go/ffmpeg/avformat/voc"

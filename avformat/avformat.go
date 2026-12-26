@@ -212,6 +212,8 @@ const (
 	ProbeScoreRetry     = 25 // Try again with more data if the score is not larger. Also the score without a file.
 
 	ProbeScoreStreamRetry = ProbeScoreRetry - 1 // The same for the data of one stream.
+
+	ProbeUndecided = -1 // The demuxer needs more data. The program does not select a format before that, if there is more data.
 )
 
 // DemuxerDescriptor describes a demuxer.
@@ -405,12 +407,13 @@ func probeName(address string) *DemuxerDescriptor {
 	return nil
 }
 
-// probe returns the demuxer with the best score. The result is nil if no demuxer or several demuxers have it.
+// probe returns the demuxer with the best score. The result is nil if no demuxer or several demuxers have it. The result undecided
+// tells that a demuxer needs more data.
 //
 // Parameters:
 //   - name: the name of the file.
 //   - start: the first bytes of the file.
-func probe(name string, start []byte) (best *DemuxerDescriptor, bestScore int) {
+func probe(name string, start []byte) (best *DemuxerDescriptor, bestScore int, undecided bool) {
 	// The score for an extension that agrees is larger if a tag hides the start of the format.
 	extensionScore, most := 1, ProbeScoreMax
 	for {
@@ -438,6 +441,8 @@ func probe(name string, start []byte) (best *DemuxerDescriptor, bestScore int) {
 			} else {
 				score = d.ProbeFile(name, start)
 			}
+			undecided = undecided || score == ProbeUndecided
+			score = max(score, 0)
 			if d.hasExtension(name) {
 				score = max(score, extensionScore)
 			}
@@ -450,5 +455,5 @@ func probe(name string, start []byte) (best *DemuxerDescriptor, bestScore int) {
 			best = nil
 		}
 	}
-	return best, min(bestScore, most)
+	return best, min(bestScore, most), undecided
 }

@@ -517,7 +517,8 @@ func (w *work) fast(err *error) {
 	literals, distances := w.literals.table, w.distances.table
 	first, second := (*[1 << literalRoot]entry)(literals), (*[1 << distanceRoot]entry)(distances)
 loop:
-	for len(src)-in >= 8 && len(dst)-out >= longestMatch {
+	// One step can write a literal and a match.
+	for len(src)-in >= 8 && len(dst)-out > longestMatch {
 		// After this, there are at least 56 bits.
 		hold |= binary.LittleEndian.Uint64(src[in:]) << (count & 63)
 		in += int(63-count) >> 3

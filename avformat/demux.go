@@ -376,7 +376,7 @@ func (in *Input) probeCodec(s *Stream, p *avcodec.Packet) {
 //
 // The result is the probe score, or zero if the codec is not known.
 func (in *Input) codecFromData(s *Stream) int {
-	d, score := probe("", s.read.probeData)
+	d, score, _ := probe("", s.read.probeData)
 	if d == nil {
 		return 0
 	}

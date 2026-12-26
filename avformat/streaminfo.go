@@ -733,7 +733,7 @@ func (in *Input) findStreamInfo() {
 	}
 	in.InfoErr = end
 	if len(in.Streams) > 0 {
-		in.InfoErr = errNoParameters
+		in.InfoErr = nil // A stream with a missing property is not an error.
 	}
 	for _, s := range in.Streams {
 		if !s.read.codecReady {
@@ -741,15 +741,11 @@ func (in *Input) findStreamInfo() {
 				s.SampleFormat = s.read.codec.SampleFormat
 			}
 			s.read.codec = s.Parameters
-		} else {
-			in.InfoErr = nil // One packet of a stream is sufficient, although a property is missing.
 		}
 		if missing := missingProperty(s); missing != "" {
 			in.Warn(fmt.Sprintf("Could not find codec parameters for stream %d (%s %s): %s\n"+
 				"Consider increasing the value for the 'analyzeduration' (%d) and 'probesize' (%d) options",
 				s.Index, s.Type, s.ID, missing, in.options.analyze, in.options.probeSize))
-		} else {
-			in.InfoErr = nil
 		}
 	}
 	in.endChapters()

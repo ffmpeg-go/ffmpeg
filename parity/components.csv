@@ -1202,7 +1202,7 @@ demuxer,subviewer1,core,yes,done,avformat/textsub,libavformat/subviewer1dec.c li
 demuxer,sup,core,yes,todo,,libavformat/supdec.c,
 demuxer,svag,core,yes,done,avformat/gameaudio,libavformat/svag.c,
 demuxer,svs,core,yes,done,avformat/gameaudio,libavformat/svs.c,
-demuxer,swf,core,yes,todo,,libavformat/swfdec.c libavformat/swf.c,
+demuxer,swf,core,yes,done,avformat/swf,libavformat/swfdec.c libavformat/swf.c,
 demuxer,tak,core,yes,todo,,libavcodec/tak.c libavformat/takdec.c libavformat/apetag.c libavformat/img2.c libavformat/rawdec.c,tak_parser
 demuxer,tedcaptions,core,yes,todo,,libavformat/tedcaptionsdec.c libavformat/subtitles.c,
 demuxer,thp,core,yes,done,avformat/oldvideo,libavformat/thp.c,
@@ -1277,7 +1277,7 @@ muxer,astc,core,yes,todo,,libavformat/astcenc.c,
 muxer,au,core,yes,done,avformat/au,libavformat/au.c libavformat/rawenc.c,
 muxer,avi,core,yes,done,avformat/avi,libavformat/avienc.c libavformat/mpegtsenc.c libavformat/rawutils.c,riffenc
 muxer,avif,core,yes,in_progress,avformat/mov,,mov_muxer
-muxer,avm2,core,yes,todo,,libavformat/swfenc.c libavformat/swf.c,
+muxer,avm2,core,yes,done,avformat/swf,libavformat/swfenc.c libavformat/swf.c,
 muxer,avs2,core,yes,in_progress,avformat/elementary,libavformat/rawenc.c,
 muxer,avs3,core,yes,in_progress,avformat/elementary,libavformat/rawenc.c,
 muxer,bit,core,yes,done,avformat/rawaudio,libavformat/bit.c,
@@ -1417,7 +1417,7 @@ muxer,srt,core,yes,done,avformat/textsub,libavformat/srtenc.c,
 muxer,stream_segment,core,yes,todo,,libavformat/segment.c,
 muxer,streamhash,core,yes,done,avformat/checksum,libavformat/hashenc.c libavformat/framehash.c,
 muxer,sup,core,yes,todo,,libavformat/supenc.c,
-muxer,swf,core,yes,todo,,libavformat/swfenc.c libavformat/swf.c,
+muxer,swf,core,yes,done,avformat/swf,libavformat/swfenc.c libavformat/swf.c,
 muxer,tee,core,yes,todo,,libavformat/tee.c libavformat/tee_common.c,fifo_muxer
 muxer,tg2,core,yes,done,avformat/mov,,mov_muxer
 muxer,tgp,core,yes,done,avformat/mov,,mov_muxer

@@ -54,8 +54,15 @@ type Reader struct {
 //
 // Parameters:
 //   - resource: the resource, at its start.
-func NewReader(resource Resource) *Reader {
-	return &Reader{resource: resource, buffer: make([]byte, bufferSize), size: resource.Size()}
+func NewReader(resource Resource) *Reader { return NewReaderSize(resource, bufferSize) }
+
+// NewReaderSize makes a reader with a buffer that is not the usual one.
+//
+// Parameters:
+//   - resource: the resource, at its start.
+//   - size: the number of bytes in the buffer.
+func NewReaderSize(resource Resource, size int) *Reader {
+	return &Reader{resource: resource, buffer: make([]byte, size), size: resource.Size()}
 }
 
 // NewMemoryReader makes a reader for bytes in memory. Its input is seekable.

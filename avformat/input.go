@@ -88,9 +88,6 @@ type InputOptions struct {
 	Prepare func(in *Input) error
 }
 
-// errNoParameters is the error if the program did not find the properties of a stream.
-var errNoParameters = errors.New("could not find codec parameters")
-
 // OpenInput opens a media file and reads its header.
 //
 // Parameters:
@@ -260,8 +257,11 @@ func (in *Input) findFormat(name string) (*DemuxerDescriptor, int) {
 	most := max(in.options.formatProbeSize, 2048)
 	for size := 2048; ; size *= 2 {
 		start := in.Reader.Peek(size)
-		d, score := probe(name, start)
+		d, score, undecided := probe(name, start)
 		last := size >= most || len(start) < size
+		if undecided && !last {
+			continue
+		}
 		if d != nil && score > ProbeScoreRetry || last {
 			if d != nil && score <= ProbeScoreRetry {
 				in.Warn(fmt.Sprintf("Format %s detected only with low score of %d, misdetection possible!", d.Name, score))

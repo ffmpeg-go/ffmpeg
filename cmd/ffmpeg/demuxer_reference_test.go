@@ -159,18 +159,18 @@ func TestMXFAgainstFFmpeg(t *testing.T) {
 // bit rate or the picture size. The value is true if a copy from the start of the file also needs the decoder.
 var needDecoder = map[string]bool{
 	"two.derf": false, "a.dfpwm": false, "tgq.ea": false, "a.sga": false, "quiet.sga": false, "sectors.sga": false, "myth.nuv": false,
-	"a.mxg": false, "junk.mxg": false, "sound.lml": false, "two.pmp": true, "tgv.ea": true,
+	"a.mxg": false, "junk.mxg": false, "sound.lml": false, "two.pmp": true, "tgv.ea": true, "codecs.swf": true,
 }
 
 // cannotCopy lists the names or the extensions of the small files that the program cannot copy. AC-4 and SMPTE 337M files do not contain the
 // sample rate. The other files have no streams.
 var cannotCopy = map[string]bool{".ac4": true, ".s337m": true, "bad.txd": true, "none.scd": true, "none.nsp": true, "badtable.usm": true,
-	"badmap.gxf": true, "badver.gxf": true, "type24.gxf": true}
+	"badmap.gxf": true, "badver.gxf": true, "type24.gxf": true, "far.swf": true, "jpgcut2.swf": true, "bmppal.swf": true}
 
 // TestSmallFilesAgainstFFmpeg compares the demuxers for old and rare formats with the C version.
 func TestSmallFilesAgainstFFmpeg(t *testing.T) {
 	const reference = ".txt"
-	archives := []string{"gameaudio/files", "gxf/files", "oldvideo/files", "oldvideo/rare", "oma/files", "rareaudio/files", "rawaudio/files", "recorder/files", "wtv/files"}
+	archives := []string{"gameaudio/files", "gxf/files", "oldvideo/files", "oldvideo/rare", "oma/files", "rareaudio/files", "rawaudio/files", "recorder/files", "swf/files", "wtv/files"}
 	for _, name := range archives {
 		directory, archive := filepath.Split(name)
 		input := t.TempDir()
@@ -194,7 +194,7 @@ func TestSmallFilesAgainstFFmpeg(t *testing.T) {
 			}
 			from += base + " -c copy -copyinkf -f framecrc -"
 			c := comparison{args: from, failure: cannotCopy[base] || cannotCopy[filepath.Ext(base)]}
-			if directory == "oldvideo/" {
+			if directory == "oldvideo/" || directory == "swf/" {
 				c.ignore = "#dimensions" // For some formats only the decoder knows the picture size, and most decoders do not exist yet.
 			}
 			startNeeds, seekNeeds := needDecoder[base]

@@ -218,7 +218,7 @@ func TestNUTAgainstFFmpeg(t *testing.T) {
 	compareAll(t, input, all)
 }
 
-// TestStudioMuxersAgainstFFmpeg compares the files of the muxers for GXF and WTV with those of FFmpeg.
+// TestStudioMuxersAgainstFFmpeg compares the files of the muxers for GXF, WTV and SWF with those of FFmpeg.
 func TestStudioMuxersAgainstFFmpeg(t *testing.T) {
 	for _, c := range []struct {
 		format           string
@@ -228,6 +228,7 @@ func TestStudioMuxersAgainstFFmpeg(t *testing.T) {
 			"-i two.gxf -metadata timecode=1:2:3:4"}, []string{"-i two.gxf -map 0:1 -map 0:0", "-i two.gxf -metadata timecode=33:2:3:4"}},
 		{"wtv", []string{"-i all.wtv -map 0", "-i plain.wtv -metadata comment=A -metadata artist=\u00FC", "-i mp1a.wtv", "-i stream2late.wtv", "-i long.ts", "-i long.wav"},
 			[]string{"-i subs.wtv -map 0:4", "-i long.wav -c opus -strict -2"}},
+		{"swf", []string{"-i e.swf", "-i 128x96.avi", "-i 128x96.avi -i e.swf"}, []string{"-i long.wav -c copy", "-i long.wav -c opus -strict -2"}},
 	} {
 		input := t.TempDir()
 		for name, data := range formattest.Archive(t, "../../../avformat/"+c.format+"/testdata/files.zip") {
@@ -237,6 +238,7 @@ func TestStudioMuxersAgainstFFmpeg(t *testing.T) {
 		}
 		write(t, input, "long.wav", testmedia.WAVE(48000, 2, testmedia.Audio(48000*4, 2)))
 		reftest.FFmpeg(t, "-f", "lavfi", "-i", "color=s=720x576:r=25", "-t", "5", "-c:v", "mpeg2video", "-g", "12", "-bf", "2", "-bitexact", filepath.Join(input, "long.ts"))
+		reftest.FFmpeg(t, "-f", "lavfi", "-i", "testsrc=s=128x96:r=25", "-t", "2", "-c:v", "flv", "-bitexact", filepath.Join(input, "128x96.avi"))
 		var all []comparison
 		add := func(list []string, failure bool) {
 			for _, options := range list {
