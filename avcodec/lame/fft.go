@@ -39,7 +39,7 @@ type hartley struct {
 
 // longHartley is the transform for long blocks. It has a Blackman window.
 var longHartley = newHartley(longTransform, func(i int) float64 {
-	x := math.Pi * (float64(i) + .5)
+	x := float64(math.Pi * (float64(i) + .5))
 	return 0.42 - float64(0.5*libm.Cos(2*x/longTransform)) + float64(0.08*libm.Cos(4*x/longTransform))
 })
 
@@ -76,7 +76,7 @@ func (h *hartley) transform(out, samples []float32) {
 	for i, start := range h.order {
 		for half := range 2 {
 			at := int(start) + half
-			product := func(offset int) float32 { return samples[at+offset] * h.window[at+offset] }
+			product := func(offset int) float32 { return float32(samples[at+offset] * h.window[at+offset]) }
 			f0, f1, f2, f3 := product(0), product(n/2), product(n/4), product(3*n/4)
 			f0, f1 = f0+f1, f0-f1
 			f2, f3 = f2+f3, f2-f3

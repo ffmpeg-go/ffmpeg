@@ -127,7 +127,7 @@ func (p *partitions) divide(rate, size, lines int, edges []int) *bandMap {
 	for _, edge := range edges[1:] {
 		last := min(int(math.Floor(.5+float64(float64(float32(size)/float32(2*lines))*(float64(edge)-.5)))), size/2)
 		end := partition[last]
-		weight := (float32(rate)/float32(2*lines)*float32(edge) - starts[end]) / (starts[end+1] - starts[end])
+		weight := (float32(float32(rate)/float32(2*lines)*float32(edge)) - starts[end]) / (starts[end+1] - starts[end])
 		m.ends, m.weights = append(m.ends, end), append(m.weights, min(max(weight, 0), 1))
 	}
 	return m
@@ -201,7 +201,7 @@ func (s *settings) tonalLevel(center float32, short bool) float64 {
 	}
 	x := 20 * (float64(center/10) - 1)
 	if short {
-		x = 7 * (float64(center/12) - 1)
+		x = float64(7 * (float64(center/12) - 1))
 		if center > 12 {
 			x *= 1 + float64(math.Log(1+x)*3.1)
 		} else if center < 12 {
@@ -220,7 +220,7 @@ func (s *settings) tonalLevel(center float32, short bool) float64 {
 //   - s: the settings of the encoder.
 func newEqualLoudness(s *settings) *[longTransform / 2]float32 {
 	w := new([longTransform / 2]float32)
-	each := float32(s.sampleRate) / longTransform
+	each := float32(float32(s.sampleRate) / longTransform)
 	frequency, sum := float32(0), float32(0)
 	for i := range w {
 		frequency += each

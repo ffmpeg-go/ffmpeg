@@ -726,7 +726,7 @@ encoder,libjxl,wrappers,no,todo,,libavcodec/libjxlenc.c libavcodec/libjxl.c,libj
 encoder,libjxl_anim,wrappers,no,todo,,,libjxl libjxl_threads
 encoder,libkvazaar,wrappers,no,todo,,libavcodec/libkvazaar.c,libkvazaar
 encoder,liblc3,wrappers,no,todo,,libavcodec/liblc3enc.c,liblc3 audio_frame_queue
-encoder,libmp3lame,wrappers,no,todo,,libavcodec/libmp3lame.c,libmp3lame audio_frame_queue mpegaudioheader
+encoder,libmp3lame,wrappers,no,done,avcodec/lame,libavcodec/libmp3lame.c,libmp3lame audio_frame_queue mpegaudioheader
 encoder,liboapv,wrappers,no,todo,,libavcodec/liboapvenc.c,liboapv
 encoder,libopencore_amrnb,wrappers,no,todo,,libavcodec/libopencore-amr.c,libopencore_amrnb audio_frame_queue
 encoder,libopenh264,wrappers,no,todo,,libavcodec/libopenh264enc.c libavcodec/libopenh264.c,libopenh264

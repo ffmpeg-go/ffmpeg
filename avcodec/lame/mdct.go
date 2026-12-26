@@ -228,10 +228,10 @@ func transformLong(out, in *[bandLines]float32) {
 		sum := s5 + s7 - s8
 		out[17] = sum - (s6 - in[4])
 		st := float32(sum*c[7]) + (s6 - in[4])
-		ct := (c1 - c3 - c4) * c[6]
+		ct := float32((c1 - c3 - c4) * c[6])
 		out[5], out[6] = ct+st, ct-st
 
-		c2 := (in[16] - in[10]) * c[6]
+		c2 := float32((in[16] - in[10]) * c[6])
 		s6 = float32(s6*c[7]) + in[4]
 		ct = float32(c1*c[0]) + c2 + float32(c3*c[1]) + float32(c4*c[2])
 		st = float32(-s5*c[4]) + s6 - float32(s7*c[5]) + float32(s8*c[3])
@@ -249,10 +249,10 @@ func transformLong(out, in *[bandLines]float32) {
 		sum := c5 + c7 + c8
 		out[0] = sum + (c6 + in[13])
 		ct := float32(sum*c[7]) - (c6 + in[13])
-		st := (s1 - s3 + s4) * c[6]
+		st := float32((s1 - s3 + s4) * c[6])
 		out[11], out[12] = ct+st, ct-st
 
-		s2 := (in[7] - in[1]) * c[6]
+		s2 := float32((in[7] - in[1]) * c[6])
 		c6 = in[13] - float32(c6*c[7])
 		ct = float32(c5*c[3]) - c6 + float32(c7*c[4]) + float32(c8*c[5])
 		st = float32(s1*c[2]) + s2 + float32(s3*c[0]) + float32(s4*c[1])
@@ -313,7 +313,7 @@ func (a *slot) window(x *[filterSize]float32) {
 			s += float32(early * w[8+j])
 			t -= float32(late * w[8+j])
 		}
-		s *= w[16]
+		s = float32(s * w[16])
 		a[2*i] = t + s
 		a[2*i+1] = w[17] * (t - s)
 	}

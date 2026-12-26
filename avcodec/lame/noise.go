@@ -95,7 +95,7 @@ var (
 var logarithms = func() *[512 + 1]float32 {
 	t := new([512 + 1]float32)
 	for i := range t {
-		t[i] = float32(math.Log(float64(1+float32(i)/512)) / math.Ln2)
+		t[i] = float32(math.Log(float64(1+float32(float32(i)/512))) / math.Ln2)
 	}
 	return t
 }()
@@ -110,7 +110,7 @@ const decibels = math.Ln2 / math.Ln10
 func fastLog2(x float32) float32 {
 	bits := math.Float32bits(x)
 	fraction := bits & 0x7fffff
-	partial := float32(fraction&(1<<14-1)) * (1.0 / (1 << 14))
+	partial := float32(float32(fraction&(1<<14-1)) * (1.0 / (1 << 14)))
 	at := fraction >> 14
 	return float32(int(bits>>23&0xff)-0x7f) + (float32(logarithms[at]*(1-partial)) + float32(logarithms[at+1]*partial))
 }
@@ -233,7 +233,7 @@ func (q *quietThreshold) adjustOne(x, fixed float32) float32 {
 		const scale = float32(10) / o
 		factor = max(float32(1+float64(float64(fastLog2(v))*(decibels*float64(scale)))), 0)
 	}
-	level *= factor
+	level = float32(level * factor)
 	level += q.floor + o - p
 	return libm.Pow32(10, 0.1*level)
 }
@@ -259,7 +259,7 @@ func (q *quantizer) limitNoise(g *granule, m *masking, limits *noiseLimits) bool
 		each := quiet / float32(width) // The part of the threshold for each line.
 		sum, clipped := float32(0), smallestEnergy
 		for _, x := range lines[:width] {
-			x *= x
+			x = float32(x * x)
 			sum += x
 			clipped += min(x, each)
 		}
@@ -437,7 +437,7 @@ func (q *quantizer) divideBits(entropy *[2]float32, bits *[2]int, mean int, seco
 //   - mean: the mean number of bits of a granule.
 //   - limit: the largest number of bits for the granule.
 func favorMid(bits *[2]int, side float32, mean, limit int) {
-	factor := min(max(float32(.33*(.5-float64(side))/.5), 0), .5)
+	factor := min(max(float32(float64(.33*(.5-float64(side)))/.5), 0), .5)
 	move := int(float64(factor) * .5 * float64(bits[0]+bits[1]))
 	move = max(min(move, maxChannelBits-bits[0]), 0)
 	if bits[1] >= 125 {
