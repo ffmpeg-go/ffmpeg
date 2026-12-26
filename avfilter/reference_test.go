@@ -357,6 +357,117 @@ func TestVideoReference(t *testing.T) {
 	}
 }
 
+// TestColorReference compares the filters for colors, transparency and blending with FFmpeg.
+func TestColorReference(t *testing.T) {
+	const pair = "testsrc2=d=0.2,format=%[1]s[a];testsrc2=d=0.2,hflip,format=%[1]s[b];[a][b]"
+	graphs := []string{
+		"testsrc2=d=0.2,format=rgba,colorkey=red",
+		"testsrc2=d=0.2,format=bgra,colorkey=0x10ff20:0.3:0.2",
+		"testsrc2=d=0.2,format=rgba64,colorkey=blue:0.3:0.2",
+		"testsrc2=d=0.2,format=argb,colorhold=red:0.2:0.3",
+		"testsrc2=d=0.2,format=bgra64,colorhold=red:0.2:0.3",
+		"testsrc2=d=0.2,format=abgr,colorhold=green:0.4",
+		"testsrc2=d=0.2,format=yuva420p,chromakey=green:0.1:0.2",
+		"testsrc2=d=0.2:s=99x71,format=yuva422p,chromakey=green:0.2",
+		"testsrc2=d=0.2,format=yuva444p10,chromakey=0x503010:0.2:yuv=1",
+		"testsrc2=d=0.2,format=yuva444p10,chromakey=0x806020:0.1:0.2:yuv=1",
+		"testsrc2=d=0.2:s=99x71,format=yuv420p,chromahold=red:0.1:0.2",
+		"testsrc2=d=0.2,format=yuv422p12,chromahold=red:0.1",
+		"testsrc2=d=0.2,format=yuv422p12,chromahold=blue:0.1:0.3",
+		"testsrc2=d=0.2:s=99x71,format=yuv420p,extractplanes=u",
+		"testsrc2=d=0.2,format=yuv444p,extractplanes=y+v[y][v];[y][v]vstack",
+		"testsrc2=d=0.2,format=rgb24,extractplanes=r+b[r][b];[r][b]hstack",
+		"testsrc2=d=0.2,format=gbrp12,extractplanes=g",
+		"testsrc2=d=0.2,format=rgba64,extractplanes=b",
+		"testsrc2=d=0.2:alpha=100,format=yuva420p,alphaextract",
+		"testsrc2=d=0.2:alpha=100,format=bgra,alphaextract",
+		"testsrc2=d=0.2[a];testsrc2=d=0.4,format=gray,hflip[b];[a][b]alphamerge",
+		"testsrc2=d=0.2,format=bgra[a];testsrc2=d=0.1,format=gray,hflip[b];[a][b]alphamerge=eof_action=pass",
+		"testsrc2=d=0.2,format=rgb24,colorchannelmixer=.3:.4:.3:0:.3:.4:.3:0:.3:.4:.3",
+		"testsrc2=d=0.2,format=bgra,colorchannelmixer=rr=0.5:ra=0.3:gb=-1.2:aa=0.4:ab=0.2",
+		"testsrc2=d=0.2,format=gbrp10,colorchannelmixer=rr=0.5:gb=1.2:pc=lum:pa=0.7",
+		"testsrc2=d=0.2,format=gbrap,colorchannelmixer=rr=0.5:gb=1.2:pc=max:pa=1",
+		"testsrc2=d=0.2,format=rgb48,colorchannelmixer=rr=0.5:gb=1.2:pc=avg:pa=0.4",
+		"testsrc2=d=0.2,format=0rgb,colorchannelmixer=rr=0.5:gb=1.2:pc=sum:pa=0.4,format=rgb24",
+		"testsrc2=d=0.2,format=rgba,colorchannelmixer=rr=0.5:gb=1.2:pc=nrm:pa=0.4",
+		"testsrc2=d=0.2,format=rgba,colorchannelmixer=rr=0.5:gb=1.2:pc=pwr:pa=0.4",
+		"testsrc2=d=0.2,format=gbrapf32,colorchannelmixer=rr=0.5:ra=0.1:gb=1.2:pc=lum:pa=0.4",
+		"testsrc2=d=0.4,tblend=average",
+		"testsrc2=d=0.4,tblend=all_mode=difference:c0_opacity=0.4:enable='gt(t,0.2)'",
+		"testsrc2=d=0.2,split[a][b];[b]negate[c];[a][c]blend=c0_mode=normal:c0_opacity=0.3:c1_mode=screen:c2_expr=(A+B)/2+N",
+		"testsrc2=d=0.2:s=64x48[a];testsrc2=d=0.4:s=64x48,vflip[b];[a][b]blend=all_expr='if(gte(X/SW,W/2+T*20),A,BOTTOM+Y-H/2)':shortest=1",
+		"testsrc2=d=0.2:s=64x48,format=gbrp10[a];testsrc2=d=0.4:s=64x48,vflip[b];[a][b]blend=all_expr='A*(X/W)+B*(1-X/W)'",
+		"testsrc2=d=0.2,gblur",
+		"testsrc2=d=0.2:s=99x71,gblur=sigma=7.5:steps=3",
+		"testsrc2=d=0.2,format=yuv422p10,gblur=sigma=20:sigmaV=3:planes=5",
+		"testsrc2=d=0.2,format=gbrp,gblur=0:sigmaV=2",
+		"testsrc2=d=0.2,avgblur",
+		"testsrc2=d=0.2:s=99x71,avgblur=11:sizeY=4:planes=3",
+		"testsrc2=d=0.2:s=35x21,format=gbrp12,avgblur=1024",
+		"testsrc2=d=0.2,unsharp",
+		"testsrc2=d=0.2:s=99x71,unsharp=7:3:-1.5:3:9:2.2",
+		"testsrc2=d=0.2,format=yuva422p10,unsharp=13:13:0.7:aa=1.3",
+		"testsrc2=d=0.4,yadif",
+		"testsrc2=d=0.4:s=99x71,yadif=send_field:bff",
+		"testsrc2=d=0.4,format=yuv422p10,yadif=3:tff",
+		"testsrc2=d=0.4,format=gray16,yadif=send_frame_nospatial",
+		"testsrc2=d=0.4,setfield=tff,yadif=deint=interlaced",
+		"testsrc2=d=0.4,yadif=deint=interlaced",
+		"testsrc2=d=0.4,format=gbrp12,yadif=1:enable='gt(t,0.2)'",
+		"testsrc2=d=0.4,format=gbrp12,yadif=1",
+		"testsrc2=d=0.03,yadif=1",
+		"testsrc2=d=0.4,bwdif",
+		"testsrc2=d=0.4:s=99x71,bwdif=send_frame:bff",
+		"testsrc2=d=0.4,format=yuv422p10,bwdif=parity=tff",
+		"testsrc2=d=0.4,format=yuva444p16,bwdif",
+		"testsrc2=d=0.4,setfield=bff,bwdif=deint=interlaced",
+		"testsrc2=d=0.2,curves=r='0/0.11 .42/.51 1/0.95':g='0/0 0.50/0.48 1/1':b='0/0.22 .49/.44 1/0.8'",
+		"testsrc2=d=0.2,format=gbrp10,curves=cross_process:m='0.2/0.7 0.8/0.1'",
+		"testsrc2=d=0.2,format=bgra,curves=color_negative:interp=pchip",
+		"testsrc2=d=0.2,format=rgb48,curves=all='0.1/0.9 0.5/0.6 0.6/0.61 0.9/0.3':interp=pchip:b=0.2/0.4",
+		"testsrc2=d=0.2,format=gbrp12,curves=m='0.2/0.1 0.9/0.8':interp=pchip",
+		"testsrc2=d=0.2,hue=s=0",
+		"testsrc2=d=0.4,hue=H=2*PI*t:s=sin(2*PI*t)+1",
+		"testsrc2=d=0.2,format=yuv422p10,hue=h=77:b=-1.3",
+		"testsrc2=d=0.2,hue=h=n*20:b=n/3",
+		"testsrc2=d=0.4,rotate=n/5",
+		"testsrc2=d=0.4,rotate=PI/6:ow='hypot(iw,ih)':oh=ow:c=red",
+		"testsrc2=d=0.2,format=rgb24,rotate=-0.7:ow=rotw(0.7):oh=roth(0.7):bilinear=0",
+		"testsrc2=d=0.2,format=yuv420p10,rotate=2.2",
+		"testsrc2=d=0.2,format=bgra,rotate=2.2",
+		"testsrc2=d=0.2,format=yuv444p,rotate=PI/2:ow=ih:oh=iw",
+		"testsrc2=d=0.2,format=rgb24,rotate=PI",
+		"testsrc2=d=0.2,format=gbrp,rotate=3*PI/2:ih:iw",
+	}
+	const videos = "testsrc2=d=0.4:r=30:s=99x71,format=%[1]s[a];testsrc2=d=0.4:r=30:s=99x71,hflip,negate,format=%[1]s[b];[a][b]"
+	for transition := range strings.FieldsSeq("fade wipeleft wiperight wipeup wipedown slideleft slideright slideup slidedown " +
+		"circlecrop rectcrop distance fadeblack fadewhite radial smoothleft smoothright smoothup smoothdown circleopen circleclose " +
+		"vertopen vertclose horzopen horzclose dissolve pixelize diagtl diagtr diagbl diagbr hlslice hrslice vuslice vdslice " +
+		"hblur fadegrays wipetl wipetr wipebl wipebr squeezeh squeezev zoomin fadefast fadeslow hlwind hrwind vuwind vdwind " +
+		"coverleft coverright coverup coverdown revealleft revealright revealup revealdown") {
+		for _, format := range []string{"yuva444p", "gbrp10"} {
+			graphs = append(graphs, fmt.Sprintf(videos+"xfade=%[2]s:duration=0.25:offset=0.1", format, transition))
+		}
+	}
+	graphs = append(graphs,
+		fmt.Sprintf(videos+"xfade=custom:0.3:expr='if(gt(X/W,P),A,b1(W-X,Y)/2+PLANE*Y)'", "yuv444p"),
+		fmt.Sprintf(videos+"xfade=fadegrays:0.3:0", "gray12"),
+		"testsrc2=d=0.4:s=64x48,format=yuv444p[a];testsrc2=d=0.1:s=64x48,format=yuv444p[b];[a][b]xfade=radial:0.3:0.1",
+	)
+	for mode := range strings.FieldsSeq("addition grainmerge and average burn darken difference grainextract divide dodge exclusion extremity " +
+		"freeze glow hardlight hardmix heat lighten linearlight multiply multiply128 negation normal or " +
+		"overlay phoenix pinlight reflect screen softlight subtract vividlight xor softdifference geometric harmonic " +
+		"bleach stain interpolate hardoverlay ") {
+		for _, format := range []string{"gbrp", "yuv420p12"} {
+			graphs = append(graphs, fmt.Sprintf(pair+"blend=all_mode=%[2]s", format, mode))
+		}
+		graphs = append(graphs, fmt.Sprintf(pair+"blend=all_mode=%[2]s:all_opacity=0.6", "yuv444p", mode))
+	}
+	for _, text := range graphs {
+		compare(t, text, avfilter.Formats{})
+	}
+}
+
 // TestAudioReference compares the audio filters and sources with FFmpeg.
 func TestAudioReference(t *testing.T) {
 	noise := "aevalsrc='mod(n*n,777)/777-0.5|random(0)-0.5':d=0.5"

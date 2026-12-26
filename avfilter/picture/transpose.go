@@ -110,18 +110,7 @@ func (t *transpose) FilterFrame(in *avfilter.Link, frame *avutil.Frame) error {
 		if t.reverseOutput {
 			dst = dst.upsideDown()
 		}
-		switch steps[p] {
-		case 1:
-			transposeValues[uint8](dst, src)
-		case 2:
-			transposeValues[uint16](dst, src)
-		case 4:
-			transposeValues[uint32](dst, src)
-		case 8:
-			transposeValues[uint64](dst, src)
-		default:
-			transposeBytes(dst, src, steps[p])
-		}
+		transposePlane(dst, src, steps[p])
 	}
 	return out.Push(result)
 }
@@ -153,6 +142,26 @@ func (v view) row(y int) []byte {
 // transposeBlock is the size of the squares that the filter transposes. The rows of a square stay in the cache of the
 // processor.
 const transposeBlock = 16
+
+// transposePlane exchanges the rows and the columns of a plane.
+//
+// Parameters:
+//   - dst, src: the planes. The width of src is the height of dst.
+//   - step: the number of bytes in a pixel.
+func transposePlane(dst, src view, step int) {
+	switch step {
+	case 1:
+		transposeValues[uint8](dst, src)
+	case 2:
+		transposeValues[uint16](dst, src)
+	case 4:
+		transposeValues[uint32](dst, src)
+	case 8:
+		transposeValues[uint64](dst, src)
+	default:
+		transposeBytes(dst, src, step)
+	}
+}
 
 // transposeValues exchanges the rows and the columns of a plane.
 //

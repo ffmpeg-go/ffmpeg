@@ -204,6 +204,15 @@ A filter with more than one input embeds `avfilter.Synchronizer`. It collects th
 
 A filter with more than one output uses `Context.Distribute` to send each frame to all outputs, or `Context.Route` to select one output for each frame. A picture filter that changes each value independently of its position embeds `table` in `avfilter/picture`. The filters `lut` and `negate` are examples.
 
+These common parts are for more picture filters:
+
+- `Synchronizer.StartPair` and `TakePair`: a filter with a main picture and a second picture. The filters `overlay` and `blend` are examples.
+- `eachRGBRow`: one function for packed and planar RGB formats. The filter `colorkey` is an example.
+- `planeFilter`: a filter with the option `planes`, such as `gblur`.
+- `deinterlacer`: a filter that makes a full picture from each field. A new filter supplies only `rowFilter`, which calculates one row.
+
+To add a transition to the filter `xfade`, write its name in `transitionNames`. If the transition mixes the pictures with a factor for each position, add it to `mixtures`. If it shows a picture in a rectangle, add it to `layouts`.
+
 ### The command
 
 The command sends all frames through a filter graph, also if the user gives no filter. The graph then changes the rate, the size and the format for the encoder. Only `-c copy` sends the packets directly to the output.
@@ -505,6 +514,21 @@ These are the times of some picture filters for one second of 1280x720 video in 
 | `select` with `scene` | 0.4 | 1 |
 | `drawbox` of 900x500, not filled | 24 | 4 |
 | `drawgrid` | 79 | 9 |
+| `yadif` | 36 | 62 |
+| `bwdif` (50 frames) | 22 | 95 |
+| `curves=vintage`, `gbrp` | 26 | 23 |
+| `chromakey`, `yuva420p` | 600 | 280 |
+| `colorkey`, `rgba` | 86 | 174 |
+| `colorchannelmixer`, `gbrp` | 52 | 156 |
+| `gblur=5` | 48 | 135 |
+| `avgblur=5` | 33 | 69 |
+| `unsharp` | 94 | 62 |
+| `hue=30` | 9 | 15 |
+| `rotate=PI/6` | 185 | 214 |
+| `tblend=average` | 5 | 18 |
+| `xfade=fade`, `yuv444p` | 27 | 20 |
+| `xfade=slideleft`, `yuv444p` | 115 | 7 |
+| `xfade=radial`, `yuv444p` | 331 | 702 |
 
 These are the times for the table that changes HDR video (`bt2020`, `smpte2084`) to `bt709`. The calculation uses 4 cores, and occurs one time for each stream.
 
@@ -560,6 +584,12 @@ These parts have a different behaviour:
 - The filter `overlay` gives the same result as FFmpeg with one filter thread (`-filter_complex_threads 1`). With more threads, FFmpeg gives a different result each time when the main picture has transparency and colors at a lower resolution, because two threads use the same rows.
 - If the overlay picture is premultiplied, the filter `overlay` uses the formula in the C code of FFmpeg. The x86 assembly code of FFmpeg uses the formula for straight alpha for some formats.
 - The filters `drawbox` and `drawgrid` do not have the option `box_source`.
+- The filters `blend`, `tblend` and `gblur` do not support the formats with 32-bit floating-point values.
+- The filter `chromakey` gives the same result as FFmpeg with one filter thread. At the edges of the picture, FFmpeg uses values of the pixel before it, and thus its result depends on the number of threads.
+- The filters `alphaextract` and `extractplanes` read the correct alpha of the format `ya8`. FFmpeg reads the alpha of the next pixel.
+- For 14-bit formats, the filter `yadif` gives the same result as the C code of FFmpeg. The x86 assembly code of FFmpeg has an overflow and gives a different result.
+- The filters `yadif` and `bwdif` copy closed captions from the source frame. FFmpeg divides the captions between the output frames.
+- It is not possible to change the options of a filter while it operates.
 - The resampler corrects two defects of FFmpeg. FFmpeg gives incorrect sound when it mixes three channels or more with 32-bit integers, and when it uses noise shaping for 32-bit output.
 - A float sample that is much too large becomes the largest integer, as in the C code of FFmpeg. The assembly code of FFmpeg gives the lowest integer.
 - A float sample that is exactly between two 16-bit integers becomes the even integer, as in the C code and the x86 assembly code of FFmpeg. The ARM assembly code of FFmpeg rounds it up. Thus the comparison tests on ARM disable that code with `-cpuflags 0`.
