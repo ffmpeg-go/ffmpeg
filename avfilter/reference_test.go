@@ -1824,3 +1824,31 @@ func TestTimeMapReference(t *testing.T) {
 		filtertest.CompareMessages(t, "testsrc2=d=1:s=64x48:r=10,"+text, first)
 	}
 }
+
+// TestSpectrumReference compares the filters that use a Fourier transform of the picture.
+func TestSpectrumReference(t *testing.T) {
+	const video = "testsrc2=d=0.5:s=68x52:r=10,format="
+	var graphs []string
+	for _, format := range []string{"yuv420p", "yuv422p10", "gray16", "yuv444p12"} {
+		for _, filter := range []string{
+			"fftfilt=dc_Y=0:weight_Y='squish((Y+X)/100-1)'", "fftfilt=dc_Y=30:dc_V=4:weight_Y=1:weight_U='1+gte(X,WS/4)':eval=frame",
+			"fftfilt=weight_Y='1+N*0.1+atan(weight_Y(X,Y+1)/W/H)*0.01':weight_V=0.5+weight_U(X\\,Y)/1e7:eval=frame",
+			"fftdnoiz", "fftdnoiz=30:0.8:block=16:overlap=0.7:method=hard:planes=3", "fftdnoiz=20:prev=1", "fftdnoiz=20:next=1:window=welch:block=20", "fftdnoiz=20:prev=1:next=1:block=8:overlap=0.2",
+		} {
+			// If only the filter has the frame, FFmpeg changes it in its memory, and a block gets values of the blocks before it.
+			graphs = append(graphs, video+format+",split[a][b];[a]"+filter+"[c];[c][b]hstack")
+		}
+	}
+	for _, format := range []string{"yuv420p", "gbrap10", "yuva422p16", "gray"} {
+		for _, filter := range []string{"convolve", "convolve=planes=2:noise=0.1:impulse=first", "deconvolve=noise=0.01", "deconvolve=planes=15"} {
+			graphs = append(graphs, video+format+",split[a][b];[b]drawbox=x=20:c=white:t=fill:w=12:h=9,gblur=1[c];[a][c]"+filter)
+		}
+		for _, filter := range []string{"xcorrelate", "xcorrelate=planes=1:secondary=first"} {
+			graphs = append(graphs, video+format+",split[a][b];[b]crop=24:20:20+n:4[c];[a][c]"+filter)
+		}
+	}
+	graphs = append(graphs, video+"yuv420p,fftdnoiz=9:prev=1:next=1:enable='between(n,1,2)'", "testsrc2=d=0.1:s=68x52:r=10,fftdnoiz=9:prev=1:next=1")
+	for _, text := range graphs {
+		filtertest.Compare(t, text, avfilter.Formats{}, "-cpuflags", "0")
+	}
+}
