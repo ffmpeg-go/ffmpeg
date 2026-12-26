@@ -284,6 +284,24 @@ func replacePicture(c *avfilter.Context, frame *avutil.Frame, draw func(out *avu
 	return c.Outputs[0].Push(out)
 }
 
+// drawPicture sends a new picture to the output. At the start, the new picture has the properties of the input, but not
+// its pixels.
+//
+// Parameters:
+//   - c: the filter.
+//   - frame: the input. The function releases it.
+//   - draw: writes all pixels of the new picture.
+func drawPicture(c *avfilter.Context, frame *avutil.Frame, draw func(out *avutil.Frame)) error {
+	defer frame.Release()
+	out, err := c.Outputs[0].NewVideoFrame()
+	if err != nil {
+		return err
+	}
+	out.CopyProperties(frame)
+	draw(out)
+	return c.Outputs[0].Push(out)
+}
+
 // blurAverage blurs one plane. It keeps the sum of each column, and it changes the sums from one row to the next.
 //
 // Parameters:

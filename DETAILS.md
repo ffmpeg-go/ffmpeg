@@ -225,6 +225,10 @@ These common parts are for more picture filters:
 - `planeFilter`: a filter with the option `planes`, such as `gblur`.
 - `colorFilter` and `changePicture`: a filter that calculates new colors with the type `float32`. A new filter supplies only `changeColors`, which changes one row. The common part converts the integers of all RGB formats. The filter `vibrance` is an example.
 - `colorTable`: a table of colors from a file, for `lut1d` and `lut3d`.
+- `anyFormat`: a filter that supports all pixel formats, but not the ones with some flags.
+- `planeRows` and `rowSet`: a filter that moves rows or fields and does not read the values. The filters `weave` and `telecine` are examples.
+- `edit`, `drawPicture` and `replacePicture`: a filter that changes a picture in its memory, or that makes a new one. `drawPicture` does not copy the pixels first.
+- `colorMap`: a table with a number for each color of a video. The filters `palettegen` and `paletteuse` use it.
 - `neighborhood`: a filter that calculates each value from the values near it. It converts the rows to 16 bits, and it adds the values outside the picture. The filters `convolution` and `erosion` are examples. A new edge filter supplies only an `edgeDetector`.
 - `deinterlacer`: a filter that makes a full picture from each field. A new filter supplies only `rowFilter`, which calculates one row.
 
@@ -625,6 +629,19 @@ These are the times of some picture filters for one second of 1280x720 video in 
 | `xfade=fade`, `yuv444p` | 27 | 20 |
 | `xfade=slideleft`, `yuv444p` | 115 | 7 |
 | `xfade=radial`, `yuv444p` | 331 | 702 |
+| `vignette` | 57 | 108 |
+| `noise=alls=20:allf=a` | 6 | 56 |
+| `deband` | 135 | 246 |
+| `lumakey`, `yuva420p` | 6 | 20 |
+| `pixelize` | 9 | 23 |
+| `chromashift` | 9 | 11 |
+| `telecine` | 12 | 6 |
+| `thumbnail=10` | 20 | 29 |
+| `zoompan=d=1:z=1.5` | 17 | 114 |
+| `palettegen`, `rgb32` | 43 | 74 |
+| `palettegen`, `rgb32` with much noise | 993 | 2108 |
+| `paletteuse=bayer`, `rgb32` | 221 | 163 |
+| `paletteuse`, `rgb32` with much noise | 1460 | 1886 |
 
 This table shows the processor time for audio filters. The input is 10 minutes of 48 kHz stereo audio with 16 bits, except for `loudnorm`. The times contain the conversion of the sample format.
 
@@ -732,6 +749,14 @@ These parts have a different behaviour:
 - The filter `haldclut` reads the correct colors from a table in a planar format with integers. FFmpeg exchanges the three colors.
 - With a negative input limit, the filter `colorlevels` finds the limits of each channel in planar formats. FFmpeg uses the values of the green channel for all channels.
 - The automatic modes of `colorcorrect` give the same result as FFmpeg with one filter thread. The result of FFmpeg depends on the number of threads.
+- The filter `telecine` sets the marks for interlaced pictures on each frame. FFmpeg can keep an old mark when it uses the memory of a frame again.
+- The filter `fieldorder` always fills its new row from the nearest row of the same field. In FFmpeg, the row depends on whether other filters use the frame.
+- The filter `chromashift` keeps alpha. FFmpeg does not write the alpha of the output.
+- With `edge=wrap`, the filter `rgbashift` moves alpha as it moves the colors. FFmpeg uses an incorrect row for alpha.
+- If a picture has an odd number of rows, the filter `il` keeps the last row. FFmpeg does not write this row.
+- The filter `lumakey` has no integer overflow for formats with 16 bits.
+- The filter `paletteuse` does not have the option `debug_kdtree`. It accepts a palette without opaque colors, which stops FFmpeg with a crash.
+- The filter `zoompan` gives the same result as the C code of FFmpeg (`-cpuflags 0`). The x86 assembly code of the scaler rounds some values differently.
 - The source `smptehdbars` marks its frames as BT.709, which is correct for its colors. FFmpeg marks them as BT.470 BG, because it compares the wrong name.
 - It is not possible to change the options of a filter while it operates.
 - The resampler corrects two defects of FFmpeg. FFmpeg gives incorrect sound when it mixes three channels or more with 32-bit integers, and when it uses noise shaping for 32-bit output.

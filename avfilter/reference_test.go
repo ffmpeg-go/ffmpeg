@@ -968,3 +968,149 @@ func TestAudioReference(t *testing.T) {
 		}
 	}
 }
+
+// TestFieldReference compares the filters for the fields of interlaced pictures. The fields are different pictures, because
+// the source of most graphs has two times the frame rate.
+func TestFieldReference(t *testing.T) {
+	const source = "testsrc2=d=0.4:r=50:s=162x124"
+	for _, text := range []string{
+		source + ",field",
+		source + ",field=bottom",
+		source + ",format=nv12,field=type=1",
+		"testsrc2=d=0.2:s=99x53,format=rgb24,field=0",
+		"testsrc2=d=0.4,setfield=tff,separatefields",
+		"testsrc2=d=0.4,setfield=bff,format=yuv422p10,separatefields",
+		"testsrc2=d=0.4,setfield=tff,separatefields,select='mod(n,4)',weave",
+		source + ":rate=50,weave",
+		source + ",format=gray,weave=bottom",
+		"testsrc2=d=0.2:s=99x53,format=yuv420p,weave=b",
+		source + ",doubleweave",
+		"testsrc2=d=0.2:s=99x53,format=bgr24,doubleweave=first_field=b",
+		"testsrc2=d=0.2,format=yuv422p,setfield=tff,fieldorder=bff",
+		"testsrc2=d=0.2,format=yuv444p10,setfield=bff,fieldorder",
+		"testsrc2=d=0.2,format=yuv444p,fieldorder",
+		source + ",il=d:d",
+		source + ",il=i:i:ls=1:cs=1",
+		source + ",il=ls=1",
+		source + ",format=yuva444p,il=l=d:c=i:a=d:as=1",
+		source + ",format=rgba,il=l=i:a=d",
+		"testsrc2=d=0.4:r=24,telecine",
+		"testsrc2=d=0.4:r=24:s=99x53,format=yuv420p,telecine=b:2332",
+		"testsrc2=d=0.4:r=24,telecine=pattern=0150",
+		"testsrc2=d=0.4:r=24000/1001,telecine,fps=25",
+	} {
+		compare(t, text, avfilter.Formats{})
+	}
+}
+
+// TestMotionReference compares the filters that move planes, parts of a picture and frames.
+func TestMotionReference(t *testing.T) {
+	const source = "testsrc2=d=0.2:s=99x53"
+	for _, text := range []string{
+		source + ",format=yuv420p,chromashift=5:-3:-9:4",
+		source + ",format=yuv422p10,chromashift=5:-3:-9:4:wrap",
+		source + ",format=yuvj444p,chromashift=-200:200:200:-200",
+		source + ",format=yuv410p,chromashift=-200:200:200:-200:edge=wrap",
+		source + ",format=gbrp,rgbashift=5:-3:-9:4:0:1",
+		source + ",format=gbrap12,rgbashift=5:-3:-9:4:0:1:-7:6",
+		source + ",format=gbrp10,rgbashift=5:-3:-9:4:100:-60:edge=wrap",
+		source + ",format=yuv420p,scroll=0.1:-0.3",
+		source + ",format=yuv422p10,scroll=-0.013:0.37:0.3:0.7",
+		source + ",format=gbrap,scroll=h=1:v=0.999",
+		source + ",format=gray,scroll=hpos=1:vpos=0.01",
+		source + ",format=yuv420p,swapuv",
+		source + ",format=yuva422p10,swapuv",
+		source + ",format=gbrap,shuffleplanes=1:2:0:3",
+		source + ",format=yuva444p,shuffleplanes=0:0:1:3,negate",
+		source + ",format=yuva420p,shuffleplanes=3:2:1:0",
+		source + ",format=yuv420p,swaprect",
+		source + ",format=rgb24,swaprect=30:20:5:7:20:11",
+		source + ",format=yuv422p10,swaprect=w/2:h/4:n*10:t*50:50*a/dar:30",
+		source + ",format=yuv420p,swaprect=50:20:50:7:0:11",
+		"testsrc2=d=1,shuffleframes=2 1 0",
+		"testsrc2=d=1,shuffleframes=3|-1|-1|1|3",
+	} {
+		compare(t, text, avfilter.Formats{})
+	}
+}
+
+// TestPixelReference compares filters that change each pixel or a small area.
+func TestPixelReference(t *testing.T) {
+	const source = "testsrc2=d=0.12:s=199x103"
+	for _, text := range []string{
+		source + ",format=yuv420p,vignette",
+		source + ",format=yuv410p,vignette=PI/3:30:h-10:dither=0",
+		source + ",format=rgb24,setsar=4/3,vignette=a=PI/4:mode=backward:aspect=3/2",
+		source + ",format=gray,setsar=3/4,vignette='PI/4+t':w/2+n*10:eval=frame",
+		source + ",format=yuv444p,vignette='PI/4+pts/r*tb'",
+		source + ",format=yuv420p,noise=alls=20",
+		source + ",format=yuv422p16,noise=alls=20:allf=t+u",
+		source + ",format=nv12,noise=1234:60:t+a",
+		source + ",format=gbrap,noise=c0s=20:c0f=p:c1s=30:c1f=a+p+t:c2s=50:c2f=u+p:c3s=9:c3f=a+u+p",
+		source + ",format=yuv444p,noise=c0s=70:c1s=80:c1f=u+a:all_seed=7",
+		source + ",format=yuv420p,deband",
+		source + ",format=gbrp10,deband=0.1:0.2:0.3:0.4:c=1",
+		source + ",format=yuva444p,deband=0.1:0.02:0.03:0.04:-9:-1:0:1",
+		source + ",format=yuva422p10,deband=0.1:0.02:0.03:0.04:300:b=0",
+		source + ",format=yuv420p,limiter=30:200",
+		source + ",format=yuv422p10,limiter=auto:auto:5",
+		source + ",format=gbrp12,limiter=300:3000",
+		source + ",format=yuv444p,limiter=16:auto",
+		source + ",format=yuva420p,lumakey=0.5:0.1:0.2",
+		source + ",format=yuva444p12,lumakey=0.3:0.01:0.4",
+		source + ",format=yuv420p,pixelize",
+		source + ",format=yuv422p10,pixelize=7:5:min",
+		source + ",format=gbrap,pixelize=1:200:max:p=9",
+		source + ",format=yuv410p,pixelize=2:3",
+	} {
+		compare(t, text, avfilter.Formats{})
+	}
+}
+
+// TestPaletteReference compares the filters that make and use a palette.
+func TestPaletteReference(t *testing.T) {
+	const source = "testsrc2=d=0.2:s=199x103,format=rgb32"
+	for _, text := range []string{
+		source + ",palettegen",
+		source + ",palettegen=20:0",
+		source + ",palettegen=stats_mode=single:transparency_color=0x123456",
+		source + ",palettegen=stats_mode=diff:max_colors=100",
+		"testsrc2=d=0.2,format=gbrp,noise=alls=40:allf=t,format=rgb32,palettegen",
+		"testsrc=d=0.1:s=100x60,format=rgb32,palettegen",
+	} {
+		compare(t, text, avfilter.Formats{})
+	}
+	const own = ",split[a][b];[b]palettegen=max_colors="
+	for i, dither := range []string{"0", "bayer", "heckbert", "floyd_steinberg", "sierra2", "sierra2_4a", "sierra3", "burkes", "atkinson"} {
+		compare(t, source+own+strconv.Itoa(8+i*7)+"[p];[a][p]paletteuse="+dither, avfilter.Formats{})
+	}
+	for _, text := range []string{
+		source + own + "30[p];[a][p]paletteuse=bayer:0",
+		source + own + "30[p];[a][p]paletteuse=bayer:5:rectangle",
+		source + own + "30[p];[a][p]paletteuse=diff_mode=rectangle",
+		source + own + "30:stats_mode=single[p];[a][p]paletteuse=new=1",
+		"testsrc2=d=0.2:s=199x103:alpha=100,format=rgb32" + own + "30[p];[a][p]paletteuse=alpha_threshold=101",
+		"testsrc2=d=0.2:s=199x103:alpha=100,format=rgb32" + own + "30[p];[a][p]paletteuse=alpha_threshold=90",
+		"testsrc2=d=0.2:s=199x103:alpha=100,format=rgb32" + own + "30:reserve_transparent=0[p];[a][p]paletteuse",
+	} {
+		compare(t, text, avfilter.Formats{})
+	}
+}
+
+// TestSelectReference compares the filters zoompan and thumbnail.
+func TestSelectReference(t *testing.T) {
+	const zoom = "testsrc2=d=0.2:s=322x242:r=10,format="
+	for _, text := range []string{
+		zoom + "yuv420p,zoompan=d=4:s=160x120:z='min(pzoom+0.1*frame+0.05*on,3)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)+x/10+py'",
+		zoom + "yuv422p,zoompan=z=2.3:x=33+px+frame*5+in_time*10+hsub:y=time*100+vsub+a+sar+dar:d=5-in:s=200x300:fps=30",
+		zoom + "yuva444p,zoompan=z=1+pduration/2+it:x=ow:y=oh/3:d=3:s=99x77",
+		zoom + "gbrp,zoompan=z=20:x=1000:d=0:s=64x64",
+		zoom + "yuvj420p,zoompan=z=1+0/0:x=0/0:d=2",
+		zoom + "gray,zoompan=1.5:-3:10:2:320x240:24000/1001",
+	} {
+		compare(t, text, avfilter.Formats{}, "-cpuflags", "0")
+	}
+	for _, format := range []string{"yuv420p", "yuv444p10", "gray", "ya8", "yuva422p", "rgb24", "bgr0", "argb", "0bgr", "gbrap", "gray16", "rgba64", "nv12"} {
+		compare(t, "testsrc2=s=161x121:r=10:d=2.3,format="+format+",thumbnail=7", avfilter.Formats{})
+	}
+}
