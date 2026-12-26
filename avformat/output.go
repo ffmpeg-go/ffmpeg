@@ -134,6 +134,16 @@ type Interleaver interface {
 	Before(a, b *avcodec.Packet) bool
 }
 
+// FrameMuxer is a muxer that accepts frames without compression.
+type FrameMuxer interface {
+	// WriteFrame writes a frame.
+	//
+	// Parameters:
+	//   - stream: the position of the stream.
+	//   - f: the frame. The function does not keep it.
+	WriteFrame(stream int, f *avutil.Frame) error
+}
+
 // encoderName is the metadata tag that shows which program made the file. It has the same contents as in
 // FFmpeg, because the port must make the same files.
 const encoderName = "Lavf63.16.100"
@@ -644,6 +654,27 @@ func (out *Output) writeQueued() error {
 	out.Streams[p.Stream].write.queued--
 	defer p.Release()
 	return out.mux(p)
+}
+
+// WriteFrame writes a frame without compression. Only some formats support this. The function does not change the order of the frames.
+//
+// Parameters:
+//   - stream: the position of the stream.
+//   - f: the frame. Its time must be in the time base of the stream.
+func (out *Output) WriteFrame(stream int, f *avutil.Frame) error {
+	m, ok := out.muxer.(FrameMuxer)
+	if !ok {
+		return fmt.Errorf("format %s does not support frames without compression", out.Format.Name)
+	}
+	s := out.Streams[stream]
+	if err := out.completeTimes(s, &avcodec.Packet{Stream: stream, PTS: f.PTS, DTS: f.PTS, Duration: f.Duration}); err != nil {
+		return err
+	}
+	if err := m.WriteFrame(stream, f); err != nil {
+		return err
+	}
+	s.Frames++
+	return out.flushIfNecessary()
 }
 
 // mux corrects the times of a packet and gives it to the muxer.

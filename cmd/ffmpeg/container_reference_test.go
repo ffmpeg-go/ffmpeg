@@ -261,3 +261,38 @@ func TestStudioMuxersAgainstFFmpeg(t *testing.T) {
 		compareAll(t, input, all)
 	}
 }
+
+// TestSmallMuxersAgainstFFmpeg compares the muxers for media players, terminals and test programs with the C version.
+func TestSmallMuxersAgainstFFmpeg(t *testing.T) {
+	const video, sound = "-f lavfi -i color=s=128x96:r=15:d=%s", " -f lavfi -i sine=r=22050:d=%s"
+	input := t.TempDir()
+	reftest.FFmpeg(t, "-f", "lavfi", "-i", "color=s=128x96:r=15:d=2", "-f", "lavfi", "-i", "sine=r=22050:d=2", "-block_size", "1470",
+		"-bitexact", filepath.Join(input, "in.amv"))
+	write(t, input, "in.srt", []byte("1\n00:00:00,500 --> 00:00:01,700\nHello\n\n"))
+	reftest.FFmpeg(t, "-i", filepath.Join(input, "in.srt"), "-c:s", "ttml", filepath.Join(input, "ttml.mp4"))
+	write(t, input, "in.rcv", formattest.Load(t, "../../../avformat/elementary/testdata/times.rcv"))
+	var all []comparison
+	for _, c := range []struct {
+		options, name string
+		failure       bool
+	}{
+		{"-i in.amv -c copy", "out.amv", false},
+		{"-i in.amv -itsoffset 1 -i in.amv -map 0:0 -map 1:1 -c copy", "late.amv", false},
+		{"-i in.amv -c copy -an", "video.amv", true},
+		{strings.ReplaceAll(video+sound, "%s", "1") + " -block_size 1470", "encoded.amv", false},
+		{strings.Replace(strings.Replace(video+sound, "%s", "1", 1), "%s", "3", 1) + " -block_size 1470", "sound.amv", false},
+		{strings.ReplaceAll(video+sound, "%s", "1"), "size.amv", true}, // The size of the audio packets is not correct.
+		{"-i in.rcv -c copy", "out.rcv", false},
+		{"-i in.amv -c copy", "codec.rcv", true},
+		{"-i in.amv -c copy -f mkvtimestamp_v2", "times.txt", false},
+		{"-i in.amv -an -c copy -f iterm2", "screen.txt", false},
+		{"-i in.amv -an -c copy -f iterm2 -display_width 10 -display_height 50% -keep_aspect 0 -tmux 1", "tmux.txt", false},
+		{"-i ttml.mp4 -c copy", "out.ttml", false},
+		{"-i in.srt -c copy", "codec.ttml", true},
+		{"-i in.amv -an -c copy", "codec.a64", true},
+		{"-i in.amv -c copy -f uncodedframecrc", "frames.txt", true},
+	} {
+		all = append(all, comparison{args: c.options + " -bitexact OUT/" + c.name, out: c.name, failure: c.failure, plain: true})
+	}
+	compareAll(t, input, all)
+}

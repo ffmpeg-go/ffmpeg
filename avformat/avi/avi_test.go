@@ -15,7 +15,9 @@ package avi_test
 import (
 	"testing"
 
+	"github.com/avsuite-go/ffmpeg/avcodec"
 	"github.com/avsuite-go/ffmpeg/avformat"
+	"github.com/avsuite-go/ffmpeg/avutil"
 	"github.com/avsuite-go/ffmpeg/internal/formattest"
 	"github.com/avsuite-go/ffmpeg/internal/testmedia"
 
@@ -102,4 +104,29 @@ func BenchmarkRead(b *testing.B) { formattest.BenchmarkRead(b, "avi", formattest
 func BenchmarkWrite(b *testing.B) {
 	in, packets := formattest.Read(b, "avi", formattest.Load(b, "odml.avi"), nil)
 	formattest.BenchmarkWrite(b, "avi", formattest.Copy(in, packets, nil))
+}
+
+// TestWriteAMV makes sure that the pictures and the audio packets are always in turn. The muxer adds the missing packets.
+func TestWriteAMV(t *testing.T) {
+	const samples, blockSize = 1470, 743
+	rate := avutil.Rational{Num: 1, Den: 15}
+	data := formattest.Write(t, "amv", formattest.File{
+		Setup: func(out *avformat.Output) {
+			out.AddStream(avcodec.Parameters{Type: avcodec.Video, ID: avcodec.AMV, Width: 16, Height: 16}, rate)
+			out.AddStream(avcodec.Parameters{
+				Type: avcodec.Audio, ID: "adpcm_ima_amv", SampleRate: 22050, Layout: avutil.DefaultLayout(1), FrameSize: samples, BlockAlign: blockSize,
+			}, avutil.Rational{Num: 1, Den: 22050})
+		},
+		Packets: append(formattest.Packets(0, 3, 1, func(i int) ([]byte, bool) { return []byte{byte(i)}, true }),
+			avcodec.Packet{Stream: 1, PTS: 0, Duration: samples, Data: make([]byte, blockSize)}),
+	})
+	_, packets := formattest.Read(t, "", data, nil)
+	if len(packets) != 6 {
+		t.Errorf("got %d packets, want 6", len(packets))
+	}
+	for i, p := range packets {
+		if p.Stream != i%2 {
+			t.Errorf("packet %d is in stream %d", i, p.Stream)
+		}
+	}
 }

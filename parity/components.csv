@@ -1252,7 +1252,7 @@ demuxer,xvag,core,yes,done,avformat/gameaudio,libavformat/xvag.c,
 demuxer,xwma,core,yes,done,avformat/rareaudio,libavformat/xwma.c,riffdec
 demuxer,yop,core,yes,done,avformat/oldvideo,libavformat/yop.c,
 demuxer,yuv4mpegpipe,core,yes,done,avformat/yuv4mpeg,libavformat/yuv4mpegdec.c,
-muxer,a64,core,yes,todo,,libavformat/a64.c libavformat/rawenc.c,
+muxer,a64,core,yes,done,avformat/elementary,libavformat/a64.c libavformat/rawenc.c,
 muxer,ac3,core,yes,done,avformat/ac3,libavformat/rawenc.c,
 muxer,ac4,core,yes,done,avformat/rawaudio,libavformat/ac4enc.c,
 muxer,adts,core,yes,done,avformat/aac,libavformat/adtsenc.c libavformat/apetag.c libavformat/img2.c libavformat/id3v2enc.c,mpeg4audio
@@ -1261,7 +1261,7 @@ muxer,aea,core,yes,done,avformat/aea,libavformat/aeaenc.c libavformat/rawenc.c,
 muxer,aiff,core,yes,done,avformat/aiff,libavformat/aiffenc.c libavformat/aiff.c libavformat/id3v2enc.c,iso_media
 muxer,alp,core,yes,done,avformat/gameaudio,libavformat/alp.c libavformat/rawenc.c,
 muxer,amr,core,yes,done,avformat/amr,libavformat/amr.c libavformat/rawenc.c,
-muxer,amv,core,yes,todo,,libavformat/amvenc.c,riffenc
+muxer,amv,core,yes,done,avformat/avi,libavformat/amvenc.c,riffenc
 muxer,apm,core,yes,done,avformat/gameaudio,libavformat/apm.c libavformat/rawenc.c,
 muxer,apng,core,yes,done,avformat/apng,libavformat/apngenc.c,
 muxer,aptx,core,yes,done,avformat/rawaudio,libavformat/rawenc.c,
@@ -1329,7 +1329,7 @@ muxer,image2pipe,core,yes,done,avformat/image2,libavformat/img2enc.c libavformat
 muxer,ipod,core,yes,done,avformat/mov,,mov_muxer
 muxer,ircam,core,yes,done,avformat/ircam,libavformat/ircamenc.c libavformat/ircam.c libavformat/rawenc.c,
 muxer,ismv,core,yes,done,avformat/mov,,mov_muxer
-muxer,iterm2,core,yes,todo,,libavformat/iterm2enc.c,
+muxer,iterm2,core,yes,done,avformat/textscreen,libavformat/iterm2enc.c,
 muxer,ivf,core,yes,done,avformat/ivf,libavformat/ivfenc.c,av1_metadata_bsf vp9_superframe_bsf
 muxer,jacosub,core,yes,todo,,libavformat/jacosubenc.c libavformat/rawenc.c,
 muxer,jpeg_mpf,core,yes,done,avformat/mpf,libavformat/jpegmpfenc.c,
@@ -1345,7 +1345,7 @@ muxer,mcc,core,yes,todo,,libavformat/mccenc.c,smpte_436m
 muxer,md5,core,yes,done,avformat/checksum,libavformat/hashenc.c,
 muxer,microdvd,core,yes,todo,,libavformat/microdvdenc.c,
 muxer,mjpeg,core,yes,done,avformat/elementary,libavformat/rawenc.c,
-muxer,mkvtimestamp_v2,core,yes,todo,,libavformat/mkvtimestamp_v2.c,
+muxer,mkvtimestamp_v2,core,yes,done,avformat/matroska,libavformat/mkvtimestamp_v2.c,
 muxer,mlp,core,yes,done,avformat/rawaudio,libavformat/rawenc.c,
 muxer,mmf,core,yes,done,avformat/recorder,libavformat/mmf.c libavformat/rawenc.c,riffenc
 muxer,mov,core,yes,in_progress,avformat/mov,libavformat/movenc.c libavformat/movenchint.c libavformat/mov_chan.c libavformat/rtp.c libavformat/movenccenc.c libavformat/movenc_ttml.c libavformat/rawutils.c libavformat/apv.c libavformat/dovi_isom.c libavformat/evc.c libavformat/mpegaudiotabs.c,cbs_apv_lavf cbs_av1_lavf iso_media iso_writer riffenc rtpenc_chain vp9_superframe_bsf aac_adtstoasc_bsf ac3_parser
@@ -1423,10 +1423,10 @@ muxer,tg2,core,yes,done,avformat/mov,,mov_muxer
 muxer,tgp,core,yes,done,avformat/mov,,mov_muxer
 muxer,truehd,core,yes,done,avformat/rawaudio,libavformat/rawenc.c,
 muxer,tta,core,yes,done,avformat/tta,libavformat/ttaenc.c libavformat/apetag.c libavformat/img2.c,
-muxer,ttml,core,yes,todo,,libavformat/ttmlenc.c,
-muxer,uncodedframecrc,core,yes,todo,,libavformat/uncodedframecrcenc.c libavformat/framehash.c,
+muxer,ttml,core,yes,done,avformat/textsub,libavformat/ttmlenc.c,
+muxer,uncodedframecrc,core,yes,done,avformat/checksum,libavformat/uncodedframecrcenc.c libavformat/framehash.c,
 muxer,vc1,core,yes,in_progress,avformat/elementary,libavformat/rawenc.c,
-muxer,vc1t,core,yes,todo,,libavformat/vc1testenc.c,
+muxer,vc1t,core,yes,done,avformat/elementary,libavformat/vc1testenc.c,
 muxer,voc,core,yes,done,avformat/voc,libavformat/vocenc.c libavformat/voc.c,
 muxer,vvc,core,yes,done,avformat/elementary,libavformat/rawenc.c,
 muxer,w64,core,yes,done,avformat/wav,libavformat/wavenc.c libavformat/w64.c,wav_muxer
