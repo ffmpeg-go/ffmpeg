@@ -25,6 +25,7 @@ import (
 	"math"
 
 	"github.com/ffmpeg-go/ffmpeg/avcodec"
+	"github.com/ffmpeg-go/ffmpeg/avcodec/blocks"
 	"github.com/ffmpeg-go/ffmpeg/avutil"
 	"github.com/ffmpeg-go/ffmpeg/internal/bitio"
 	"github.com/ffmpeg-go/ffmpeg/internal/libm"
@@ -466,7 +467,7 @@ func shrink(dst *avutil.Frame, src *[3]plane, scale uint) {
 //   - p: the picture.
 func (e *encoder) canSkip(p *picture) bool {
 	exponent := absolute(e.options.skipExponent)
-	compare := e.compareSkip.difference[size8]
+	compare := e.compareSkip.difference[blocks.Size8]
 	score := int64(0)
 	for i := range p.source {
 		a, b := &p.source[i], &e.next.planes[i]
@@ -805,9 +806,9 @@ func (s *slice) merge(other *slice) {
 // findVectors finds the vectors and the types of all macroblocks. It changes a P-picture after a change of the scene to an
 // I-picture.
 func (e *encoder) findVectors() {
-	mode := movePut
+	mode := blocks.Put
 	if e.noRounding {
-		mode = movePutNoRound
+		mode = blocks.PutNoRound
 	}
 	for i, s := range e.slices {
 		s.intra = false // For the methods that compare the coefficients.

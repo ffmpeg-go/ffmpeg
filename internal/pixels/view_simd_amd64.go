@@ -147,3 +147,54 @@ func (v View) StorePart(at, width int, s archsimd.Uint8x16) {
 		v.Store2(at, s)
 	}
 }
+
+// Code for blocks uses groups of 16 pixels. A group is one row of a block with 16 columns, or two rows of a block with 8 columns.
+// The number of rows in a block with 8 columns is always even.
+
+// LoadGroup reads a group of pixels.
+//
+// Parameters:
+//   - at: the distance from the first pixel of the block.
+//   - stride: the distance between two rows.
+//   - width: the number of columns, 16 or 8.
+func (v View) LoadGroup(at, stride, width int) archsimd.Uint8x16 {
+	if width == 16 {
+		return v.Load16(at)
+	}
+	return v.LoadPair8(at, at+stride)
+}
+
+// StoreGroup writes a group of pixels.
+//
+// Parameters:
+//   - at, stride, width: refer to [View.LoadGroup].
+//   - group: the group.
+func (v View) StoreGroup(at, stride, width int, group archsimd.Uint8x16) {
+	if width == 16 {
+		v.Store16(at, group)
+		return
+	}
+	v.StorePair8(at, at+stride, group)
+}
+
+// Mean2 calculates the average of two groups.
+//
+// Parameters:
+//   - a, b: the groups.
+//   - flip: zero to round up. If all bits are one, the result is the inverted average of the inverted pixels, which rounds down.
+func Mean2(a, b, flip archsimd.Uint8x16) archsimd.Uint8x16 {
+	return a.Xor(flip).Average(b.Xor(flip)).Xor(flip)
+}
+
+// Mean4 calculates the average of four groups.
+//
+// Parameters:
+//   - a, b, c, d: the groups.
+//   - flip: refer to [Mean2].
+func Mean4(a, b, c, d, flip archsimd.Uint8x16) archsimd.Uint8x16 {
+	a, b, c, d = a.Xor(flip), b.Xor(flip), c.Xor(flip), d.Xor(flip)
+	first, second := a.Average(b), c.Average(d)
+	// The average of the averages is one too large if they are different in the lowest bit and one of them is not exact.
+	extra := a.Xor(b).Or(c.Xor(d)).And(first.Xor(second)).And(archsimd.BroadcastUint8x16(1))
+	return first.Average(second).Sub(extra).Xor(flip)
+}
