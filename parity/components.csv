@@ -1361,9 +1361,9 @@ muxer,mpeg2video,core,yes,done,avformat/elementary,libavformat/rawenc.c,
 muxer,mpeg2vob,core,yes,done,avformat/mpegps,libavformat/mpegenc.c,
 muxer,mpegts,core,yes,in_progress,avformat/mpegts,libavformat/mpegtsenc.c,ac3_parser adts_muxer latm_muxer h264_mp4toannexb_bsf hevc_mp4toannexb_bsf vvc_mp4toannexb_bsf
 muxer,mpjpeg,core,yes,done,avformat/mpjpeg,libavformat/mpjpeg.c,
-muxer,mxf,core,yes,todo,,libavformat/mxfenc.c libavformat/mxf.c libavformat/golomb_tab.c libavformat/rangecoder_dec.c,iso_writer pcm_rechunk_bsf rangecoder
-muxer,mxf_d10,core,yes,todo,,,mxf_muxer
-muxer,mxf_opatom,core,yes,todo,,,mxf_muxer
+muxer,mxf,core,yes,done,avformat/mxf,libavformat/mxfenc.c libavformat/mxf.c libavformat/golomb_tab.c libavformat/rangecoder_dec.c,iso_writer pcm_rechunk_bsf rangecoder
+muxer,mxf_d10,core,yes,done,avformat/mxf,,mxf_muxer
+muxer,mxf_opatom,core,yes,done,avformat/mxf,,mxf_muxer
 muxer,null,core,yes,done,avformat/null,libavformat/nullenc.c,
 muxer,nut,core,yes,done,avformat/nut,libavformat/nutenc.c libavformat/nut.c libavformat/mpegaudiotabs.c,riffenc
 muxer,obu,core,yes,done,avformat/elementary,libavformat/rawenc.c,av1_metadata_bsf

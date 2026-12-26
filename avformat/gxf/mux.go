@@ -185,16 +185,9 @@ func (m *muxer) WriteHeader() error {
 
 // readDate reads the creation time from the metadata.
 func (m *muxer) readDate() {
-	text, found := m.out.Metadata.Get("creation_time")
-	if !found {
-		return
+	if date, found := m.out.CreationTime(); found {
+		m.created = date.UnixMicro() / 1_000_000
 	}
-	date, err := avutil.ParseDate(text)
-	if err != nil {
-		m.out.Warn("Failed to parse creation_time " + text)
-		return
-	}
-	m.created = date.UnixMicro() / 1_000_000
 }
 
 // addSound sets the properties of an audio track. The result is the letter for its name.

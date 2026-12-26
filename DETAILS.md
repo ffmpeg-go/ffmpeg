@@ -77,6 +77,7 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avcodec/apv`, `avcodec/lcevc` | The syntax of all headers of APV and of the LCEVC enhancement for `avcodec/cbs`, the parsers, and the bitstream filters `apv_metadata` and `lcevc_metadata`. `avcodec/lcevc` also has the merger that adds the LCEVC data to the packets of the base stream |
 | `avcodec/evc` | The headers of EVC, the parser, and the bitstream filter `evc_frame_merge` |
 | `avcodec/prores`, `avcodec/hap`, `avcodec/dv` | The bitstream filters `prores_metadata`, `hapqa_extract` and `dv_error_marker`. The package `avcodec/dv` also has the properties of all DV formats. The decoders are not in the port yet |
+| `avcodec/rangecoder` | The range coder of FFV1 |
 | `avcodec/smpte436` | Ancillary data in the form of SMPTE 436M, and the bitstream filters `eia608_to_smpte436m` and `smpte436m_to_eia608` for closed captions |
 | `avcodec/dvbsub` | The parser for DVB subtitles |
 | `avcodec/captions` | The decoders for closed captions (CEA-608 and CEA-708), teletext and emergency alerts (SCTE 18) |
@@ -128,7 +129,7 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avformat/wtv` | The demuxer and the muxer for WTV files, the television recordings of Windows Media Center. The file contains a small file system with the packets, the index, the metadata and a picture |
 | `avformat/gxf` | The demuxer and the muxer for GXF files, the format of the video servers of television studios. The demuxer uses the index of the file for fast seek operations |
 | `avformat/swf` | The demuxer and the 2 muxers for SWF files of the Flash Player, with video, sound, JPEG pictures and bitmaps. The demuxer also reads compressed files |
-| `avformat/mxf` | The demuxer for MXF files, the format of professional cameras, television stations and digital cinema: the metadata and the partitions, index tables, OPAtom files, reels and timecodes, HDR metadata, AES3 audio, closed captions (`-eia608_extract 1`), and data with a key that you give with `-cryptokey` |
+| `avformat/mxf` | The demuxer and the 3 muxers for MXF files, the format of professional cameras, television stations and digital cinema: the metadata and the partitions, index tables, OPAtom files, reels and timecodes, HDR metadata, AES3 audio, closed captions (`-eia608_extract 1`), and data with a key that you give with `-cryptokey`. The muxers write usual files (`mxf`), files for one stream (`mxf_opatom`) and D-10 files (`mxf_d10`), with MPEG-2, H.264, AVC-Intra, DV, DNxHD, ProRes, JPEG 2000 or FFV1 video, audio, captions, a timecode and an index |
 | `avformat/asf` | The demuxer and the muxers for ASF files, which are the files of Windows Media (WMV and WMA): metadata, pictures, languages, chapters, the index, and data with a key that you give with `-cryptokey` |
 | `avformat/rm` | The demuxers for RealMedia, RealAudio and IVR files, and the muxer for RealMedia files: slices of video frames, groups of audio frames, streams with several bit rates, metadata and the index |
 | `avformat/dv` | The demuxer and the muxer for raw DV files, and the separation of DV frames into video and audio for the AVI and MOV demuxers |

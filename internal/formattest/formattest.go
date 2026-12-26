@@ -216,7 +216,7 @@ func CheckCopy(t *testing.T, format string, options map[string]string, names ...
 //   - want: the MD5 checksum of the file that FFmpeg makes.
 func CheckRemux(t *testing.T, format string, options map[string]string, name, want string) {
 	t.Helper()
-	if got := remux(t, format, options, "", Load(t, name)); got != want {
+	if got := remux(t, format, options, "", Load(t, name), nil); got != want {
 		t.Errorf("%s: incorrect file with the checksum %s", name, got)
 	}
 }
@@ -229,7 +229,8 @@ func CheckRemux(t *testing.T, format string, options map[string]string, name, wa
 //   - options: the options of the muxer. The map can be nil.
 //   - from: the name of the format of the file, or empty to find it from the data.
 //   - data: the file.
-func remux(t *testing.T, format string, options map[string]string, from string, data []byte) string {
+//   - prepare: changes the input before the copy, or is nil.
+func remux(t *testing.T, format string, options map[string]string, from string, data []byte, prepare func(*avformat.Input)) string {
 	t.Helper()
 	in, err := open(from, &testmedia.Memory{Data: data}, nil)
 	if err != nil {
@@ -238,6 +239,9 @@ func remux(t *testing.T, format string, options map[string]string, from string, 
 	}
 	defer in.Close()
 	packets, _ := readAll(in, -1) // Some files end with an error. The checksum shows if packets are missing.
+	if prepare != nil {
+		prepare(in)
+	}
 	f := Copy(in, packets, options)
 	addStreams := f.Setup
 	f.Setup = func(out *avformat.Output) {

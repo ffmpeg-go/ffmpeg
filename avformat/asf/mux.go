@@ -141,14 +141,10 @@ func newMuxer(out *avformat.Output, options *avutil.Options, streamed bool) (avf
 	}
 	out.WaitForAll()
 	out.Metadata.ToNative(MetadataNames)
-	if text, found := out.Metadata.Get("creation_time"); found {
-		if date, err := avutil.ParseDate(text); err == nil {
-			m.created = date.UnixMicro()
-		} else {
-			out.Warn("Failed to parse creation_time " + text)
-		}
-		out.Metadata.Delete("creation_time")
+	if date, found := out.CreationTime(); found {
+		m.created = date.UnixMicro()
 	}
+	out.Metadata.Delete("creation_time")
 	for _, s := range out.Streams {
 		s.SetTimeBase(32, 1, 1000)
 		m.objects = append(m.objects, 1)

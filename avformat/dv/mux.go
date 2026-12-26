@@ -127,12 +127,8 @@ func newMuxer(out *avformat.Output, _ *avutil.Options) (avformat.Muxer, error) {
 	if len(m.audio) == mostWritten && m.profile.Channels < mostWritten {
 		return nil, errors.New("only 1 audio stream is allowed for this video profile")
 	}
-	if text, found := out.Metadata.Get("creation_time"); found {
-		if date, err := avutil.ParseDate(text); err == nil {
-			m.started = date.UTC().Truncate(time.Second)
-		} else {
-			out.Warn("Failed to parse creation_time " + text)
-		}
+	if date, found := out.CreationTime(); found {
+		m.started = date.UTC().Truncate(time.Second)
 	}
 	return m, m.findTimecode()
 }

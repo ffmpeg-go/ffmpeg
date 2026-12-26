@@ -94,6 +94,9 @@ type Rewrite struct {
 	Format  string            // The new format.
 	Options map[string]string // The options of the muxer. The map can be nil.
 	Sum     string            // The MD5 checksum of the file that FFmpeg makes.
+
+	// Prepare changes the input before the copy, or is nil. A test can set the properties that only a decoder finds.
+	Prepare func(in *avformat.Input)
 }
 
 // CheckArchiveRemux does the same as [CheckRemux] for files of an archive.
@@ -106,7 +109,7 @@ func CheckArchiveRemux(t *testing.T, name string, rewrites []Rewrite) {
 	t.Helper()
 	files := Archive(t, name)
 	for _, r := range rewrites {
-		if got := remux(t, r.Format, r.Options, formatOf(r.File), files[r.File]); got != r.Sum {
+		if got := remux(t, r.Format, r.Options, formatOf(r.File), files[r.File], r.Prepare); got != r.Sum {
 			t.Errorf("%s to %s %v: incorrect file with the checksum %s", r.File, r.Format, r.Options, got)
 		}
 	}

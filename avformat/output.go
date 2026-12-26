@@ -25,6 +25,7 @@ import (
 	"math"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/avsuite-go/ffmpeg/avcodec"
 	"github.com/avsuite-go/ffmpeg/avutil"
@@ -132,6 +133,14 @@ type Interleaver interface {
 	PreparePacket(p *avcodec.Packet)
 	// Before tells if packet a must be before packet b in the file. The packets are from the queue.
 	Before(a, b *avcodec.Packet) bool
+}
+
+// UnitMuxer is an [Interleaver] for a format that has units with a packet of each stream. At the end of the file, the output
+// removes the units that are not complete.
+type UnitMuxer interface {
+	Interleaver
+	// StartsUnit tells if a packet from the queue is the first one of a unit.
+	StartsUnit(p *avcodec.Packet) bool
 }
 
 // FrameMuxer is a muxer that accepts frames without compression.
@@ -656,6 +665,30 @@ func (out *Output) writeQueued() error {
 	return out.mux(p)
 }
 
+// removeUnits removes the packets of units that are not complete, if the format has units. It keeps the packets that end the
+// present unit, with a maximum of one for each stream that has packets.
+func (out *Output) removeUnits() {
+	m, ok := out.muxer.(UnitMuxer)
+	if !ok {
+		return
+	}
+	filled := 0
+	for _, s := range out.Streams {
+		if s.write.queued > 0 {
+			filled++
+		}
+	}
+	end := slices.IndexFunc(out.queue, func(p waitingPacket) bool { return m.StartsUnit(p.Packet) })
+	if end < 0 || end > filled {
+		end = min(filled, len(out.queue))
+	}
+	for _, p := range out.queue[end:] {
+		out.Streams[p.Stream].write.queued--
+		p.Release()
+	}
+	out.queue = out.queue[:end]
+}
+
 // WriteFrame writes a frame without compression. Only some formats support this. The function does not change the order of the frames.
 //
 // Parameters:
@@ -766,7 +799,12 @@ func (out *Output) Finish() error {
 				err = cmp.Or(err, out.filter(s, nil))
 			}
 		}
-		for err == nil && len(out.queue) > 0 {
+		for trimmed := false; err == nil && len(out.queue) > 0; {
+			if !trimmed && !out.canWrite() {
+				out.removeUnits()
+				trimmed = true
+				continue
+			}
 			err = out.writeQueued()
 		}
 		err = errors.Join(err, out.muxer.WriteTrailer())
@@ -797,17 +835,25 @@ func (m *RawMuxer) WritePacket(p *avcodec.Packet) error {
 // WriteTrailer does nothing.
 func (m *RawMuxer) WriteTrailer() error { return nil }
 
-// NormalizeCreationTime changes the creation time in the metadata to the usual form with the time zone UTC.
-func (out *Output) NormalizeCreationTime() {
-	const key = "creation_time"
-	text, found := out.Metadata.Get(key)
+// creationKey is the name of the creation time in the metadata.
+const creationKey = "creation_time"
+
+// CreationTime returns the creation time from the metadata. The second result is false if there is no correct time.
+func (out *Output) CreationTime() (time.Time, bool) {
+	text, found := out.Metadata.Get(creationKey)
 	if !found {
-		return
+		return time.Time{}, false
 	}
 	date, err := avutil.ParseDate(text)
 	if err != nil {
-		out.Warn("Failed to parse " + key + " " + text)
-		return
+		out.Warn("Failed to parse " + creationKey + " " + text)
 	}
-	out.Metadata.Set(key, avutil.FormatDate(date))
+	return date, err == nil
+}
+
+// NormalizeCreationTime changes the creation time in the metadata to the usual form with the time zone UTC.
+func (out *Output) NormalizeCreationTime() {
+	if date, found := out.CreationTime(); found {
+		out.Metadata.Set(creationKey, avutil.FormatDate(date))
+	}
 }

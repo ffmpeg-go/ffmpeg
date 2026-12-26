@@ -218,7 +218,7 @@ func TestNUTAgainstFFmpeg(t *testing.T) {
 	compareAll(t, input, all)
 }
 
-// TestStudioMuxersAgainstFFmpeg compares the files of the muxers for GXF, WTV and SWF with those of FFmpeg.
+// TestStudioMuxersAgainstFFmpeg compares the files of the muxers for GXF, WTV, SWF and MXF with those of FFmpeg.
 func TestStudioMuxersAgainstFFmpeg(t *testing.T) {
 	for _, c := range []struct {
 		archive, format  string   // The package with the test files, and the name of the muxer.
@@ -229,6 +229,14 @@ func TestStudioMuxersAgainstFFmpeg(t *testing.T) {
 		{"wtv", "wtv", []string{"-i all.wtv -map 0", "-i plain.wtv -metadata comment=A -metadata artist=\u00FC", "-i mp1a.wtv", "-i stream2late.wtv", "-i long.ts", "-i long.wav"},
 			[]string{"-i subs.wtv -map 0:4", "-i long.wav -c opus -strict -2"}},
 		{"swf", "swf", []string{"-i e.swf", "-i 128x96.avi", "-i 128x96.avi -i e.swf"}, []string{"-i long.wav -c copy", "-i long.wav -c opus -strict -2"}},
+		{"mxf", "mxf", []string{
+			"-i mpeg2.mov -map 0", "-i fields.mov -map 0 -metadata timecode=10:09:08;02", "-i d10.mov -map 0", "-i h264.mp4", "-i captions.mov -map 0",
+			"-i ancillary.mxf -map 0", "-i mpeg2.mov -i sound.wav -map 0:v -map 1", "-i mpeg2.mov -metadata reel_name=A -metadata comment_b=\u00FC -store_user_comments 0",
+			"-i mpeg2.mov -metadata timecode=33:2:3:4", "-i mpeg2.mov -metadata creation_time=2011-03-04T05:06:07.123456Z -signal_standard smpte274m",
+		}, []string{"-i sound.wav", "-i mpeg2.mov -map 0:a -map 0:v"}},
+		{"mxf", "mxf_opatom", []string{"-i mpeg2.mov -map 0:v", "-i sound.wav", "-i mpeg2.mov -map 0:a:0 -mxf_audio_edit_rate 30000/1001", "-i class50.mxf", "-i class100.mxf"},
+			[]string{"-i mpeg2.mov -map 0"}},
+		{"mxf", "mxf_d10", []string{"-i d10.mov -map 0", "-i d10.mov -map 0:v -d10_channelcount 2"}, []string{"-i mpeg2.mov -map 0:v", "-i h264.mp4"}},
 		{"astc", "astc", []string{"-i a33_20_7_3.astc", "-i a65_47_8_5.astc"}, []string{"-i long.wav -c copy"}},
 		{"astc", "ktx", []string{"-i a65_47_8_5.astc", "-i k0.ktx"}, []string{"-i a33_20_4_4_4.astc", "-i a33_20_7_3.astc", "-i long.wav -c copy"}},
 		{"mpf", "jpeg_mpf", []string{
