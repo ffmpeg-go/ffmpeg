@@ -31,7 +31,8 @@ import (
 func init() {
 	avfilter.Register(&avfilter.Descriptor{
 		Name: "atempo", Description: "Adjust audio tempo.", Options: []string{"tempo"},
-		Inputs: avfilter.AudioPads, Outputs: avfilter.AudioPads,
+		Commands: avfilter.AllOptions,
+		Inputs:   avfilter.AudioPads, Outputs: avfilter.AudioPads,
 		New: func(c *avfilter.Context, o *avutil.Options) (avfilter.Filter, error) {
 			return &tempo{context: c, factor: o.Float("tempo", 1, 0.5, 100), start: avutil.NoTimestamp}, nil
 		},
@@ -74,6 +75,8 @@ type tempo struct {
 	fragments [2]fragment
 	count     int // The number of fragments before the present one.
 	state     tempoState
+	// origin has the positions from which the filter calculates the drift.
+	origin struct{ input, output int64 }
 
 	forward, inverse *tx.Transform[float32]
 	product          []float32 // The spectrum of the correlation.
@@ -213,7 +216,7 @@ func (t *tempo) advance() {
 func (t *tempo) align() bool {
 	f, last := t.present(), t.last()
 	half := t.window / 2
-	drift := int(float64(float64(last.output+int64(half))*t.factor) - float64(last.input+int64(half)))
+	drift := int(float64(float64(last.output-t.origin.output+int64(half))*t.factor) - float64(last.input-t.origin.input+int64(half)))
 
 	// Calculate the correlation as a product of the spectrums.
 	a, b, c := tx.ToComplex(last.spectrum), tx.ToComplex(f.spectrum), tx.ToComplex(t.product)
@@ -370,14 +373,24 @@ func (t *tempo) prepare(samples int) {
 func (t *tempo) push() error {
 	out, frame := t.context.Outputs[0], t.result
 	t.result = nil
-	frame.Samples -= len(t.space) / t.stride
-	if frame.Samples == 0 {
+	samples := frame.Samples - len(t.space)/t.stride
+	if samples == 0 {
 		frame.Release()
 		return nil
 	}
+	frame.Trim(0, samples, avutil.Rational{})
 	frame.PTS = t.start + avutil.RescaleTime(t.sent, avutil.Rational{Num: 1, Den: out.SampleRate}, out.TimeBase)
 	t.sent += int64(frame.Samples)
 	return out.Push(frame)
+}
+
+// Succeed implements [avfilter.Successor].
+func (t *tempo) Succeed(previous avfilter.Filter) {
+	factor := t.factor
+	*t = *previous.(*tempo)
+	t.factor = factor
+	last, half := t.last(), int64(t.window/2)
+	t.origin.input, t.origin.output = last.input+half, last.output+half
 }
 
 // FilterFrame implements [avfilter.FrameFilter].

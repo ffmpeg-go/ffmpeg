@@ -141,6 +141,17 @@ func (s *Synchronizer) Start(c *Context, options SyncOptions, event func() error
 	return nil
 }
 
+// synchronizer returns the synchronizer of a filter that embeds it.
+func (s *Synchronizer) synchronizer() *Synchronizer { return s }
+
+// Succeed implements [Successor]. The filter continues with the frames that the previous one has.
+func (s *Synchronizer) Succeed(previous Filter) {
+	old, event := previous.(interface{ synchronizer() *Synchronizer }).synchronizer(), s.event
+	*s = *old
+	s.event = event
+	*old = Synchronizer{}
+}
+
 // StartPair prepares the synchronization of two inputs. The first one decides the times of the output. The second one
 // has the picture that changes the picture of the first one.
 //

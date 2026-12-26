@@ -40,6 +40,7 @@ func init() {
 		}
 		avfilter.Register(&avfilter.Descriptor{
 			Name: v.name, Description: v.description, Options: options, Inputs: v.pads, Outputs: v.pads,
+			Commands:     avfilter.Only("expr"),
 			KeepsSamples: true, New: newSetPTS,
 		})
 	}
@@ -160,6 +161,12 @@ func (s *setPTS) calculate(pts int64) int64 {
 	}
 	v[ptsPTS], v[ptsT], v[ptsClock] = number(pts), seconds, float64(time.Now().UnixMicro())
 	return timestamp(s.expression.Eval(v))
+}
+
+// Succeed implements [avfilter.Successor].
+func (s *setPTS) Succeed(previous avfilter.Filter) {
+	copy(s.values, previous.(*setPTS).values)
+	s.values[ptsChange] = math.NaN()
 }
 
 // Activate implements [avfilter.Activator].

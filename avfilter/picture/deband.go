@@ -41,9 +41,10 @@ const debandCoupled = "yuv444p yuvj444p yuva444p yuv444p9 yuva444p9 yuva444p10 y
 func init() {
 	avfilter.Register(&avfilter.Descriptor{
 		Name: "deband", Description: "Debands video.", Timeline: avfilter.GenericTimeline,
-		Options: []string{"1thr", "2thr", "3thr", "4thr", "range", "direction", "blur", "coupling"},
-		Aliases: map[string]string{"r": "range", "d": "direction", "b": "blur", "c": "coupling"},
-		Inputs:  avfilter.VideoPads, Outputs: avfilter.VideoPads,
+		Commands: avfilter.AllOptions,
+		Options:  []string{"1thr", "2thr", "3thr", "4thr", "range", "direction", "blur", "coupling"},
+		Aliases:  map[string]string{"r": "range", "d": "direction", "b": "blur", "c": "coupling"},
+		Inputs:   avfilter.VideoPads, Outputs: avfilter.VideoPads,
 		New: func(c *avfilter.Context, o *avutil.Options) (avfilter.Filter, error) {
 			d := &deband{
 				reach: o.Int("range", 16, math.MinInt32, math.MaxInt32), direction: float32(o.Float("direction", 2*math.Pi, -2*math.Pi, 2*math.Pi)),

@@ -29,9 +29,10 @@ import (
 func init() {
 	avfilter.Register(&avfilter.Descriptor{
 		Name: "afade", Description: "Fade in/out input audio.",
-		Options: []string{"type", "start_sample", "nb_samples", "start_time", "duration", "curve", "silence", "unity"},
-		Aliases: map[string]string{"t": "type", "ss": "start_sample", "ns": "nb_samples", "st": "start_time", "d": "duration", "c": "curve"},
-		Inputs:  avfilter.AudioPads, Outputs: avfilter.AudioPads, Timeline: avfilter.GenericTimeline, New: newFade,
+		Commands: avfilter.AllOptions,
+		Options:  []string{"type", "start_sample", "nb_samples", "start_time", "duration", "curve", "silence", "unity"},
+		Aliases:  map[string]string{"t": "type", "ss": "start_sample", "ns": "nb_samples", "st": "start_time", "d": "duration", "c": "curve"},
+		Inputs:   avfilter.AudioPads, Outputs: avfilter.AudioPads, Timeline: avfilter.GenericTimeline, New: newFade,
 	})
 	avfilter.Register(&avfilter.Descriptor{
 		Name: "acrossfade", Description: "Cross fade two input audio streams.",

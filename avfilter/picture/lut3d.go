@@ -33,7 +33,8 @@ func init() {
 	const formats = rgbFormats + planarFloatRGB
 	avfilter.Register(&avfilter.Descriptor{
 		Name: "lut1d", Description: "Adjust colors using a 1D LUT.", Options: []string{"file", "interp"},
-		Inputs: avfilter.VideoPads, Outputs: avfilter.VideoPads, Timeline: avfilter.GenericTimeline,
+		Commands: avfilter.AllOptions,
+		Inputs:   avfilter.VideoPads, Outputs: avfilter.VideoPads, Timeline: avfilter.GenericTimeline,
 		New: func(c *avfilter.Context, o *avutil.Options) (avfilter.Filter, error) {
 			t, err := readColorTable(o.String("file", ""), 1)
 			method := avutil.Choice(o, "interp", curveLinear, map[string]curveMethod{
@@ -44,7 +45,8 @@ func init() {
 	})
 	avfilter.Register(&avfilter.Descriptor{
 		Name: "lut3d", Description: "Adjust colors using a 3D LUT.", Options: []string{"file", "clut", "interp"},
-		Inputs: avfilter.VideoPads, Outputs: avfilter.VideoPads, Timeline: avfilter.GenericTimeline,
+		Commands: avfilter.Except("file"),
+		Inputs:   avfilter.VideoPads, Outputs: avfilter.VideoPads, Timeline: avfilter.GenericTimeline,
 		New: func(c *avfilter.Context, o *avutil.Options) (avfilter.Filter, error) {
 			o.NamedInt("clut", 1, 0, 1, clutNames) // As in FFmpeg, the option has no effect.
 			t, err := readColorTable(o.String("file", ""), 3)

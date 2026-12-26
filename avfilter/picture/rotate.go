@@ -33,9 +33,10 @@ import (
 func init() {
 	avfilter.Register(&avfilter.Descriptor{
 		Name: "rotate", Description: "Rotate the input image.",
-		Options: []string{"angle", "out_w", "out_h", "fillcolor", "bilinear"},
-		Aliases: map[string]string{"a": "angle", "ow": "out_w", "oh": "out_h", "c": "fillcolor"},
-		Inputs:  avfilter.VideoPads, Outputs: avfilter.VideoPads, Timeline: avfilter.GenericTimeline,
+		Commands: avfilter.Only("angle"),
+		Options:  []string{"angle", "out_w", "out_h", "fillcolor", "bilinear"},
+		Aliases:  map[string]string{"a": "angle", "ow": "out_w", "oh": "out_h", "c": "fillcolor"},
+		Inputs:   avfilter.VideoPads, Outputs: avfilter.VideoPads, Timeline: avfilter.GenericTimeline,
 		New: func(c *avfilter.Context, o *avutil.Options) (avfilter.Filter, error) {
 			r := &rotate{
 				context: c, angleText: o.String("angle", "0"), widthText: o.String("out_w", "iw"), heightText: o.String("out_h", "ih"),

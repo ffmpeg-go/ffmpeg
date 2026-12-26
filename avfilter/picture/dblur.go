@@ -29,7 +29,8 @@ import (
 func init() {
 	avfilter.Register(&avfilter.Descriptor{
 		Name: "dblur", Description: "Apply Directional Blur filter.", Options: []string{"angle", "radius", "planes"},
-		Inputs: avfilter.VideoPads, Outputs: avfilter.VideoPads, Timeline: avfilter.GenericTimeline,
+		Commands: avfilter.AllOptions,
+		Inputs:   avfilter.VideoPads, Outputs: avfilter.VideoPads, Timeline: avfilter.GenericTimeline,
 		New: func(c *avfilter.Context, o *avutil.Options) (avfilter.Filter, error) {
 			d := newDirectionalBlur(float32(o.Float("angle", 45, 0, 360)), float32(o.Float("radius", 5, 0, 8192)))
 			d.planeFilter = planeFilter{

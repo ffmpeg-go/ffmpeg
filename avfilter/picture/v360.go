@@ -32,6 +32,7 @@ import (
 func init() {
 	avfilter.Register(&avfilter.Descriptor{
 		Name: "v360", Description: "Convert 360 projection of video.", Inputs: avfilter.VideoPads, Outputs: avfilter.VideoPads,
+		Commands: avfilter.Except("input", "output", "interp", "w", "h", "in_stereo", "out_stereo", "in_forder", "out_forder", "in_frot", "out_frot", "in_trans", "out_trans", "alpha_mask"),
 		Options: []string{
 			"input", "output", "interp", "w", "h", "in_stereo", "out_stereo", "in_forder", "out_forder", "in_frot", "out_frot", "in_pad", "out_pad",
 			"fin_pad", "fout_pad", "yaw", "pitch", "roll", "rorder", "h_fov", "v_fov", "d_fov", "h_flip", "v_flip", "d_flip", "ih_flip", "iv_flip",

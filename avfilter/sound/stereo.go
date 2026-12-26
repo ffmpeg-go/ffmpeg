@@ -32,6 +32,7 @@ func init() {
 	registerEffects(
 		effectKind{
 			name: "extrastereo", description: "Increase difference between stereo audio channels.", options: []string{"m", "c"},
+			commands: avfilter.AllOptions,
 			timeline: avfilter.GenericTimeline, formats: []avutil.SampleFormat{avutil.SampleFloat}, stereo: true,
 			make: func(o *avutil.Options) (processor, error) {
 				return stereoEffect[float32]{&extraStereo{factor: float32(o.Float("m", 2.5, -10, 10)), clip: o.Bool("c", true)}}, nil
@@ -39,6 +40,7 @@ func init() {
 		},
 		effectKind{
 			name: "stereowiden", description: "Apply stereo widening effect.", options: []string{"delay", "feedback", "crossfeed", "drymix"},
+			commands: avfilter.Except("delay"),
 			timeline: avfilter.InternalTimeline, formats: []avutil.SampleFormat{avutil.SampleFloat}, stereo: true,
 			make: func(o *avutil.Options) (processor, error) {
 				return stereoEffect[float32]{&stereoWidener{
@@ -58,6 +60,7 @@ func init() {
 		},
 		effectKind{
 			name: "stereotools", description: "Apply various stereo tools.",
+			commands: avfilter.AllOptions,
 			options: []string{
 				"level_in", "level_out", "balance_in", "balance_out", "softclip", "mutel", "muter", "phasel", "phaser", "mode", "slev",
 				"sbal", "mlev", "mpan", "base", "delay", "sclevel", "phase", "bmode_in", "bmode_out",
@@ -103,6 +106,12 @@ func (s *stereoWidener) configure(in *avfilter.Link) error {
 	}
 	s.last = make([][2]float32, size)
 	return nil
+}
+
+// inherit implements [heir].
+func (s *stereoWidener) inherit(previous any) {
+	old := previous.(*stereoWidener)
+	s.last, s.oldest = old.last, old.oldest
 }
 
 // pair implements [pairProcessor].
@@ -334,6 +343,12 @@ func (s *stereoTools) route(left, right float64) (float64, float64) {
 	}
 	difference := (left - right) * 0.5
 	return difference, difference
+}
+
+// inherit implements [heir].
+func (s *stereoTools) inherit(previous any) {
+	old := previous.(*stereoTools)
+	s.last, s.newest = old.last, old.newest
 }
 
 // pair implements [pairProcessor].

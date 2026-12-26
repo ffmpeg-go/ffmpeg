@@ -1037,6 +1037,51 @@ func TestPacketReference(t *testing.T) {
 	}
 }
 
+// TestCommandReference compares commands of the filters sendcmd and asendcmd with FFmpeg.
+func TestCommandReference(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "commands.txt")
+	commands := "# the first line\n0.3-0.7 [enter] lagfun decay 0.5,\n [leave] lagfun decay 0.9;\n# the end\n0.8 lagfun planes 1;"
+	if err := os.WriteFile(file, []byte(commands), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	video := func(commands, rest string) string {
+		return "testsrc2=s=160x120:r=10:d=1.5,sendcmd=c='" + commands + "'" + rest
+	}
+	audio := func(commands, rest string) string {
+		return "aevalsrc='0.6*(mod(n/370,1)-0.5)+0.2*random(0)|0.4*(mod(n/(200+n/300),1)-0.5)':s=44100:d=1.5,asendcmd=c='" + commands + "'" + rest + ",aformat=flt"
+	}
+	for _, graph := range []string{
+		"testsrc2=s=160x120:r=10:d=1.5,format=yuv420p,sendcmd=f=" + file + ",lagfun",
+		video("0.2-1.1 [expr] rotate angle TI*3,hue h 100*T+N;1.2 all enable 0", ",rotate=0,hue"),
+		video("0.2-1.1 [enter+leave] crop x W/3,[expr|leave] crop y N", ",crop=80:60:0:0"),
+		video("0.55 blend all_opacity 0.4;1 blend c1_opacity 0.1", ",format=yuv420p[a];smptebars=s=160x120:r=3:d=2[b];[a][b]blend=all_mode=multiply"),
+		video("0.55 overlay@me x 20;0.8 overlay@you y 11", "[a];smptebars=s=80x60:r=7:d=1[b];[a][b]overlay@me=y=n"),
+		video("0.55 mix weights 1|3", ",format=yuv420p[a];smptebars=s=160x120:r=3:d=2,format=yuv420p[b];[a][b]mix"),
+		video("0.55 tmix weights 1|3|9", ",format=yuv420p,tmix"),
+		video("0.55 tblend all_opacity 0.4;1 tmedian percentile 0.1", ",format=yuv420p,tblend=all_mode=difference,tmedian=2"),
+		video("0.55 streamselect map 0;1 streamselect map 1", "[a];smptebars=s=160x120:r=3:d=2[b];[a][b]streamselect=map=1"),
+		video("0.55 setpts expr PREV_OUTPTS+T_CHANGE*10+1", ",setpts=PTS+3"),
+		video("0.55 scroll h 0.1;1 median radius 3", ",scroll=h=0.03,format=yuv420p,median=2:radiusV=1"),
+		audio("0.4 lowpass f 1200;0.8 lowpass w 2,lowpass c FL", ",lowpass=500"),
+		audio("0.4 lowpass f 1200;0.8 lowpass m 0.4", ",lowpass=500:b=4096"),
+		audio("0.4 acompressor ratio 9,alimiter limit 0.2;0.8 acompressor makeup 3", ",acompressor=threshold=0.05,alimiter"),
+		audio("0.4 stereotools delay 5,aexciter amount 7;0.8 crossfeed strength 0.9", ",stereotools,aexciter,crossfeed"),
+		audio("0.4 acrusher samples 7,aemphasis type cd;0.8 stereowiden feedback 0.8", ",acrusher=lfo=1:samples=3,aemphasis=type=riaa,stereowiden"),
+		audio("0.4 crossfeed strength 0.9;0.8 virtualbass strength 1", ",crossfeed=block_size=1050,virtualbass"),
+		audio("0.2 volume volume 0.5+0.3*sin(9*t);0.8 volume 2dB", ",volume=eval=frame:volume=1"),
+		audio("0.41 amix weights 3|1", "[a];sine=d=1:samples_per_frame=700:r=44100,aformat=cl=stereo[b];[a][b]amix"),
+		audio("0.41 atempo tempo 0.7;0.9 atempo tempo 1.9", ",atempo=1.2"),
+		audio("0.41 silenceremove stop_threshold 0.3", ",silenceremove=start_periods=1:start_threshold=0.01:stop_periods=-1:stop_duration=0.005:stop_threshold=0.05:window=0.003"),
+		audio("0.41 asubboost boost 5,adynamicsmooth basefreq 9000;0.9 crystalizer i 5", ",asubboost,crystalizer,adynamicsmooth"),
+	} {
+		args := []string{"-cpuflags", "0"}
+		if strings.HasPrefix(graph, "aevalsrc") {
+			args = append(args, "-c:a", "pcm_f32le")
+		}
+		filtertest.Compare(t, graph, avfilter.Formats{}, args...)
+	}
+}
+
 // TestSyncTestReference compares the two outputs of the source avsynctest with FFmpeg. A picture shows the sound, because
 // FFmpeg stops with an error if the graph ignores one of the outputs.
 func TestSyncTestReference(t *testing.T) {

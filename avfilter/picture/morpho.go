@@ -37,8 +37,9 @@ import (
 func init() {
 	avfilter.Register(&avfilter.Descriptor{
 		Name: "morpho", Description: "Apply Morphological filter.", Options: append([]string{"mode", "planes", "structure"}, avfilter.SyncOptionNames...),
-		Inputs:  []avfilter.Pad{{Name: "default", Type: avutil.MediaVideo}, {Name: "structure", Type: avutil.MediaVideo}},
-		Outputs: avfilter.VideoPads, Timeline: avfilter.InternalTimeline,
+		Commands: avfilter.Only("mode", "planes", "structure"),
+		Inputs:   []avfilter.Pad{{Name: "default", Type: avutil.MediaVideo}, {Name: "structure", Type: avutil.MediaVideo}},
+		Outputs:  avfilter.VideoPads, Timeline: avfilter.InternalTimeline,
 		New: func(c *avfilter.Context, o *avutil.Options) (avfilter.Filter, error) {
 			m := &shapeFilter{mode: o.NamedInt("mode", shapeErode, 0, shapeBlackHat, map[string]int{
 				"erode": shapeErode, "dilate": shapeDilate, "open": shapeOpen, "close": shapeClose,

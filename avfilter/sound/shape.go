@@ -53,6 +53,7 @@ func init() {
 		},
 		effectKind{
 			name: "crystalizer", description: "Simple audio noise sharpening filter.", options: []string{"i", "c"},
+			commands: avfilter.AllOptions,
 			timeline: avfilter.InternalTimeline, formats: floatFormats,
 			make: func(o *avutil.Options) (processor, error) {
 				return &crystalizer{intensity: float32(o.Float("i", 2, -10, 10)), clip: o.Bool("c", true)}, nil
@@ -166,6 +167,11 @@ type crystalizer struct {
 	previousSamples
 	intensity float32
 	clip      bool
+}
+
+// inherit implements [heir].
+func (c *crystalizer) inherit(previous any) {
+	c.previous = previous.(*crystalizer).previous
 }
 
 // process implements [processor].

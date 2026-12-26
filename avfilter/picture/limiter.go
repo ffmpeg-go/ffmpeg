@@ -29,7 +29,8 @@ import (
 func init() {
 	avfilter.Register(&avfilter.Descriptor{
 		Name: "limiter", Description: "Limit pixels components to the specified range.", Options: []string{"min", "max", "planes"},
-		Inputs: avfilter.VideoPads, Outputs: avfilter.VideoPads, Timeline: avfilter.GenericTimeline,
+		Commands: avfilter.AllOptions,
+		Inputs:   avfilter.VideoPads, Outputs: avfilter.VideoPads, Timeline: avfilter.GenericTimeline,
 		New: func(c *avfilter.Context, o *avutil.Options) (avfilter.Filter, error) {
 			names := map[string]int{"auto": -1}
 			low, high := o.NamedInt("min", 0, -1, 65535, names), o.NamedInt("max", 65535, -1, 65535, names)
@@ -38,7 +39,8 @@ func init() {
 	})
 	avfilter.Register(&avfilter.Descriptor{
 		Name: "lumakey", Description: "Turns a certain luma into transparency.", Options: []string{"threshold", "tolerance", "softness"},
-		Inputs: avfilter.VideoPads, Outputs: avfilter.VideoPads, Timeline: avfilter.GenericTimeline,
+		Commands: avfilter.AllOptions,
+		Inputs:   avfilter.VideoPads, Outputs: avfilter.VideoPads, Timeline: avfilter.GenericTimeline,
 		New: func(c *avfilter.Context, o *avutil.Options) (avfilter.Filter, error) {
 			return &lumaKey{
 				FormatFilter: pixels.NewFormatFilter(c, "yuva444p yuva422p yuva420p "+pixels.YUVAlphaFormats16),
@@ -48,8 +50,9 @@ func init() {
 	})
 	avfilter.Register(&avfilter.Descriptor{
 		Name: "pixelize", Description: "Pixelize video.", Options: []string{"width", "height", "mode", "planes"},
-		Aliases: map[string]string{"w": "width", "h": "height", "m": "mode", "p": "planes"},
-		Inputs:  avfilter.VideoPads, Outputs: avfilter.VideoPads, Timeline: avfilter.GenericTimeline,
+		Commands: avfilter.AllOptions,
+		Aliases:  map[string]string{"w": "width", "h": "height", "m": "mode", "p": "planes"},
+		Inputs:   avfilter.VideoPads, Outputs: avfilter.VideoPads, Timeline: avfilter.GenericTimeline,
 		New: func(c *avfilter.Context, o *avutil.Options) (avfilter.Filter, error) {
 			p := &pixelize{planeFilter: newPlaneFilter(c, o), width: o.Int("width", 16, 1, 1024), height: o.Int("height", 16, 1, 1024)}
 			p.mode = avutil.Choice(o, "mode", blockMean, map[string]blockMode{"avg": blockMean, "min": blockSmallest, "max": blockLargest})

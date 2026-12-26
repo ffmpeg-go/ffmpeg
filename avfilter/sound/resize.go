@@ -37,7 +37,8 @@ func init() {
 	})
 	avfilter.Register(&avfilter.Descriptor{
 		Name: "asetnsamples", Description: "Set the number of samples for each output audio frames.",
-		Options: []string{"nb_out_samples", "pad"}, Aliases: map[string]string{"n": "nb_out_samples", "p": "pad"},
+		Commands: avfilter.AllOptions,
+		Options:  []string{"nb_out_samples", "pad"}, Aliases: map[string]string{"n": "nb_out_samples", "p": "pad"},
 		Inputs: avfilter.AudioPads, Outputs: avfilter.AudioPads, Timeline: avfilter.InternalTimeline,
 		New: func(c *avfilter.Context, o *avutil.Options) (avfilter.Filter, error) {
 			return &setSamples{context: c, samples: o.Int("nb_out_samples", 1024, 1, math.MaxInt32), pad: o.Bool("pad", true)}, nil

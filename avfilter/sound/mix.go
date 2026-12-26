@@ -30,8 +30,9 @@ import (
 func init() {
 	avfilter.Register(&avfilter.Descriptor{
 		Name: "amix", Description: "Audio mixing.",
-		Options: []string{"inputs", "duration", "dropout_transition", "weights", "normalize"},
-		Outputs: avfilter.AudioPads, New: newMix,
+		Commands: avfilter.Only("normalize", "weights"),
+		Options:  []string{"inputs", "duration", "dropout_transition", "weights", "normalize"},
+		Outputs:  avfilter.AudioPads, New: newMix,
 	})
 }
 
@@ -269,6 +270,17 @@ func (m *mix) add(index int, frame *avutil.Frame) {
 		m.frames = append(m.frames, span{frame.Samples, pts})
 	}
 	frame.Release()
+}
+
+// Succeed implements [avfilter.Successor].
+func (m *mix) Succeed(previous avfilter.Filter) {
+	old := previous.(*mix)
+	m.frames, m.next = old.frames, old.next
+	for i := range m.inputs {
+		in, from := &m.inputs[i], &old.inputs[i]
+		in.queue, in.count, in.ended, in.active = from.queue, from.count, from.ended, from.active
+	}
+	m.updateScales(0)
 }
 
 // Activate implements [avfilter.Activator].

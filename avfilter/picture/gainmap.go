@@ -251,7 +251,7 @@ func (g *gainMapper) setColors(base, alternate *avutil.Frame) error {
 	default:
 		g.sign = 0
 		if !g.warned {
-			g.context.Log("Base and alternate renditions have the same peak luminance (%g nits), gain map will be empty", whites[0])
+			g.context.Log("Base and alternate renditions have the same peak luminance (%.6g nits), gain map will be empty", whites[0])
 			g.warned = true
 		}
 	}

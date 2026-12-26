@@ -322,13 +322,13 @@ func (p *tonePlot) toneValues(hertz float64, more ...float64) []float64 {
 func (p *tonePlot) limit(name string, i int, v, low, high, replacement float64) float64 {
 	switch {
 	case v != v:
-		p.context.Log("[%d] %s is nan, setting it to %g.", i, name, replacement)
+		p.context.Log("[%d] %s is nan, setting it to %.6g.", i, name, replacement)
 		return replacement
 	case v < low:
-		p.context.Log("[%d] %s is too low (%g), setting it to %g.", i, name, v, low)
+		p.context.Log("[%d] %s is too low (%.6g), setting it to %.6g.", i, name, v, low)
 		return low
 	case v > high:
-		p.context.Log("[%d] %s it too high (%g), setting it to %g.", i, name, v, high)
+		p.context.Log("[%d] %s it too high (%.6g), setting it to %.6g.", i, name, v, high)
 		return high
 	}
 	return v
