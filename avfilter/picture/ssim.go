@@ -26,6 +26,7 @@ import (
 
 	"github.com/avsuite-go/ffmpeg/avfilter"
 	"github.com/avsuite-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/internal/kernel"
 	"github.com/avsuite-go/ffmpeg/internal/libm"
 	"github.com/avsuite-go/ffmpeg/internal/pixels"
 )
@@ -144,7 +145,11 @@ func planeSimilarity[T uint8 | uint16](main, second *avutil.Frame, plane int, we
 			a[i] = pixels.PlaneRow[T](main, plane, 4*row+i, 4*columns)
 			b[i] = pixels.PlaneRow[T](second, plane, 4*row+i, 4*columns)
 		}
-		sumBlocks(below, a, b)
+		if x, ok := any(a).([4][]uint8); ok {
+			sumByteBlocks.Best(below, x, any(b).([4][]uint8))
+		} else {
+			sumBlocks(below, a, b)
+		}
 		if row == 0 {
 			continue
 		}
@@ -186,6 +191,9 @@ func sumBlocks[T uint8 | uint16](sums []blockSums, a, b [4][]T) {
 		sums[i] = s
 	}
 }
+
+// sumByteBlocks is [sumBlocks] for bytes. It has a version with vectors.
+var sumByteBlocks = kernel.New(sumBlocks[uint8])
 
 // similarity returns the similarity of a block with 8x8 values.
 //

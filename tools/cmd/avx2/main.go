@@ -30,6 +30,9 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"go/ast"
+	"go/parser"
+	"go/token"
 	"io"
 	"os"
 	"os/exec"
@@ -76,14 +79,24 @@ func run(packages []string, out io.Writer) error {
 		return err
 	}
 	defer os.RemoveAll(objects)
-	var archives []string
+	var archives, filters []string
 	for line := range strings.Lines(string(list)) {
 		fields := strings.Fields(line)
 		if len(fields) < 4 {
 			continue
 		}
-		if strings.Contains(fields[3], "_simd") {
-			archives = append(archives, fields[2])
+		var vectorFiles []string
+		for _, file := range strings.Split(fields[3], ",") {
+			if strings.Contains(file, "_simd") {
+				vectorFiles = append(vectorFiles, filepath.Join(fields[1], file))
+			}
+		}
+		if len(vectorFiles) > 0 {
+			filter, err := symbols(vectorFiles)
+			if err != nil {
+				return err
+			}
+			archives, filters = append(archives, fields[2]), append(filters, filter)
 		}
 		// The disassembler ignores the assembly files in the archive of a package. Thus the program assembles them again.
 		for _, file := range fields[4:] {
@@ -93,7 +106,7 @@ func run(packages []string, out io.Writer) error {
 			if err != nil {
 				return err
 			}
-			archives = append(archives, object)
+			archives, filters = append(archives, object), append(filters, "")
 		}
 	}
 	lines, failures := make([][]string, len(archives)), make([]error, len(archives))
@@ -101,7 +114,7 @@ func run(packages []string, out io.Writer) error {
 	for i, archive := range archives {
 		group.Go(func() {
 			var assembly []byte
-			assembly, failures[i] = command("tool", "objdump", archive)
+			assembly, failures[i] = command("tool", "objdump", "-s", filters[i], archive)
 			lines[i] = find(assembly)
 		})
 	}
@@ -114,6 +127,27 @@ func run(packages []string, out io.Writer) error {
 		return errors.New("change these lines")
 	}
 	return nil
+}
+
+// symbols returns a regular expression that finds the functions of some files in an archive. The disassembler is very slow for
+// large functions, thus the program does not examine the functions of the other files, which have no vector code.
+//
+// Parameters:
+//   - files: the paths of the files.
+func symbols(files []string) (string, error) {
+	names := []string{"glob", "init"} // The compiler puts function literals of variables in functions with these names.
+	for _, file := range files {
+		tree, err := parser.ParseFile(token.NewFileSet(), file, nil, parser.SkipObjectResolution)
+		if err != nil {
+			return "", err
+		}
+		for _, declaration := range tree.Decls {
+			if f, isFunction := declaration.(*ast.FuncDecl); isFunction {
+				names = append(names, regexp.QuoteMeta(f.Name.Name))
+			}
+		}
+	}
+	return `\.(` + strings.Join(names, "|") + `)([^\pL\pN_]|$)`, nil
 }
 
 // command runs the go command and returns its output.

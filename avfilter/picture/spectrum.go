@@ -60,7 +60,7 @@ func (t *spectrumTransform) analyze(dst, src []complex32, rows int) {
 	for y := rows; y < size; y++ {
 		copy(t.first[y*size:][:size], t.first[(y-1)*size:])
 	}
-	transposeSquare(t.second, t.first, size)
+	flipSquare(t.second, t.first, size)
 	for x := range size {
 		t.forward.Complex(dst[x*size:][:size], t.second[x*size:][:size], 1)
 	}
@@ -77,20 +77,20 @@ func (t *spectrumTransform) synthesize(dst, src []complex32, first, last int) {
 	for x := range size {
 		t.inverse.Complex(t.first[x*size:][:size], src[x*size:][:size], 1)
 	}
-	transposeSquare(t.second, t.first, size)
+	flipSquare(t.second, t.first, size)
 	for y := first; y < last; y++ {
 		t.inverse.Complex(dst[y*size:][:size], t.second[y*size:][:size], 1)
 	}
 }
 
-// transposeSquare exchanges the rows and the columns. It goes through the square in small blocks, because the rows of a large square
+// flipSquare exchanges the rows and the columns. It goes through the square in small blocks, because the rows of a large square
 // do not fit in the cache.
 //
 // Parameters:
 //   - dst: receives the square.
 //   - src: the square.
 //   - size: the width and the height.
-func transposeSquare[T any](dst, src []T, size int) {
+func flipSquare[T any](dst, src []T, size int) {
 	const block = 8
 	for top := 0; top < size; top += block {
 		for left := 0; left < size; left += block {

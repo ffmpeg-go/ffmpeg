@@ -22,7 +22,11 @@
 
 package hevc
 
-import "simd/archsimd"
+import (
+	"simd/archsimd"
+
+	"github.com/avsuite-go/ffmpeg/internal/pixels"
+)
 
 // pairFactors has the factors for two rows of coefficients. The first index is the logarithm of the size less 2. The second index is
 // the pair: pair p has the rows 4p+1 and 4p+3 of that size. The third index is the row of the output.
@@ -34,17 +38,11 @@ func init() {
 		for p := range 2 << level / 2 {
 			for i := range 2 << level {
 				a, b := transformMatrix[(4*p+1)*step][i], transformMatrix[(4*p+3)*step][i]
-				pairFactors[level][p][i] = joinFactors(int16(a), int16(b))
+				pairFactors[level][p][i] = pixels.JoinFactors(int16(a), int16(b))
 			}
 		}
 	}
 }
-
-// joinFactors makes the element of a vector for the function DotProductPairs.
-//
-// Parameters:
-//   - a, b: the factors.
-func joinFactors(a, b int16) int32 { return int32(uint16(a)) | int32(b)<<16 }
 
 // invertTransformAVX2 is a [transformFunc] with vectors.
 //
@@ -74,10 +72,10 @@ func invertTransformAVX2(block *[32 * 32]int16, bits uint, reach int, shift uint
 //   - block: the coefficients, and then the residual.
 //   - shift: the number of low bits that the second pass removes.
 func invertSmall(block *[32 * 32]int16, shift uint) {
-	sum := archsimd.BroadcastInt32x4(joinFactors(64, 64)).AsInt16x8()
-	difference := archsimd.BroadcastInt32x4(joinFactors(64, -64)).AsInt16x8()
-	odd := archsimd.BroadcastInt32x4(joinFactors(83, 36)).AsInt16x8()
-	oddDifference := archsimd.BroadcastInt32x4(joinFactors(36, -83)).AsInt16x8()
+	sum := archsimd.BroadcastInt32x4(pixels.JoinFactors(64, 64)).AsInt16x8()
+	difference := archsimd.BroadcastInt32x4(pixels.JoinFactors(64, -64)).AsInt16x8()
+	odd := archsimd.BroadcastInt32x4(pixels.JoinFactors(83, 36)).AsInt16x8()
+	oddDifference := archsimd.BroadcastInt32x4(pixels.JoinFactors(36, -83)).AsInt16x8()
 	// Each vector has two rows.
 	a, b := archsimd.LoadInt16x8(block[:]), archsimd.LoadInt16x8(block[8:])
 	for _, shift := range [2]uint{7, shift} {
@@ -118,7 +116,7 @@ func invertColumns(block *[32 * 32]int16, x int, bits uint, count int, shift uin
 	sums := &memory.sums
 	low, high := join(0, size/2)
 	for i, second := range [2]int16{64, -64} {
-		factors := archsimd.BroadcastInt32x8(joinFactors(64, second)).AsInt16x16()
+		factors := archsimd.BroadcastInt32x8(pixels.JoinFactors(64, second)).AsInt16x16()
 		low.DotProductPairs(factors).Store(sums[16*i:])
 		high.DotProductPairs(factors).Store(sums[16*i+8:])
 	}

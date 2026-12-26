@@ -35,6 +35,7 @@ import (
 	_ "github.com/avsuite-go/ffmpeg/avcodec/captions"
 	_ "github.com/avsuite-go/ffmpeg/avcodec/comfortnoise"
 	_ "github.com/avsuite-go/ffmpeg/avcodec/cook"
+	_ "github.com/avsuite-go/ffmpeg/avcodec/dav1d"
 	_ "github.com/avsuite-go/ffmpeg/avcodec/dca"
 	_ "github.com/avsuite-go/ffmpeg/avcodec/discpcm"
 	_ "github.com/avsuite-go/ffmpeg/avcodec/dolbye"

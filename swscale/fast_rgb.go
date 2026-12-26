@@ -87,6 +87,10 @@ func (f *fastRGB) run(_ int, dst, src *picture, y, height int) {
 func (f *fastRGB) pairs(row []byte, y int, luma, u, v []byte) {
 	width := len(luma)
 	row = row[:(width*f.PaddedBitsPerPixel()+7)/8]
+	if f.colors.formula != nil {
+		levelBytes.Best(row, luma, u, v, f.colors)
+		return
+	}
 	var dither, tail [3][8]uint8
 	if f.dither != nil {
 		dither = f.dither(y)

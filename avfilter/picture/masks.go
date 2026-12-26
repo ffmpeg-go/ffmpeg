@@ -26,6 +26,7 @@ import (
 
 	"github.com/avsuite-go/ffmpeg/avfilter"
 	"github.com/avsuite-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/internal/kernel"
 	"github.com/avsuite-go/ffmpeg/internal/pixels"
 )
 
@@ -53,7 +54,7 @@ func init() {
 		[]string{"planes"}, func(_ *avutil.Options, p *planeCombiner) error {
 			p.Formats += floats
 			p.combine = func(depth int) rowCombiner {
-				return forDepth(depth, mergeMasked[uint8], mergeMasked[uint16], mergeMaskedFloats)
+				return forDepth(depth, mergeMaskedBytes.Best, mergeMasked[uint16], mergeMaskedFloats)
 			}
 			return nil
 		})
@@ -97,7 +98,7 @@ func init() {
 		[]string{"planes"}, func(_ *avutil.Options, p *planeCombiner) error {
 			p.after = avfilter.ExtensionStop
 			p.combine = func(depth int) rowCombiner {
-				return forDepth(depth, selectByThreshold[uint8], selectByThreshold[uint16], nil)
+				return forDepth(depth, selectBytes.Best, selectByThreshold[uint16], nil)
 			}
 			return nil
 		})
@@ -278,6 +279,12 @@ func mergeMasked[T uint8 | uint16](dst []T, inputs [][]T, depth int) {
 		dst[x] = T((uint32(base[x])*(limit-m) + m*uint32(overlay[x]) + half) / limit)
 	}
 }
+
+// These functions have versions with vectors for bytes.
+var (
+	mergeMaskedBytes = kernel.New(mergeMasked[uint8])
+	selectBytes      = kernel.New(selectByThreshold[uint8])
+)
 
 // mergeMaskedFloats is [mergeMasked] for floating-point values.
 //

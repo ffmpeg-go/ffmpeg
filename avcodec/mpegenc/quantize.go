@@ -327,40 +327,62 @@ func (s *slice) codedMeanScale(n int) int {
 //   - mismatch: true to change the last coefficient if the sum of the coefficients is even, as in MPEG-2.
 func linearUnquantizer(intra, odd, mismatch bool) unquantizeFunc {
 	return func(s *slice, b *block, n, qscale int) {
-		matrix, first := &s.tables.interMatrix, 0
-		if intra {
-			matrix, first = &s.tables.intraMatrix, 1
-			b[0] *= int16(s.meanScale(n))
+		scale, last := int32(s.tables.scales[qscale]), s.lastIndex[n]
+		if !intra {
+			parity := 0
+			if last >= 0 {
+				parity = scaleLevels.Best(b, &s.tables.interMatrix, scale, 1, int(s.scan.end[last]), odd)
+			}
+			if mismatch {
+				b[63] ^= int16(parity ^ 1)
+			}
+			return
 		}
-		scale, sum := int32(s.tables.scales[qscale]), int32(-1)
-		if intra {
-			sum += int32(b[0])
+		mean, parity := b[0]*int16(s.meanScale(n)), 0
+		if last > 0 {
+			b[0] = 0
+			parity = scaleLevels.Best(b, &s.tables.intraMatrix, scale, 0, int(s.scan.end[last]), odd)
 		}
-		for i := first; i <= s.lastIndex[n]; i++ {
-			j := s.scan.order[i]
-			v := int32(b[j])
-			if v == 0 {
-				continue
-			}
-			level := max(v, -v)
-			if intra {
-				level = level * scale * int32(matrix[j]) >> 4
-			} else {
-				level = (level*2 + 1) * scale * int32(matrix[j]) >> 5
-			}
-			if odd {
-				level = (level - 1) | 1
-			}
-			if v < 0 {
-				level = -level
-			}
-			b[j] = int16(level)
-			sum += level
-		}
+		b[0] = mean
 		if mismatch {
-			b[63] ^= int16(sum & 1)
+			b[63] ^= int16(parity ^ int(mean&1) ^ 1)
 		}
 	}
+}
+
+// These functions calculate coefficients from levels.
+var (
+	scaleLevels = kernel.New(scaleByMatrix)
+	stepLevels  = kernel.New(unquantizeSteps)
+)
+
+// scaleByMatrix multiplies each level by a scale and by a value of a matrix. Levels that are zero do not change.
+//
+// Parameters:
+//   - b: the levels. The function writes the coefficients.
+//   - matrix: the matrix.
+//   - scale: the scale.
+//   - bias: the value that the function adds to two times the absolute level.
+//   - last: the last index that can have a level. All levels after it must be zero.
+//   - odd: true to make each value odd.
+//
+// It returns 1 if the sum of the coefficients is odd.
+func scaleByMatrix(b *block, matrix *[64]uint16, scale, bias int32, last int, odd bool) (parity int) {
+	for i, v := range b[:last+1] {
+		if v == 0 {
+			continue
+		}
+		level := (int32(absolute(int(v)))*2 + bias) * scale * int32(matrix[i]) >> 5
+		if odd {
+			level = (level - 1) | 1
+		}
+		parity ^= int(level & 1)
+		if v < 0 {
+			level = -level
+		}
+		b[i] = int16(level)
+	}
+	return parity
 }
 
 // These are the unquantizers of the formats.
@@ -383,7 +405,10 @@ func unquantizeH263Intra(s *slice, b *block, n, qscale int) {
 	if s.advancedIntra {
 		offset = 0
 	}
-	unquantizeSteps(b[1:end+1], qscale, offset)
+	mean := b[0]
+	b[0] = 0
+	stepLevels.Best(b, end, qscale, offset)
+	b[0] = mean
 }
 
 // unquantizeH263Inter is the [unquantizeFunc] of H.263 and MPEG-4 for inter blocks.
@@ -391,22 +416,23 @@ func unquantizeH263Inter(s *slice, b *block, n, qscale int) {
 	if s.lastIndex[n] < 0 {
 		return
 	}
-	unquantizeSteps(b[:s.interScan.end[s.lastIndex[n]]+1], qscale, (qscale-1)|1)
+	stepLevels.Best(b, int(s.interScan.end[s.lastIndex[n]]), qscale, (qscale-1)|1)
 }
 
 // unquantizeSteps multiplies the coefficients by two times the quantizer and moves them away from zero.
 //
 // Parameters:
-//   - levels: the coefficients.
+//   - b: the coefficients.
+//   - last: the last index that can have a coefficient. All coefficients after it must be zero.
 //   - qscale: the quantizer.
 //   - distance: the distance to move.
-func unquantizeSteps(levels []int16, qscale, distance int) {
+func unquantizeSteps(b *block, last, qscale, distance int) {
 	multiplier, offset := int16(qscale*2), int16(distance)
-	for i, v := range levels {
+	for i, v := range b[:last+1] {
 		if v > 0 {
-			levels[i] = v*multiplier + offset
+			b[i] = v*multiplier + offset
 		} else if v < 0 {
-			levels[i] = v*multiplier - offset
+			b[i] = v*multiplier - offset
 		}
 	}
 }

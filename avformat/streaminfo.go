@@ -118,10 +118,42 @@ func (r *readState) absorb(found *avcodec.Parameters) {
 	if found.FieldOrder == avcodec.FieldUnknown {
 		r.codec.FieldOrder = old.FieldOrder // Only the parser finds this.
 	}
+	keepVideo(&r.codec, &old)
 	r.codec.Device, r.codec.Pool = nil, nil
 	if c := &r.codec; c.Type == avcodec.Audio && c.BitRate == 0 {
 		c.BitRate = int64(c.SampleRate) * int64(c.Layout.Channels) * int64(c.ID.BitsPerSample())
 	}
+}
+
+// keepVideo keeps the video properties that the parser found and the decoder did not find. In FFmpeg, the parser and the decoder
+// use the same context, thus a decoder that finds no correct frame does not remove the properties.
+//
+// Parameters:
+//   - c: the parameters from the decoder. The function changes them.
+//   - old: the parameters before the decoder.
+func keepVideo(c, old *avcodec.Parameters) {
+	if c.Type != avcodec.Video {
+		return
+	}
+	if c.Width == 0 && c.Height == 0 {
+		c.Width, c.Height = old.Width, old.Height
+	}
+	if c.SampleAspect.Num == 0 {
+		c.SampleAspect = old.SampleAspect
+	}
+	if c.FrameRate.Num == 0 {
+		c.FrameRate = old.FrameRate
+	}
+	if !c.Profile.Known() {
+		c.Profile = old.Profile
+	}
+	if !c.Level.Known() {
+		c.Level = old.Level
+	}
+	color := old.Color
+	color.Override(c.Color)
+	color.Alpha = c.Color.Alpha
+	c.Color = color
 }
 
 // openDecoder starts the decoder of a stream for the search.
