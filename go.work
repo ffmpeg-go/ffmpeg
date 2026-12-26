@@ -3,6 +3,7 @@ go 1.27.5
 use (
 	.
 	./gpl
+	./sox
 	./tools
 	./x264
 )

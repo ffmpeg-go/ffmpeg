@@ -36,3 +36,4 @@ jobs:
         with:
           packages: ${{ steps.all.outputs.packages }}
           reference: "true"
+          sox-reference: "true"

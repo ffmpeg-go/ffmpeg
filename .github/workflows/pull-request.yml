@@ -18,6 +18,7 @@ jobs:
     outputs:
       packages: ${{ steps.affected.outputs.packages }}
       reference: ${{ steps.affected.outputs.reference }}
+      sox-reference: ${{ steps.affected.outputs.sox_reference }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -59,3 +60,4 @@ jobs:
         with:
           packages: ${{ needs.select.outputs.packages }}
           reference: ${{ needs.select.outputs.reference }}
+          sox-reference: ${{ needs.select.outputs.sox-reference }}

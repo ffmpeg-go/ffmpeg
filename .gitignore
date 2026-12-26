@@ -1,4 +1,5 @@
 /.reference/
+/.reference-sox/
 *.test
 *.out
 /ffmpeg
