@@ -80,17 +80,17 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avcodec/bitmapsub` | The decoders for subtitle images from Video CD (CVD and SVCD) and from cable television (SCTE 27) |
 | `avcodec/ass` | The scripts and the events of ASS and SSA. All decoders for text subtitles give such events, and all encoders read them |
 | `avcodec/textsub` | The codecs SubRip, WebVTT and plain text, and the decoders for PJS, SubViewer 1, VPlayer and Spruce STL |
-| `avcodec/timedtext` | The decoders for text subtitles with a layout: EBU STL, Blu-ray text (HDMV TextST), TTML and USF |
+| `avcodec/timedtext` | The decoders for text subtitles with a layout: EBU STL, Blu-ray text (HDMV TextST), Kate, TTML and USF |
 | `internal/ttml`, `internal/xmltree` | The times in a TTML document, and XML documents in memory |
 | `avcodec/exif` | The EXIF metadata of pictures: it reads and writes the directories, and finds the rotation of a picture |
-| `avcodec/xiph` | The three headers of Vorbis and Theora in the global header of a stream |
+| `avcodec/xiph` | The headers of Vorbis, Theora and Kate in the global header of a stream |
 | `avcodec/wrapped` | A codec that sends a frame through the packet functions without a copy |
 | `avformat` | The interfaces for demuxers, muxers and protocols, the work that all formats have in common, and buffered input and output |
 | `avformat/wav`, `avformat/flac`, `avformat/mp3`, `avformat/ac3`, `avformat/dts`, `avformat/aac`, `avformat/pcm`, `avformat/rawvideo` | The file formats |
 | `avformat/textsub` | The demuxers and the muxers for ASS, SRT and WebVTT files, and the demuxers for PJS, SubViewer 1, VPlayer, Spruce STL, EBU STL, TTML and USF files |
 | `avformat/rawaudio` | Files that contain only ADX, G.722 or G.726 packets |
 | `avformat/apetag` | The APE tags at the end of audio files |
-| `avformat/ogg` | Ogg files with Vorbis, Opus, FLAC, Speex, Theora, VP8, Dirac and OGM streams |
+| `avformat/ogg` | Ogg files with Vorbis, Opus, FLAC, Speex, Theora, VP8, Dirac, OGM, Kate and OggSpots streams |
 | `avformat/matroska` | Matroska and WebM files, WebM files in chunks, and the manifests of WebM DASH |
 | `avformat/mov` | The demuxer and the muxers for MP4 and QuickTime files: the atoms, the tables of samples, fragments, edit lists, chapters, timecodes, and encryption. The muxers also write 3GP, PSP, iPod, F4V, Smooth Streaming and AVIF files. The demuxer also reads HEIF pictures. The names of the files for the muxers start with `mux` |
 | `avformat/iamf`, `avutil/iamf` | Immersive audio (IAMF): the demuxer and the muxer, and the description of the audio elements and the mixes. The MP4 demuxer and muxer use the same reader and writer |
@@ -1042,6 +1042,7 @@ FFmpeg does not have these decoders, or it needs a separate library for them. Th
 | `ebu_stl` | Subtitles of European television | EBU STL files (`.stl`) |
 | `ttml` | Timed Text Markup Language, also with the names DFXP, IMSC and iTT | TTML files (`.ttml`, `.dfxp`, `.itt`) and MP4 files |
 | `usf` | Universal Subtitle Format | USF files (`.usf`) and Matroska files |
+| `kate` | Text subtitles, lyrics and karaoke of Ogg files | Ogg and Matroska files |
 | `hdmv_text_subtitle` | Text subtitles of Blu-ray discs (TextST) | MPEG transport streams (`.m2ts`) and Matroska files |
 
 The decoders give the same subtitles as VLC, with these differences:
@@ -1056,7 +1057,10 @@ The decoders give the same subtitles as VLC, with these differences:
 - The TTML code also reads times in ticks, the frame rate of the document, and documents with the namespaces of 2004 and 2006.
 - The TTML and USF decoders do not show images. The TTML decoder does not show the colors behind the text.
 - The USF decoder keeps the italic, bold, underlined and colored parts of a text. The first two digits of a color with 8 digits are the transparency.
+- The Kate decoder uses the style, the region and the markup of a text. It does not show images, and it does not move the text during an event. VLC also needs the library libtiger for these effects.
 - The TextST decoder also reads the styles of the disc. It uses the transparency of the colors as libbluray does, which is the opposite of VLC.
+
+The Ogg demuxer also reads OggSpots, which contains a picture for each part of an audio stream. VLC has a decoder for this format. The port gives the PNG or JPEG pictures as a usual video stream. It thus needs a decoder for these pictures only to change them, and not to copy them.
 
 ## Differences from FFmpeg
 
@@ -1076,6 +1080,7 @@ These parts give an error:
 These parts have a different behaviour:
 
 - FFmpeg shows USF subtitles in a Matroska file as a stream without a known codec.
+- FFmpeg shows Kate and OggSpots streams as streams without a known codec.
 - FFmpeg shows the streams with SCTE 27 subtitles as streams without a known codec. It does not show emergency alerts.
 - FFmpeg decodes teletext only with the library libzvbi. The text of the port has different markup.
 - The command does not ask before it replaces a file. It stops, unless you use `-y`.

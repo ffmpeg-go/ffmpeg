@@ -19,6 +19,7 @@
 package xiph
 
 import (
+	"bytes"
 	"encoding/binary"
 	"fmt"
 
@@ -51,38 +52,64 @@ func Split(extradata []byte, first int) (headers [3][]byte, err error) {
 		}
 		return headers, nil
 	case len(extradata) >= 3 && extradata[0] == 2:
-		rest := extradata[1:]
-		var sizes [2]int
-		for i := range sizes {
-			size, used := ReadLace(rest)
-			if used == 0 {
-				return headers, errSize
-			}
-			sizes[i], rest = size, rest[used:]
+		all, err := SplitLaced(extradata)
+		if err != nil {
+			return headers, err
 		}
-		if sizes[0]+sizes[1] > len(rest) {
-			return headers, errSize
-		}
-		headers[0] = rest[:sizes[0]:sizes[0]]
-		headers[1] = rest[sizes[0]:][:sizes[1]:sizes[1]]
-		headers[2] = rest[sizes[0]+sizes[1]:]
+		copy(headers[:], all)
 		return headers, nil
 	}
 	return headers, fmt.Errorf("the extradata does not contain three headers: %w", avutil.ErrInvalidData)
+}
+
+// SplitLaced finds all headers in extradata that has the form of Matroska. The first byte is the number of headers after the
+// first one.
+//
+// Parameters:
+//   - extradata: the extradata.
+//
+// The result uses the memory of the extradata. If there is no error, it has one header or more.
+func SplitLaced(extradata []byte) ([][]byte, error) {
+	if len(extradata) == 0 {
+		return nil, errSize
+	}
+	last := int(extradata[0])
+	rest := extradata[1:]
+	sizes := make([]int, last)
+	for i := range sizes {
+		size, used := ReadLace(rest)
+		if used == 0 {
+			return nil, errSize
+		}
+		sizes[i], rest = size, rest[used:]
+	}
+	headers := make([][]byte, 0, last+1)
+	for _, size := range sizes {
+		if size > len(rest) {
+			return nil, errSize
+		}
+		headers, rest = append(headers, rest[:size:size]), rest[size:]
+	}
+	return append(headers, rest), nil
 }
 
 // Join puts three headers into extradata that has the form of Matroska.
 //
 // Parameters:
 //   - headers: the headers.
-func Join(headers [3][]byte) []byte {
-	data := []byte{2}
-	data = AppendLace(data, len(headers[0]))
-	data = AppendLace(data, len(headers[1]))
-	for _, header := range headers {
-		data = append(data, header...)
+func Join(headers [3][]byte) []byte { return JoinLaced(headers[:]) }
+
+// JoinLaced puts headers into extradata that has the form of Matroska.
+//
+// Parameters:
+//   - headers: the headers. There are 1 to 256.
+func JoinLaced(headers [][]byte) []byte {
+	last := len(headers) - 1
+	data := []byte{byte(last)}
+	for _, header := range headers[:last] {
+		data = AppendLace(data, len(header))
 	}
-	return data
+	return append(data, bytes.Join(headers, nil)...)
 }
 
 // ReadLace reads a number that is the sum of its bytes. The last byte is less than 255.

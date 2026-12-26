@@ -75,6 +75,7 @@ S_TEXT/ASCII: text
 S_TEXT/ASS: ass
 S_TEXT/SSA: ass
 S_TEXT/USF: usf
+S_KATE: kate
 S_ASS: ass
 S_SSA: ass
 S_VOBSUB: dvd_subtitle
