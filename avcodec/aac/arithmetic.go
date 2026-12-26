@@ -127,14 +127,17 @@ const (
 	lowestGain  = -100
 	highestGain = 155
 
+	// lowestExponent is the smallest exponent of a gain in USAC.
+	lowestExponent = -200
+
 	// fixedGainOffset is the difference between a gain and its exponent in the fixed-point decoder.
 	fixedGainOffset = 100
 )
 
-// floatGains contains 2^(i/4) for each exponent i from lowestGain.
-var floatGains = func() (gains [highestGain - lowestGain + 1]float32) {
+// floatGains contains 2^(i/4) for each exponent i from lowestExponent. The noise of USAC can have larger exponents than usual.
+var floatGains = func() (gains [highestGain - lowestExponent + 16]float32) {
 	for i := range gains {
-		exponent := i + lowestGain
+		exponent := i + lowestExponent
 		gains[i] = float32(math.Ldexp(float64(quarterPowers[exponent&3]), exponent>>2))
 	}
 	return gains
@@ -148,7 +151,7 @@ func gain[T number](exponent int) T {
 	if isFixed[T]() {
 		return T(fixedGainOffset + exponent)
 	}
-	return T(floatGains[exponent-lowestGain])
+	return T(floatGains[exponent-lowestExponent])
 }
 
 // powerCount is the number of values that the format can contain without a sign.

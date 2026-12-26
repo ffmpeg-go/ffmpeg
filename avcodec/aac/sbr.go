@@ -30,6 +30,12 @@ type replicator[T number] interface {
 	// readExtension reads the data of a frame. Refer to [replicationStream.readExtension].
 	readExtension(r bitio.Reader, size int, kind elementType, slots int, hasChecksum bool, rate int, hasStereo bool) (isStereo bool)
 
+	// readUSAC reads the data of a frame of USAC. Refer to [replicationStream.readUSAC].
+	readUSAC(r *bitio.Reader, usual *replicationHeader, isPair, isIndependent bool, rate int) error
+
+	// turnOff stops the replication. Refer to [replicationStream.turnOff].
+	turnOff()
+
 	// apply changes the samples of a frame.
 	//
 	// Parameters:

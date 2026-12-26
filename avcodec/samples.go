@@ -305,7 +305,7 @@ type DelayFinder interface {
 	TakeDelay() int
 }
 
-// OpenDecoder makes a decoder that obeys the fields SkipStart and SkipEnd of the packets.
+// OpenDecoder makes a decoder. An audio decoder obeys the fields SkipStart, SkipEnd and Discard of the packets.
 //
 // Parameters:
 //   - d: the type of the decoder.
@@ -347,6 +347,10 @@ func (d *trimmer) Decode(packet *Packet, emit func(*avutil.Frame) error) error {
 			if data := packet.SideData.Get(SideStrings); data != nil {
 				f.Metadata, _ = UnpackStrings(data) // The samples are correct without the metadata.
 			}
+		}
+		if packet != nil && packet.Discard {
+			d.skip = max(d.skip-f.Samples, 0)
+			return nil
 		}
 		if d.skip == 0 && end == 0 {
 			return emit(f)

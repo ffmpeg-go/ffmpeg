@@ -204,6 +204,7 @@ var (
 			bands768At96, bands768At96, bands768At64, bands768At48, bands768At48, bands768At48, bands768At24,
 			bands768At24, bands768At16, bands768At16, bands768At16, bands768At8, bands768At8,
 		},
+		shaped: [rateCount]uint8{31, 31, 34, 40, 42, 51, 47, 47, 43, 43, 43, 40, 40},
 	}
 	layout512 = bandLayout{
 		starts: [rateCount][]uint16{
@@ -236,6 +237,7 @@ var (
 			bands96At96, bands96At96, bands96At96, bands96At48, bands96At48, bands96At48, bands96At24, bands96At24,
 			bands96At16, bands96At16, bands96At16, bands96At8, bands96At8,
 		},
+		shaped: [rateCount]uint8{9, 9, 10, 14, 14, 14, 15, 15, 15, 15, 15, 15, 15},
 	}
 )
 

@@ -124,6 +124,7 @@ type element[T number] struct {
 	hasSum    [maxTypes]bool
 	channels  [2]channel[T]
 	coupling  coupling[T]
+	usac      *usacState    // The state for USAC, or nil.
 	high      replicator[T] // Makes the high frequencies, or nil if the element has no data for it yet.
 }
 
@@ -362,6 +363,12 @@ func (d *decoder[T]) readShaping(s *shaping[T], l *layout) error {
 	} else if d.present.config.Object == mpeg4audio.AACMain {
 		highest = maxShapingOrder
 	}
+	if d.present.config.Object == mpeg4audio.USAC {
+		highest = maxShapingOrder // USAC has no limit, but the field has only 4 bits.
+		if l.sequence != eightShort {
+			orderSize = 4
+		}
+	}
 	r := &d.bits
 	for window := range l.windows {
 		s.counts[window] = int(r.Bits(countSize))
@@ -500,7 +507,7 @@ func (d *decoder[T]) readPair(e *element[T]) error {
 	}
 	if isCommon {
 		if stereo != 0 {
-			e.separate()
+			e.separate(first.bands)
 		}
 		if object == mpeg4audio.AACMain {
 			d.predict(first)

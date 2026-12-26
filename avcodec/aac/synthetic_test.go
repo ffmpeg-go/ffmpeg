@@ -440,6 +440,8 @@ func (s *syntheticStream) shaping(l *syntheticLayout) {
 		windows, countSize, lengthSize, orderSize, highest = 8, 1, 4, 3, 7
 	} else if s.object == mpeg4audio.AACMain {
 		highest = maxShapingOrder
+	} else if s.object == mpeg4audio.USAC {
+		orderSize, highest = 4, 15
 	}
 	for range windows {
 		count := s.number(countSize, 4)

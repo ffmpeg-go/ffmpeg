@@ -351,7 +351,7 @@ func (p *longTermPredictor[T]) update(c *channel[T], samples *[1024]T) {
 
 // banks contains the filter banks of a decoder. The decoder makes each one when a stream needs it.
 type banks[T number] struct {
-	usual    [2]*filterBank[T] // The filter banks for frames with 1024 and 960 samples.
+	usual    [3]*filterBank[T] // The filter banks for frames with 1024, 960 and 768 samples.
 	lowDelay *lowDelayBank[T]
 	enhanced [2]*enhancedBank[T] // The filter banks for frames with 512 and 480 samples.
 	longTerm *longTermPredictor[T]
@@ -377,9 +377,11 @@ func (b *banks[T]) find(c *mpeg4audio.Config) (bank synthesizer[T], err error) {
 			b.enhanced[index], err = newEnhancedBank[T]([2]int{512, 480}[index])
 		}
 		return b.enhanced[index], err
+	case mpeg4audio.USAC:
+		index *= 2
 	}
 	if b.usual[index] == nil {
-		if b.usual[index], err = newFilterBank[T]([2]int{1024, 960}[index]); err != nil {
+		if b.usual[index], err = newFilterBank[T]([3]int{1024, 960, 768}[index]); err != nil {
 			return nil, err
 		}
 	}

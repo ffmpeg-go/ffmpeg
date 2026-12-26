@@ -27,24 +27,42 @@ import (
 	"github.com/ffmpeg-go/ffmpeg/internal/softfloat"
 )
 
-// separate converts the sum and the difference of two channels to the channels.
-func (e *element[T]) separate() {
-	first, second := &e.channels[0], &e.channels[1]
+// eachBand calls a function for each band of each group.
+//
+// Parameters:
+//   - bands: the number of bands in each group.
+//   - call: gets the index of the band in all groups. It also gets the first coefficient and the end of the band in each
+//     transform of the group.
+func (l *layout) eachBand(bands int, call func(i int, parts [][2]int)) {
+	var parts [8][2]int
 	start := 0
-	for g := range first.groups {
-		for band := range first.bands {
-			i := g*first.bands + band
-			if !e.hasSum[i] || first.types[i] >= bandNoise || second.types[i] >= bandNoise {
-				continue
+	for g := range l.groups {
+		length := int(l.groupLengths[g])
+		for band := range bands {
+			for window := range length {
+				offset := start + window*shortStride
+				parts[window] = [2]int{offset + int(l.starts[band]), offset + int(l.starts[band+1])}
 			}
-			low, high := start+int(first.starts[band]), start+int(first.starts[band+1])
-			for range first.groupLengths[g] {
-				butterfly(first.spectrum[low:high], second.spectrum[low:high])
-				low, high = low+shortStride, high+shortStride
-			}
+			call(g*bands+band, parts[:length])
 		}
-		start += int(first.groupLengths[g]) * shortStride
+		start += length * shortStride
 	}
+}
+
+// separate converts the sum and the difference of two channels to the channels.
+//
+// Parameters:
+//   - bands: the number of bands in each group.
+func (e *element[T]) separate(bands int) {
+	first, second := &e.channels[0], &e.channels[1]
+	first.eachBand(bands, func(i int, parts [][2]int) {
+		if !e.hasSum[i] || first.types[i] >= bandNoise || second.types[i] >= bandNoise {
+			return
+		}
+		for _, part := range parts {
+			butterfly(first.spectrum[part[0]:part[1]], second.spectrum[part[0]:part[1]])
+		}
+	})
 }
 
 // butterfly replaces two vectors with their sum and their difference.
@@ -69,25 +87,18 @@ func butterfly[T number](a, b []T) {
 //   - hasSums: true if hasSum of the element is for the present frame. It changes the sign here.
 func (e *element[T]) copyIntensity(hasSums bool) {
 	first, second := &e.channels[0], &e.channels[1]
-	start := 0
-	for g := range second.groups {
-		for band := range second.bands {
-			i := g*second.bands + band
-			if second.types[i] < bandIntensity2 {
-				continue
-			}
-			gain := second.gains[i]
-			if (second.types[i] == bandIntensity2) != (hasSums && e.hasSum[i]) {
-				gain = -gain
-			}
-			low, high := start+int(second.starts[band]), start+int(second.starts[band+1])
-			for range second.groupLengths[g] {
-				scaleBand(second.spectrum[low:high], first.spectrum[low:high], gain, 23)
-				low, high = low+shortStride, high+shortStride
-			}
+	second.eachBand(second.bands, func(i int, parts [][2]int) {
+		if second.types[i] < bandIntensity2 {
+			return
 		}
-		start += int(second.groupLengths[g]) * shortStride
-	}
+		gain := second.gains[i]
+		if (second.types[i] == bandIntensity2) != (hasSums && e.hasSum[i]) {
+			gain = -gain
+		}
+		for _, part := range parts {
+			scaleBand(second.spectrum[part[0]:part[1]], first.spectrum[part[0]:part[1]], gain, 23)
+		}
+	})
 }
 
 // toPredictor calculates the coefficients of a filter from the coefficients in the stream.

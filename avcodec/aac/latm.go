@@ -208,6 +208,9 @@ func (d *latmDecoder) readAudioConfig(size int) error {
 		c, err = readStreamConfig(&copied, start, false, d.isStrict)
 		size = copied.Position() - start
 	}
+	if err == nil && c.usac != nil {
+		err = fmt.Errorf("a multiplex with USAC is not supported: %w", avutil.ErrInvalidData)
+	}
 	if err != nil {
 		return err
 	}
