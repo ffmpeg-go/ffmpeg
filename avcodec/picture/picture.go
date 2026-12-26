@@ -357,6 +357,22 @@ func UpdatePalette(palette *[256]uint32, packet *avcodec.Packet) bool {
 //   - shiftX, shiftY: the base-2 logarithms of the chroma subsampling.
 //   - alpha: true if the format has an alpha plane.
 func PlanarFormat(depth, shiftX, shiftY int, alpha bool) avutil.PixelFormat {
+	return findPlanar(depth, shiftX, shiftY, alpha, false)
+}
+
+// PlanarRGBFormat is [PlanarFormat] for red, green and blue.
+//
+// Parameters:
+//   - depth: the number of bits of a value.
+//   - alpha: true if the format has an alpha plane.
+func PlanarRGBFormat(depth int, alpha bool) avutil.PixelFormat { return findPlanar(depth, 0, 0, alpha, true) }
+
+// findPlanar finds a format in which each component has its own plane.
+//
+// Parameters:
+//   - depth, shiftX, shiftY, alpha: refer to [PlanarFormat].
+//   - isRGB: true for red, green and blue.
+func findPlanar(depth, shiftX, shiftY int, alpha, isRGB bool) avutil.PixelFormat {
 	components := 3
 	if alpha {
 		components = 4
@@ -364,8 +380,9 @@ func PlanarFormat(depth, shiftX, shiftY int, alpha bool) avutil.PixelFormat {
 	for _, f := range avutil.PixelFormats() {
 		d := f.Descriptor()
 		first := d.Component[0]
-		if d.IsYUV() && !d.ForcedFullRange() && d.Components == components && d.Planes() == components && first.Depth == depth &&
-			first.Shift == 0 && d.Flags&(avutil.PixelBigEndian|avutil.PixelFloat) == 0 && d.ChromaShiftX == shiftX && d.ChromaShiftY == shiftY {
+		if d.IsYUV() != isRGB && (!isRGB || d.Flags&avutil.PixelRGB != 0) && !d.ForcedFullRange() && d.Components == components &&
+			d.Planes() == components && first.Depth == depth && first.Shift == 0 &&
+			d.Flags&(avutil.PixelBigEndian|avutil.PixelFloat) == 0 && d.ChromaShiftX == shiftX && d.ChromaShiftY == shiftY {
 			return f
 		}
 	}

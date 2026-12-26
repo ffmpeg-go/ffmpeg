@@ -188,7 +188,7 @@ decoder,evrc,core,yes,todo,,libavcodec/evrcdec.c libavcodec/acelp_vectors.c liba
 decoder,exr,core,yes,todo,,libavcodec/exr.c libavcodec/exrdsp.c libavcodec/half2float.c libavcodec/float2half.c,zlib bswapdsp
 decoder,fastaudio,core,yes,todo,,libavcodec/fastaudio.c,
 decoder,ffv1,core,yes,done,avcodec/ffv1,libavcodec/ffv1dec.c libavcodec/ffv1_parse.c libavcodec/ffv1.c,rangecoder
-decoder,ffvhuff,core,yes,todo,,,huffyuv_decoder
+decoder,ffvhuff,core,yes,done,avcodec/huffyuv,,huffyuv_decoder
 decoder,ffwavesynth,core,yes,todo,,libavcodec/ffwavesynth.c,
 decoder,fic,core,yes,todo,,libavcodec/fic.c,golomb
 decoder,fits,core,yes,todo,,libavcodec/fitsdec.c libavcodec/fits.c,
@@ -242,8 +242,8 @@ decoder,hevc_v4l2m2m,gpu,no,todo,,libavcodec/v4l2_m2m_dec.c,v4l2_m2m hevc_v4l2_m
 decoder,hnm4_video,core,yes,todo,,libavcodec/hnm4video.c,
 decoder,hq_hqa,core,yes,todo,,libavcodec/hq_hqa.c libavcodec/hq_hqadsp.c libavcodec/hq_common.c libavcodec/canopus.c,
 decoder,hqx,core,yes,todo,,libavcodec/hqx.c libavcodec/hqxdsp.c libavcodec/hq_common.c libavcodec/canopus.c,
-decoder,huffyuv,core,yes,todo,,libavcodec/huffyuv.c libavcodec/huffyuvdec.c,bswapdsp huffyuvdsp llviddsp
-decoder,hymt,core,yes,todo,,libavcodec/huffyuv.c libavcodec/huffyuvdec.c,huffyuv_decoder
+decoder,huffyuv,core,yes,done,avcodec/huffyuv,libavcodec/huffyuv.c libavcodec/huffyuvdec.c,bswapdsp huffyuvdsp llviddsp
+decoder,hymt,core,yes,done,avcodec/huffyuv,libavcodec/huffyuv.c libavcodec/huffyuvdec.c,huffyuv_decoder
 decoder,iac,core,yes,todo,,,imc_decoder
 decoder,idcin,core,yes,todo,,libavcodec/idcinvideo.c,
 decoder,idf,core,yes,todo,,libavcodec/bintext.c libavcodec/cga_data.c,
@@ -303,7 +303,7 @@ decoder,lscr,core,yes,todo,,libavcodec/lscrdec.c libavcodec/png.c libavcodec/png
 decoder,m101,core,yes,todo,,libavcodec/m101.c,
 decoder,mace3,core,yes,todo,,libavcodec/mace.c,
 decoder,mace6,core,yes,todo,,libavcodec/mace.c,
-decoder,magicyuv,core,yes,todo,,libavcodec/magicyuv.c,llviddsp
+decoder,magicyuv,core,yes,done,avcodec/magicyuv,libavcodec/magicyuv.c,llviddsp
 decoder,mdec,core,yes,todo,,libavcodec/mdec.c libavcodec/mpeg12.c libavcodec/mpeg12data.c,blockdsp bswapdsp idctdsp
 decoder,media100,core,yes,done,avcodec/mjpeg,libavcodec/mjpegbdec.c,media100_to_mjpegb_bsf mjpegb_decoder
 decoder,metasound,core,yes,todo,,libavcodec/metasound.c libavcodec/twinvq.c,lsp sinewin
@@ -524,7 +524,7 @@ decoder,tta,core,yes,done,avcodec/tta,libavcodec/tta.c libavcodec/ttadata.c liba
 decoder,twinvq,core,yes,todo,,libavcodec/twinvqdec.c libavcodec/twinvq.c,lsp sinewin
 decoder,txd,core,yes,todo,,libavcodec/txd.c,texturedsp
 decoder,ulti,core,yes,todo,,libavcodec/ulti.c,
-decoder,utvideo,core,yes,todo,,libavcodec/utvideodec.c libavcodec/utvideodsp.c,bswapdsp llviddsp
+decoder,utvideo,core,yes,done,avcodec/utvideo,libavcodec/utvideodec.c libavcodec/utvideodsp.c,bswapdsp llviddsp
 decoder,v210,core,yes,todo,,libavcodec/v210dec.c,
 decoder,v210x,core,yes,todo,,libavcodec/v210x.c,
 decoder,vb,core,yes,todo,,libavcodec/vb.c,
