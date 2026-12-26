@@ -27,6 +27,7 @@ import (
 	_ "github.com/avsuite-go/ffmpeg/avcodec/bitmapsub"
 	_ "github.com/avsuite-go/ffmpeg/avcodec/bsf"
 	_ "github.com/avsuite-go/ffmpeg/avcodec/captions"
+	_ "github.com/avsuite-go/ffmpeg/avcodec/capture"
 	_ "github.com/avsuite-go/ffmpeg/avcodec/cinepak"
 	_ "github.com/avsuite-go/ffmpeg/avcodec/dca"
 	_ "github.com/avsuite-go/ffmpeg/avcodec/dnxhd"
