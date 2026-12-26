@@ -30,7 +30,7 @@ import (
 // scale is the amplitude of a sine wave at the reference level of the tape, as a sample.
 const scale = compander.Reference * math.Sqrt2 / compander.FullScale * effect.MaxSample
 
-// Point is a published value: the change of the level of a sine wave in the encoder.
+// Point is a published value: the change of the level of a sine wave.
 type Point struct {
 	Frequency float64 // In Hz.
 	Level     float64 // The level of the input, compared with the reference level, in dB.
@@ -88,12 +88,24 @@ func Benchmark(b *testing.B, name string) {
 //   - points: the values.
 func CheckEncoder(t *testing.T, name string, rates []int, points []Point) {
 	t.Helper()
+	CheckResponse(t, name+" -e", rates, points)
+}
+
+// CheckResponse compares the response of an effect with published values.
+//
+// Parameters:
+//   - t: the test.
+//   - text: the effect with its arguments.
+//   - rates: the sample rates.
+//   - points: the values.
+func CheckResponse(t *testing.T, text string, rates []int, points []Point) {
+	t.Helper()
 	for _, rate := range rates {
 		t.Run(fmt.Sprint(rate), func(t *testing.T) {
 			t.Parallel()
 			sum := 0.
 			for _, p := range points {
-				got := response(t, name+" -e", rate, p)
+				got := response(t, text, rate, p)
 				sum += float64((got - p.Boost) * (got - p.Boost))
 				if math.Abs(got-p.Boost) > p.Tolerance {
 					t.Errorf("%g Hz at %g dB beside %v: the boost is %.1f dB, want %.1f dB", p.Frequency, p.Level, p.Beside, got, p.Boost)
@@ -135,6 +147,35 @@ func response(t *testing.T, text string, rate int, p Point) float64 {
 		im += float64(float64(out[i]) * cos * window)
 	}
 	return float64(20*math.Log10(2*math.Hypot(re, im)/float64(len(out)-start)/scale)) - p.Level
+}
+
+// CheckOvershoot checks that the control follows a sudden sine wave at the reference level in less than 1 ms.
+//
+// Parameters:
+//   - t: the test.
+//   - system: makes the stages of the encoder.
+//   - limits: the largest permitted change of the peak in dB for each frequency.
+func CheckOvershoot(t *testing.T, system compander.System, limits map[float64]float64) {
+	t.Helper()
+	const rate = 48000
+	for frequency, limit := range limits {
+		stages := system(rate, 1)
+		peak := 0.
+		for i := range rate / 10 {
+			v := compander.Reference * math.Sqrt2 * math.Sin(2*math.Pi*frequency*float64(i)/rate)
+			for _, stage := range stages {
+				v = stage.Encode(v)
+			}
+			if i > rate/1000 {
+				peak = max(peak, math.Abs(v))
+			}
+		}
+		if change := 20 * math.Log10(peak/compander.Reference/math.Sqrt2); change > limit {
+			t.Errorf("%g Hz: the peak is %.1f dB above the input", frequency, change)
+		} else {
+			t.Logf("%g Hz: %.1f dB", frequency, change)
+		}
+	}
 }
 
 // CheckDecoder checks that the decoder gives the input of the encoder, also for sudden and loud sounds.

@@ -14,10 +14,8 @@
 package types_test
 
 import (
-	"math"
 	"testing"
 
-	"github.com/ffmpeg-go/ffmpeg/sox/dolby/internal/compander"
 	"github.com/ffmpeg-go/ffmpeg/sox/dolby/internal/tapetest"
 	"github.com/ffmpeg-go/ffmpeg/sox/dolby/types"
 )
@@ -88,25 +86,7 @@ func TestModulationControl(t *testing.T) {
 
 // TestOvershoot checks that the control follows a sudden sound at the reference level in less than 1 ms.
 func TestOvershoot(t *testing.T) {
-	const rate = 48000
-	for _, frequency := range []float64{50, 200, 850, 3000, 10000} {
-		stages := types.System(rate, 1)
-		peak := 0.
-		for i := range rate / 10 {
-			v := compander.Reference * math.Sqrt2 * math.Sin(2*math.Pi*frequency*float64(i)/rate)
-			for _, stage := range stages {
-				v = stage.Encode(v)
-			}
-			if i > rate/1000 {
-				peak = max(peak, math.Abs(v))
-			}
-		}
-		if change := 20 * math.Log10(peak/compander.Reference/math.Sqrt2); change > 3 {
-			t.Errorf("%g Hz: the peak is %.1f dB above the input", frequency, change)
-		} else {
-			t.Logf("%g Hz: %.1f dB", frequency, change)
-		}
-	}
+	tapetest.CheckOvershoot(t, types.System, map[float64]float64{50: 3, 200: 3, 850: 3, 3000: 3, 10000: 3})
 }
 
 // TestInverse checks that the decoder is the exact opposite of the encoder, also for very loud sounds.
