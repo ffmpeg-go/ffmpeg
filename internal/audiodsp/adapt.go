@@ -45,23 +45,25 @@ func adapt[T int16 | int32](weights []int16, samples []T, steps []int16, directi
 // are:
 //   - taps: the coefficients.
 //   - samples: the samples. There can be more samples than coefficients.
-var Product = kernel.New(product[int32])
+var Product = kernel.New(product[int32, int32])
 
 // Product16 is [Product] for small samples.
-var Product16 = kernel.New(product[int16])
+var Product16 = kernel.New(product[int16, int32])
+
+// WideProduct is [Product] with a sum that has 64 bits.
+var WideProduct = kernel.New(product[int32, int64])
 
 // product is the plain version of [Product].
 //
 // Parameters: refer to Product.
-func product[T int16 | int32](taps, samples []T) (sum int32) {
+func product[T int16 | int32, S int32 | int64](taps, samples []T) (sum S) {
 	for len(taps) >= 4 && len(samples) >= 4 {
-		sum += int32(taps[0])*int32(samples[0]) + int32(taps[1])*int32(samples[1]) +
-			int32(taps[2])*int32(samples[2]) + int32(taps[3])*int32(samples[3])
+		sum += S(taps[0])*S(samples[0]) + S(taps[1])*S(samples[1]) + S(taps[2])*S(samples[2]) + S(taps[3])*S(samples[3])
 		taps, samples = taps[4:], samples[4:]
 	}
 	samples = samples[:len(taps)]
 	for i, tap := range taps {
-		sum += int32(tap) * int32(samples[i])
+		sum += S(tap) * S(samples[i])
 	}
 	return sum
 }

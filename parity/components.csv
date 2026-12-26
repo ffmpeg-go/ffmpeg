@@ -80,7 +80,7 @@ decoder,aic,core,yes,todo,,libavcodec/aic.c,golomb idctdsp
 decoder,alac,core,yes,done,avcodec/alac,libavcodec/alac.c libavcodec/alac_data.c libavcodec/alacdsp.c,
 decoder,alac_at,gpu,no,todo,,libavcodec/audiotoolboxdec.c,audiotoolbox
 decoder,alias_pix,core,yes,todo,,libavcodec/aliaspixdec.c,
-decoder,als,core,yes,todo,,libavcodec/alsdec.c libavcodec/bgmc.c libavcodec/mlz.c,bswapdsp mpeg4audio
+decoder,als,core,yes,done,avcodec/als,libavcodec/alsdec.c libavcodec/bgmc.c libavcodec/mlz.c,bswapdsp mpeg4audio
 decoder,amr_nb_at,gpu,no,todo,,libavcodec/audiotoolboxdec.c,audiotoolbox
 decoder,amrnb,core,yes,done,avcodec/amr,libavcodec/amrnbdec.c libavcodec/celp_filters.c libavcodec/acelp_filters.c libavcodec/acelp_vectors.c libavcodec/acelp_pitch_delay.c,lsp celp_math
 decoder,amrnb_mediacodec,gpu,no,todo,,libavcodec/mediacodecdec.c,mediacodec amr_parser

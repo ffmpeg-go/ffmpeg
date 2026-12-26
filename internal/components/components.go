@@ -20,6 +20,7 @@ import (
 	_ "github.com/avsuite-go/ffmpeg/avcodec/adpcm"
 	_ "github.com/avsuite-go/ffmpeg/avcodec/adx"
 	_ "github.com/avsuite-go/ffmpeg/avcodec/alac"
+	_ "github.com/avsuite-go/ffmpeg/avcodec/als"
 	_ "github.com/avsuite-go/ffmpeg/avcodec/amr"
 	_ "github.com/avsuite-go/ffmpeg/avcodec/ape"
 	_ "github.com/avsuite-go/ffmpeg/avcodec/aptx"

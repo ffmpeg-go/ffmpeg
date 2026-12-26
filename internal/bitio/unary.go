@@ -37,15 +37,28 @@ func unary(most int, zeros func(distance int) int) (count, used int) {
 //
 // Parameters:
 //   - most: the maximum number of zeros. A code with so many zeros has no one at its end.
-func (r *Reader) Unary(most int) int {
-	if n := bits.LeadingZeros64(r.window()); n < min(most, 57) {
+func (r *Reader) Unary(most int) int { return r.equal(most, 0) }
+
+// Ones reads a unary code that has the opposite bits of the code for [Reader.Unary]: a number of ones and a zero.
+//
+// Parameters:
+//   - most: the maximum number of ones. A code with so many ones has no zero at its end.
+func (r *Reader) Ones(most int) int { return r.equal(most, ^uint64(0)) }
+
+// equal reads a number of equal bits and one different bit.
+//
+// Parameters:
+//   - most: the maximum number of equal bits. A code with so many bits has no different bit at its end.
+//   - bit: a number with 64 of the equal bits.
+func (r *Reader) equal(most int, bit uint64) int {
+	if n := bits.LeadingZeros64(r.window() ^ bit); n < min(most, 57) {
 		r.pos += n + 1
 		return n
 	}
 	start := *r
 	count, used := unary(most, func(distance int) int {
 		r.pos = start.pos + distance
-		return bits.LeadingZeros64(r.window())
+		return bits.LeadingZeros64(r.window() ^ bit)
 	})
 	r.pos = start.pos + used
 	return count

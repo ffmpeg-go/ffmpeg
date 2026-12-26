@@ -13,6 +13,7 @@
 package audiodsp
 
 import (
+	"fmt"
 	"math"
 	"math/rand/v2"
 	"slices"
@@ -146,7 +147,9 @@ func TestAdapt(t *testing.T) {
 // Parameters:
 //   - table: the versions.
 //   - convert: changes a random number to a coefficient or to a sample.
-func testProduct[T int16 | int32](t *testing.T, table *kernel.Table[func(taps, samples []T) int32], convert func(v int16) T) {
+func testProduct[T int16 | int32, S int32 | int64](
+	t *testing.T, table *kernel.Table[func(taps, samples []T) S], convert func(v int16) T,
+) {
 	for _, n := range []int{0, 1, 4, 7, 8, 15, 16, 31, 48, 256} {
 		taps, samples := make([]T, n), make([]T, n+3)
 		for i, v := range integers(n, 1) {
@@ -155,7 +158,7 @@ func testProduct[T int16 | int32](t *testing.T, table *kernel.Table[func(taps, s
 		for i, v := range integers(n+3, 2) {
 			samples[i] = convert(v)
 		}
-		want := product(taps, samples)
+		want := product[T, S](taps, samples)
 		for name, f := range table.All() {
 			if got := f(taps, samples); got != want {
 				t.Errorf("%s: the sum of %d products is %d, want %d", name, n, got, want)
@@ -164,9 +167,10 @@ func testProduct[T int16 | int32](t *testing.T, table *kernel.Table[func(taps, s
 	}
 }
 
-// TestProduct tests the functions for the two types of samples.
+// TestProduct tests the functions for all types of samples and sums.
 func TestProduct(t *testing.T) {
 	testProduct(t, Product, func(v int16) int32 { return int32(v) * 66000 })
+	testProduct(t, WideProduct, func(v int16) int32 { return int32(v) * 66000 })
 	testProduct(t, Product16, func(v int16) int16 { return v })
 }
 
@@ -309,6 +313,15 @@ func BenchmarkKernels(b *testing.B) {
 				f(large, large)
 			}
 		})
+	}
+	for name, f := range WideProduct.All() {
+		for _, n := range []int{10, 32, 256} {
+			b.Run(fmt.Sprintf("wideproduct/%s/%d", name, n), func(b *testing.B) {
+				for b.Loop() {
+					f(large[:n], large)
+				}
+			})
+		}
 	}
 	for name, f := range Adapt32.All() {
 		b.Run("adapt32/"+name, func(b *testing.B) {
