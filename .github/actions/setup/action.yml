@@ -2,7 +2,7 @@ name: Set up Go
 description: Install the pinned Go version and restore the build cache.
 inputs:
   level:
-    description: "simd" for the vector code, "nosimd" for the plain Go code, or "asm" for the vector code and the assembly code.
+    description: Use simd for the vector code, nosimd for the plain Go code, or asm for the vector code and the assembly code.
     required: true
 runs:
   using: composite
