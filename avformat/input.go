@@ -94,6 +94,12 @@ var errNoParameters = errors.New("could not find codec parameters")
 //   - options: the options.
 func OpenInput(address string, options InputOptions) (*Input, error) {
 	var resource Resource = nowhere{}
+	score := ProbeScoreRetry
+	if options.Format == nil {
+		if options.Format = probeName(address); options.Format != nil {
+			score = options.Format.ProbeName(address)
+		}
+	}
 	if options.Format == nil || !options.Format.NoFile {
 		var err error
 		if resource, err = OpenResource(address, false); err != nil {
@@ -103,6 +109,8 @@ func OpenInput(address string, options InputOptions) (*Input, error) {
 	in, err := NewInput(resource, address, options)
 	if err != nil {
 		resource.Close()
+	} else if in.Format.NoFile && !in.HasFile() {
+		in.Score = score
 	}
 	return in, err
 }
@@ -211,6 +219,12 @@ func (in *Input) SetDataStart(position int64) { in.dataStart = position }
 
 // now returns the date in microseconds since 1970.
 func (in *Input) now() int64 { return time.Now().UnixMicro() }
+
+// HasFile tells if the program opened a file for the input. It opens no file for some formats, such as devices.
+func (in *Input) HasFile() bool {
+	_, none := in.Reader.resource.(nowhere)
+	return !none
+}
 
 // findFormat finds the format from the start of the file. It uses more and more data until it is sure.
 //

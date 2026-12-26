@@ -341,6 +341,30 @@ func (r *Reader) LEB128() (number uint32) {
 // Tag reads a chunk identifier of 4 characters.
 func (r *Reader) Tag() string { return string(r.field(4)) }
 
+// Line reads a line of text, with the character at its end. A line ends with a line feed, a carriage return, both, or a zero
+// byte.
+//
+// Parameters:
+//   - most: the largest number of bytes in the result. The function ignores the rest of the line.
+func (r *Reader) Line(most int) string {
+	var line []byte
+	for {
+		b := r.Byte()
+		if b != 0 && len(line) < most {
+			line = append(line, b)
+		}
+		switch b {
+		case '\r':
+			if r.Byte() != '\n' && !r.EOF() {
+				r.Skip(-1)
+			}
+			return string(line)
+		case '\n', 0:
+			return string(line)
+		}
+	}
+}
+
 // UTF16 reads a text with 16 bits for each character. The text ends at the first zero, but the function reads all bytes.
 //
 // Parameters:

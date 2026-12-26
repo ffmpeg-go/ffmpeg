@@ -164,6 +164,7 @@ func (c *conversion) openInput(o *fileOptions) error {
 		{"ch_layout", "ch_layout", "", options.Hints},
 		{"r", "framerate", "", options.Hints},
 		{"pix_fmt", "pixel_format", "", options.Hints},
+		{"frame_size", "frame_size", "", options.Hints},
 	} {
 		value, given := o.text(translation.option)
 		// The demuxer gets the frame rate only if the user gave the format of the file.

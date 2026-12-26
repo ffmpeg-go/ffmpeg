@@ -522,7 +522,7 @@ func (p *probe) showFormat(w *textformat.Writer) error {
 		duration = avutil.NoTimestamp
 	}
 	w.Time("duration", duration, avutil.Microseconds)
-	if in.Format.NoFile {
+	if !in.HasFile() {
 		w.Missing("size", "N/A")
 	} else {
 		w.Quantity("size", in.Size(), textformat.Byte)

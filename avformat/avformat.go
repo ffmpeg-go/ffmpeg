@@ -226,6 +226,10 @@ type DemuxerDescriptor struct {
 
 	NoFile bool // The demuxer does not read a file. The address has a different meaning.
 
+	// ProbeName examines an address before the program opens a file and returns a score. It is nil if the format always needs
+	// the start of a file, or if only the user can select it.
+	ProbeName func(address string) int
+
 	// These fields tell how the format stores times.
 	NoTimestamps    bool  // The format has no times.
 	TrustTimes      bool  // The difference between the two times of a packet is always correct.
@@ -256,12 +260,17 @@ type MuxerDescriptor struct {
 	// These are the usual codecs of the format, or empty if the format cannot have such a stream.
 	AudioCodec, VideoCodec, SubtitleCodec avcodec.ID
 
+	// NameCodec returns the usual codec for the video in a file with this address. If the function is nil or its result is
+	// empty, the usual codec is VideoCodec.
+	NameCodec func(address string) avcodec.ID
+
 	// Tags lists the codes of the codecs in the file. It is empty if the format does not use codes.
 	Tags TagTables
 
 	OnlyUsualCodecs  bool // The usual codecs are the only permitted codecs.
 	OneStreamPerType bool // The file can have only one stream of each type.
 	NoFile           bool // The muxer does not write a file.
+	Sequence         bool // The muxer writes each packet to its own file. Refer to [NumberedAddress].
 	NoStreams        bool // The file can have no streams.
 	NoDimensions     bool // The size of the video is not necessary.
 	FixedFrameSize   bool // The last frame of an audio stream must have the same size as the other frames.
@@ -292,6 +301,20 @@ func (d *MuxerDescriptor) UsualCodec(t avcodec.MediaType) avcodec.ID {
 		return d.SubtitleCodec
 	}
 	return ""
+}
+
+// UsualCodecFor does the same as [MuxerDescriptor.UsualCodec], but the address can select a different codec.
+//
+// Parameters:
+//   - t: the type of the stream.
+//   - address: the address of the file.
+func (d *MuxerDescriptor) UsualCodecFor(t avcodec.MediaType, address string) avcodec.ID {
+	if t == avcodec.Video && d.NameCodec != nil {
+		if id := d.NameCodec(address); id != "" {
+			return id
+		}
+	}
+	return d.UsualCodec(t)
 }
 
 var (
@@ -338,6 +361,13 @@ func MuxerByName(name string) (*MuxerDescriptor, error) {
 // Parameters:
 //   - name: the name of the file.
 func GuessMuxer(name string) (*MuxerDescriptor, error) {
+	if _, err := NumberedAddress(name, 0); err == nil {
+		for m := range muxers.All() {
+			if m.Sequence && m.NameCodec(name) != "" {
+				return m, nil
+			}
+		}
+	}
 	for m := range muxers.All() {
 		if m.hasExtension(name) {
 			return m, nil
@@ -360,6 +390,19 @@ func id3Size(start []byte) int {
 		size += 10 // The tag has a footer.
 	}
 	return size + 10
+}
+
+// probeName returns the demuxer that selects an address without a file, or nil.
+//
+// Parameters:
+//   - address: the address.
+func probeName(address string) *DemuxerDescriptor {
+	for d := range demuxers.All() {
+		if d.ProbeName != nil && d.ProbeName(address) > ProbeScoreRetry {
+			return d
+		}
+	}
+	return nil
 }
 
 // probe returns the demuxer with the best score. The result is nil if no demuxer or several demuxers have it.

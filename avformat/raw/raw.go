@@ -54,6 +54,7 @@ func (d *Demuxer) ReadPacket(p *avcodec.Packet) error {
 	p.Position = r.Tell()
 	block := r.Peek(d.blockSize)
 	if len(block) == 0 {
+		r.Next(1) // Record the end of the input. A demuxer that repeats the file examines it.
 		if err := r.Err(); err != nil {
 			return err
 		}

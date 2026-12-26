@@ -707,7 +707,10 @@ func (out *Output) FlushPackets() error {
 }
 
 // Close completes the file and closes it. If WriteHeader was not successful, it only closes the file.
-func (out *Output) Close() error {
+func (out *Output) Close() error { return errors.Join(out.Finish(), out.Writer.Close()) }
+
+// Finish completes the file, but does not close it. If WriteHeader was not successful, it does nothing.
+func (out *Output) Finish() error {
 	var err error
 	if out.muxer != nil {
 		for _, s := range out.Streams {
@@ -724,7 +727,7 @@ func (out *Output) Close() error {
 		p.Release()
 	}
 	out.queue = nil
-	return errors.Join(err, out.Writer.Close())
+	return err
 }
 
 // RawMuxer writes only the data of the packets. Formats without a header use it. Other muxers can embed it

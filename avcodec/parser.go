@@ -286,6 +286,12 @@ func (c *Combiner) Buffered() int {
 	return len(c.buffer)
 }
 
+// Collected returns the bytes that the combiner has for the present frame. Refer to [Combiner.Buffered].
+func (c *Combiner) Collected() []byte { return c.buffer[:c.Buffered()] }
+
+// Discard removes the bytes of [Combiner.Collected]. A parser calls it when they are not a part of a frame.
+func (c *Combiner) Discard() { c.buffer, c.returnedCopy = c.buffer[:0], false }
+
 // NotFound is the value of the parameter next of [Combiner.Combine] if data does not contain the end of the frame.
 const NotFound = math.MinInt32
 

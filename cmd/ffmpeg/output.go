@@ -152,14 +152,17 @@ func (c *conversion) openOutput(o *fileOptions) error {
 		}
 	}
 	o.privateFor(&f.format.Descriptor, avformat.OutputOptionNames)
-	if err := o.checkPrivate(); err != nil {
+	if err := o.checkPrivate(f.out.Warn); err != nil {
 		return err
 	}
 
-	if !f.format.NoFile {
+	_, notNumbered := avformat.NumberedAddress(path, 0)
+	if !f.format.NoFile || f.format.Sequence && notNumbered != nil {
 		if err := c.checkOverwrite(path); err != nil {
 			return err
 		}
+	}
+	if !f.format.NoFile {
 		resource, err := avformat.OpenResource(path, true)
 		if err != nil {
 			return err

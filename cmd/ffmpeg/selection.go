@@ -210,7 +210,7 @@ func (f *outputFile) firstSubtitles() *inputStream {
 		if !selected && from&to&kinds == 0 && from != 0 && to != 0 {
 			continue
 		}
-		if _, err := findEncoder(codec, f.format, avcodec.Subtitle); err != nil && codec != "copy" && !selected {
+		if _, err := findEncoder(codec, f.format, avcodec.Subtitle, f.options.path); err != nil && codec != "copy" && !selected {
 			f.out.Warn(fmt.Sprintf("ignoring the subtitles in stream #%d:%d: %v; use -c:s copy to copy them", s.file.index, s.index, err))
 			return nil
 		}

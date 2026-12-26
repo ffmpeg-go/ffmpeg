@@ -178,6 +178,9 @@ func (s *Stream) CanProbe() bool { return s.read.probePackets > 0 }
 //   - other: the stream with the times that are known.
 func (s *Stream) ShareClock(other *Stream) { s.read.wrap = other.read.wrap }
 
+// HasParser tells if a parser divides the data of the stream into packets.
+func (s *Stream) HasParser() bool { return s.read.parser != nil }
+
 // Changed tells the program that the demuxer changed the parameters after the header.
 func (s *Stream) Changed() { s.read.codecStale = true }
 

@@ -172,7 +172,7 @@ func TestRun(t *testing.T) {
 		{"-i in.wav x.yuv", "does not contain any stream"},
 		{"-i in.wav -an x.wav", "does not contain any stream"},
 		{"-i in.wav -ar 9000 rate.wav", ""},
-		{"-i in.wav -video_size 2x2 x.wav", "video_size not found"},
+		{"-i in.wav -video_size 2x2 other.wav", ""},
 		{"-ar 8000 -i in.wav x.wav", "sample_rate not found"},
 		{"-i in.yuv x.yuv", "-video_size"},
 		{"-s 16x -i in.yuv x.yuv", "not an image size"},

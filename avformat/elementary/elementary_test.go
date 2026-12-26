@@ -231,7 +231,8 @@ func TestProbeOther(t *testing.T) {
 		{"DNxHD with an unknown code", "", "", dnxhd(1, 1300)},
 		{"VC-1", "vc1", "", join(vc1, unit(0x0E, 1, 2, 3), vc1Picture)},
 		{"VC-1 without an entry point", "", "", join(vc1, vc1Picture)},
-		{"JPEG 2000", "mjpeg_2000", "", join(picture, picture, picture, picture)},
+		// The demuxer for JPEG 2000 pictures has a higher score.
+		{"JPEG 2000", "j2k_pipe", "", join(picture, picture, picture, picture)},
 	} {
 		in, err := avformat.NewInput(&testmedia.Memory{Data: append(c.data, make([]byte, 100)...)}, c.file, avformat.InputOptions{HeaderOnly: true})
 		got := ""

@@ -171,3 +171,77 @@ func TestAudioMuxersAgainstFFmpeg(t *testing.T) {
 		compareAll(t, "../../avformat", []comparison{{args: "-i " + file.name + " -c copy" + tags + "-f " + file.format + " OUT/a", out: "a"}})
 	}
 }
+
+// TestPicturesAgainstFFmpeg compares the demuxers and the parsers for pictures with the C version. The first lines of the
+// result contain the dimensions, which can come from a decoder that the port does not have.
+func TestPicturesAgainstFFmpeg(t *testing.T) {
+	const pictures = "-f lavfi -i testsrc2=s=48x32:r=10:d=1.2"
+	var files []madeFile
+	for _, name := range strings.Fields("a.bmp a.dpx a.hdr a.exr a.j2k a.jls a.jpg a.pam a.pbm a.pcx a.pfm a.pgm a.pgmyuv a.phm a.png a.ppm a.qoi a.ras a.sgi a.tif a.xbm a.xwd") {
+		files = append(files, madeFile{
+			name: name, inputs: pictures, options: "-strict -1 -f image2pipe -c:v " + pictureCodecs[strings.TrimPrefix(name, "a.")], ignore: "#",
+			read: []string{"-framerate 5", "-f image2pipe -frame_size 1000"}, noPipe: name == "a.pam",
+		})
+	}
+	files = append(files,
+		madeFile{name: "loop.gif", inputs: pictures, options: "-loop 2 -final_delay 30", ignore: "#", read: []string{"-ignore_loop 0"}},
+		madeFile{name: "once.gif", inputs: pictures, options: "-loop -1 -gifflags -offsetting", ignore: "#", read: []string{"-ignore_loop 0"}},
+		madeFile{name: "a.apng", inputs: pictures, options: "-plays 3", ignore: "#", read: []string{"-max_fps 5", "-default_fps 7"}},
+		madeFile{name: "a.mjpg", inputs: pictures, options: "-f mpjpeg", always: "-f mpjpeg", ignore: "#", read: []string{"-strict_mime_boundary 1"}},
+		madeFile{name: "a.ico", inputs: pictures + " " + pictures, options: "-map 0 -map 1 -c:v:0 bmp -c:v:1 png -pix_fmt:v:1 rgba -frames:v 1", ignore: "#", noPipe: true},
+	)
+	compareDemuxers(t, files)
+}
+
+// pictureCodecs gives the encoder for the extensions of some picture files.
+var pictureCodecs = map[string]string{
+	"bmp": "bmp", "dpx": "dpx", "exr": "exr", "hdr": "hdr", "j2k": "jpeg2000", "jls": "jpegls", "jpg": "mjpeg", "pam": "pam", "pbm": "pbm",
+	"pcx": "pcx", "pfm": "pfm", "pgm": "pgm", "pgmyuv": "pgmyuv", "phm": "phm", "png": "png", "ppm": "ppm", "qoi": "qoi", "ras": "sunrast",
+	"sgi": "sgi", "tif": "tiff", "xbm": "xbm", "xwd": "xwd",
+}
+
+// TestPictureSequencesAgainstFFmpeg compares the demuxer and the muxer for picture files with a pattern in their names.
+func TestPictureSequencesAgainstFFmpeg(t *testing.T) {
+	input := t.TempDir()
+	reftest.FFmpeg(t, strings.Fields("-f lavfi -i testsrc2=s=48x32:r=10:d=1.2 -bitexact -threads 1 -start_number 3 "+filepath.Join(input, "p%03d.ppm"))...)
+	reftest.FFmpeg(t, strings.Fields("-f lavfi -i testsrc2=s=48x32:r=10:d=1.2 -bitexact -threads 1 "+filepath.Join(input, "a.gif"))...)
+	const result = " -c copy -f framecrc -"
+	compareAll(t, input, []comparison{
+		{args: "-i p%03d.ppm" + result, ignore: "#"},
+		{args: "-framerate 7 -ss 0.5 -i p%03d.ppm" + result, ignore: "#"},
+		{args: "-start_number 9 -i p%03d.ppm" + result, ignore: "#"},
+		{args: "-loop 1 -i p%03d.ppm -frames 30" + result, ignore: "#"},
+		{args: "-loop 1 -t 2 -i p005.ppm" + result, ignore: "#"},
+		{args: "-pattern_type glob -i p01*.ppm" + result, ignore: "#"},
+		{args: "-pattern_type glob -i p*{4,5}.ppm" + result, ignore: "#"},
+		{args: "-i p*.ppm" + result, failure: true},
+		{args: "-start_number 90 -i p%03d.ppm" + result, failure: true},
+		{args: "-i p%03d.ppm -c copy OUT/%d.ppm", out: "12.ppm"},
+		{args: "-i p%03d.ppm -c copy -start_number 20 OUT/x%03d.ppm", out: "x031.ppm"},
+		{args: "-i p%03d.ppm -c copy -update 1 OUT/one.ppm", out: "one.ppm"},
+		{args: "-i p%03d.ppm -c copy -frame_pts 1 OUT/%d.ppm", out: "11.ppm"},
+		{args: "-i p%03d.ppm -c copy OUT/one.ppm", failure: true},
+		{args: "-i p%03d.ppm -c copy -f image2pipe -"},
+		{args: "-i a.gif -c copy -f image2 OUT/%d.gif", out: "12.gif"},
+	})
+}
+
+// TestPictureMuxersAgainstFFmpeg compares the muxers for pictures with the C version.
+func TestPictureMuxersAgainstFFmpeg(t *testing.T) {
+	input := t.TempDir()
+	const pictures = "-f lavfi -i testsrc2=s=48x32:r=10:d=1.2 -bitexact -threads 1 "
+	for _, options := range []string{"a.gif", "a.apng", "-c:v mjpeg a.nut"} {
+		at := strings.LastIndex(options, " ") + 1
+		reftest.FFmpeg(t, strings.Fields(pictures+options[:at]+filepath.Join(input, options[at:]))...)
+	}
+	var all []comparison
+	for _, options := range []string{"", "-loop 5", "-loop -1", "-final_delay 70", "-r 3", "-t 0.15"} {
+		all = append(all, comparison{args: "-i a.gif -c copy " + options + " -f gif -"})
+	}
+	for _, options := range []string{"", "-plays 5", "-final_delay 1/3", "-frames 1", "-t 0.15"} {
+		all = append(all, comparison{args: "-i a.apng -c copy " + options + " OUT/x.apng", out: "x.apng"})
+	}
+	all = append(all, comparison{args: "-i a.apng -c copy -f apng -"},
+		comparison{args: "-i a.nut -c copy -f mpjpeg -"}, comparison{args: "-i a.nut -c copy -boundary_tag limit -f mpjpeg -"})
+	compareAll(t, input, all)
+}
