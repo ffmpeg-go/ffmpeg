@@ -30,7 +30,8 @@ func init() {
 	register := func(name, description, formats string, hold bool) {
 		avfilter.Register(&avfilter.Descriptor{
 			Name: name, Description: description, Options: []string{"hue", "sat", "val", "similarity", "blend"},
-			Inputs: avfilter.VideoPads, Outputs: avfilter.VideoPads, Timeline: avfilter.GenericTimeline,
+			Commands: avfilter.AllOptions,
+			Inputs:   avfilter.VideoPads, Outputs: avfilter.VideoPads, Timeline: avfilter.GenericTimeline,
 			New: func(c *avfilter.Context, o *avutil.Options) (avfilter.Filter, error) {
 				k := &hsvKey{
 					FormatFilter: pixels.NewFormatFilter(c, formats), hold: hold,

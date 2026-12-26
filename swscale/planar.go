@@ -129,6 +129,13 @@ func (s *planarStep) run(_ int, dst, src *picture, y, height int) {
 		}
 		for line := y >> m.shiftY; line < ceilShift(y+height, m.shiftY); line++ {
 			out := dst.row(m.plane, line)
+			if m.kind == planeFill && m.to.bytes == 1 {
+				out = out[:width]
+				for x := range out {
+					out[x] = byte(m.value)
+				}
+				continue
+			}
 			if m.kind == planeCopy {
 				copyWords(out, src.row(m.plane, line), m.to.step, m.from.step, m.to.bytes, width, m.from.big != m.to.big)
 				continue

@@ -121,12 +121,12 @@ func TestKernels(t *testing.T) {
 				limits[i] = thresholdsOf(random.IntN(8))[1+random.IntN(63)]
 			}
 			check("edge between rows", func(k *kernels[uint8], pix []uint8) {
-				k.filterEdge(pix, 8*kernelStride+at, kernelStride, 1, &widths, &limits, 0)
+				k.filterEdge(pix, 8*kernelStride+at, kernelStride, 1, widths, limits, 0)
 			})
 			// The start and the end of the plane do not have space for the vectors.
 			column := []int{4, 8 + at, len(randomPlane(random, 1))*size - 15*kernelStride - 8}[random.IntN(3)]
 			check("edge between columns", func(k *kernels[uint8], pix []uint8) {
-				k.filterEdge(pix, column, 1, kernelStride, &[2]uint8{min(widths[0], 8), widths[1]}, &limits, 0)
+				k.filterEdge(pix, column, 1, kernelStride, [2]uint8{min(widths[0], 8), widths[1]}, limits, 0)
 			})
 		}
 	}
@@ -183,10 +183,10 @@ func BenchmarkKernels(b *testing.B) {
 			{"sine 16x16", transform(transform16, sineSine)},
 			{"value 16x16", func() { k.addValue(dst, 16, 3, 255) }},
 			{"gradient 16x16", func() { k.gradient(dst, &around, 255) }},
-			{"edge between rows, 4", func() { k.filterEdge(src.pix, 8*kernelStride, kernelStride, 1, &[2]uint8{4, 4}, &limits, 0) }},
-			{"edge between rows, 16", func() { k.filterEdge(pix, 8*kernelStride, kernelStride, 1, &[2]uint8{16, 16}, &limits, 0) }},
-			{"edge between columns, 4", func() { k.filterEdge(src.pix, 8, 1, kernelStride, &[2]uint8{4, 4}, &limits, 0) }},
-			{"edge between columns, 16", func() { k.filterEdge(pix, 8, 1, kernelStride, &[2]uint8{16, 16}, &limits, 0) }},
+			{"edge between rows, 4", func() { k.filterEdge(src.pix, 8*kernelStride, kernelStride, 1, [2]uint8{4, 4}, limits, 0) }},
+			{"edge between rows, 16", func() { k.filterEdge(pix, 8*kernelStride, kernelStride, 1, [2]uint8{16, 16}, limits, 0) }},
+			{"edge between columns, 4", func() { k.filterEdge(src.pix, 8, 1, kernelStride, [2]uint8{4, 4}, limits, 0) }},
+			{"edge between columns, 16", func() { k.filterEdge(pix, 8, 1, kernelStride, [2]uint8{16, 16}, limits, 0) }},
 		} {
 			b.Run(c.what+"/"+name, func(b *testing.B) {
 				for b.Loop() {

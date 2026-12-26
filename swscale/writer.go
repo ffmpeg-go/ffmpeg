@@ -142,6 +142,22 @@ func mixPlain[T line](dst []int32, lines [][]T, filter []int16, bias *[8]int32, 
 	}
 }
 
+// mixBytes does the work of [mix] and [packBytes]. The parameters are the output and the other parameters of mix.
+var mixBytes = kernel.New(mixBytesPlain)
+
+// mixBytesPlain is [mixBytes] without vectors.
+//
+// Parameters: refer to mixBytes.
+func mixBytesPlain(dst []byte, lines [][]int16, filter []int16, bias *[8]int32, shift int) {
+	for x := range dst {
+		sum := bias[x&7]
+		for i, c := range filter {
+			sum += int32(lines[i][x]) * int32(c)
+		}
+		dst[x] = uint8(clipByte(sum >> shift))
+	}
+}
+
 // constant returns a bias that is equal for all samples.
 func constant(v int32) *[8]int32 { return &[8]int32{v, v, v, v, v, v, v, v} }
 
@@ -188,6 +204,8 @@ func (s *store) write(dst []byte, values []int32, shift int) {
 		for i, v := range values {
 			binary.BigEndian.PutUint16(dst[i*s.step:], uint16(clipBits(v>>shift, s.depth)<<s.shift))
 		}
+	case s.step == 2 && s.shift == 0:
+		packWords.Best(dst[:2*len(values)], values, shift, 1<<s.depth-1)
 	default:
 		for i, v := range values {
 			binary.LittleEndian.PutUint16(dst[i*s.step:], uint16(clipBits(v>>shift, s.depth)<<s.shift))
@@ -204,6 +222,19 @@ var packBytes = kernel.New(packPlain)
 func packPlain(dst []byte, values []int32, shift int) {
 	for i, v := range values {
 		dst[i] = uint8(clipByte(v >> shift))
+	}
+}
+
+// packWords converts values to little-endian words. The parameters are the output, the values, a shift to the right and the
+// largest result.
+var packWords = kernel.New(packWordsPlain)
+
+// packWordsPlain is [packWords] without vectors.
+//
+// Parameters: refer to [packWords].
+func packWordsPlain(dst []byte, values []int32, shift, most int) {
+	for i, v := range values {
+		binary.LittleEndian.PutUint16(dst[2*i:], uint16(min(max(v>>shift, 0), int32(most))))
 	}
 }
 
@@ -344,8 +375,13 @@ func (w *componentWriter[T]) component(dst *picture, i, y, width int, lines [][]
 			bias[j] = int32(dither8x8x128.row(y)[(j+offset)&7]) << 12
 		}
 	}
+	row := dst.row(to.plane, y)
+	if words, ok := any(lines).([][]int16); ok && to.bytes == 1 && to.step == 1 {
+		mixBytes.Best(row[to.offset:][:width], words, filter, bias, shift)
+		return
+	}
 	mix(values, lines, filter, bias, shift)
-	to.write(dst.row(to.plane, y), values, 0)
+	to.write(row, values, 0)
 }
 
 // grayRounding returns the bias of FFmpeg for the format YA16.

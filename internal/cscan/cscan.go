@@ -27,7 +27,8 @@ import (
 //   - text: the text. It ends at the first zero byte.
 //   - format: the format of the text. It can have the conversions %d, %u, %x, %f, %c, %[...] and %n, with a width and with the
 //     character "*", which ignores the value. A space agrees with all white space, also if there is none.
-//   - values: the variables. The type is *int for numbers with 32 bits, *int64 for numbers with 64 bits, *float32 for %f, *byte for %c and *string for %[...].
+//   - values: the variables. The type is *int for numbers with 32 bits, *int64 for numbers with 64 bits, *float32 or
+//     *float64 for %f, *byte for %c and *string for %[...].
 //
 // The result is the number of values that the function read. As in C, %n does not count, and it has no value if the text does
 // not agree with the format before it.
@@ -112,9 +113,15 @@ func convert(text string, kind byte, set string, value any) (size int) {
 		return size
 	case 'f':
 		size := decimalSize(text)
-		if v, ok := value.(*float32); ok && size > 0 {
-			number, _ := strconv.ParseFloat(text[:size], 32) // The error tells only that the number is too large.
+		if size == 0 {
+			return 0
+		}
+		switch v := value.(type) { // The errors tell only that the number is too large.
+		case *float32:
+			number, _ := strconv.ParseFloat(text[:size], 32)
 			*v = float32(number)
+		case *float64:
+			*v, _ = strconv.ParseFloat(text[:size], 64)
 		}
 		return size
 	case 'c':

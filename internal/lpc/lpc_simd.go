@@ -14,7 +14,11 @@
 
 package lpc
 
-import "simd"
+import (
+	"simd"
+
+	"github.com/avsuite-go/ffmpeg/internal/kernel"
+)
 
 func init() { autocorrelate.Add("vector", autocorrelateVector, !simd.Emulated()) }
 
@@ -42,4 +46,5 @@ func autocorrelateVector(dst, padded []float64) {
 			dst[i] = sums[block-1-(i-lag)]
 		}
 	}
+	kernel.FinishVectors()
 }

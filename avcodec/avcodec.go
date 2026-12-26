@@ -423,6 +423,10 @@ type EncoderDescriptor struct {
 	// fills the last frame with silence.
 	SmallLastFrame bool
 
+	// StatisticsFile is true if the encoder reads and writes the statistics of two passes itself. The option "stats" then has the
+	// path of the file. If it is false, refer to [StatisticsEncoder].
+	StatisticsFile bool
+
 	// New makes an encoder for frames with the given format.
 	New func(frames *Parameters, options *avutil.Options) (Encoder, error)
 }

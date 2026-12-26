@@ -40,3 +40,4 @@ jobs:
           packages: ${{ steps.all.outputs.packages }}
           reference: "true"
           sox-reference: "true"
+          x264-reference: "true"

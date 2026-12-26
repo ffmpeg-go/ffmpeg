@@ -17,7 +17,11 @@
 
 package pcm
 
-import "simd"
+import (
+	"simd"
+
+	"github.com/avsuite-go/ffmpeg/internal/kernel"
+)
 
 func init() {
 	hardware := !simd.Emulated()
@@ -39,6 +43,7 @@ func keepVector(dst, src []byte, mask uint64) {
 		simd.LoadUint8s(src).Xor(masks).Store(dst)
 		dst, src = dst[width:], src[width:]
 	}
+	kernel.FinishVectors()
 	keepPlain(dst, src, mask)
 }
 
@@ -53,6 +58,7 @@ func swap16Vector(dst, src []byte, mask uint64) {
 		v.ReshapeToUint8s().Xor(masks).Store(dst)
 		dst, src = dst[width:], src[width:]
 	}
+	kernel.FinishVectors()
 	swap16Plain(dst, src, mask)
 }
 
@@ -67,6 +73,7 @@ func swap32Vector(dst, src []byte, mask uint64) {
 		v.ReshapeToUint8s().Xor(masks).Store(dst)
 		dst, src = dst[width:], src[width:]
 	}
+	kernel.FinishVectors()
 	swapPlain(dst, src, mask, 32)
 }
 
@@ -82,5 +89,6 @@ func swap64Vector(dst, src []byte, mask uint64) {
 		v.ReshapeToUint8s().Xor(masks).Store(dst)
 		dst, src = dst[width:], src[width:]
 	}
+	kernel.FinishVectors()
 	swapPlain(dst, src, mask, 0)
 }

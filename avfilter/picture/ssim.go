@@ -26,6 +26,7 @@ import (
 
 	"github.com/avsuite-go/ffmpeg/avfilter"
 	"github.com/avsuite-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/internal/kernel"
 	"github.com/avsuite-go/ffmpeg/internal/libm"
 	"github.com/avsuite-go/ffmpeg/internal/pixels"
 )
@@ -75,7 +76,7 @@ func (s *similarity) compare(main, second *avutil.Frame) error {
 	}
 	values, mean := make([]float64, len(s.planes)), 0.0
 	for i := range values {
-		values[i] = compare(main, second, i)
+		values[i] = compare(main, second, i, nil)
 		mean += float64(s.weights[i] * values[i])
 	}
 	s.add(values, mean)
@@ -129,13 +130,14 @@ func (a blockSums) add(b blockSums) blockSums {
 // Parameters:
 //   - main, second: the frames.
 //   - plane: the index of the plane.
-func planeSimilarity[T uint8 | uint16](main, second *avutil.Frame, plane int) float64 {
+//   - weights: the weight of each block. If it is nil, all blocks have the same weight.
+func planeSimilarity[T uint8 | uint16](main, second *avutil.Frame, plane int, weights []float64) float64 {
 	width, height := pixels.PlaneSize(main, plane)
 	columns, rows := width/4, height/4
 	limit := float64(int(1)<<main.PixelFormat.Descriptor().Component[0].Depth - 1)
 	c1, c2 := int(float64(.01*.01*limit*limit*64)+.5), int(float64(.03*.03*limit*limit*64*63)+.5)
 	above, below := make([]blockSums, columns), make([]blockSums, columns)
-	total := 0.0
+	total, weight := 0.0, 0.0
 	for row := range rows {
 		above, below = below, above
 		var a, b [4][]T
@@ -143,16 +145,29 @@ func planeSimilarity[T uint8 | uint16](main, second *avutil.Frame, plane int) fl
 			a[i] = pixels.PlaneRow[T](main, plane, 4*row+i, 4*columns)
 			b[i] = pixels.PlaneRow[T](second, plane, 4*row+i, 4*columns)
 		}
-		sumBlocks(below, a, b)
+		if x, ok := any(a).([4][]uint8); ok {
+			sumByteBlocks.Best(below, x, any(b).([4][]uint8))
+		} else {
+			sumBlocks(below, a, b)
+		}
 		if row == 0 {
 			continue
 		}
 		for x := range columns - 1 {
 			block := above[x].add(above[x+1]).add(below[x]).add(below[x+1])
-			total += float64(block.similarity(c1, c2))
+			v := float64(block.similarity(c1, c2))
+			if weights != nil {
+				w := weights[(row-1)*(columns-1)+x]
+				v = float64(v * w)
+				weight += w
+			}
+			total += v
 		}
 	}
-	return total / float64((columns-1)*(rows-1))
+	if weights == nil {
+		weight = float64((columns - 1) * (rows - 1))
+	}
+	return total / weight
 }
 
 // sumBlocks calculates the sums for a row of blocks with 4x4 values.
@@ -176,6 +191,9 @@ func sumBlocks[T uint8 | uint16](sums []blockSums, a, b [4][]T) {
 		sums[i] = s
 	}
 }
+
+// sumByteBlocks is [sumBlocks] for bytes. It has a version with vectors.
+var sumByteBlocks = kernel.New(sumBlocks[uint8])
 
 // similarity returns the similarity of a block with 8x8 values.
 //

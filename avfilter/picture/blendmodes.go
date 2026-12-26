@@ -37,7 +37,8 @@ func init() {
 	}
 	avfilter.Register(&avfilter.Descriptor{
 		Name: "blend", Description: "Blend two video frames into each other.",
-		Options: append(options[:len(options):len(options)], avfilter.SyncOptionNames...), Timeline: avfilter.InternalTimeline,
+		Commands: avfilter.Except("eof_action", "shortest", "repeatlast", "ts_sync_mode"),
+		Options:  append(options[:len(options):len(options)], avfilter.SyncOptionNames...), Timeline: avfilter.InternalTimeline,
 		Inputs:  []avfilter.Pad{{Name: "top", Type: avutil.MediaVideo}, {Name: "bottom", Type: avutil.MediaVideo}},
 		Outputs: avfilter.VideoPads,
 		New: func(c *avfilter.Context, o *avutil.Options) (avfilter.Filter, error) {
@@ -46,7 +47,8 @@ func init() {
 	})
 	avfilter.Register(&avfilter.Descriptor{
 		Name: "tblend", Description: "Blend successive frames.", Options: options, Timeline: avfilter.InternalTimeline,
-		Inputs: avfilter.VideoPads, Outputs: avfilter.VideoPads,
+		Commands: avfilter.AllOptions,
+		Inputs:   avfilter.VideoPads, Outputs: avfilter.VideoPads,
 		New: func(c *avfilter.Context, o *avutil.Options) (avfilter.Filter, error) {
 			return &blendPrevious{combiner: newCombiner(c, o)}, nil
 		},
@@ -227,7 +229,21 @@ type componentBlend struct {
 	expression *eval.Expression
 	// table has the result for each pair of 8-bit values. The value of the bottom picture is in the low bits.
 	table []uint8
+	// quick calculates the first values of a row and returns their number. It is nil if there is no fast function for the mode.
+	quick quickBlend
 }
+
+// quickBlend is a fast version of a [blendMode] for a row of bytes.
+//
+// Parameters:
+//   - dst: receives the values.
+//   - a, b: the rows of the top picture and the bottom picture.
+//
+// It returns the number of values that it wrote.
+type quickBlend func(dst, a, b []uint8) int
+
+// quickBlends has the fast functions for the modes. Files with vector code add them.
+var quickBlends = map[string]quickBlend{}
 
 // combiner has the common parts of the filters that combine two pictures.
 type combiner struct {
@@ -288,6 +304,9 @@ func (m *combiner) prepare(format avutil.PixelFormat) (err error) {
 				return err
 			}
 		} else if depth == 8 {
+			if p.quick = nil; p.opacity == 1 {
+				p.quick = quickBlends[p.mode]
+			}
 			p.table = make([]uint8, 1<<16)
 			f := p.formula(m.limit)
 			for v := range p.table {
@@ -370,8 +389,11 @@ func combinePlane[T uint8 | uint16](m *combiner, plane int, out, top, bottom *av
 				dst[x] = T(min(v, float64(m.limit)))
 			}
 		case p.table != nil:
-			table := p.table[:1<<16]
-			for x := range dst {
+			table, done := p.table[:1<<16], 0
+			if bytes, ok := any(dst).([]uint8); ok && p.quick != nil {
+				done = p.quick(bytes, any(a).([]uint8), any(b).([]uint8))
+			}
+			for x := done; x < len(dst); x++ {
 				dst[x] = T(table[uint16(a[x])<<8|uint16(b[x])])
 			}
 		default:
@@ -426,6 +448,11 @@ type blendPrevious struct {
 
 // ConfigureInput implements [avfilter.InputConfigurer].
 func (b *blendPrevious) ConfigureInput(in *avfilter.Link) error { return b.prepare(in.PixelFormat) }
+
+// Succeed implements [avfilter.Successor].
+func (b *blendPrevious) Succeed(previous avfilter.Filter) {
+	b.previous = previous.(*blendPrevious).previous
+}
 
 // FilterFrame implements [avfilter.FrameFilter].
 func (b *blendPrevious) FilterFrame(_ *avfilter.Link, frame *avutil.Frame) (err error) {

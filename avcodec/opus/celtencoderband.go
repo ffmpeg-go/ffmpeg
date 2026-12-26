@@ -25,6 +25,7 @@ package opus
 import (
 	"math"
 
+	"github.com/avsuite-go/ffmpeg/internal/kernel"
 	"github.com/avsuite-go/ffmpeg/internal/libm"
 )
 
@@ -102,7 +103,7 @@ func (f *celtFrame) joinChannels(band int, x, y []float32) {
 func (f *celtFrame) encodePulses(x []float32, pulses, blocks int, gain float32) uint32 {
 	y := f.pulseMemory[:len(x)]
 	rotate(x, blocks, pulses, f.spread, true)
-	gain /= sqrt32(searchPulses(x, y, pulses))
+	gain /= sqrt32(f.search.find(x, y, pulses))
 	count := countOf(&vectorCounts, len(x), pulses) + countOf(&vectorCounts, len(x), pulses+1)
 	f.uniform(indexOf(y), count)
 	for i, v := range y {
@@ -129,7 +130,97 @@ func indexOf(y []int32) uint32 {
 	return index
 }
 
-// searchPulses finds the vector of pulses that has almost the same direction as the spectrum.
+// pulseGroup is the number of values that the vector code compares at the same time.
+const pulseGroup = 4
+
+// noPulse is a very large change of the length. The search does not select a position with this value.
+const noPulse = 1e20
+
+// pulseSearch has the values that the search for the best position of a pulse needs. The memory after the band contains
+// the value [noPulse], so that the vector code can read full groups.
+type pulseSearch struct {
+	sizes     [maxBandSize + pulseGroup]float32 // The absolute values of the spectrum. They are negative to remove pulses.
+	changes   [maxBandSize + pulseGroup]float32 // The change of the square of the length, minus 1, for a pulse at each position.
+	temporary [maxBandSize + pulseGroup]float32 // The products of [roundPulses], or the quotients of [bestPulse].
+}
+
+// start prepares the search.
+//
+// Parameters:
+//   - y: the number of pulses at each position.
+//   - step: 1 to add pulses, or -1 to remove them.
+func (s *pulseSearch) start(y []int32, step int32) {
+	for i, n := range y {
+		s.sizes[i] *= float32(step)
+		s.change(i, n, step)
+	}
+	for i := range pulseGroup {
+		s.changes[len(y)+i] = noPulse
+	}
+}
+
+// change sets the values for a new number of pulses.
+//
+// Parameters:
+//   - at: the position.
+//   - n: the number of pulses at the position.
+//   - step: refer to start.
+func (s *pulseSearch) change(at int, n, step int32) {
+	s.changes[at] = float32(2 * step * n)
+	if step < 0 && n == 0 {
+		s.changes[at] = noPulse
+	}
+}
+
+// These functions have versions with vectors.
+var (
+	bestPulse   = kernel.New(bestPulsePlain)
+	roundPulses = kernel.New(roundPulsesPlain)
+)
+
+// roundPulsesPlain calculates the first number of pulses at each position. It also writes the products of these numbers and
+// the spectrum to the field temporary.
+//
+// Parameters:
+//   - s: the absolute values of the spectrum.
+//   - y: receives the numbers.
+//   - scale: the factor for the spectrum.
+//
+// It returns the sum of the squares of the numbers and the sum of the numbers.
+func roundPulsesPlain(s *pulseSearch, y []int32, scale float32) (square, count int32) {
+	products := s.temporary[:len(y)]
+	for i, v := range s.sizes[:len(y)] {
+		n := int32(math.RoundToEven(float64(float32(scale * v))))
+		y[i] = n
+		square += n * n
+		count += n
+		products[i] = float32(n) * v
+	}
+	return square, count
+}
+
+// bestPulsePlain finds the position where a pulse makes the angle to the spectrum as small as possible.
+//
+// Parameters:
+//   - s: the values for each position.
+//   - size: the number of positions.
+//   - product: the scalar product of the pulses and the spectrum.
+//   - square: the square of the length of the pulses, plus 1.
+func bestPulsePlain(s *pulseSearch, size int, product, square float32) int {
+	best, numerator, denominator := 0, float32(0), float32(1)
+	changes := s.changes[:size]
+	for i, v := range s.sizes[:size] {
+		newProduct := product + v
+		newProduct = float32(newProduct * newProduct)
+		newSquare := square + changes[i]
+		if float32(denominator*newProduct) > float32(newSquare*numerator) {
+			denominator, numerator, best = newSquare, newProduct, i
+		}
+	}
+	return best
+}
+
+// find finds the vector of pulses that has almost the same direction as the spectrum.
 //
 // Parameters:
 //   - x: the spectrum.
@@ -137,10 +228,9 @@ func indexOf(y []int32) uint32 {
 //   - pulses: the number of pulses.
 //
 // The result is the square of the length of the vector.
-func searchPulses(x []float32, y []int32, pulses int) float32 {
+func (s *pulseSearch) find(x []float32, y []int32, pulses int) float32 {
 	// The signs do not have an effect on the search. Thus y contains the absolute values until the end.
-	var memory [maxBandSize]float32
-	sizes := memory[:len(x)]
+	sizes := s.sizes[:len(x)]
 	y = y[:len(x)]
 	sum := float32(0)
 	for i, v := range x {
@@ -148,36 +238,27 @@ func searchPulses(x []float32, y []int32, pulses int) float32 {
 		sum += sizes[i]
 	}
 	scale := float32(pulses) / (sum + epsilon)
-	square, product := int32(0), float32(0)
-	for i, v := range sizes {
-		n := int32(math.RoundToEven(float64(float32(scale * v))))
-		y[i] = n
-		square += n * n
-		product += float32(float32(n) * v)
-		pulses -= int(n)
+	square, count := roundPulses.Best(s, y, scale)
+	pulses -= int(count)
+	product := float32(0)
+	for _, v := range s.temporary[:len(x)] {
+		product += v
 	}
 
 	// Because of the rounding, some pulses can be missing or too many. Add or remove them one at a time.
-	step, sign := int32(1), float32(1)
+	step := int32(1)
 	if pulses < 0 {
-		step, sign, pulses = -1, -1, -pulses
+		step, pulses = -1, -pulses
+	}
+	if pulses > 0 {
+		s.start(y, step)
 	}
 	for range pulses {
-		best := 0
-		numerator, denominator := float32(0), float32(1)
-		square++
-		for i, v := range sizes {
-			n := y[i]
-			newProduct := product + float32(sign*v)
-			newProduct = float32(newProduct * newProduct)
-			newSquare := float32(square + 2*step*n)
-			if float32(denominator*newProduct) > float32(newSquare*numerator) && (step > 0 || n != 0) {
-				denominator, numerator, best = newSquare, newProduct, i
-			}
-		}
-		product += float32(sign * sizes[best])
-		square += 2 * step * y[best]
+		best := bestPulse.Best(s, len(x), product, float32(square+1))
+		product += sizes[best]
+		square += 2*step*y[best] + 1
 		y[best] += step
+		s.change(best, y[best], step)
 	}
 	for i, v := range x {
 		if !(v > 0) {

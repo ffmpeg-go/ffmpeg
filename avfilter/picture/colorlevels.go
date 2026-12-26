@@ -36,7 +36,8 @@ func init() {
 	}
 	avfilter.Register(&avfilter.Descriptor{
 		Name: "colorlevels", Description: "Adjust the color levels.", Options: append(names[:len(names):len(names)], "preserve"),
-		Inputs: avfilter.VideoPads, Outputs: avfilter.VideoPads, Timeline: avfilter.GenericTimeline,
+		Commands: avfilter.AllOptions,
+		Inputs:   avfilter.VideoPads, Outputs: avfilter.VideoPads, Timeline: avfilter.GenericTimeline,
 		New: func(c *avfilter.Context, o *avutil.Options) (avfilter.Filter, error) {
 			l := &colorLevels{FormatFilter: pixels.NewFormatFilter(c, rgbFormats+planarFloatRGB)}
 			for i := range l.ranges {

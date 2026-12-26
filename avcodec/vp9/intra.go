@@ -123,9 +123,10 @@ func (p *samplePainter[P]) predict(dst area[P], mode int) {
 			fill(dst.pix[y*dst.stride:][:length], left[length-1-y])
 		}
 	case modeMean:
-		value := p.mean()
-		for y := range length {
-			fill(dst.pix[y*dst.stride:][:length], value)
+		first := dst.pix[:length]
+		fill(first, p.mean())
+		for y := 1; y < length; y++ {
+			copy(dst.pix[y*dst.stride:], first)
 		}
 	case modeGradient:
 		p.gradient(dst, e, p.most)
@@ -140,8 +141,12 @@ func (p *samplePainter[P]) predict(dst area[P], mode int) {
 //   - row: the samples.
 //   - value: the value.
 func fill[P sample](row []P, value P) {
-	for i := range row {
+	const start = 8
+	for i := range row[:min(start, len(row))] {
 		row[i] = value
+	}
+	for n := start; n < len(row); n *= 2 { // Each copy makes the part with the value two times longer.
+		copy(row[n:], row[:n])
 	}
 }
 

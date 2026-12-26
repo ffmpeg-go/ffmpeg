@@ -32,11 +32,12 @@ func init() {
 	registerEffects(
 		effectKind{
 			name: "adenorm", description: "Remedy denormals by adding extremely low-level noise.", options: []string{"level", "type"},
+			commands: avfilter.AllOptions,
 			timeline: avfilter.GenericTimeline, formats: realFormats,
 			make: func(o *avutil.Options) (processor, error) {
 				level := libm.Exp(o.Float("level", -351, -451, -90) / 20 * math.Ln10)
 				kind := o.NamedInt("type", 0, 0, 3, map[string]int{"dc": 0, "ac": 1, "square": 2, "pulse": 3})
-				return &realProcessor{single: runQuietNoise[float32](level, kind), double: runQuietNoise[float64](level, kind)}, nil
+				return &quietNoise{level: level, kind: kind}, nil
 			},
 		},
 		effectKind{
@@ -52,6 +53,7 @@ func init() {
 		},
 		effectKind{
 			name: "adynamicsmooth", description: "Apply Dynamic Smoothing of input audio.", options: []string{"sensitivity", "basefreq"},
+			commands: avfilter.AllOptions,
 			timeline: avfilter.InternalTimeline, formats: realFormats[1:],
 			make: func(o *avutil.Options) (processor, error) {
 				return &smoother{sensitivity: o.Float("sensitivity", 2, 0, 1000000), frequency: o.Float("basefreq", 22050, 2, 1000000)}, nil
@@ -60,14 +62,36 @@ func init() {
 	)
 }
 
-// runQuietNoise returns the function that prepares the filter adenorm. It adds a very quiet sound, because the calculations with
-// extremely small numbers are slow on some processors.
+// quietNoise adds a very quiet sound, because the calculations with extremely small numbers are slow on some processors.
+type quietNoise struct {
+	level    float64
+	kind     int   // The type of the sound: a constant, a change at each sample, a square wave, or pulses.
+	position int64 // The number of samples before the present frame.
+}
+
+// configure implements [processor].
+func (q *quietNoise) configure(*avfilter.Link) error { return nil }
+
+// inherit implements [heir].
+func (q *quietNoise) inherit(previous any) { q.position = previous.(*quietNoise).position }
+
+// process implements [processor].
+func (q *quietNoise) process(frame *avutil.Frame, _ bool) {
+	if frame.SampleFormat.Packed() == avutil.SampleDouble {
+		addQuietNoise[float64](q, frame)
+	} else {
+		addQuietNoise[float32](q, frame)
+	}
+	q.position += int64(frame.Samples)
+}
+
+// addQuietNoise adds the sound to a frame.
 //
 // Parameters:
-//   - level: the volume of the sound.
-//   - kind: the type of the sound: a constant, a change at each sample, a square wave, or pulses.
-func runQuietNoise[F real](level float64, kind int) func(in *avfilter.Link) change {
-	volume := F(level)
+//   - q: the filter.
+//   - frame: the frame.
+func addQuietNoise[F real](q *quietNoise, frame *avutil.Frame) {
+	volume := F(q.level)
 	sound := []func(n int64) F{
 		func(int64) F { return volume },
 		func(n int64) F { return volume * F(1-n&1*2) },
@@ -78,18 +102,12 @@ func runQuietNoise[F real](level float64, kind int) func(in *avfilter.Link) chan
 			}
 			return volume
 		},
-	}[kind]
-	return func(*avfilter.Link) change {
-		position := int64(0)
-		return func(frame *avutil.Frame, _ bool) {
-			eachChannel(frame, func(_ int, samples []F, _ int) {
-				for i := range samples {
-					samples[i] += sound(position + int64(i))
-				}
-			})
-			position += int64(frame.Samples)
+	}[q.kind]
+	eachChannel(frame, func(_ int, samples []F, _ int) {
+		for i := range samples {
+			samples[i] += sound(q.position + int64(i))
 		}
-	}
+	})
 }
 
 // decorrelator makes the channels less similar. Each channel gets a sequence of allpass filters with random delays.
@@ -167,6 +185,11 @@ func (s *smoother) configure(in *avfilter.Link) error {
 	s.speed = s.frequency / float64(in.SampleRate)
 	s.states = make([]struct{ first, second, last float64 }, in.Layout.Channels)
 	return nil
+}
+
+// inherit implements [heir].
+func (s *smoother) inherit(previous any) {
+	s.states = previous.(*smoother).states
 }
 
 // process implements [processor].

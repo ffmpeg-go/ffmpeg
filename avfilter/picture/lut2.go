@@ -33,15 +33,17 @@ func init() {
 	components := []string{"c0", "c1", "c2", "c3"}
 	avfilter.Register(&avfilter.Descriptor{
 		Name: "lut2", Description: "Compute and apply a lookup table from two video inputs.", Timeline: avfilter.InternalTimeline,
-		Options: append(append(components, "d"), avfilter.SyncOptionNames...),
-		Inputs:  []avfilter.Pad{{Name: "srcx", Type: avutil.MediaVideo}, {Name: "srcy", Type: avutil.MediaVideo}}, Outputs: avfilter.VideoPads,
+		Commands: avfilter.Only("c0", "c1", "c2", "c3"),
+		Options:  append(append(components, "d"), avfilter.SyncOptionNames...),
+		Inputs:   []avfilter.Pad{{Name: "srcx", Type: avutil.MediaVideo}, {Name: "srcy", Type: avutil.MediaVideo}}, Outputs: avfilter.VideoPads,
 		New: func(c *avfilter.Context, o *avutil.Options) (avfilter.Filter, error) {
 			return &pairTableInputs{pairTable: newPairTable(c, o), options: avfilter.ParseSyncOptions(o)}, nil
 		},
 	})
 	avfilter.Register(&avfilter.Descriptor{
 		Name: "tlut2", Description: "Compute and apply a lookup table from two successive frames.", Options: components,
-		Inputs: avfilter.VideoPads, Outputs: avfilter.VideoPads, Timeline: avfilter.InternalTimeline,
+		Commands: avfilter.AllOptions,
+		Inputs:   avfilter.VideoPads, Outputs: avfilter.VideoPads, Timeline: avfilter.InternalTimeline,
 		New: func(c *avfilter.Context, o *avutil.Options) (avfilter.Filter, error) {
 			return &pairTableFrames{pairTable: newPairTable(c, o), frameWindow: frameWindow{size: 2}}, nil
 		},
@@ -255,6 +257,7 @@ func (p *pairTableFrames) FilterFrame(_ *avfilter.Link, frame *avutil.Frame) err
 		return err
 	}
 	out.CopyProperties(frame)
+	out.SideData = out.SideData.WithoutColor()
 	p.draw(out, frame, p.frames[0])
 	return link.Push(out)
 }

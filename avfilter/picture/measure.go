@@ -33,7 +33,8 @@ import (
 func init() {
 	avfilter.Register(&avfilter.Descriptor{
 		Name: "bbox", Description: "Compute bounding box for each frame.", Options: []string{"min_val"},
-		Inputs: avfilter.VideoPads, Outputs: avfilter.VideoPads, Timeline: avfilter.GenericTimeline,
+		Commands: avfilter.AllOptions,
+		Inputs:   avfilter.VideoPads, Outputs: avfilter.VideoPads, Timeline: avfilter.GenericTimeline,
 		New: func(c *avfilter.Context, o *avutil.Options) (avfilter.Filter, error) {
 			return &boundingBox{
 				pixels.NewFormatFilter(c, pixels.GrayFormats+pixels.YUVFormats8+"yuvj411p "+pixels.YUVFormats16+pixels.YUVAlphaFormats16),

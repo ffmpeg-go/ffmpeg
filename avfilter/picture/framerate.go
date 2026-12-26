@@ -57,7 +57,7 @@ type rateMixer struct {
 	start           int64         // The time of the first output frame.
 	count           int64         // The number of output frames since start.
 	score           float64       // The score for the frames old and next, or a negative number.
-	difference      float64       // The mean difference between the two frames before.
+	scene           sceneMeter
 	ended           bool
 }
 
@@ -214,18 +214,32 @@ func (r *rateMixer) newScene(depth int) bool {
 	}
 	if r.score < 0 {
 		r.score = 0
-		a, b := pixels.PlaneRows(r.old)[0], pixels.PlaneRows(r.next)[0]
 		if r.old.Width == r.next.Width && r.old.Height == r.next.Height {
-			sum := uint64(0)
-			for y := range a.Height {
-				sum += pixels.SumDifferences(a.Row(y), b.Row(y), depth)
-			}
-			mean := float64(sum) * 100 / float64(r.old.Width*r.old.Height) / float64(int(1)<<depth)
-			r.score = float64(float32(min(mean, math.Abs(mean-r.difference), 100)))
-			r.difference = mean
+			r.score = r.scene.score(pixels.PlaneRows(r.old)[0], pixels.PlaneRows(r.next)[0], depth)
 		}
 	}
 	return r.score >= r.limit
+}
+
+// sceneMeter compares each frame with the previous frame to find a new scene.
+type sceneMeter struct {
+	difference float64 // The mean difference between the two frames before.
+}
+
+// score returns a number from 0 to 100. A large number shows that a new scene starts.
+//
+// Parameters:
+//   - a, b: the first planes of the two frames. Their sizes must be equal.
+//   - depth: the number of bits in a value.
+func (s *sceneMeter) score(a, b pixels.RowSet, depth int) float64 {
+	sum := uint64(0)
+	for y := range a.Height {
+		sum += pixels.SumDifferences(a.Row(y), b.Row(y), depth)
+	}
+	mean := float64(sum) * 100 / float64(a.Width/((depth+7)/8)*a.Height) / float64(int(1)<<depth)
+	change := math.Abs(mean - s.difference)
+	s.difference = mean
+	return float64(float32(min(mean, change, 100)))
 }
 
 // The functions that mix two rows have versions with vectors.

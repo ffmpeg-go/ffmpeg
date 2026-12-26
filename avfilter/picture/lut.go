@@ -46,7 +46,8 @@ func init() {
 	} {
 		avfilter.Register(&avfilter.Descriptor{
 			Name: v.name, Description: "Compute and apply a lookup table to the " + v.video + " input video.",
-			Options: []string{"c0", "c1", "c2", "c3"}, Aliases: aliases,
+			Commands: avfilter.AllOptions,
+			Options:  []string{"c0", "c1", "c2", "c3"}, Aliases: aliases,
 			Inputs: avfilter.VideoPads, Outputs: avfilter.VideoPads, Timeline: avfilter.GenericTimeline,
 			New: func(c *avfilter.Context, o *avutil.Options) (avfilter.Filter, error) {
 				l := &lut{FormatFilter: pixels.NewFormatFilter(c, v.formats)}
@@ -154,5 +155,6 @@ func (l *lut) ConfigureInput(in *avfilter.Link) error {
 
 // FilterFrame implements [avfilter.FrameFilter].
 func (l *lut) FilterFrame(_ *avfilter.Link, frame *avutil.Frame) error {
+	frame.SideData = frame.SideData.WithoutColor()
 	return pixels.Edit(l.Context, frame, func(frame *avutil.Frame) { pixels.ApplyTables(frame, l.tables) })
 }

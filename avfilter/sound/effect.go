@@ -32,6 +32,15 @@ type processor interface {
 	process(frame *avutil.Frame, disabled bool)
 }
 
+// heir is a processor that continues with the state of a different one after a command.
+type heir interface {
+	// inherit takes the state.
+	//
+	// Parameters:
+	//   - previous: a processor with the same type.
+	inherit(previous any)
+}
+
 // effect is a filter with one input and one output that have the same number of samples.
 type effect struct {
 	context *avfilter.Context
@@ -44,6 +53,8 @@ type effect struct {
 type effectKind struct {
 	name, description string
 	options           []string
+	aliases           map[string]string        // Other names of the options.
+	commands          func(option string) bool // Refer to [avfilter.Descriptor].
 	timeline          avfilter.Timeline
 	formats           []avutil.SampleFormat
 	selectFormats     func(o *avutil.Options) []avutil.SampleFormat // Replaces formats if it is not nil.
@@ -60,7 +71,7 @@ type effectKind struct {
 func registerEffects(kinds ...effectKind) {
 	for _, kind := range kinds {
 		avfilter.Register(&avfilter.Descriptor{
-			Name: kind.name, Description: kind.description, Options: kind.options,
+			Name: kind.name, Description: kind.description, Options: kind.options, Aliases: kind.aliases, Commands: kind.commands,
 			Inputs: avfilter.AudioPads, Outputs: avfilter.AudioPads, Timeline: kind.timeline,
 			New: func(c *avfilter.Context, o *avutil.Options) (avfilter.Filter, error) {
 				p, err := kind.make(o)
@@ -95,6 +106,16 @@ func (e *effect) Negotiate() error {
 
 // ConfigureInput implements [avfilter.InputConfigurer].
 func (e *effect) ConfigureInput(in *avfilter.Link) error { return e.configure(in) }
+
+// part returns the effect of a filter that embeds it.
+func (e *effect) part() *effect { return e }
+
+// Succeed implements [avfilter.Successor].
+func (e *effect) Succeed(previous avfilter.Filter) {
+	if h, ok := e.processor.(heir); ok {
+		h.inherit(previous.(interface{ part() *effect }).part().processor)
+	}
+}
 
 // FilterFrame implements [avfilter.FrameFilter].
 func (e *effect) FilterFrame(_ *avfilter.Link, frame *avutil.Frame) error {
@@ -139,6 +160,33 @@ func (t *tailEffect) Activate() error {
 	})
 }
 
+// blockEffect is an [effect] that gets the same number of samples in each frame. Only the last frame can be shorter.
+type blockEffect struct{ *effect }
+
+// withBlocks makes a blockEffect.
+//
+// Parameters:
+//   - e: the effect. Its processor must have the function block, which returns the number of samples.
+func withBlocks(e *effect) avfilter.Filter { return blockEffect{e} }
+
+// Activate implements [avfilter.Activator].
+func (b blockEffect) Activate() error {
+	c := b.context
+	if c.StopIfClosed() {
+		return nil
+	}
+	in, out := c.Inputs[0], c.Outputs[0]
+	size := b.processor.(interface{ block() int }).block()
+	if frame := in.NextSamples(size, size); frame != nil {
+		return b.FilterFrame(in, frame)
+	}
+	if status, pts := in.Status(); status != nil {
+		out.Finish(status, avutil.RescaleTime(pts, in.TimeBase, out.TimeBase))
+		return nil
+	}
+	return c.ForwardRequest()
+}
+
 // eachChannel calls a function for the samples of each channel.
 //
 // Parameters:
@@ -168,6 +216,13 @@ func (s stereoEffect[T]) process(frame *avutil.Frame, disabled bool) {
 		if left, right := s.pair(samples[i], samples[i+1]); !disabled {
 			samples[i], samples[i+1] = left, right
 		}
+	}
+}
+
+// inherit implements [heir].
+func (s stereoEffect[T]) inherit(previous any) {
+	if h, ok := s.pairProcessor.(heir); ok {
+		h.inherit(previous.(stereoEffect[T]).pairProcessor)
 	}
 }
 

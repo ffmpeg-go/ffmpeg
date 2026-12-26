@@ -36,10 +36,10 @@ var messages = []struct {
 		"DisplayMatrix:[-65536 0 0 0 -65536 0 0 0 1073741824]}"},
 	{"no orientation", "80", typeOrientation, ""},
 	{"mastering", "33c2 86c4 1d4c 0bb8 84d0 3e80 3d13 4042 00989680 00000032", typeMastering, "avcodec.FrameMasteringDisplay{" +
-		"frameProperty:{} MasteringDisplay:{Primaries:[[{Num:34000 Den:50000} {Num:16000 Den:50000}] [{Num:13250 Den:50000} " +
+		"colorProperty:{frameProperty:{}} MasteringDisplay:{Primaries:[[{Num:34000 Den:50000} {Num:16000 Den:50000}] [{Num:13250 Den:50000} " +
 		"{Num:34500 Den:50000}] [{Num:7500 Den:50000} {Num:3000 Den:50000}]] WhitePoint:[{Num:15635 Den:50000} {Num:16450 Den:50000}] " +
 		"MinLuminance:{Num:50 Den:10000} MaxLuminance:{Num:10000000 Den:10000} HasPrimaries:1 HasLuminance:1}}"},
-	{"content light", "03e80190", typeContentLight, "avcodec.FrameContentLight{frameProperty:{} ContentLight:{Max:1000 MaxAverage:400}}"},
+	{"content light", "03e80190", typeContentLight, "avcodec.FrameContentLight{colorProperty:{frameProperty:{}} ContentLight:{Max:1000 MaxAverage:400}}"},
 	{"ambient viewing", "0000c3503d134042", typeAmbientViewing, "avcodec.FrameAmbientViewing{frameProperty:{} " +
 		"AmbientViewing:{Illuminance:{Num:50000 Den:10000} X:{Num:15635 Den:50000} Y:{Num:16450 Den:50000}}}"},
 	{"format", "b500314454473141f9", typeRegistered, "avcodec.FrameActiveFormat{frameProperty:{} Format:9}"},

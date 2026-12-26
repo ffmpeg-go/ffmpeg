@@ -34,9 +34,10 @@ import (
 func init() {
 	avfilter.Register(&avfilter.Descriptor{
 		Name: "crop", Description: "Crop the input video.",
-		Options: []string{"out_w", "out_h", "x", "y", "keep_aspect", "exact"},
-		Aliases: map[string]string{"w": "out_w", "h": "out_h"},
-		Inputs:  avfilter.VideoPads, Outputs: avfilter.VideoPads, New: newCrop,
+		Commands: avfilter.Only("x", "y"),
+		Options:  []string{"out_w", "out_h", "x", "y", "keep_aspect", "exact"},
+		Aliases:  map[string]string{"w": "out_w", "h": "out_h"},
+		Inputs:   avfilter.VideoPads, Outputs: avfilter.VideoPads, New: newCrop,
 	})
 	avfilter.Register(&avfilter.Descriptor{
 		Name: "pad", Description: "Pad the input video.",

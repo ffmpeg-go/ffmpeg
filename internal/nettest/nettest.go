@@ -29,6 +29,7 @@ import (
 	"fmt"
 	"io"
 	"math/big"
+	mathrand "math/rand/v2"
 	"net"
 	"os"
 	"path/filepath"
@@ -42,27 +43,41 @@ import (
 // limit is the longest time of one test. A longer test means that a connection does not stop.
 const limit = 20 * time.Second
 
-// Port returns a port that no program uses.
+// These are the ports for the tests.
+const firstPort, portCount = 20000, 12000
+
+// nextPort is the position of the last port. Each program starts at a different position, because the tests of several packages run
+// at the same time.
+var nextPort atomic.Uint32
+
+func init() { nextPort.Store(mathrand.Uint32N(portCount)) }
+
+// Port returns a port that no program uses. The operating system does not give such a port to a different connection before the
+// test uses it, because the port is below the usual range for that.
 //
 // Parameters:
 //   - tb: the current test.
 //   - network: "tcp" or "udp".
 func Port(tb testing.TB, network string) int {
 	tb.Helper()
-	if network == "udp" {
-		conn, err := net.ListenPacket(network, "127.0.0.1:0")
-		if err != nil {
-			tb.Fatal(err)
+	const attempts = 100
+	var err error
+	for range attempts {
+		port := firstPort + int(nextPort.Add(1)%portCount)
+		address := fmt.Sprintf("127.0.0.1:%d", port)
+		var socket io.Closer
+		if network == "udp" {
+			socket, err = net.ListenPacket(network, address)
+		} else {
+			socket, err = net.Listen(network, address)
 		}
-		defer conn.Close()
-		return conn.LocalAddr().(*net.UDPAddr).Port
+		if err == nil {
+			socket.Close()
+			return port
+		}
 	}
-	listener, err := net.Listen(network, "127.0.0.1:0")
-	if err != nil {
-		tb.Fatal(err)
-	}
-	defer listener.Close()
-	return listener.Addr().(*net.TCPAddr).Port
+	tb.Fatal(err)
+	return 0
 }
 
 // NeedIPv6 skips the test if this computer does not support IPv6.

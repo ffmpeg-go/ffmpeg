@@ -70,7 +70,7 @@ func BenchmarkSums(b *testing.B) {
 	}
 }
 
-// TestWordDifferences compares all versions of the function for 16 bits with the largest differences and with random values.
+// TestWordDifferences compares all versions of the functions for 16 bits with the largest differences and with random values.
 func TestWordDifferences(t *testing.T) {
 	random := rand.New(rand.NewPCG(1, 2))
 	for _, size := range []int{0, 1, 15, 16, 17, 1920, 600001} {
@@ -83,6 +83,15 @@ func TestWordDifferences(t *testing.T) {
 			for name, f := range sumWordDifferences.All() {
 				if got := f(a, b); got != want {
 					t.Errorf("%s: the sum for %d values is %d, want %d", name, size, got, want)
+				}
+			}
+			for i := range a { // The function for squares supports 15 bits.
+				a[i], b[i] = a[i]&(1<<15-1), b[i]&(1<<15-1)
+			}
+			want = sumSquares(a, b)
+			for name, f := range sumWordSquares.All() {
+				if got := f(a, b); got != want {
+					t.Errorf("%s: the sum of the squares for %d values is %d, want %d", name, size, got, want)
 				}
 			}
 			for i := range a {

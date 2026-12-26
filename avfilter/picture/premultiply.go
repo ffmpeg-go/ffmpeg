@@ -41,6 +41,14 @@ func init() {
 	}
 	register("premultiply", "PreMultiply first stream with first plane of second stream.", false)
 	register("unpremultiply", "UnPreMultiply first stream with first plane of second stream.", true)
+	avfilter.Register(&avfilter.Descriptor{
+		Name: "premultiply_dynamic", Description: "Premultiply or unpremultiply an image in-place, as needed.",
+		Options: []string{"planes", "inplace"}, Inputs: avfilter.VideoPads, Outputs: avfilter.VideoPads,
+		New: func(c *avfilter.Context, o *avutil.Options) (avfilter.Filter, error) {
+			o.Bool("inplace", false) // It has no effect.
+			return &adjustAlpha{multiplyOwnAlpha{alphaMultiplier{context: c, planes: o.Int("planes", 15, 0, 15)}}}, nil
+		},
+	})
 }
 
 // alphaMultiplier multiplies colors with alpha, or divides them by alpha.
@@ -50,12 +58,20 @@ type alphaMultiplier struct {
 	planes  int // The planes to change. Each plane has one bit.
 }
 
+// setFormats sets the formats of all links.
+//
+// Parameters:
+//   - formats: the names of the formats.
+func (m *alphaMultiplier) setFormats(formats string) {
+	m.context.SetCommon(avfilter.Formats{PixelFormats: avfilter.NewList(avfilter.PixelFormatsByName(formats)...)})
+}
+
 // negotiate sets the formats and the alpha mode of the output.
 //
 // Parameters:
 //   - formats: the names of the formats.
 func (m *alphaMultiplier) negotiate(formats string) {
-	m.context.SetCommon(avfilter.Formats{PixelFormats: avfilter.NewList(avfilter.PixelFormatsByName(formats)...)})
+	m.setFormats(formats)
 	mode := avutil.AlphaPremultiplied
 	if m.divide {
 		mode = avutil.AlphaStraight
@@ -186,12 +202,15 @@ func divideFloats(zero int) func(dst []float32, inputs [][]float32, depth int) {
 	}
 }
 
+// ownAlphaFormats has the names of the formats for the filters that use the alpha of the frame.
+const ownAlphaFormats = "yuva444p yuva444p9 yuva444p10 yuva444p12 yuva444p16 gbrap gbrap10 gbrap12 gbrap16 gbrapf32"
+
 // multiplyOwnAlpha uses the alpha of the frame.
 type multiplyOwnAlpha struct{ alphaMultiplier }
 
 // Negotiate implements [avfilter.Negotiator].
 func (m *multiplyOwnAlpha) Negotiate() error {
-	m.negotiate("yuva444p yuva444p9 yuva444p10 yuva444p12 yuva444p16 gbrap gbrap10 gbrap12 gbrap16 gbrapf32")
+	m.negotiate(ownAlphaFormats)
 	mode := avutil.AlphaStraight
 	if m.divide {
 		mode = avutil.AlphaPremultiplied
@@ -203,6 +222,22 @@ func (m *multiplyOwnAlpha) Negotiate() error {
 // FilterFrame implements [avfilter.FrameFilter].
 func (m *multiplyOwnAlpha) FilterFrame(_ *avfilter.Link, frame *avutil.Frame) error {
 	return m.send(frame, frame, 3)
+}
+
+// adjustAlpha uses the alpha of the frame. It changes the colors only if a subsequent filter needs a different alpha mode.
+type adjustAlpha struct{ multiplyOwnAlpha }
+
+// Negotiate implements [avfilter.Negotiator].
+func (a *adjustAlpha) Negotiate() error {
+	a.setFormats(ownAlphaFormats)
+	a.context.Inputs[0].To.Alphas, a.context.Outputs[0].From.Alphas = avfilter.AnyAlpha(), avfilter.AnyAlpha()
+	return nil
+}
+
+// ConfigureOutput implements [avfilter.OutputConfigurer].
+func (a *adjustAlpha) ConfigureOutput(*avfilter.Link) error {
+	a.divide = a.context.Inputs[0].Color.Alpha == avutil.AlphaPremultiplied
+	return nil
 }
 
 // multiplyOtherAlpha uses the first plane of a different input as the alpha.
