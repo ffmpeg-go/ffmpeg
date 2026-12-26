@@ -181,6 +181,9 @@ func (s *Stream) ShareClock(other *Stream) { s.read.wrap = other.read.wrap }
 // Changed tells the program that the demuxer changed the parameters after the header.
 func (s *Stream) Changed() { s.read.codecStale = true }
 
+// IsChanged tells if the demuxer changed the parameters after the program used them. It is also true before the first use.
+func (s *Stream) IsChanged() bool { return s.read.codecStale }
+
 // SkipSamples removes samples from the start of the next packet.
 //
 // Parameters:
