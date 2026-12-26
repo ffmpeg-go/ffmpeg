@@ -1085,10 +1085,11 @@ func TestCommandReference(t *testing.T) {
 // TestSyncTestReference compares the two outputs of the source avsynctest with FFmpeg. A picture shows the sound, because
 // FFmpeg stops with an error if the graph ignores one of the outputs.
 func TestSyncTestReference(t *testing.T) {
+	// FFmpeg writes a part of the mark after the end of the row. A width that is not a multiple of 16 has unused memory there.
 	for _, options := range []string{
-		"d=3.5:s=400x300:fr=25", "d=9:cycle=1:p=1:s=400x240:fr=8", "d=3:dl=-7:p=2:fr=24000/1001:sr=48000:a=0.33:fg=red:bg=blue@0.5:ag=yellow:s=400x300",
+		"d=3.5:s=408x300:fr=25", "d=9:cycle=1:p=1:s=408x240:fr=8", "d=3:dl=-7:p=2:fr=24000/1001:sr=48000:a=0.33:fg=red:bg=blue@0.5:ag=yellow:s=408x300",
 	} {
-		filtertest.Compare(t, "avsynctest="+options+"[a][v];[a]showwaves=s=400x200:n=1:mode=p2p,format=rgba[w];[v]format=rgba,[w]vstack=shortest=1", avfilter.Formats{})
+		filtertest.Compare(t, "avsynctest="+options+"[a][v];[a]showwaves=s=408x200:n=1:mode=p2p,format=rgba[w];[v]format=rgba,[w]vstack=shortest=1", avfilter.Formats{})
 	}
 }
 
