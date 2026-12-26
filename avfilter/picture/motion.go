@@ -114,8 +114,7 @@ func newMotionSearch(width, height, size, reach int) *motionSearch {
 //   - current, other: the first planes of the pictures.
 func (s *motionSearch) compare(current, other pixels.RowSet) {
 	s.difference = func(block, position position, limit uint64) uint64 {
-		return blockDifference.Best(current.Data[block.y*current.Stride+block.x:], other.Data[position.y*other.Stride+position.x:],
-			current.Stride, other.Stride, s.size, limit)
+		return compareBlocks(current, other, block, position, s.size, limit)
 	}
 }
 
@@ -130,6 +129,12 @@ func (s *motionSearch) find(block position, method func(s *motionSearch)) positi
 	s.high = position{min(block.x+s.reach, s.last.x), min(block.y+s.reach, s.last.y)}
 	method(s)
 	return s.best
+}
+
+// start compares the block with the block at the same position. The result is true if they are equal.
+func (s *motionSearch) start() bool {
+	s.cost = s.difference(s.block, s.block, s.cost)
+	return s.cost == 0
 }
 
 // try compares the block with a position.
@@ -173,7 +178,7 @@ func (s *motionSearch) follow(shape []position) {
 
 // everywhere examines all positions.
 func (s *motionSearch) everywhere() {
-	if s.try(s.block); s.cost == 0 {
+	if s.start() {
 		return
 	}
 	for y := s.low.y; y <= s.high.y; y++ {
@@ -190,7 +195,7 @@ func (s *motionSearch) everywhere() {
 //   - step: the size of the shape at the start.
 //   - stay: use the same size again if the center is not the best position.
 func (s *motionSearch) inSteps(shape []position, step int, stay bool) {
-	if s.try(s.block); s.cost == 0 {
+	if s.start() {
 		return
 	}
 	for step > 0 {
@@ -204,7 +209,7 @@ func (s *motionSearch) inSteps(shape []position, step int, stay bool) {
 
 // inNewSteps is a version of inSteps that stops early if the movement is small.
 func (s *motionSearch) inNewSteps() {
-	if s.try(s.block); s.cost == 0 {
+	if s.start() {
 		return
 	}
 	step := (s.reach + 1) / 2
@@ -227,7 +232,7 @@ func (s *motionSearch) inNewSteps() {
 // Parameters:
 //   - shape: the shape.
 func (s *motionSearch) alongShape(shape []position) {
-	if s.try(s.block); s.cost == 0 {
+	if s.start() {
 		return
 	}
 	s.follow(shape)
@@ -347,6 +352,22 @@ func (s *motionSearch) guessFromHistory(last, secondLast *motionTable, x, y int)
 // Parameters:
 //   - a, b, c: the numbers.
 func middleOf(a, b, c int) int { return max(min(a, b), min(max(a, b), c)) }
+
+// compareBlocks returns the sum of the absolute differences of two square blocks. If the sum is not smaller than the limit, the result can be
+// any number that is not smaller than the limit.
+//
+// Parameters:
+//   - first, second: the pictures.
+//   - a, b: the positions of the blocks in the pictures.
+//   - size: the width of the blocks. It must be a power of two.
+//   - limit: the limit.
+func compareBlocks(first, second pixels.RowSet, a, b position, size int, limit uint64) uint64 {
+	difference := blockDifference.Best
+	if size < 8 {
+		difference = blockDifferencePlain // The versions with vectors use 8 pixels or more.
+	}
+	return difference(first.Data[a.y*first.Stride+a.x:], second.Data[b.y*second.Stride+b.x:], first.Stride, second.Stride, size, limit)
+}
 
 // blockDifference is the function [blockDifferencePlain].
 var blockDifference = kernel.New(blockDifferencePlain)

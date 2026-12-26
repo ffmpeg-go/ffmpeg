@@ -1933,3 +1933,19 @@ func TestCodecInformationReference(t *testing.T) {
 		filtertest.Compare(t, "testsrc2=d=0.1:s=61x37:r=10,scale=flags=accurate_rnd+bitexact,format="+format+",pixdesctest", avfilter.Formats{})
 	}
 }
+
+// TestInterpolateReference compares the filter that calculates frames from the movement with FFmpeg.
+func TestInterpolateReference(t *testing.T) {
+	const source = "testsrc2=d=0.6:s=165x126:r=10,format="
+	for _, text := range []string{
+		"yuv420p,minterpolate=mi_mode=dup", "yuv422p,minterpolate=mi_mode=blend", "yuv420p,minterpolate", "yuv411p,minterpolate=fps=24", "gray,minterpolate=fps=7",
+		"yuva444p,minterpolate=mc_mode=aobmc", "yuv410p,minterpolate=mc_mode=aobmc:mb_size=8", "yuv420p,minterpolate=me_mode=bidir", "yuv440p,minterpolate=me_mode=bidir:mb_size=4",
+		"yuv422p,minterpolate=vsbmc=1:mb_size=8", "yuv420p,minterpolate=vsbmc=1:mc_mode=aobmc:me=umh", "yuv420p,minterpolate=vsbmc=1:me=esa:search_param=8",
+		"yuv420p,minterpolate=me=umh:scd=none", "yuv420p,minterpolate=me=hexbs:mc_mode=aobmc:vsbmc=1", "yuv420p,minterpolate=me=tss:me_mode=bidir", "yuv420p,minterpolate=me=umh:me_mode=bidir:mb_size=8",
+	} {
+		filtertest.Compare(t, source+text, avfilter.Formats{})
+	}
+	for _, text := range []string{"minterpolate=fps=25", "minterpolate=fps=25:scd=none", "minterpolate=fps=25:scd_threshold=2:mi_mode=blend"} {
+		filtertest.Compare(t, "testsrc2=d=0.4:s=128x96:r=10,format=yuv420p[a];color=red:d=0.4:s=128x96:r=10,format=yuv420p[b];[a][b]concat,"+text, avfilter.Formats{})
+	}
+}
