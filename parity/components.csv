@@ -1848,7 +1848,7 @@ filter,guided,core,yes,done,avfilter/picture,libavfilter/vf_guided.c libavfilter
 filter,haas,core,yes,done,avfilter/sound,libavfilter/af_haas.c,
 filter,haldclut,core,yes,done,avfilter/picture,libavfilter/vf_lut3d.c libavfilter/framesync.c,
 filter,haldclutsrc,core,yes,done,avfilter/source,libavfilter/vsrc_testsrc.c,
-filter,hdcd,core,yes,todo,,libavfilter/af_hdcd.c,
+filter,hdcd,core,yes,done,avfilter/sound,libavfilter/af_hdcd.c,
 filter,headphone,core,yes,done,avfilter/sound,libavfilter/af_headphone.c,
 filter,hflip,core,yes,done,avfilter/picture,libavfilter/vf_hflip.c,
 filter,hflip_vulkan,gpu,no,todo,,libavfilter/vf_flip_vulkan.c libavfilter/vulkan.c,vulkan spirv_compiler

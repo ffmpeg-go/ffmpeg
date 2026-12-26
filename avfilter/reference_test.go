@@ -14,6 +14,7 @@ package avfilter_test
 
 import (
 	"bytes"
+	"encoding/binary"
 	"fmt"
 	"io"
 	"math"
@@ -27,6 +28,7 @@ import (
 	"strings"
 	"testing"
 
+	_ "github.com/avsuite-go/ffmpeg/avcodec/pcm"
 	_ "github.com/avsuite-go/ffmpeg/avcodec/png"
 	"github.com/avsuite-go/ffmpeg/avfilter"
 	_ "github.com/avsuite-go/ffmpeg/avfilter/flow"
@@ -37,6 +39,7 @@ import (
 	_ "github.com/avsuite-go/ffmpeg/avfilter/visual"
 	_ "github.com/avsuite-go/ffmpeg/avformat/file"
 	_ "github.com/avsuite-go/ffmpeg/avformat/matroska"
+	_ "github.com/avsuite-go/ffmpeg/avformat/pcm"
 	_ "github.com/avsuite-go/ffmpeg/avformat/rawvideo"
 	"github.com/avsuite-go/ffmpeg/avutil"
 	"github.com/avsuite-go/ffmpeg/internal/filtertest"
@@ -960,6 +963,74 @@ func TestGainReference(t *testing.T) {
 		filtertest.CompareMessages(t, fmt.Sprintf("aevalsrc='0.3*mod(n/370,1)-0.15+0.1*random(0)|0.4*mod(n/200,1)*lt(mod(n,30000),20000)':s=%d:d=1.23,replaygain", rate), nil)
 	}
 	filtertest.CompareMessages(t, "anullsrc,atrim=end=1,replaygain", nil)
+}
+
+// writePackets writes a file with noise and with packets for the filter hdcd. The samples have 16 bits.
+//
+// Parameters:
+//   - t: the test.
+//   - name: the name of the file.
+//   - channels: the number of channels.
+//   - different: the channels have different gains in some packets.
+func writePackets(t *testing.T, name string, channels int, different bool) {
+	const length = 30000
+	random := rand.New(rand.NewPCG(3, 4))
+	samples := make([]uint16, length*channels)
+	for channel := range channels {
+		bits := make([]uint64, length)
+		for i := range bits {
+			bits[i] = random.Uint64() & 1
+		}
+		for start := 200; start < length-100; start += 1500 {
+			code := uint64(start/1500*7) & 0x3f
+			if different && start%4000 == 200 {
+				code ^= uint64(channel)
+			}
+			packet, size := 0x7e0fa005<<8|code, 40
+			if start%1000 == 200 {
+				packet, size = 0x7e0fa006<<16|code<<8|^code&255, 48
+			}
+			for i := range size {
+				bits[start+i] = packet >> (size - 1 - i) & 1
+			}
+		}
+		// The decoder removes this scrambling.
+		for i := range bits {
+			if i >= 23 {
+				bits[i] ^= bits[i-5] ^ bits[i-23]
+			}
+			level := math.Sin(float64(i)/20) * random.Float64() * 32767
+			samples[i*channels+channel] = uint16(int16(level))&^1 | uint16(bits[i])
+		}
+	}
+	data := make([]byte, 0, 2*len(samples))
+	for _, x := range samples {
+		data = binary.LittleEndian.AppendUint16(data, x)
+	}
+	if err := os.WriteFile(name, data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// TestPacketReference compares the filter hdcd with FFmpeg.
+func TestPacketReference(t *testing.T) {
+	for _, c := range []struct {
+		channels  int
+		different bool
+		options   []string
+	}{
+		{2, false, []string{"cdt_ms=100", "process_stereo=0", "force_pe=1", "analyze_mode=lle:cdt_ms=100", "analyze_mode=pe", "analyze_mode=cdt:cdt_ms=100"}},
+		{2, true, []string{"cdt_ms=100", "analyze_mode=tgm"}},
+		{1, false, []string{"cdt_ms=100"}},
+	} {
+		name := filepath.Join(t.TempDir(), "samples")
+		writePackets(t, name, c.channels, c.different)
+		for _, options := range c.options {
+			graph := fmt.Sprintf("amovie=%s:f=s16le:format_opts='sample_rate=44100\\:ch_layout=%dc',hdcd=%s", name, c.channels, options)
+			filtertest.Compare(t, graph, avfilter.Formats{}, "-c", "pcm_s32le")
+			filtertest.CompareMessages(t, graph, regexp.MustCompile("Estimating duration"), "-c", "pcm_s32le")
+		}
+	}
 }
 
 // TestCoefficientReference compares the sources hilbert, afdelaysrc, afirsrc and afireqsrc with FFmpeg.
