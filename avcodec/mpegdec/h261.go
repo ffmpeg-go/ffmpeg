@@ -86,7 +86,8 @@ type h261 struct {
 	step         int  // The distance to the last macroblock with data.
 	vector       point
 	isSmooth     bool
-	isKey        bool // The picture ends a frozen picture. All other pictures have a normal prediction.
+	isDone       []bool // The macroblocks of the picture that have pixels.
+	isKey        bool   // The picture ends a frozen picture. All other pictures have a normal prediction.
 }
 
 // openH261 returns a decoder for H.261.
@@ -123,13 +124,25 @@ func (d *h261) decodePicture(packet *avcodec.Packet) (*shown, error) {
 		last = 12
 	}
 	d.isAfterStart, d.group = false, 0
+	d.isDone = append(d.isDone[:0], make([]bool, d.mbWidth*d.mbHeight)...)
 	for d.group < last && d.readGroup() {
 		d.decodeGroup()
 	}
+	d.replaceLost()
 	if d.isKey {
 		d.current.frame.Picture, d.current.frame.Key = avutil.PictureI, true
 	}
 	return d.current, nil
+}
+
+// replaceLost copies the macroblocks without data from the previous picture. FFmpeg keeps the old contents of the memory there.
+func (d *h261) replaceLost() {
+	for mb, isDone := range d.isDone {
+		if !isDone {
+			d.goTo(mb%d.mbWidth, mb/d.mbWidth)
+			d.skipMacroblock()
+		}
+	}
 }
 
 // isLarge tells if the picture has two columns of groups.
@@ -190,6 +203,7 @@ func (d *h261) decodeGroup() {
 		case resultError:
 			return
 		}
+		d.isDone[d.mb] = true
 		d.reconstruct()
 		d.skipTo(d.position-d.step, d.position-1)
 	}
@@ -210,11 +224,17 @@ func (d *h261) goToPosition(i int) {
 func (d *h261) skipTo(first, next int) {
 	for i := first; i < next; i++ {
 		d.goToPosition(i)
-		d.startMacroblock()
-		d.isSmooth = false
-		d.skip(false)
-		d.reconstruct()
+		d.skipMacroblock()
 	}
+}
+
+// skipMacroblock copies the current macroblock from the previous picture.
+func (d *h261) skipMacroblock() {
+	d.startMacroblock()
+	d.isSmooth = false
+	d.skip(false)
+	d.isDone[d.mb] = true
+	d.reconstruct()
 }
 
 // readMacroblock implements [format].

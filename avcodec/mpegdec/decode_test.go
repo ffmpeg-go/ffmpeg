@@ -49,15 +49,17 @@ var kinds = []streamKind{
 	mpeg4Kind("DIVX", "DivX501b999p"),
 	mpeg4Kind("DX50", "DivX503b1393p"),
 	mpeg4Kind("UMP4", "none"),
-	noiseKind("yuv420p 30x81 12 8c598188", "yuv420p 93x81 12 66773bdc", "yuv420p 78x52 12 72aad22f"),
-	encodedKind("h261", "H261", map[string]string{"flags": "+loop"}, "yuv420p 176x144 12 3c3986e3", "yuv420p 176x144 12 59f8e0f3", "yuv420p 352x288 12 9cebb71a"),
+	noiseKind("msmpeg4v1", "MPG4", beginMicrosoft1, "yuv420p 30x81 12 8c598188", "yuv420p 93x81 12 66773bdc", "yuv420p 78x52 12 72aad22f"),
+	encodedKind("h261", "H261", map[string]string{"flags": "+loop"}, "yuv420p 176x144 12 3c3986e3", "yuv420p 176x144 12 cdb13d9c", "yuv420p 352x288 12 9cebb71a"),
 	encodedKind("msmpeg4v2", "MP42", nil, "yuv420p 43x104 12 6a426d78", "yuv420p 86x112 12 8dc073d0", "yuv420p 51x34 12 e496de03"),
 	encodedKind("msmpeg4", "DIV3", nil, "yuv420p 43x104 12 8bf98dc8", "yuv420p 86x112 12 089ac3da", "yuv420p 51x34 12 e073a703"),
 	encodedKind("rv10", "RV10", nil, "yuv420p 32x96 12 9776e8e3", "yuv420p 80x112 8 0c7c0ad7", "yuv420p 48x32 12 b8036a28"),
 	encodedKind("rv20", "RV20", nil, "yuv420p 40x104 12 ae904f0f", "yuv420p 84x112 4 dd4474c7", "yuv420p 48x32 12 084bdb20"),
 	realKind(avcodec.RV10, "yuv420p 104x88 11 42a0f8bc", "yuv420p 32x24 12 aa56fd75", "yuv420p 28x96 12 0b317d07"),
 	realKind(avcodec.RV20, "yuv420p 104x88 9 3aabb94a", "yuv420p 32x24 12 7ec46b7e", "yuv420p 28x96 10 71c5c858"),
+	noiseKind(avcodec.WMV2, "WMV2", beginWMV8, "yuv420p 30x81 12 8830d9d1", "yuv420p 93x81 12 39e624b0", "yuv420p 78x52 12 e3b2fcad"),
 	encodedKind("wmv1", "WMV1", nil, "yuv420p 42x104 12 5774b3be", "yuv420p 86x112 12 02c99c19", "yuv420p 50x34 12 7e169b24"),
+	encodedKind("wmv2", "WMV2", nil, "yuv420p 42x104 12 4e1e655a", "yuv420p 86x112 12 6f53c0e4", "yuv420p 50x34 12 50e591a7"),
 }
 
 // randomPictures is the number of pictures in a random stream.
@@ -75,6 +77,9 @@ func TestRandom(t *testing.T) {
 			t.Run(fmt.Sprint(kind.name, "/", seed), func(t *testing.T) {
 				t.Parallel()
 				clip, arguments := kind.make(seed, randomPictures), []string{"-cpuflags", "0", "-max_error_rate", "1"}
+				if hasOldMemory(kind.name, seed, clip) {
+					return
+				}
 				if clip.ID == avcodec.RV10 || clip.ID == avcodec.RV20 {
 					arguments = append(arguments, "-c:v", string(clip.ID)) // An AVI file has no code for these codecs.
 				}
@@ -82,6 +87,23 @@ func TestRandom(t *testing.T) {
 			})
 		}
 	}
+}
+
+// hasOldMemory tells if FFmpeg shows the old contents of the memory in the lost parts of a picture. These are random.
+//
+// Parameters:
+//   - kind: the name of the kind of stream.
+//   - seed: the number of the stream.
+//   - clip: the stream.
+func hasOldMemory(kind string, seed uint64, clip *codectest.Clip) bool {
+	const directed = 1 << 4 // The stream has J-pictures.
+	switch kind {
+	case "h261":
+		return seed&1 != 0
+	case "noise wmv2":
+		return clip.Extradata[2]&directed != 0
+	}
+	return false
 }
 
 // TestDiscard makes sure that the decoders obey the property Discard.

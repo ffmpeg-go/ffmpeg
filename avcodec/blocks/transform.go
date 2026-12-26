@@ -229,17 +229,25 @@ const (
 //   - b: the block.
 func inverseDCT(b *Block) {
 	for y := range 8 {
-		row := (*[8]int16)(b[y*8:])
-		if row[1]|row[2]|row[3]|row[4]|row[5]|row[6]|row[7] == 0 {
-			v := row[0] << 3 // The result is not the same as with the constants.
-			*row = [8]int16{v, v, v, v, v, v, v, v}
-			continue
-		}
-		inverseLine(row[:], 1, 1<<10, 11)
+		inverseRow(b[y*8:])
 	}
 	for x := range 8 {
 		inverseLine(b[x:], 8, (1<<19)/w4*w4, 20)
 	}
+}
+
+// inverseRow transforms a row.
+//
+// Parameters:
+//   - b: the row.
+func inverseRow(b []int16) {
+	row := (*[8]int16)(b)
+	if row[1]|row[2]|row[3]|row[4]|row[5]|row[6]|row[7] == 0 {
+		v := row[0] << 3 // The result is not the same as with the constants.
+		*row = [8]int16{v, v, v, v, v, v, v, v}
+		return
+	}
+	inverseLine(row[:], 1, 1<<10, 11)
 }
 
 // inverseLine transforms one row or column.

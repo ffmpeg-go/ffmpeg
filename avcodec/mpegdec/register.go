@@ -45,6 +45,7 @@ func init() {
 		{"rv10", "RealVideo 1.0", avcodec.RV10, openReal},
 		{"rv20", "RealVideo 2.0", avcodec.RV20, openReal},
 		{"wmv1", "Windows Media Video 7", avcodec.WMV1, openMicrosoft(versionWMV7)},
+		{"wmv2", "Windows Media Video 8", avcodec.WMV2, openWMV8},
 	} {
 		avcodec.RegisterDecoder(&avcodec.DecoderDescriptor{
 			Descriptor: avcodec.Descriptor{Name: d.name, LongName: d.longName, ID: d.id, Type: avcodec.Video},

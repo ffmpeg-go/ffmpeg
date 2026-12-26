@@ -137,24 +137,20 @@ func check(err error) {
 	}
 }
 
-// noiseKind describes streams of version 1 of Microsoft MPEG-4. No encoder makes these. After a correct header, the data are
-// random.
+// noiseKind describes streams that have random data after a correct header. No encoder uses all features of these formats.
 //
 // Parameters:
+//   - id, tag: the codec, and its code in the file.
+//   - begin: makes the stream, and returns a function that writes the header of a picture.
 //   - want: the summaries of the first streams.
-func noiseKind(want ...string) streamKind {
-	return streamKind{"msmpeg4v1", func(seed uint64, pictures int) *codectest.Clip {
+func noiseKind(id avcodec.ID, tag string, begin func(*rand.Rand, *codectest.Clip) func(w *bitio.Writer, i int), want ...string) streamKind {
+	return streamKind{"noise " + string(id), func(seed uint64, pictures int) *codectest.Clip {
 		random := rand.New(rand.NewPCG(seed, 6))
-		clip := codectest.NewClip("msmpeg4v1", "MPG4", 17+random.IntN(100), 17+random.IntN(100))
+		clip := codectest.NewClip(id, tag, 17+random.IntN(100), 17+random.IntN(100))
+		writeHeader := begin(random, clip)
 		for i := range pictures {
 			w := bitio.NewWriter(nil)
-			w.Bits(32, 0x100)
-			w.Bits(5, uint32(i))
-			w.Bits(2, uint32(min(i, 1)))
-			w.Bits(5, 1+random.Uint32()%31)
-			if i == 0 {
-				w.Bits(5, uint32(clip.Height+15)/16) // The rows of a slice.
-			}
+			writeHeader(&w, i)
 			for range 50 + random.IntN(300) {
 				w.Bits(8, random.Uint32()&random.Uint32()&255)
 			}
@@ -162,4 +158,31 @@ func noiseKind(want ...string) streamKind {
 		}
 		return clip
 	}, want}
+}
+
+// beginMicrosoft1 is for version 1 of Microsoft MPEG-4. Refer to noiseKind.
+func beginMicrosoft1(random *rand.Rand, clip *codectest.Clip) func(w *bitio.Writer, i int) {
+	return func(w *bitio.Writer, i int) {
+		w.Bits(32, 0x100)
+		w.Bits(5, uint32(i))
+		w.Bits(2, uint32(min(i, 1)))
+		w.Bits(5, 1+random.Uint32()%31)
+		if i == 0 {
+			w.Bits(5, uint32(clip.Height+15)/16) // The rows of a slice.
+		}
+	}
+}
+
+// beginWMV8 is for Windows Media Video 8. Refer to noiseKind.
+func beginWMV8(random *rand.Rand, clip *codectest.Clip) func(w *bitio.Writer, i int) {
+	slices := 1 + random.Uint32()&1
+	clip.Extradata = []byte{0, 0, byte(random.Uint32()&^3 | slices>>1), byte(slices << 7)}
+	return func(w *bitio.Writer, i int) {
+		if isIntra := i%4 == 0; isIntra {
+			w.Bits(8, 0)
+		} else {
+			w.Bits(1, 1)
+		}
+		w.Bits(5, 1+random.Uint32()%31)
+	}
 }
