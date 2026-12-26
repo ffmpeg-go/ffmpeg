@@ -138,7 +138,7 @@ decoder,cdgraphics,core,yes,todo,,libavcodec/cdgraphics.c,
 decoder,cdtoons,core,yes,todo,,libavcodec/cdtoons.c,
 decoder,cdxl,core,yes,todo,,libavcodec/cdxl.c,
 decoder,cfhd,core,yes,todo,,libavcodec/cfhd.c libavcodec/cfhddata.c libavcodec/cfhddsp.c,
-decoder,cinepak,core,yes,todo,,libavcodec/cinepak.c,
+decoder,cinepak,core,yes,done,avcodec/cinepak,libavcodec/cinepak.c,
 decoder,clearvideo,core,yes,todo,,libavcodec/clearvideo.c,idctdsp
 decoder,cljr,core,yes,todo,,libavcodec/cljrdec.c,
 decoder,cllc,core,yes,todo,,libavcodec/cllc.c libavcodec/canopus.c,bswapdsp
@@ -361,7 +361,7 @@ decoder,msp2,core,yes,todo,,libavcodec/msp2dec.c,
 decoder,msrle,core,yes,done,avcodec/msrle,libavcodec/msrle.c libavcodec/msrledec.c,
 decoder,mss1,core,yes,todo,,libavcodec/mss1.c libavcodec/mss12.c,
 decoder,mss2,core,yes,todo,,libavcodec/mss2.c libavcodec/mss12.c libavcodec/mss2dsp.c libavcodec/wmv2data.c,mpegvideodec vc1_decoder
-decoder,msvideo1,core,yes,todo,,libavcodec/msvideo1.c,
+decoder,msvideo1,core,yes,done,avcodec/msvideo1,libavcodec/msvideo1.c,
 decoder,mszh,core,yes,todo,,libavcodec/lcldec.c,
 decoder,mts2,core,yes,todo,,libavcodec/mss4.c,jpegtables mss34dsp
 decoder,mv30,core,yes,todo,,libavcodec/mv30.c,aandcttables blockdsp
@@ -447,7 +447,7 @@ decoder,qdraw,core,yes,todo,,libavcodec/qdrw.c,
 decoder,qoa,core,yes,todo,,libavcodec/qoadec.c,
 decoder,qoi,core,yes,done,avcodec/still,libavcodec/qoidec.c,
 decoder,qpeg,core,yes,todo,,libavcodec/qpeg.c,
-decoder,qtrle,core,yes,todo,,libavcodec/qtrle.c,
+decoder,qtrle,core,yes,done,avcodec/quicktime,libavcodec/qtrle.c,
 decoder,r10k,core,yes,todo,,libavcodec/r210dec.c,
 decoder,r210,core,yes,todo,,libavcodec/r210dec.c,
 decoder,ra_144,core,yes,todo,,libavcodec/ra144dec.c libavcodec/ra144.c libavcodec/celp_filters.c,audiodsp
@@ -460,7 +460,7 @@ decoder,rka,core,yes,todo,,libavcodec/rka.c,
 decoder,rl2,core,yes,todo,,libavcodec/rl2.c,
 decoder,roq,core,yes,todo,,libavcodec/roqvideodec.c libavcodec/roqvideo.c,
 decoder,roq_dpcm,core,yes,todo,,libavcodec/dpcm.c,
-decoder,rpza,core,yes,todo,,libavcodec/rpza.c,
+decoder,rpza,core,yes,done,avcodec/quicktime,libavcodec/rpza.c,
 decoder,rscc,core,yes,todo,,libavcodec/rscc.c,zlib
 decoder,rtv1,core,yes,todo,,libavcodec/rtv1.c,texturedsp
 decoder,rv10,core,yes,done,avcodec/mpegdec,libavcodec/rv10.c,h263_decoder
@@ -486,7 +486,7 @@ decoder,sipr,core,yes,todo,,libavcodec/sipr.c libavcodec/acelp_pitch_delay.c lib
 decoder,siren,core,yes,todo,,libavcodec/siren.c,
 decoder,smackaud,core,yes,todo,,libavcodec/smacker.c,
 decoder,smacker,core,yes,todo,,libavcodec/smacker.c,
-decoder,smc,core,yes,todo,,libavcodec/smc.c,
+decoder,smc,core,yes,done,avcodec/quicktime,libavcodec/smc.c,
 decoder,smvjpeg,core,yes,done,avcodec/mjpeg,,mjpeg_decoder
 decoder,snow,core,yes,todo,,libavcodec/snowdec.c libavcodec/snow.c libavcodec/snow_dwt.c,dwt h264qpel rangecoder videodsp
 decoder,sol_dpcm,core,yes,todo,,libavcodec/dpcm.c,

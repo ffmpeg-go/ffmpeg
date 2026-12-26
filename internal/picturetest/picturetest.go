@@ -111,7 +111,8 @@ func splitAVI(tb testing.TB, codec avcodec.ID, file []byte) Stream {
 		switch tag {
 		case "strf":
 			s.Parameters.Width = int(binary.LittleEndian.Uint32(data[4:]))
-			s.Parameters.Height = int(binary.LittleEndian.Uint32(data[8:]))
+			height := int(int32(binary.LittleEndian.Uint32(data[8:])))
+			s.Parameters.Height = max(height, -height) // The number is negative if the codec has no tag.
 			s.Parameters.BitsPerCodedSample = int(binary.LittleEndian.Uint16(data[14:]))
 			s.Parameters.Tag = binary.LittleEndian.Uint32(data[16:])
 			s.Parameters.Extradata = data[bitmapInfo:size]

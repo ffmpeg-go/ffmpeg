@@ -104,6 +104,8 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avcodec/png`, `avcodec/gif` | The decoders for PNG and APNG, and for GIF |
 | `avcodec/jpegls` | The prediction and the codes of JPEG-LS. `avcodec/mjpeg` reads the pictures |
 | `avcodec/msrle` | The decoders for Microsoft RLE and Autodesk RLE. BMP pictures also use it |
+| `avcodec/cinepak`, `avcodec/msvideo1` | The decoders for Cinepak and Microsoft Video 1 |
+| `avcodec/quicktime` | The decoders for the simple QuickTime codecs: Animation, Graphics, Video (RPZA) and Planar RGB (8BPS) |
 | `avcodec/exif` | The EXIF metadata of pictures: it reads and writes the directories, and finds the rotation of a picture |
 | `avcodec/xiph` | The three headers of Vorbis and Theora in the global header of a stream |
 | `avcodec/wrapped` | A codec that sends a frame through the packet functions without a copy |

@@ -83,7 +83,7 @@ func (b *Base) SetSize(width, height int) error {
 // NewFrame returns a frame with the properties of the stream. All its bytes are zero. If the codec has only independent
 // pictures, the frame has the properties of such a picture.
 func (b *Base) NewFrame() (*avutil.Frame, error) {
-	return b.newFrame(b.Stream.Width, b.Stream.Height, 1)
+	return b.newFrame(b.Stream.Width, b.Stream.Height, 0, b.Stream.Height)
 }
 
 // NewBlockFrame is [Base.NewFrame] for a codec that divides the picture into blocks. Each plane has sufficient space after its
@@ -93,28 +93,35 @@ func (b *Base) NewFrame() (*avutil.Frame, error) {
 //   - width, height: the size of the frame, which can be larger than the size in the stream.
 func (b *Base) NewBlockFrame(width, height int) (*avutil.Frame, error) {
 	const largest = 32 // Two fields with the largest blocks.
-	return b.newFrame(width, height, largest)
+	return b.newFrame(width, height, (width+alignment-1)&^(alignment-1), (height+largest-1)/largest*largest)
 }
+
+// newSmallBlockFrame is [Base.NewBlockFrame] for blocks with four rows and columns, and with the size in the stream. There is
+// also a row for the end of a block that is partially to the right of the last column.
+func (b *Base) newSmallBlockFrame() (*avutil.Frame, error) {
+	width, height := b.Stream.Width, b.Stream.Height
+	return b.newFrame(width, height, 0, (height+BlockSize-1)/BlockSize*BlockSize+1)
+}
+
+// alignment is the alignment of a row of a plane in bytes. FFmpeg examines the size of the picture after it adds the padding
+// of the rows.
+const alignment = 64
 
 // newFrame returns a frame.
 //
 // Parameters:
 //   - width, height: the size.
-//   - block: the size of the memory is a multiple of this number of rows. If it is not 1, this also applies to the columns.
-func (b *Base) newFrame(width, height, block int) (*avutil.Frame, error) {
+//   - columns, rows: the size of the memory. If columns is zero, the memory has the smallest number of columns that FFmpeg uses.
+//     Damaged pictures of some codecs show this number.
+func (b *Base) newFrame(width, height, columns, rows int) (*avutil.Frame, error) {
 	s := &b.Stream
-	const alignment = 64 // FFmpeg examines the size of the picture after it adds the padding of the rows.
-	complete := (width + alignment - 1) &^ (alignment - 1)
-	if err := avutil.CheckImageSize(complete, height); err != nil {
+	if err := avutil.CheckImageSize((width+alignment-1)&^(alignment-1), height); err != nil {
 		return nil, err
 	}
-	f := &avutil.Frame{
-		PixelFormat: s.PixelFormat, Width: width, Height: (height + block - 1) / block * block,
-		SampleAspect: s.SampleAspect, Color: s.Color,
+	if columns == 0 {
+		columns = alignedWidth(s.PixelFormat, width)
 	}
-	if block != 1 {
-		f.Width = complete
-	}
+	f := &avutil.Frame{PixelFormat: s.PixelFormat, Width: columns, Height: rows, SampleAspect: s.SampleAspect, Color: s.Color}
 	if b.intra {
 		f.Key, f.Picture = true, avutil.PictureI
 	}
@@ -126,6 +133,29 @@ func (b *Base) newFrame(width, height, block int) (*avutil.Frame, error) {
 	}
 	f.Width, f.Height = width, height
 	return f, nil
+}
+
+// alignedWidth returns the first number of columns, in the sequence that FFmpeg uses, for which each row of the memory has the
+// correct alignment.
+//
+// Parameters:
+//   - format: the pixel format.
+//   - width: the number of visible columns.
+func alignedWidth(format avutil.PixelFormat, width int) int {
+	for {
+		sizes, err := avutil.ImageLinesizes(format, width)
+		if err != nil {
+			return width
+		}
+		all := 0
+		for _, size := range sizes {
+			all |= size
+		}
+		if all%alignment == 0 {
+			return width
+		}
+		width += width & -width
+	}
 }
 
 // NewFlipped returns the visible part of a frame with the opposite sequence of rows. Some codecs start a picture with the lowest row.
@@ -155,6 +185,9 @@ func (b *Base) NewFlipped(f *avutil.Frame, left, top int) (*avutil.Frame, error)
 // Kept is the common part of the decoders in which a packet changes the previous picture. It keeps this picture.
 type Kept struct {
 	Base
+	// Blocks is true if the pictures must have space for blocks that are only partially visible.
+	Blocks bool
+
 	frame *avutil.Frame
 }
 
@@ -164,15 +197,31 @@ func NewKept(stream *avcodec.Parameters) Kept { return Kept{Base: NewBase(stream
 // Previous returns the previous picture, which the decoder can change. If there is none with the current size and format, the
 // result is an empty picture. The object keeps the frame, thus the caller must not release it.
 func (k *Kept) Previous() (*avutil.Frame, error) {
-	s := &k.Stream
-	if f := k.frame; f != nil && f.Width == s.Width && f.Height == s.Height && f.PixelFormat == s.PixelFormat {
-		return f, f.MakeWritable()
+	s, old := &k.Stream, k.frame
+	same := old != nil && old.Width == s.Width && old.Height == s.Height && old.PixelFormat == s.PixelFormat
+	if same && old.Writable() {
+		return old, nil
+	}
+	var f *avutil.Frame
+	var err error
+	if k.Blocks {
+		f, err = k.newSmallBlockFrame()
+	} else {
+		f, err = k.NewFrame()
+	}
+	if same && err == nil {
+		f.CopyProperties(old)
+		for i, plane := range f.Data {
+			copy(plane, old.Data[i])
+		}
 	}
 	k.Close()
-	f, err := k.NewFrame()
 	k.frame = f
 	return f, err
 }
+
+// IsEmpty tells if there is no previous picture.
+func (k *Kept) IsEmpty() bool { return k.frame == nil }
 
 // Show returns the current picture for the user.
 func (k *Kept) Show() (*avutil.Frame, error) { return k.frame.Share(), nil }
