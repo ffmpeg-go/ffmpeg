@@ -180,7 +180,7 @@ func VideoSummary(tb testing.TB, id avcodec.ID, data []byte) string {
 //
 // Parameters:
 //   - t: the test.
-//   - id: the codec. Its name is also the name of the format for a stream without a container.
+//   - id: the codec.
 //   - data: the stream without a container, or an IVF file.
 //   - arguments: more arguments for the C version.
 func CompareVideo(t *testing.T, id avcodec.ID, data []byte, arguments ...string) {
@@ -189,9 +189,12 @@ func CompareVideo(t *testing.T, id avcodec.ID, data []byte, arguments ...string)
 	if err := os.WriteFile(file, data, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	format := string(id)
-	if bytes.HasPrefix(data, []byte(ivfSignature)) {
+	format := string(id) // The format of a stream without a container usually has the same name.
+	switch {
+	case bytes.HasPrefix(data, []byte(ivfSignature)):
 		format = "ivf"
+	case id == avcodec.MPEG1Video || id == avcodec.MPEG2Video:
+		format = "mpegvideo"
 	}
 	arguments = append(arguments, "-threads", "1", "-f", format, "-i", file, "-fps_mode", "passthrough", "-noautoscale")
 	want := reftest.FFmpeg(t, append(arguments, "-f", "rawvideo", "-")...)

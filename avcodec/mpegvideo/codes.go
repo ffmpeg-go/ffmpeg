@@ -18,7 +18,11 @@
 
 package mpegvideo
 
-import "github.com/ffmpeg-go/ffmpeg/internal/bitio"
+import (
+	"slices"
+
+	"github.com/ffmpeg-go/ffmpeg/internal/bitio"
+)
 
 // Code is a code with a variable length.
 type Code struct {
@@ -174,9 +178,9 @@ const (
 	typeZero                                 // The vector is zero, and it is not in the stream.
 )
 
-// These are the tables for the types of the macroblocks in P and B pictures.
+// These are the codes for the types of the macroblocks in P and B pictures.
 var (
-	forwardTypeBook = bitio.MustVLC(6, []bitio.Code{
+	forwardTypeCodes = []bitio.Code{
 		{Bits: 3, Length: 5, Symbol: int32(typeIntra)},
 		{Bits: 1, Length: 2, Symbol: int32(typeForward | typePattern | typeZero)},
 		{Bits: 1, Length: 3, Symbol: int32(typeForward)},
@@ -184,8 +188,8 @@ var (
 		{Bits: 1, Length: 6, Symbol: int32(typeQuantizer | typeIntra)},
 		{Bits: 1, Length: 5, Symbol: int32(typeQuantizer | typeForward | typePattern | typeZero)},
 		{Bits: 2, Length: 5, Symbol: int32(typeQuantizer | typeForward | typePattern)},
-	})
-	bidirectionalTypeBook = bitio.MustVLC(6, []bitio.Code{
+	}
+	bidirectionalTypeCodes = []bitio.Code{
 		{Bits: 3, Length: 5, Symbol: int32(typeIntra)},
 		{Bits: 2, Length: 3, Symbol: int32(typeBackward)},
 		{Bits: 3, Length: 3, Symbol: int32(typeBackward | typePattern)},
@@ -197,7 +201,9 @@ var (
 		{Bits: 2, Length: 6, Symbol: int32(typeQuantizer | typeBackward | typePattern)},
 		{Bits: 3, Length: 6, Symbol: int32(typeQuantizer | typeForward | typePattern)},
 		{Bits: 2, Length: 5, Symbol: int32(typeQuantizer | typeForward | typeBackward | typePattern)},
-	})
+	}
+
+	forwardTypeBook, bidirectionalTypeBook = bitio.MustVLC(6, slices.Clone(forwardTypeCodes)), bitio.MustVLC(6, slices.Clone(bidirectionalTypeCodes))
 )
 
 // coefficient is the meaning of a code for a coefficient. The sign is not a part of the code.
