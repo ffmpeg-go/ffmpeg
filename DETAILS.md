@@ -34,7 +34,7 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `make test-reference` | Test all modules and compare them with the C version |
 | `make test-sox` | Compare the SoX effects with the C version of SoX |
 | `make bench` | Run the benchmarks |
-| `make parity` | Update the parity report |
+| `make parity` | Check the parity ledger and show the report |
 
 `make test-reference` builds the C version on the first run. This took 4 minutes on 4 processor cores. It needs a C compiler, `nasm`, and the zlib and bzip2 development files.
 
@@ -1133,7 +1133,9 @@ This build does not contain LAME. Thus the comparison test for `libmp3lame` is s
 
 A component is `done` when its output agrees with the C version for its FATE samples. FATE is the regression test suite of FFmpeg.
 
-After a change to the ledger, run `make parity`. CI fails if the report does not agree with the ledger.
+After a change to the ledger, run `make parity`. It checks the ledger and shows the report. CI fails if the ledger is not correct.
+
+The [parity report](https://github.com/ffmpeg-go/ffmpeg/blob/parity-report/README.md) is in the branch `parity-report`, not in `main`. The workflow `.github/workflows/parity.yml` writes it again when the ledger changes on `main`. Thus pull requests do not change the report, and they cannot conflict in it.
 
 To move to a new FFmpeg release, build that release and run `go run ./tools/cmd/parity import SOURCE CONFIG`. `CONFIG` is the `config_components.h` file from the build. The command keeps the recorded progress. Then run `go run ./tools/cmd/pixfmt SOURCE > avutil/pixdesc_table.go` to make the table of pixel formats again.
 
