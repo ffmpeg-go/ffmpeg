@@ -25,6 +25,7 @@ import "github.com/ffmpeg-go/ffmpeg/avutil"
 type neighborhood struct {
 	across, down int  // The number of values on each side, and the number of rows above and below.
 	repeat       bool // Repeat the first and the last row. If it is false, the rows are a reflection of the picture.
+	columns      bool // Repeat the first and the last column. If it is false, the columns are a reflection of the picture.
 }
 
 // reflect returns the position of the value that replaces a value outside the picture. The picture has a mirror at the center
@@ -73,8 +74,11 @@ func (n neighborhood) each(out, in *avutil.Frame, plane int, calculate func(dst 
 			widen.Best(center, pixels.PlaneRow[uint8](in, plane, y, width))
 		}
 		for i := 1; i <= n.across; i++ {
-			row[n.across-i] = center[reflect(-i, width-1)]
-			row[n.across+width-1+i] = center[reflect(width-1+i, width-1)]
+			before, after := 0, width-1
+			if !n.columns {
+				before, after = reflect(-i, width-1), reflect(width-1+i, width-1)
+			}
+			row[n.across-i], row[n.across+width-1+i] = center[before], center[after]
 		}
 	}
 	rows := make([][]uint16, count)

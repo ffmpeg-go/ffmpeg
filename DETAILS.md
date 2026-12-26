@@ -667,6 +667,18 @@ These are the times of some picture filters for one second of 1280x720 video in 
 | `maskedmin` | 1 | 67 |
 | `ssim` | 4 | 46 |
 | `blackdetect` | 2 | 13 |
+| `median` | 606 | 95 |
+| `median=5` | 615 | 817 |
+| `median=20` | 640 | 1050 |
+| `tmedian` | 182 | 17 |
+| `cas` | 252 | 51 |
+| `hsvkey`, `yuva420p` | 519 | 147 |
+| `backgroundkey`, `yuva420p` | 35 | 70 |
+| `lagfun` | 40 | 35 |
+| `amplify` | 132 | 112 |
+| `shear=0.3` | 351 | 294 |
+
+The filter `median` has three algorithms. For 25 values or less, it uses a sorting network that operates on full rows. For formats with more than 12 bits, and for 5 rows or less, it moves one histogram along the row. In the other cases, it keeps a histogram for each column, and the time does not depend on the radius. The benchmark `BenchmarkMedian` compares them.
 
 This table shows the processor time for audio filters. The input is 10 minutes of 48 kHz stereo audio with 16 bits, except for `loudnorm`. The times contain the conversion of the sample format.
 

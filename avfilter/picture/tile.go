@@ -13,12 +13,13 @@
 // MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
 // Lesser General Public License for more details.
 
-// Ported to Go from libavfilter/vf_tile.c in FFmpeg 9.1.
+// Ported to Go from libavfilter/vf_tile.c and libavfilter/vf_untile.c in FFmpeg 9.1.
 
 package picture
 
 import (
 	"errors"
+	"fmt"
 	"io"
 	"math"
 
@@ -32,6 +33,14 @@ func init() {
 		Name: "tile", Description: "Tile several successive frames together.",
 		Options: []string{"layout", "nb_frames", "margin", "padding", "color", "overlap", "init_padding"},
 		Inputs:  avfilter.VideoPads, Outputs: avfilter.VideoPads, New: newTile,
+	})
+	avfilter.Register(&avfilter.Descriptor{
+		Name: "untile", Description: "Untile a frame into a sequence of frames.", Options: []string{"layout"},
+		Inputs: avfilter.VideoPads, Outputs: avfilter.VideoPads,
+		New: func(c *avfilter.Context, o *avutil.Options) (avfilter.Filter, error) {
+			size := avfilter.OptionSize(o, "layout", [2]int{6, 5})
+			return &untile{context: c, columns: size[0], rows: size[1]}, nil
+		},
 	})
 }
 
@@ -182,4 +191,64 @@ func (t *tile) RequestFrame(*avfilter.Link) error {
 		return t.finish()
 	}
 	return err
+}
+
+// untile makes several frames from the parts of one picture.
+type untile struct {
+	context       *avfilter.Context
+	columns, rows int
+	interval      int64 // The time between two frames of the output.
+}
+
+// Negotiate implements [avfilter.Negotiator].
+func (u *untile) Negotiate() error {
+	u.context.SetCommon(avfilter.Formats{PixelFormats: avfilter.AnyPixelFormat(func(d *avutil.PixelDescriptor) bool {
+		// It is not possible to divide a packed format with a lower chroma resolution.
+		return d.Components > 0 && d.Flags&(avutil.PixelHardware|avutil.PixelBitstream) == 0 &&
+			(d.Flags&avutil.PixelPlanar != 0 || d.ChromaShiftX == 0 && d.ChromaShiftY == 0)
+	})})
+	return nil
+}
+
+// ConfigureOutput implements [avfilter.OutputConfigurer].
+func (u *untile) ConfigureOutput(out *avfilter.Link) error {
+	in := u.context.Inputs[0]
+	d := in.PixelFormat.Descriptor()
+	if in.Width%(u.columns<<d.ChromaShiftX) != 0 || in.Height%(u.rows<<d.ChromaShiftY) != 0 {
+		return fmt.Errorf("it is not possible to divide the size %dx%d into %dx%d equal parts", in.Width, in.Height, u.columns, u.rows)
+	}
+	out.Width, out.Height = in.Width/u.columns, in.Height/u.rows
+	count := u.columns * u.rows
+	out.FrameRate = in.FrameRate.Mul(avutil.Rational{Num: count, Den: 1})
+	frame := in.TimeBase.Mul(avutil.Rational{Num: 1, Den: count})
+	if out.FrameRate.Num != 0 {
+		frame = out.FrameRate.Inverse()
+	}
+	// The new time base must be able to show the times of the input and of the output.
+	a, b := in.TimeBase, frame
+	out.TimeBase = avutil.Microseconds
+	if den := int64(a.Den) / avutil.GCD(int64(a.Den), int64(b.Den)) * int64(b.Den); den < int64(avutil.Microseconds.Den/2) {
+		out.TimeBase = avutil.Rational{Num: int(avutil.GCD(int64(a.Num), int64(b.Num))), Den: int(den)}
+	}
+	u.interval = avutil.RescaleTime(1, frame, out.TimeBase)
+	return nil
+}
+
+// FilterFrame implements [avfilter.FrameFilter].
+func (u *untile) FilterFrame(in *avfilter.Link, frame *avutil.Frame) error {
+	defer frame.Release()
+	out := u.context.Outputs[0]
+	pts := avutil.RescaleTime(frame.PTS, in.TimeBase, out.TimeBase)
+	for i := range u.columns * u.rows {
+		part := frame.Share()
+		x, y := i%u.columns*out.Width, i/u.columns*out.Height
+		part.Crop = avutil.Crop{Left: x, Top: y, Right: in.Width - x - out.Width, Bottom: in.Height - y - out.Height}
+		part.ApplyCrop(true)
+		part.PTS = pts
+		pts += u.interval
+		if err := out.Push(part); err != nil {
+			return err
+		}
+	}
+	return nil
 }
