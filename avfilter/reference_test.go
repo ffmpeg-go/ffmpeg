@@ -472,7 +472,7 @@ func TestColorReference(t *testing.T) {
 func TestAudioReference(t *testing.T) {
 	noise := "aevalsrc='mod(n*n,777)/777-0.5|random(0)-0.5':d=0.5"
 	four := "aevalsrc='sin(n/9)|sin(n/7)|sin(n/5)|sin(n/3)':c=quad:d=0.1"
-	for codec, graphs := range map[string][]string{
+	graphs := map[string][]string{
 		"pcm_s16le": {
 			"sine=d=1",
 			"sine=f=1000.7:b=4:r=48000:d=2",
@@ -480,6 +480,10 @@ func TestAudioReference(t *testing.T) {
 			"anullsrc=d=0.3",
 			"anullsrc=cl=5.1:r=48000:n=500:d=0.1,aformat=s16",
 			"sine=d=1,volume=0.3:precision=fixed",
+			"sine=d=1:b=4,volume=8:precision=fixed,equalizer=600:g=9:r=s16",
+			"sine=d=1:b=4,volume=8:precision=fixed,aformat=s16p,aecho=1:1:9|70:1|0.7",
+			"sine=d=1:b=4,volume=8:precision=fixed,treble=g=9:r=s16:a=tdii:m=0.8",
+			"sine=d=1:b=4,volume=4:precision=fixed,equalizer=600:g=9:r=s16:b=700",
 			"sine=d=1,volume=20dB:precision=fixed",
 			"sine=d=1,volume=-0.3:precision=fixed",
 			"sine=d=1,atrim=0.25:0.75",
@@ -536,6 +540,9 @@ func TestAudioReference(t *testing.T) {
 		},
 		"pcm_s32le": {
 			"sine=d=1,aformat=s32,volume=0.77:precision=fixed",
+			"sine=d=1:b=4,aresample=osf=s32p,bass=g=19:r=s32:a=svf",
+			"sine=d=1:b=4,aresample=osf=s32p,aecho=1:0.7:9|70:1|0.7",
+			"sine=d=1:b=4,aresample=osf=s32p,highpass=r=s32:b=5000",
 			"sine=d=1,aresample=osf=s32,volume=30:precision=fixed",
 		},
 		"pcm_u8": {
@@ -544,6 +551,40 @@ func TestAudioReference(t *testing.T) {
 		},
 		"pcm_f32le": {
 			"sine=d=1,volume=0.3",
+			noise + ",bass=g=7:f=200:p=1:t=h:w=100",
+			noise + ",treble=g=-7:t=s:w=0.7:p=1:c=FR",
+			noise + ",tiltshelf=g=4:t=k:w=0.6:enable='lt(t,0.3)'",
+			noise + ",bass=g=7:t=o:w=2:n=1:a=zdf",
+			noise + ",treble=g=7:t=o:w=2:n=1",
+			noise + ",bandpass=csg=1:t=h:w=900:m=0.7",
+			noise + ",bandpass=csg=1:t=h:w=900:a=zdf",
+			noise + ",lowpass=p=1:n=1",
+			noise + ",highpass=p=1:a=tdi",
+			noise + ",allpass=o=1",
+			noise + ",lowpass=0",
+			noise + ",biquad=2:0.1:0.2:1:0.5:0.3:n=1",
+			noise + ",biquad=0.5:0.1:0.2:1:0.5:0.3:a=zdf",
+			noise + ",lowpass=b=1000,highpass=b=20000",
+			noise + ",acompressor",
+			noise + ",acompressor=level_in=2:threshold=0.05:ratio=9:attack=1:release=5:makeup=2:knee=1:detection=peak:link=maximum",
+			noise + ",acompressor=mode=upward:threshold=0.5:ratio=5:mix=0.6",
+			noise + ",acompressor=mode=upward:threshold=0.9:attack=5:knee=8",
+			noise + "[a];sine=d=1:f=3:samples_per_frame=700[b];[a][b]sidechaincompress=threshold=0.01:attack=0.1:release=1:level_sc=3",
+			"sine=d=1:f=300[a];" + noise + ",volume='sin(t*9)':eval=frame[b];[a][b]sidechaingate=threshold=0.2:attack=1:release=2:enable='gt(t,0.1)'",
+			"sine=d=1,volume='t':eval=frame,agate=threshold=0.06:release=10",
+			"sine=d=1,volume='t':eval=frame,agate=mode=upward:threshold=0.03:release=10:ratio=1.3:enable='gt(t,0.1)'",
+			"sine=d=1,volume='t':eval=frame,agate=threshold=0.05:knee=1:detection=peak:range=0:makeup=3",
+			"sine=d=1,volume='mod(t*3,1)':eval=frame,aecho",
+			noise + ",aecho=0.8:0.9:30|17.3|200:0.5|0.3|0.2",
+			noise + ",aecho=0.8:0.9:0.001|3:0.5|0.3",
+			noise + ",volume=3,alimiter",
+			noise + ",volume='1+sin(9*t)':eval=frame,alimiter=limit=0.4:attack=7:release=20:level=0:latency=1",
+			noise + ",volume='1+sin(9*t)':eval=frame,alimiter=limit=0.4:attack=2:asc=1:level_in=2:level_out=0.9:latency=1",
+			"sine=d=1,volume='30*t':eval=frame,alimiter=limit=0.7:attack=20:release=9",
+			"sine=d=1,volume='t':eval=frame,compand",
+			noise + ",volume='t':eval=frame,compand=.3|.2:1|.8:-90/-60|-60/-40|-40/-30|-20/-20:6:0:-90:0.2",
+			noise + ",volume='t':eval=frame,compand=0|0:1|1:-90/-900|-70/-70|-30/-9|0/-3:6:3:0:0",
+			noise + ",compand=points=-80/-105|-62/-80|-15.4/-15.4|0/-12|20/-7.6:delay=0.6",
 			"sine=d=1,volume=0.3:enable='gte(t,0.5)'",
 			"sine=d=1,volume='1-t':eval=frame",
 			noise + ",volume=volume=-6dB",
@@ -583,8 +624,21 @@ func TestAudioReference(t *testing.T) {
 			noise + ",aeval='val(0)*0.5|val(1)-val(0)|t'",
 			noise + ",aeval='val(ch)/2':c=same",
 			noise + ",aeval='val(9)':c=mono",
+			noise + ",aecho=0.8:0.9:30|17.3|200:0.5|0.3|0.2",
+			noise + ",biquad=1:-0.5:0.3:0.2:0.4:0.1:m=0.6",
+			noise + ",equalizer=1000:o:1.5:3:b=3000",
 		},
-	} {
+	}
+	for name := range strings.FieldsSeq("equalizer bass lowshelf treble highshelf tiltshelf bandpass bandreject lowpass highpass allpass") {
+		for transform := range strings.FieldsSeq("di dii tdi tdii latt svf zdf") {
+			options := "=700:a=" + transform
+			if strings.HasSuffix(name, "shelf") || name == "equalizer" || name == "bass" || name == "treble" {
+				options += ":g=5"
+			}
+			graphs["pcm_f32le"] = append(graphs["pcm_f32le"], noise+","+name+options)
+		}
+	}
+	for codec, graphs := range graphs {
 		name := strings.TrimSuffix(strings.TrimPrefix(codec, "pcm_"), "le")
 		format, err := avutil.ParseSampleFormat(map[string]string{"f32": "flt", "f64": "dbl"}[name])
 		if err != nil {

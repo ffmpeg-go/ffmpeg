@@ -45,6 +45,9 @@ type Graph struct {
 	// Device is the device for the filters that need one. It can be nil. The graph does not release it.
 	Device *avutil.Device
 
+	// Log gets the messages of the filters that show measurements. It can be nil.
+	Log func(c *Context, text string)
+
 	converters int     // The number of conversion filters.
 	sinks      []*Link // The inputs of the filters without outputs, until they are at the end.
 }

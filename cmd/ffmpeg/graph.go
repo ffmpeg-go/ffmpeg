@@ -560,7 +560,13 @@ func (g *filterGraph) configure() error {
 	if g.graph != nil {
 		g.graph.Close()
 	}
-	g.graph = &avfilter.Graph{NoConversion: g.noConversion, Device: g.conversion.devices.graphDevice()}
+	g.graph = &avfilter.Graph{
+		NoConversion: g.noConversion, Device: g.conversion.devices.graphDevice(),
+		Log: func(c *avfilter.Context, text string) {
+			// Programs that read these messages expect an address.
+			g.conversion.log.Print(cmdutil.LogInfo, "[%s @ %p] %s", c.Name, c, text)
+		},
+	}
 	if g.simple {
 		o := &g.outputs[0].options
 		g.graph.ScaleOptions, g.graph.ResampleOptions = o.scale, o.resample
