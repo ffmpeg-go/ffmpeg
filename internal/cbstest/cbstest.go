@@ -56,6 +56,12 @@ func NewGenerator(tb testing.TB, id avcodec.ID, seed uint64) *Generator {
 	return g
 }
 
+// Reset forgets all headers.
+func (g *Generator) Reset() {
+	g.reader.Reset()
+	g.writer.Reset()
+}
+
 // save copies the state of a codec, and returns a function that restores it.
 //
 // Parameters:
@@ -78,8 +84,19 @@ func save(c cbs.Codec) (restore func()) {
 //     unit. The function can be nil.
 func (g *Generator) Unit(tb testing.TB, kind int, start []byte, size int, prepare func(u *cbs.Unit) bool) cbs.Unit {
 	tb.Helper()
+	return g.AnyUnit(tb, kind, func() ([]byte, int) { return start, size }, prepare)
+}
+
+// AnyUnit is the same as [Generator.Unit], but the first bytes can also be random.
+//
+// Parameters:
+//   - tb, kind, prepare: refer to [Generator.Unit].
+//   - begin: returns the first bytes and the number of random bytes after them.
+func (g *Generator) AnyUnit(tb testing.TB, kind int, begin func() (start []byte, size int), prepare func(u *cbs.Unit) bool) cbs.Unit {
+	tb.Helper()
 	const tries = 200000
 	for range tries {
+		start, size := begin()
 		data := bytes.Clone(start)
 		for range size {
 			data = append(data, byte(g.Random.Uint32()))
@@ -98,7 +115,7 @@ func (g *Generator) Unit(tb testing.TB, kind int, start []byte, size int, prepar
 //   - u: the unit.
 //   - prepare: refer to [Generator.Unit].
 func (g *Generator) convert(u cbs.Unit, prepare func(u *cbs.Unit) bool) (result cbs.Unit, ok bool) {
-	restoreReader, restoreWriter := save(g.reader), save(g.writer)
+	restoreReader, restoreWriter := save(g.reader), func() {}
 	defer func() {
 		if !ok {
 			restoreReader()
@@ -107,7 +124,11 @@ func (g *Generator) convert(u cbs.Unit, prepare func(u *cbs.Unit) bool) (result 
 	}()
 	// The bits after the last element are usually not correct. The writer replaces them. Thus an error is not important.
 	_ = cbs.Try(func() { g.reader.Read(cbs.NewReader(u.Data), &u) })
-	if u.Content == nil || prepare != nil && !prepare(&u) || cbs.Try(func() { g.writer.Write(cbs.NewWriter(), &u) }) != nil {
+	if u.Content == nil || prepare != nil && !prepare(&u) {
+		return u, false
+	}
+	restoreWriter = save(g.writer)
+	if cbs.Try(func() { g.writer.Write(cbs.NewWriter(), &u) }) != nil {
 		return u, false
 	}
 	restoreReader()
@@ -154,13 +175,20 @@ func CompareTrace(t *testing.T, format string, file []byte) {
 	t.Helper()
 	output := runFilter(t, format, file, "trace_headers", "-loglevel", "info").stderr.String()
 	var want, got []string
+	// The times of a packet do not come from the headers. Thus keep only its size.
+	add := func(list *[]string, line string) {
+		if strings.HasPrefix(line, "Packet: ") {
+			line, _, _ = strings.Cut(line, ",")
+		}
+		*list = append(*list, line)
+	}
 	for line := range strings.Lines(output) {
 		if _, text, found := strings.Cut(line, "] "); found && strings.HasPrefix(line, "[trace_headers") {
-			want = append(want, strings.TrimSuffix(text, "\n"))
+			add(&want, strings.TrimSuffix(text, "\n"))
 		}
 	}
 
-	info := func(text string) { got = append(got, strings.TrimPrefix(text, "[trace_headers] ")) }
+	info := func(text string) { add(&got, strings.TrimPrefix(text, "[trace_headers] ")) }
 	if _, err := filter(t, format, file, "trace_headers", info); err != nil {
 		t.Fatal(err)
 	}
@@ -176,7 +204,7 @@ func CompareTrace(t *testing.T, format string, file []byte) {
 			wantLine = want[i]
 		}
 		if gotLine != wantLine {
-			t.Fatalf("line %d:\ngot  %q\nwant %q\nafter %q", i, gotLine, wantLine, want[max(i-1, 0)])
+			t.Fatalf("line %d:\ngot  %q\nwant %q\nafter %q", i, gotLine, wantLine, want[max(min(i, len(want))-1, 0)])
 		}
 	}
 }
@@ -309,4 +337,26 @@ func BenchmarkWrite(b *testing.B, id avcodec.ID, data []byte) {
 			b.Fatal(err)
 		}
 	}
+}
+
+// Join returns the file with packets.
+//
+// Parameters:
+//   - tb: the current test or benchmark.
+//   - id: the codec.
+//   - packets: the units of the packets.
+func Join(tb testing.TB, id avcodec.ID, packets [][]cbs.Unit) (file []byte) {
+	tb.Helper()
+	s, err := cbs.NewStream(id)
+	if err != nil {
+		tb.Fatal(err)
+	}
+	for _, units := range packets {
+		data, err := s.Codec.Join(units)
+		if err != nil {
+			tb.Fatal(err)
+		}
+		file = append(file, data...)
+	}
+	return file
 }

@@ -323,6 +323,44 @@ func (c *Coder) writeGolomb(v uint32) {
 	c.writer.Bits(size, v+1)
 }
 
+// Bytes codes an array of bytes. Each byte is one element.
+//
+// Parameters:
+//   - name: the name of the elements.
+//   - data: the bytes.
+//   - first: the index of the first byte in the list of elements.
+func (c *Coder) Bytes(name string, data []byte, first int) {
+	switch {
+	case c.writing:
+		for _, b := range data {
+			c.writer.Bits(8, uint32(b))
+		}
+	case c.log == nil && c.Aligned() && len(data)*8 <= c.Left():
+		copy(data, c.reader.Rest())
+		c.reader.Skip(len(data) * 8)
+	default:
+		for i := range data {
+			value := 0
+			c.U(8, name, &value, first+i)
+			data[i] = byte(value)
+		}
+	}
+}
+
+// Within calls a function that can read only the next bytes. Then the position is after these bytes. The position must be at
+// the start of a byte.
+//
+// Parameters:
+//   - size: the number of bytes.
+//   - f: the function.
+func (c *Coder) Within(size int, f func()) {
+	outer := c.reader
+	c.reader = outer.Limit(size)
+	f()
+	outer.Skip(size * 8)
+	c.reader = outer
+}
+
 // MaxUE is the largest number for [Coder.UE].
 const MaxUE = math.MaxUint32 - 1
 

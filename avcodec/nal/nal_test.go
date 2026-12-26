@@ -60,6 +60,19 @@ func TestPayload(t *testing.T) {
 	}
 }
 
+// TestAppendPayload adds the bytes that prevent start codes, and removes them again.
+func TestAppendPayload(t *testing.T) {
+	for payload, want := range map[string]string{
+		"": "", "a": "a", "\x00\x00": "\x00\x00", "\x00\x00\x01": "\x00\x00\x03\x01", "\x00\x00\x04": "\x00\x00\x04",
+		"\x00\x00\x00\x00\x00": "\x00\x00\x03\x00\x00\x03\x00", "a\x00\x00\x03b": "a\x00\x00\x03\x03b",
+	} {
+		got := AppendPayload(nil, []byte(payload))
+		if string(got) != want || string(Payload(got, 0)) != payload {
+			t.Errorf("%q: got %q, want %q", payload, got, want)
+		}
+	}
+}
+
 // BenchmarkUnits finds the units in a large picture.
 func BenchmarkUnits(b *testing.B) {
 	data := bytes.Repeat([]byte("\x00\x00\x01"+string(bytes.Repeat([]byte("a\x00b"), 5000))), 8)
