@@ -289,8 +289,10 @@ func (m *parser) readPicture(p *avcodec.Parser, data []byte) {
 // Parameters:
 //   - r: the header.
 func (s *sequence) read(r *bitio.Reader) {
-	*s = sequence{width: int(r.Bits(12)), height: int(r.Bits(12)), chroma: 1, color: s.color, hasColor: s.hasColor, displayed: s.displayed}
-	s.progressive = true
+	*s = sequence{
+		width: int(r.Bits(12)), height: int(r.Bits(12)), chroma: 1, progressive: true,
+		color: s.color, hasColor: s.hasColor, displayed: s.displayed,
+	}
 	s.aspect, s.rate, s.bitRate = int(r.Bits(4)), int(r.Bits(4)), int(r.Bits(18))
 	r.Skip(1)
 	s.buffer = int(r.Bits(10))

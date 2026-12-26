@@ -65,11 +65,12 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avcodec/hevc` | The decoder for HEVC with 8, 10 and 12 bits, and the formats 4:0:0, 4:2:0, 4:2:2 and 4:4:4. [The HEVC decoder](#the-hevc-decoder) describes its parts. The parser, the syntax of the headers and the filters are in the same package |
 | `avcodec/cabac` | The arithmetic decoder of HEVC |
 | `avcodec/vp9` | The decoder for VP9 with all profiles: 8, 10 and 12 bits, and the formats 4:2:0, 4:2:2, 4:4:0, 4:4:4 and RGB. [The VP9 decoder](#the-vp9-decoder) describes its parts |
+| `avcodec/mpegvideo` | The decoders for MPEG-1, MPEG-2 and IPU video, and the parsers for these codecs. It also has the syntax of all headers for `avcodec/cbs`, and the bitstream filters `mpeg2_metadata` and `imxdump`. [The MPEG-1 and MPEG-2 decoder](#the-mpeg-1-and-mpeg-2-decoder) describes its parts |
 | `avcodec/blocks` | The operations on blocks of pixels that many video codecs have in common: the transform with 8x8 coefficients, and the movement of blocks by half and quarter pixels |
 | `avcodec/mpegenc` | The encoders for MPEG-1, MPEG-2 and MPEG-4 video. [The MPEG video encoders](#the-mpeg-video-encoders) describes their parts |
 | `avcodec/conceal` | The repair of pictures that have damaged or lost macroblocks. A decoder gives its data through the interface `conceal.Codec` |
 | `avcodec/sei` | The messages in a video stream that become side data of frames, such as captions, HDR data and stereo 3D |
-| `avcodec/h264`, `avcodec/hevc`, `avcodec/vvc`, `avcodec/mpegvideo`, `avcodec/mpeg4video`, `avcodec/h263`, `avcodec/h261`, `avcodec/mjpeg` | The parsers of these video codecs. If the port has no decoder for a codec, the parser also finds the properties of a stream (size, pixel format, colors, frame rate). `avcodec/h264`, `avcodec/hevc`, `avcodec/vvc` and `avcodec/mpegvideo` also have the syntax of all headers for `avcodec/cbs`, and the bitstream filters `h264_metadata`, `hevc_metadata`, `vvc_metadata` and `mpeg2_metadata`. Other bitstream filters in these packages are `h264_redundant_pps`, `imxdump`, `mpeg4_unpack_bframes`, `mjpeg2jpeg`, `mjpegadump`, `jpegapp` and `media100_to_mjpegb` |
+| `avcodec/h264`, `avcodec/hevc`, `avcodec/vvc`, `avcodec/mpeg4video`, `avcodec/h263`, `avcodec/h261`, `avcodec/mjpeg` | The parsers of these video codecs. If the port has no decoder for a codec, the parser also finds the properties of a stream (size, pixel format, colors, frame rate). `avcodec/h264`, `avcodec/hevc` and `avcodec/vvc` also have the syntax of all headers for `avcodec/cbs`, and the bitstream filters `h264_metadata`, `hevc_metadata` and `vvc_metadata`. Other bitstream filters in these packages are `h264_redundant_pps`, `mpeg4_unpack_bframes`, `mjpeg2jpeg`, `mjpegadump`, `jpegapp` and `media100_to_mjpegb` |
 | `avcodec/apv`, `avcodec/lcevc` | The syntax of all headers of APV and of the LCEVC enhancement for `avcodec/cbs`, the parsers, and the bitstream filters `apv_metadata` and `lcevc_metadata`. `avcodec/lcevc` also has the merger that adds the LCEVC data to the packets of the base stream |
 | `avcodec/evc` | The headers of EVC, the parser, and the bitstream filter `evc_frame_merge` |
 | `avcodec/prores`, `avcodec/hap`, `avcodec/dv` | The bitstream filters `prores_metadata`, `hapqa_extract` and `dv_error_marker`. The package `avcodec/dv` also has the properties of all DV formats. The decoders are not in the port yet |
@@ -94,7 +95,7 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avformat/mov` | The demuxer and the muxers for MP4 and QuickTime files: the atoms, the tables of samples, fragments, edit lists, chapters, timecodes, and encryption. The muxers also write 3GP, PSP, iPod, F4V, Smooth Streaming and AVIF files. The demuxer also reads HEIF pictures. The names of the files for the muxers start with `mux` |
 | `avformat/iamf`, `avutil/iamf` | Immersive audio (IAMF): the demuxer and the muxer, and the description of the audio elements and the mixes. The MP4 demuxer and muxer use the same reader and writer |
 | `avformat/mpegts` | MPEG transport streams (`.ts`, `.m2ts`) with their programs and tables |
-| `avformat/elementary` | Files that contain only one video stream, such as `.h264`, `.hevc`, `.m4v`, `.mjpeg`, `.obu`, `.evc` and `.apv`, and files with DVB subtitles or teletext |
+| `avformat/elementary` | Files that contain only one video stream, such as `.h264`, `.hevc`, `.m4v`, `.mjpeg`, `.ipu`, `.obu`, `.evc` and `.apv`, and files with DVB subtitles or teletext |
 | `avformat/spdif` | IEC 61937 streams for S/PDIF and HDMI cables, with AC-3, E-AC-3, DTS, AAC, MPEG audio or TrueHD. The demuxer for WAV files uses it for files whose samples are such a stream |
 | `avformat/ivf` | IVF files with VP8, VP9 or AV1 video |
 | `avformat/caf` | Core Audio Format (CAF) files with PCM, ALAC, FLAC, AMR and other audio |
@@ -355,6 +356,22 @@ The type `decoder` divides a packet into frames, reads the headers and keeps the
 | `loopfilter.go` | Finds the edges of the transform blocks and filters them |
 
 `kernels.go` has the table of the functions with vector code. The option `threads` sets the number of cores. The decoder uses one goroutine for each column of tiles and one for the loop filter. The number of goroutines does not change the output. A narrow video has only one column of tiles.
+
+### The MPEG-1 and MPEG-2 decoder
+
+The type `decoder` reads the headers and controls the pictures. The type `slice` decodes the macroblocks of one slice, which can be in a frame or in one field. These are the steps:
+
+| File | Function |
+| --- | --- |
+| `decoder.go`, `headers.go` | Divide a packet into units, and read the headers |
+| `captions.go` | Reads the closed captions and other information in the user data |
+| `picture.go` | Keeps the pictures, and puts the frames in the order of the output |
+| `codes.go`, `coefficients.go` | The codes of the standard, and the coefficients of a block |
+| `slice.go`, `motion.go` | Read the macroblocks and the vectors, and make the samples with the functions of `avcodec/blocks` |
+| `damage.go` | Gives the slices to the threads, and connects the decoder to `avcodec/conceal` |
+| `ipu.go` | The decoder for IPU video, which uses the macroblocks of `slice.go` without the slices |
+
+The option `threads` sets the number of slices that the decoder decodes at the same time. It does not change the output.
 
 ### The MPEG video encoders
 
@@ -956,6 +973,15 @@ This table shows the same times for HEVC. The videos are conformance streams, an
 
 With four threads, the port decodes the first video in 1007 ms. The vector code calculates the samples between two samples 10 to 25 times faster than the plain code, and calculates the transforms 4 to 10 times faster.
 
+This table shows the time to decode 150 frames of 1920x1080 MPEG-2 video with 20 Mbit/s, on a 2.1 GHz Intel Xeon. The values are the median time of 5 runs, in milliseconds.
+
+| Threads | C version, assembly code | C version, C code | Port, vector code | Port, plain Go |
+| --- | ---: | ---: | ---: | ---: |
+| 1 | 468 | 755 | 840 | 1388 |
+| 4 | 196 | 360 | 354 | 484 |
+
+The transform and the movement of blocks each use approximately 30% of the time, and the coefficients use 20%.
+
 This table shows the time to encode 50 frames of 1280x720 video with 5 Mbit/s, on one core of a 2.1 GHz Intel Xeon. The values are the median time of 3 runs, in milliseconds.
 
 | Encoder and options | C version, assembly code | C version, C code | Port, vector code | Port, plain Go |
@@ -1076,6 +1102,8 @@ These parts have a different behaviour:
 - These parts of the HEVC decoder agree with the specification, and not with FFmpeg: the direction of the differences between the samples of a residual, the largest number of a chroma quantizer offset, the filter between two slices with different flags, and streams that have tiles and also start the arithmetic decoding again at each row.
 - As in FFmpeg, the HEVC decoder does not support the extended precision, the aligned bypass decoding and the tools for screen content.
 - If an HEVC stream has coefficients that are too large, the assembly code and the C code of FFmpeg give different samples. The port agrees with the C code (`-cpuflags 0`).
+- If an MPEG-1 or MPEG-2 stream has coefficients that are too large, the assembly code and the C code of FFmpeg give different samples. The port agrees with the C code (`-cpuflags 0`).
+- If an MPEG-1 or MPEG-2 stream does not have all fields of a picture, or if a damaged vector points out of the picture, FFmpeg can show samples that are in the memory from an earlier picture. Its output can be different each time. The port uses zeros for samples that the stream does not give.
 - The MPEG video encoders agree with the C code of FFmpeg (`-cpuflags 0`). The assembly code of FFmpeg rounds the transforms and the quantizers differently.
 - With more than one slice, FFmpeg gives a different result each time for some options of the MPEG video encoders: `-last_pred`, `-quantizer_noise_shaping 2` with `-trellis` and B-pictures, and in some conditions `-mbd rd` with interlaced motion. The port always gives the result of one thread for these options.
 - If an interlaced MPEG-2 picture has an odd number of macroblock rows, FFmpeg encodes the memory after the picture for the rows that are not visible. The port repeats the last rows.
@@ -1230,7 +1258,7 @@ Each container has the tests from `internal/formattest`: it writes a file and re
 
 The ADPCM codecs have the files `testdata/decoders.txt` and `testdata/encoders.txt`. Each line is one codec with its parameters, and the checksum that FFmpeg gives for a constant input. The two C programs in `internal/codectest/testdata` calculate these checksums with the libraries of FFmpeg. To compare again, compile them and set `DECODE_REFERENCE` and `ENCODE_REFERENCE` to their paths.
 
-A decoder for video has the test streams in its directory `testdata`, and the file `decoded.txt` with the checksum of the frames for each stream. `codectest.CheckVideoList` examines them. If `FFMPEG_REFERENCE` is set, it also decodes the streams with the C version and compares all samples. The tests of H.264 also make random streams with a mixture of fields, frames and all types of motion. VP9 has no format for streams without a container, and thus its test streams are IVF files. The tests of VP9 make frames with correct headers and random data, which use all sizes, formats and types of prediction. `scripts/fate.sh` with the targets `fate-h264` and `fate-vp9` examines the official conformance streams.
+A decoder for video has the test streams in its directory `testdata`, and the file `decoded.txt` with the checksum of the frames for each stream. `codectest.CheckVideoList` examines them. If `FFMPEG_REFERENCE` is set, it also decodes the streams with the C version and compares all samples. The tests of H.264 also make random streams with a mixture of fields, frames and all types of motion. VP9 has no format for streams without a container, and thus its test streams are IVF files. The tests of VP9 make frames with correct headers and random data, which use all sizes, formats and types of prediction. The tests of MPEG-1, MPEG-2 and IPU video also make random streams. They compare damaged streams with the C version. `scripts/fate.sh` with the targets `fate-h264` and `fate-vp9` examines the official conformance streams.
 
 An encoder for video has the checksums of its streams in the package. The tests in `cmd/ffmpeg/encoder_reference_test.go` compare its packets with the C version for approximately 250 groups of options, and compare full files and the statistics of the first pass. These tests use one thread and the C code of FFmpeg. The options of the FATE group `vsynth` are in this list.
 

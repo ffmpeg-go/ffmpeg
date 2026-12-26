@@ -203,7 +203,8 @@ var (
 		{Bits: 2, Length: 5, Symbol: int32(typeQuantizer | typeForward | typeBackward | typePattern)},
 	}
 
-	forwardTypeBook, bidirectionalTypeBook = bitio.MustVLC(6, slices.Clone(forwardTypeCodes)), bitio.MustVLC(6, slices.Clone(bidirectionalTypeCodes))
+	forwardTypeBook       = bitio.MustVLC(6, slices.Clone(forwardTypeCodes))
+	bidirectionalTypeBook = bitio.MustVLC(6, slices.Clone(bidirectionalTypeCodes))
 )
 
 // coefficient is the meaning of a code for a coefficient. The sign is not a part of the code.
