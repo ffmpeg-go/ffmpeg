@@ -74,6 +74,19 @@ func readAspect(r *bitio.Reader, code uint32) avutil.Rational {
 // sizes gives the width and the height of a picture for each code.
 var sizes = [8][2]int{1: {128, 96}, 2: {176, 144}, 3: {352, 288}, 4: {704, 576}, 5: {1408, 1152}}
 
+// SizeCode returns the code for the size of a picture. The result is zero if the size does not have a code.
+//
+// Parameters:
+//   - width, height: the size.
+func SizeCode(width, height int) int {
+	for code := 1; code < len(sizes); code++ {
+		if width > 0 && sizes[code] == [2]int{width, height} {
+			return code
+		}
+	}
+	return 0
+}
+
 // usualRate is the frame rate of a stream that does not give one.
 var usualRate = avutil.Rational{Num: 30000, Den: 1001}
 

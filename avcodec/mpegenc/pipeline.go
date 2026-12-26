@@ -50,7 +50,8 @@ type pipeline struct {
 	ignoresLimit                       bool // The quantizer can be larger than the limit of the user.
 	totalBits                          int64
 	frameBits, stuffingBits            int
-	delayPosition                      int // The position of the delay of the buffer in the header.
+	macroblockInfo                     []byte // The positions of macroblocks in the packet. Refer to [h263Video.startMacroblock].
+	delayPosition                      int    // The position of the delay of the buffer in the header.
 	totalErrors                        [3]int64
 	output                             []byte
 	statisticsLine                     string
@@ -174,7 +175,7 @@ func (e *encoder) copyPixels(p *picture, frame *avutil.Frame) {
 	for i := range p.source {
 		width, height := e.width, e.height
 		if i > 0 {
-			width, height = (width+1)/2, (height+int(e.chromaShift))>>e.chromaShift
+			width, height = (width+int(e.chromaColumnShift))>>e.chromaColumnShift, (height+int(e.chromaShift))>>e.chromaShift
 		}
 		dst := &p.source[i]
 		for y := range height {
@@ -567,14 +568,18 @@ func (e *encoder) encodeCurrent(emit func(*avcodec.Packet) error) error {
 	w := &first.bits[0]
 	e.frameBits = w.Len()
 	stuffing := e.rates.updateBuffer(e.frameBits)
-	e.stuffingBits = 8 * stuffing
-	if stuffing > 0 {
-		e.format.writeStuffing(w, stuffing)
-		e.frameBits = w.Len()
+	if stuffing > 0 && !e.format.writeStuffing(w, stuffing) {
+		e.warn("vbv buffer overflow")
+		stuffing = 0
 	}
+	e.stuffingBits, e.frameBits = 8*stuffing, w.Len()
 	e.output = w.Bytes()
 
 	p := &avcodec.Packet{PTS: e.current.pts, DTS: e.current.pts, Duration: e.current.duration, Key: e.kind == avutil.PictureI}
+	if e.macroblockInfo != nil {
+		p.SideData.Set(avcodec.SideH263Macroblocks, e.macroblockInfo)
+		e.macroblockInfo = nil
+	}
 	p.SideData.Set(avcodec.SideQualityStats, makeQualityStats(e.current.quality, first.errors[:errorCount], e.kind))
 	e.setBufferDelay(p)
 	e.totalBits += int64(e.frameBits)
@@ -649,7 +654,7 @@ func (e *encoder) prepareRetry() {
 //   - p: gets the value as side data.
 func (e *encoder) setBufferDelay(p *avcodec.Packet) {
 	o := &e.options.rates
-	if e.h263 || o.largest == 0 || o.smallest != o.largest || 90000*int64(o.buffer-1) > o.largest*0xFFFF {
+	if e.family != familyMPEG || o.largest == 0 || o.smallest != o.largest || 90000*int64(o.buffer-1) > o.largest*0xFFFF {
 		return
 	}
 	size := e.frameBits - 8*(e.delayPosition-1)
@@ -726,7 +731,7 @@ func (e *encoder) estimateScale(isEstimate bool) error {
 func (e *encoder) encodePicture() error {
 	e.format.startPicture(e)
 	if e.kind == avutil.PictureI {
-		e.noRounding = false
+		e.noRounding = e.startsRoundingDown
 	} else if e.kind != avutil.PictureB && e.alternatesRounding {
 		e.noRounding = !e.noRounding
 	}
@@ -753,7 +758,9 @@ func (e *encoder) encodePicture() error {
 	}
 
 	e.findVectors()
-	e.selectCodes()
+	if !e.unlimitedVectors {
+		e.selectCodes()
+	}
 	if err := e.estimateScale(false); err != nil {
 		return err
 	}
@@ -775,7 +782,11 @@ func (e *encoder) encodePicture() error {
 		return err
 	}
 	e.headerBits = first.bits[0].Len()
-	e.run((*slice).encode)
+	if e.filtersEdges || e.overlapsMotion {
+		e.runInOrder((*slice).encode) // The slices read and change data of the slices near them.
+	} else {
+		e.run((*slice).encode)
+	}
 	for _, s := range e.slices[1:] {
 		first.merge(s)
 	}
@@ -846,6 +857,7 @@ func (e *encoder) findVectors() {
 	}
 	if sceneChange > e.options.sceneThreshold && e.kind == avutil.PictureP {
 		e.kind = avutil.PictureI
+		e.noRounding = e.noRounding || e.startsRoundingDown
 		e.fillIntra()
 	}
 }

@@ -252,12 +252,18 @@ func (e *encoder) check() error {
 	switch {
 	case o.bPictures < 0:
 		return errors.New("max b frames must be 0 or positive for mpegvideo based encoders")
-	case o.flags.Has(avcodec.FlagFourVectors) && !e.h263:
+	case o.bPictures != 0 && !e.hasB:
+		return errors.New("B-frames not supported by codec")
+	case o.flags.Has(avcodec.FlagFourVectors) && !e.hasFourVectors:
 		return errors.New("4MV not supported by codec")
+	case e.overlapsMotion && o.decision != decideSimple:
+		return errors.New("OBMC is only supported with simple mb decision")
 	case e.quarter && !e.isMPEG4:
 		return errors.New("qpel not supported by codec")
 	case usesFields && !e.isMPEG4 && !isMPEG2:
 		return errors.New("interlacing not supported by codec")
+	case o.slices > 1 && !e.hasSlices:
+		return errors.New("Multiple slices are not supported by this codec")
 	case o.has(flagRatePattern) && !o.trellis:
 		return errors.New("CBP RD needs trellis quant")
 	case o.has(flagRateQuantizer) && o.decision != decideRate:
@@ -288,7 +294,7 @@ func (e *encoder) check() error {
 // checkRates corrects the options of the rate control.
 func (e *encoder) checkRates() error {
 	o := &e.options.rates
-	if o.largest != 0 && o.buffer == 0 {
+	if o.largest != 0 && o.buffer == 0 && e.usualBuffer != nil {
 		o.buffer = e.usualBuffer(o.largest)
 		e.warn(fmt.Sprintf("Automatically choosing VBV buffer size of %d kbyte", o.buffer/8192))
 	}
@@ -319,15 +325,14 @@ func (e *encoder) checkRates() error {
 	return nil
 }
 
-// usualBuffer returns the size of the buffer of a decoder in bits.
+// usualMPEGBuffer returns the size of the buffer of an MPEG-1 or MPEG-2 decoder in bits.
 //
 // Parameters:
 //   - rate: the largest bit rate.
-func (e *encoder) usualBuffer(rate int64) int {
-	const unit = 16384
-	if !e.isMPEG4 {
-		return int(max(rate, 15000000) * 112 / 15000000 * unit)
-	}
+func usualMPEGBuffer(rate int64) int { return int(max(rate, 15000000) * 112 / 15000000 * bufferUnit) }
+
+// usualMPEG4Buffer is similar to [usualMPEGBuffer], but for MPEG-4 and MS MPEG-4.
+func usualMPEG4Buffer(rate int64) int {
 	size := int64(40)
 	for _, step := range [3]struct{ rate, end, size, endSize int64 }{
 		{15000000, 38400000, 320, 760}, {2000000, 15000000, 80, 320}, {384000, 2000000, 40, 80},
@@ -337,8 +342,11 @@ func (e *encoder) usualBuffer(rate int64) int {
 			break
 		}
 	}
-	return int(size * unit)
+	return int(size * bufferUnit)
 }
+
+// bufferUnit is the unit of the size of a buffer in the standards.
+const bufferUnit = 16384
 
 // setComparers finds the functions of the methods that the user selected.
 func (e *encoder) setComparers() error {
@@ -372,6 +380,9 @@ func (e *encoder) setComparers() error {
 
 // sliceCount returns the number of slices.
 func (e *encoder) sliceCount() int {
+	if !e.hasSlices {
+		return 1
+	}
 	count := e.options.slices
 	if count == 0 {
 		count = e.options.threads
@@ -422,12 +433,18 @@ func (e *encoder) setUp(frames *avcodec.Parameters, o *avutil.Options) error {
 		e.mbHeight = (e.height + 31) / 32 * 2
 	}
 	e.mbCount, e.mbStride, e.blockStride = e.mbWidth*e.mbHeight, e.mbWidth+1, 2*e.mbWidth+1
-	e.chromaShift, e.blockCount = 1, 6
-	if frames.PixelFormat == avutil.PixelFormatYUV422P {
-		e.chromaShift, e.blockCount = 0, 8
-	}
-	luma, chroma := newPlane(16*e.mbWidth, 1), newPlane(8*e.mbWidth, 1)
+	d := frames.PixelFormat.Descriptor()
+	e.chromaColumnShift, e.chromaShift = uint(d.ChromaShiftX), uint(d.ChromaShiftY)
+	e.blockCount = 4 + 8>>(e.chromaColumnShift+e.chromaShift)
+	luma, chroma := newPlane(16*e.mbWidth, 1), newPlane(16*e.mbWidth>>e.chromaColumnShift, 1)
 	e.stride, e.chromaStride = luma.stride, chroma.stride
+	if e.interScan == nil {
+		e.interScan = e.scan
+	}
+	if e.inverse == nil {
+		e.inverse = inverseTransform
+	}
+	e.filtersEdges = e.filtersEdges || e.family == familyH263 && flags.Has(avcodec.FlagLoopFilter)
 
 	e.quantize, e.hasPlainQuantizer = quantizeBlock, true
 	if e.options.trellis {

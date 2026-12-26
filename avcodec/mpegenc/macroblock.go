@@ -60,8 +60,8 @@ type macroblock struct {
 	vectorType vectorType
 	directions directions
 	intra      bool
-	lastIndex  [8]int // The position of the last coefficient in each block, or -1.
-	interlaced bool   // The luma blocks have the rows of one field.
+	lastIndex  [maxBlocks]int // The position of the last coefficient in each block, or -1.
+	interlaced bool           // The luma blocks have the rows of one field.
 }
 
 // writers has the output. A format uses the second and the third writer if it writes the data in partitions.
@@ -77,7 +77,7 @@ type trials struct {
 	bestState    codingState
 	bestScore    int
 	index        int // The storage for the next type. The other storage has the best type.
-	coefficients [2][8]block
+	coefficients [2][maxBlocks]block
 	writers      [2]writers
 	pixels       []byte // The macroblock of the second storage. The first storage is in the picture.
 }
@@ -109,7 +109,7 @@ func (s *slice) updateQuantizer() {
 	s.lambda2 = (s.lambda*s.lambda + lambdaScale/2) >> lambdaShift
 	if !hasTrials {
 		s.change = s.qscales[s.xy] - last
-		if s.h263 {
+		if s.family == familyH263 {
 			s.change = min(max(s.change, -2), 2)
 			if s.isMPEG4 && !s.intra {
 				isOdd := s.change&1 != 0 || s.directions&moveDirect != 0
@@ -145,9 +145,11 @@ func (s *slice) isInterlacedBetter(source, prediction []byte) bool {
 //   - v: the vector to write.
 func (s *slice) encodeMacroblock(v point) {
 	s.updateQuantizer()
-	var skip [8]bool
+	var skip [maxBlocks]bool
 	if s.skipAll {
-		skip = [8]bool{true, true, true, true, true, true, true, true}
+		for i := range skip {
+			skip[i] = true
+		}
 	}
 	source := &s.input
 	prediction := []byte(nil)
@@ -191,10 +193,10 @@ func (s *slice) encodeMacroblock(v point) {
 //
 // Parameters:
 //   - skip: true for each block that becomes zero.
-func (s *slice) quantizeMacroblock(skip *[8]bool) {
+func (s *slice) quantizeMacroblock(skip *[maxBlocks]bool) {
 	blocks := s.coefficients[:s.blockCount]
 	shaping := s.options.noiseShaping != 0
-	var original, weights [8]block
+	var original, weights [maxBlocks]block
 	if shaping {
 		copy(original[:], blocks)
 		for i := range blocks {
@@ -430,7 +432,7 @@ func (s *slice) try(v point) {
 // measureError compares the reconstructed macroblock with the source. Pixels outside the picture are not included.
 func (s *slice) measureError() (sum int) {
 	width, height := min(16, s.width-16*s.mbX), min(16, s.height-16*s.mbY)
-	if width == 16 && height == 16 {
+	if width == 16 && height == 16 && s.chromaColumnShift == 1 {
 		compare := &s.compareResult.difference
 		return compare[size16](s, s.input.pixels(0, 0), s.output.pixels(0, 0), s.stride, 16) +
 			compare[size8](s, s.input.pixels(1, 0), s.output.pixels(1, 0), s.chromaStride, 16>>s.chromaShift) +
@@ -446,7 +448,7 @@ func (s *slice) measureSquares() (sums [3]int) {
 	for i := range sums {
 		a, b, stride := s.input.pixels(i, 0), s.output.pixels(i, 0), s.stride
 		if i == 1 {
-			width, height = width>>1, height>>s.chromaShift
+			width, height = width>>s.chromaColumnShift, height>>s.chromaShift
 		}
 		if i > 0 {
 			stride = s.chromaStride
@@ -598,12 +600,13 @@ func (s *slice) trySkip() {
 
 // updateMotion saves the vectors of the macroblock. The other macroblocks and the direct mode use them.
 func (s *slice) updateMotion() {
-	if !s.h263 || s.kind == avutil.PictureB {
+	if s.family != familyH263 || s.kind == avutil.PictureB {
 		return
 	}
 	xy := s.xy
 	s.current.skipped[xy] = s.skipped
 	s.current.types[xy] = s.vectorType
+	s.current.isIntra[xy] = s.intra
 	switch {
 	case s.vectorType == motion8x8:
 	case s.intra:
@@ -645,7 +648,7 @@ func (s *slice) setPixels() {
 			w.planes[i] = planes[i].pixels
 			x, y := 16*s.mbX, 16*s.mbY
 			if i > 0 {
-				x, y = x>>1, y>>s.chromaShift
+				x, y = x>>s.chromaColumnShift, y>>s.chromaShift
 			}
 			w.at[i] = planes[i].index(x, y)
 		}
@@ -714,6 +717,7 @@ func (s *slice) encode() {
 		s.startRow(y)
 		s.setQuantizer(s.qscale)
 		for x := range s.mbWidth {
+			s.mbY = y // The format can change the position of the last macroblock.
 			s.setPosition(x)
 			s.setPixels()
 			s.startPacketIfNeeded()
@@ -721,10 +725,12 @@ func (s *slice) encode() {
 				s.firstLine = false
 			}
 			s.skipped, s.change = false, 0
+			s.format.startMacroblock(s)
 			s.encodeSelected(s.candidates[s.xy])
 			s.finishMacroblock()
 		}
 	}
+	s.format.endSlice(s)
 	s.endPacket()
 }
 
@@ -755,6 +761,9 @@ func (s *slice) finishMacroblock() {
 		for i, v := range s.measureSquares() {
 			s.errors[i] += v
 		}
+	}
+	if s.filtersEdges && s.keepsPicture {
+		s.filterEdges()
 	}
 }
 

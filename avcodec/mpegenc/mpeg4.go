@@ -80,6 +80,7 @@ const (
 
 // mpeg4 is the [format] of MPEG-4.
 type mpeg4 struct {
+	plainFormat
 	usesMatrix    bool // The quantizer uses a matrix.
 	hasPartitions bool // The packets of I-pictures and P-pictures have three partitions.
 	profile       avcodec.Grade
@@ -95,7 +96,16 @@ type mpeg4 struct {
 type runCodes struct {
 	bits    [2][maxLevel * 2 * maxLevel]uint32
 	lengths [2]lengthTable
+	escape  escapeFunc // Returns the code for a coefficient that is too large for the tables.
 }
+
+// escapeFunc returns the code for a coefficient that has no shorter code, and the length of the code.
+//
+// Parameters:
+//   - last: 1 for the last coefficient of a block, or 0.
+//   - run: the number of zeros before the coefficient.
+//   - level: the coefficient.
+type escapeFunc func(last, run, level int) (code uint64, length int)
 
 // These are the tables with the codes.
 var (
@@ -133,13 +143,7 @@ func (t *runCodes) fill(codes *[h263CodeCount]code, runs, levels *[h263CodeCount
 		t.bits[last][index+level], t.bits[last][index-level] = code, code|1
 		t.lengths[last][index+level], t.lengths[last][index-level] = uint8(length), uint8(length)
 	}
-	for last := range 2 {
-		for i := range t.lengths[last] {
-			if run, level := i/(2*maxLevel), i%(2*maxLevel)-maxLevel; level != 0 {
-				t.bits[last][i], t.lengths[last][i] = escapeCode(last, run, level), escapeLength
-			}
-		}
-	}
+	t.fillEscapes(mpeg4Escape)
 
 	const escapeLevel, escapeRun = 0b0000011_0, 0b0000011_10
 	var longest [2][maxLevel]int // For each level.
@@ -166,14 +170,28 @@ func (t *runCodes) fill(codes *[h263CodeCount]code, runs, levels *[h263CodeCount
 	}
 }
 
-// escapeCode returns the code for a coefficient that has no shorter code.
+// fillEscapes writes the codes for the coefficients that have no shorter code to the tables.
 //
 // Parameters:
-//   - last: 1 for the last coefficient of a block, or 0.
-//   - run: the number of zeros before the coefficient.
-//   - level: the coefficient.
-func escapeCode(last, run, level int) uint32 {
-	return escapeStart<<21 | uint32(last)<<20 | uint32(run)<<14 | 1<<13 | uint32(level)&0xFFF<<1 | 1
+//   - escape: makes the codes.
+func (t *runCodes) fillEscapes(escape escapeFunc) {
+	t.escape = escape
+	for last := range 2 {
+		for i := range t.lengths[last] {
+			if run, level := i/(2*maxLevel), i%(2*maxLevel)-maxLevel; level != 0 {
+				code, length := escape(last, run, level)
+				t.bits[last][i], t.lengths[last][i] = uint32(code), uint8(length)
+			}
+		}
+	}
+}
+
+// runLengths returns the lengths of the codes.
+func (t *runCodes) runLengths() runLengths { return runLengths{&t.lengths[0], &t.lengths[1]} }
+
+// mpeg4Escape is the [escapeFunc] of MPEG-4.
+func mpeg4Escape(last, run, level int) (code uint64, length int) {
+	return escapeStart<<21 | uint64(last)<<20 | uint64(run)<<14 | 1<<13 | uint64(level)&0xFFF<<1 | 1, escapeLength
 }
 
 // newMPEG4 makes an encoder.
@@ -190,22 +208,21 @@ func newMPEG4(frames *avcodec.Parameters, o *avutil.Options) (avcodec.Encoder, e
 	m := &mpeg4{usesMatrix: o.Bool("mpeg_quant", false), hasPartitions: o.Bool("data_partitioning", false)}
 	flags := e.options.flags
 	e.properties = properties{
-		format: m, h263: true, isMPEG4: true, mpegMatrix: m.usesMatrix, unrestricted: true, alternatesRounding: true, hasDirect: true,
+		format: m, family: familyH263, isMPEG4: true, hasB: true, hasRanges: true, predictsNextPacket: true,
+		hasSlices: true, hasFourVectors: true, hasPrediction: true, usualBuffer: usualMPEG4Buffer,
+		mpegMatrix: m.usesMatrix, unrestricted: true, alternatesRounding: true, hasDirect: true,
 		lowDelay:       e.options.bPictures == 0,
 		progressive:    !flags.Has(avcodec.FlagFieldTransform) && !flags.Has(avcodec.FlagFieldMotion),
 		lumaMeanScales: &mpeg4LumaScales, chromaMeanScales: &mpeg4ChromaScales,
 		vectorCosts: &h263VectorCosts, smallestRange: 16, scan: newScan(zigzagOrder), unquantize: unquantizeH263,
 		lengths: codeLengths{
-			intra:  runLengths{&mpeg4Intra.lengths[0], &mpeg4Intra.lengths[1]},
-			inter:  runLengths{&mpeg4Inter.lengths[0], &mpeg4Inter.lengths[1]},
+			intra: mpeg4Intra.runLengths(), inter: mpeg4Inter.runLengths(),
 			lumaDC: &lumaMeanLengths, escape: escapeLength,
 		},
 	}
 	t := &e.tables
 	t.minLevel, t.maxLevel = -2048, 2047
-	for i := range t.intraMatrix {
-		t.intraMatrix[i], t.interMatrix[i] = 16, 16
-	}
+	t.setFlatMatrices()
 	if m.usesMatrix {
 		t.intraMatrix, t.interMatrix = mpeg4IntraMatrix, mpeg4InterMatrix
 		if e.unquantize = unquantizeMPEG2; flags.Has(avcodec.FlagBitExact) {
@@ -220,11 +237,7 @@ func newMPEG4(frames *avcodec.Parameters, o *avutil.Options) (avcodec.Encoder, e
 	if err := e.setUp(frames, o); err != nil {
 		return nil, err
 	}
-	if aspect := &e.parameters.SampleAspect; aspect.Num > 255 || aspect.Den > 255 {
-		e.warn(fmt.Sprintf("Invalid pixel aspect ratio %d/%d, limit is 255/255 reducing", aspect.Num, aspect.Den))
-		*aspect, _ = avutil.Reduce(int64(aspect.Num), int64(aspect.Den), 255)
-	}
-
+	e.reduceAspect()
 	if e.timeBase.Den > largestClock {
 		return nil, fmt.Errorf("timebase %d/%d not supported by MPEG 4 standard, the maximum admitted value for the timebase denominator is %d",
 			e.timeBase.Num, e.timeBase.Den, largestClock)
@@ -299,6 +312,7 @@ func floorDivide(a, b int64) int64 {
 // can change only by 2, and not in the direct mode.
 func (m *mpeg4) limitQuantizers(e *encoder) {
 	e.limitChanges()
+	e.replaceIfChanged(candidateInter4, candidateInter)
 	if e.kind != avutil.PictureB {
 		return
 	}
@@ -497,9 +511,6 @@ func (m *mpeg4) writePictureHeader(s *slice) error {
 	return nil
 }
 
-// startsPacket implements [format].
-func (*mpeg4) startsPacket(_ *slice, wanted bool) bool { return wanted }
-
 // startPacket implements [format].
 func (*mpeg4) startPacket(s *slice) {
 	size := 16 // The number of zeros in the start code.
@@ -516,16 +527,8 @@ func (*mpeg4) startPacket(s *slice) {
 	w.Bits(5, uint32(s.qscale))
 	w.Flag(false) // The packet does not repeat the header of the picture.
 
-	// The prediction does not use the packets before. The first range is for the luma, and the other ranges are for the chroma.
 	s.lastVectors[0][0], s.lastVectors[1][0] = point{}, point{}
-	for _, limits := range [3][2]int{
-		{s.blocks[2] - 2*s.blockStride - 1, s.blocks[2]}, {s.blocks[4] - s.mbStride - 1, s.blocks[4]}, {s.blocks[5] - s.mbStride - 1, s.blocks[5]},
-	} {
-		for i := limits[0]; i < limits[1]; i++ {
-			s.predictedMeans[i] = 1024
-		}
-		clear(s.predictedEdges[limits[0]:limits[1]])
-	}
+	s.resetNeighbors()
 }
 
 // endPacket implements [format].
@@ -553,11 +556,12 @@ func (m *mpeg4) endPacket(s *slice) {
 }
 
 // writeStuffing implements [format].
-func (*mpeg4) writeStuffing(w *bitio.Writer, count int) {
+func (*mpeg4) writeStuffing(w *bitio.Writer, count int) bool {
 	w.Bits(32, startStuffing)
 	for range count - 4 {
 		w.Bits(8, 0xFF)
 	}
+	return true
 }
 
 // count adds the bits since the last call to a statistic. If the packets have partitions, the end of the packet does this.
@@ -845,7 +849,8 @@ func writeCoefficients(w *bitio.Writer, b *block, order *[64]uint8, first, last 
 			index := run*2*maxLevel + level + maxLevel
 			w.Bits(int(codes.lengths[isLast][index]), codes.bits[isLast][index])
 		} else {
-			w.Bits(escapeLength, escapeCode(isLast, run, level))
+			code, length := codes.escape(isLast, run, level)
+			w.Bits64(length, code)
 		}
 		run = 0
 	}

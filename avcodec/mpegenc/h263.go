@@ -20,9 +20,12 @@
 package mpegenc
 
 import (
+	"fmt"
 	"math"
 	"math/bits"
 	"sync"
+
+	"github.com/ffmpeg-go/ffmpeg/avutil"
 )
 
 // h263VectorBits is the size of the differences of vectors. Refer to [writeVector].
@@ -65,7 +68,6 @@ func (e *encoder) limitChanges() {
 		*q = min(*q, last+2)
 		last = *q
 	}
-	e.replaceIfChanged(candidateInter4, candidateInter)
 }
 
 // replaceIfChanged adds a type to the macroblocks that have a different quantizer than the macroblock before them.
@@ -103,7 +105,7 @@ func (s *slice) predictVector(n int) point {
 		return medianPoint(left.point(), top.point(), right.point())
 	case n == 0 && s.mbX == s.packetX:
 		return point{}
-	case s.mbX+1 != s.packetX:
+	case s.mbX+1 != s.packetX || !s.predictsNextPacket:
 		return left.point()
 	case n == 0 && s.mbX == 0:
 		return right.point()
@@ -179,4 +181,29 @@ func (s *slice) removeBlocks(pattern int) {
 			s.coefficients[i] = block{}
 		}
 	}
+}
+
+// resetNeighbors removes the values that the prediction of the coefficients uses from the blocks above and on the left. The
+// encoder calls it at the start of a packet.
+func (s *slice) resetNeighbors() {
+	// The first range is for the luma, and the other ranges are for the chroma.
+	for _, limits := range [3][2]int{
+		{s.blocks[2] - 2*s.blockStride - 1, s.blocks[2]}, {s.blocks[4] - s.mbStride - 1, s.blocks[4]}, {s.blocks[5] - s.mbStride - 1, s.blocks[5]},
+	} {
+		for i := limits[0]; i < limits[1]; i++ {
+			s.predictedMeans[i] = 1024
+		}
+		clear(s.predictedEdges[limits[0]:limits[1]])
+	}
+}
+
+// reduceAspect decreases the numbers of the shape of the pixels if they are too large for the header.
+func (e *encoder) reduceAspect() {
+	const largest = 255
+	aspect := &e.parameters.SampleAspect
+	if aspect.Num <= largest && aspect.Den <= largest {
+		return
+	}
+	e.warn(fmt.Sprintf("Invalid pixel aspect ratio %d/%d, limit is 255/255 reducing", aspect.Num, aspect.Den))
+	*aspect, _ = avutil.Reduce(int64(aspect.Num), int64(aspect.Den), largest)
 }
