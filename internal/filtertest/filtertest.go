@@ -175,7 +175,7 @@ var address = regexp.MustCompile(`(?m)^\[(Parsed_\w+) @ \w+\] `)
 func CompareMessages(t *testing.T, text string, ignored *regexp.Regexp) {
 	t.Run(text, func(t *testing.T) {
 		t.Parallel()
-		command := reftest.Command(t, "-loglevel", "info", "-nostats", "-filter_complex", text+"[out]", "-map", "[out]", "-f", "null", "-")
+		command := reftest.Command(t, "-loglevel", "info", "-nostats", "-filter_complex_threads", "1", "-filter_complex", text+"[out]", "-map", "[out]", "-f", "null", "-")
 		output, err := command.CombinedOutput()
 		if err != nil {
 			t.Fatalf("%v: %s", err, output)

@@ -30,7 +30,9 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"regexp"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -40,7 +42,7 @@ var (
 	// function finds the start of a function.
 	function = regexp.MustCompile(`^TEXT (\S+)\(SB\)`)
 	// instruction finds an instruction with the prefix 0x62. In a 64-bit program, only AVX-512 uses this prefix.
-	instruction = regexp.MustCompile(`^\s+(\S+\.go:\d+)\s+0x[0-9a-f]+\s+62[0-9a-f]{10,}\s+(.*\S)`)
+	instruction = regexp.MustCompile(`^\s+(\S+\.(?:go|s):\d+)\s+0x[0-9a-f]+\s+62[0-9a-f]{10,}\s+(.*\S)`)
 )
 
 func main() {
@@ -50,7 +52,7 @@ func main() {
 	}
 }
 
-// run compiles the packages that have vector code for amd64, and writes the lines with AVX-512 instructions.
+// run compiles the packages that have vector code or assembly code for amd64, and writes the lines with AVX-512 instructions.
 //
 // Parameters:
 //   - packages: the packages.
@@ -59,14 +61,34 @@ func run(packages []string, out io.Writer) error {
 	if len(packages) == 0 {
 		return errors.New("give one package or more")
 	}
-	list, err := command(append([]string{"list", "-export", "-f", `{{.Export}} {{join .GoFiles " "}}`}, packages...)...)
+	list, err := command(append([]string{"list", "-tags", "ffasm", "-export", "-f",
+		`{{.ImportPath}} {{.Dir}} {{.Export}} {{join .GoFiles ","}} {{join .SFiles " "}}`}, packages...)...)
 	if err != nil {
 		return err
 	}
+	objects, err := os.MkdirTemp("", "avx2")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(objects)
 	var archives []string
 	for line := range strings.Lines(string(list)) {
-		if archive, files, _ := strings.Cut(line, " "); strings.Contains(files, "_simd_amd64.go") {
-			archives = append(archives, archive)
+		fields := strings.Fields(line)
+		if len(fields) < 4 {
+			continue
+		}
+		if strings.Contains(fields[3], "_simd_amd64.go") {
+			archives = append(archives, fields[2])
+		}
+		// The disassembler ignores the assembly files in the archive of a package. Thus the program assembles them again.
+		for _, file := range fields[4:] {
+			object := filepath.Join(objects, fmt.Sprint(len(archives), ".o"))
+			_, err := command("tool", "asm", "-I", filepath.Join(runtime.GOROOT(), "pkg", "include"), "-p", fields[0], "-o", object,
+				filepath.Join(fields[1], file))
+			if err != nil {
+				return err
+			}
+			archives = append(archives, object)
 		}
 	}
 	lines, failures := make([][]string, len(archives)), make([]error, len(archives))

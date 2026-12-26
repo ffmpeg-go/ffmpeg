@@ -39,6 +39,7 @@ func init() {
 			halfSADs[size][position].Add("avx2", newHalfSADAVX2(width, position), hasAVX2)
 		}
 	}
+	addAssembly() // This is last, because the assembly code is the fastest.
 }
 
 // The compiler must not put the functions that make kernels in the init function. Then, the kernels are slow, because the
