@@ -21,12 +21,17 @@ import (
 	"strings"
 	"testing"
 
+	_ "github.com/avsuite-go/ffmpeg/avcodec/mjpeg"
+	_ "github.com/avsuite-go/ffmpeg/avcodec/png"
 	"github.com/avsuite-go/ffmpeg/avfilter"
 	_ "github.com/avsuite-go/ffmpeg/avfilter/flow"
 	_ "github.com/avsuite-go/ffmpeg/avfilter/picture"
 	_ "github.com/avsuite-go/ffmpeg/avfilter/source"
+	_ "github.com/avsuite-go/ffmpeg/avformat/file"
+	_ "github.com/avsuite-go/ffmpeg/avformat/matroska"
 	_ "github.com/avsuite-go/ffmpeg/gpl/picture"
 	"github.com/avsuite-go/ffmpeg/internal/filtertest"
+	"github.com/avsuite-go/ffmpeg/internal/reftest"
 )
 
 // source is the start of most graphs in the tests. A pixel format must follow it.
@@ -234,5 +239,31 @@ func TestNeuralDeinterlacerReference(t *testing.T) {
 		"yuv420p16,setfield=tff,nnedi=W:nsize=s16x6:nns=n128:qual=slow:deint=interlaced", "gray,nnedi=W:deint=interlaced", "gray,crop=9:1,nnedi=W:field=bf",
 	} {
 		filtertest.Compare(t, source+strings.Replace(options, "W", "weights="+weights, 1), avfilter.Formats{}, "-cpuflags", "0")
+	}
+}
+
+// TestObjectReference compares the filters find_rect and cover_rect. FFmpeg reads only picture files. The port reads the same data from
+// Matroska files.
+func TestObjectReference(t *testing.T) {
+	directory := t.TempDir()
+	write := func(name, size, filter string) string {
+		name = filepath.Join(directory, name)
+		reftest.FFmpeg(t, "-f", "lavfi", "-i", "color=red:s="+size+","+filter, "-frames:v", "1", name)
+		reftest.FFmpeg(t, "-i", name, "-c", "copy", name+".mkv")
+		return name
+	}
+	for _, object := range []struct{ size, options string }{
+		{"21x21", "threshold=0.6"}, {"24x17", "mipmaps=1:threshold=0.8:xmin=30:ymax=70"}, {"40x32", "mipmaps=4:discard=1:threshold=0.55"},
+	} {
+		picture := write("object"+object.size+".png", object.size, "format=gray,geq='if(eq(X,Y)+eq(X,H-1-Y)+eq(floor(X*3/W),1),220,30+X)'")
+		cover := write("cover"+object.size+".jpg", object.size, "format=yuvj420p")
+		for _, options := range []string{"", "=mode=cover:cover=" + cover} {
+			graph := "testsrc2=d=0.6:s=160x121:r=10,format=yuv420p,find_rect=" + picture + ":" + object.options + ",cover_rect" + options
+			want := filtertest.Reference(t, graph)
+			got := filtertest.Run(t, strings.NewReplacer(picture, picture+".mkv", cover, cover+".mkv").Replace(graph), avfilter.Formats{})
+			if got != want || got == "" {
+				t.Errorf("%s: got\n%s\nwant\n%s", graph, got, want)
+			}
+		}
 	}
 }

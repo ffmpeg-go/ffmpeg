@@ -1745,7 +1745,7 @@ filter,copy,core,yes,done,avfilter/flow,libavfilter/vf_copy.c,
 filter,coreimage,gpu,no,todo,,libavfilter/vf_coreimage.m,coreimage appkit
 filter,coreimagesrc,gpu,no,todo,,libavfilter/vf_coreimage.m,coreimage appkit
 filter,corr,core,yes,done,avfilter/picture,libavfilter/vf_corr.c libavfilter/framesync.c,
-filter,cover_rect,gpl,yes,todo,,libavfilter/vf_cover_rect.c libavfilter/lavfutils.c,avcodec avformat gpl
+filter,cover_rect,gpl,yes,done,gpl/picture,libavfilter/vf_cover_rect.c libavfilter/lavfutils.c,avcodec avformat gpl
 filter,crop,core,yes,done,avfilter/picture,libavfilter/vf_crop.c,
 filter,cropdetect,gpl,yes,done,gpl/picture,libavfilter/vf_cropdetect.c libavfilter/edge_common.c,gpl
 filter,crossfeed,core,yes,done,avfilter/sound,libavfilter/af_crossfeed.c,
@@ -1815,7 +1815,7 @@ filter,fieldhint,core,yes,done,avfilter/picture,libavfilter/vf_fieldhint.c,
 filter,fieldmatch,core,yes,done,avfilter/picture,libavfilter/vf_fieldmatch.c,
 filter,fieldorder,core,yes,done,avfilter/picture,libavfilter/vf_fieldorder.c,
 filter,fillborders,core,yes,done,avfilter/picture,libavfilter/vf_fillborders.c,
-filter,find_rect,gpl,yes,todo,,libavfilter/vf_find_rect.c libavfilter/lavfutils.c,avcodec avformat gpl
+filter,find_rect,gpl,yes,done,gpl/picture,libavfilter/vf_find_rect.c libavfilter/lavfutils.c,avcodec avformat gpl
 filter,firequalizer,core,yes,done,avfilter/sound,libavfilter/af_firequalizer.c,
 filter,flanger,core,yes,done,avfilter/sound,libavfilter/af_flanger.c libavfilter/generate_wave_table.c,
 filter,flip_vulkan,gpu,no,todo,,,vulkan spirv_compiler
