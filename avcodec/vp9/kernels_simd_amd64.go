@@ -30,6 +30,7 @@ func init() {
 	byteKernels.Add("avx2", kernels[uint8]{
 		filterBlockAVX2, copyBlockAVX2, addTransformAVX2, addWalsh[uint8, int32], addValueAVX2, filterEdgeAVX2, predictGradientAVX2,
 	}, archsimd.X86.AVX2())
+	addAssembly() // This is last, because the assembly code is the fastest.
 }
 
 // vectorSize is the number of samples in the largest vector.

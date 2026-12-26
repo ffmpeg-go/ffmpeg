@@ -1,0 +1,6 @@
+main.hevc yuv420p 198x130 10 2df6c3b9
+main10.hevc yuv420p10le 134x98 10 f9210388
+main422ten.hevc yuv422p10le 134x98 10 bbefb055
+main444.hevc yuv444p 134x98 8 82a36262
+gray12.hevc gray12le 134x98 8 e06dcb61
+lossless.hevc yuv420p 70x66 3 0ed70cca

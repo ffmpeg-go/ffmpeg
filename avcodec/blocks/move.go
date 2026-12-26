@@ -16,41 +16,41 @@
 
 // Ported to Go from libavcodec/hpeldsp.c and libavcodec/qpeldsp.c in FFmpeg 9.1.
 
-package mpegenc
+package blocks
 
 import "github.com/ffmpeg-go/ffmpeg/internal/kernel"
 
-// moveMode tells how a function that moves a block writes the result.
-type moveMode int
+// Mode tells how a function that moves a block writes the result.
+type Mode int
 
 const (
-	movePut        moveMode = iota // Round up.
-	movePutNoRound                 // Round down.
-	moveAverage                    // Round up, and calculate the average with the old contents.
-	moveModes
+	Put        Mode = iota // Round up.
+	PutNoRound             // Round down.
+	Average                // Round up, and calculate the average with the old contents.
+	Modes
 )
 
 // These are the indexes of the block sizes in tables. A block has 16 or 8 columns.
 const (
-	size16 = iota
-	size8
-	blockSizes
+	Size16 = iota
+	Size8
+	Sizes
 )
 
-// halfPel copies a block that moves by half pixels.
+// HalfPel copies a block that moves by half pixels.
 //
 // Parameters:
 //   - dst: gets the block.
 //   - src: the pixels. It starts with the whole part of the position.
 //   - stride: the distance between two rows in dst and src.
 //   - height: the number of rows.
-type halfPel func(dst, src []byte, stride, height int)
+type HalfPel func(dst, src []byte, stride, height int)
 
-// halfPels has the functions for each mode, block size and position. Bit 0 of the position is half a pixel to the right,
+// HalfPels has the functions for each mode, block size and position. Bit 0 of the position is half a pixel to the right,
 // and bit 1 is half a pixel down.
-var halfPels = func() (table [moveModes][blockSizes][4]*kernel.Table[halfPel]) {
+var HalfPels = func() (table [Modes][Sizes][4]*kernel.Table[HalfPel]) {
 	for size, width := range []int{16, 8} {
-		for mode := range moveModes {
+		for mode := range Modes {
 			for position := range 4 {
 				table[mode][size][position] = kernel.New(newHalfPel(mode, width, position))
 			}
@@ -59,18 +59,18 @@ var halfPels = func() (table [moveModes][blockSizes][4]*kernel.Table[halfPel]) {
 	return table
 }()
 
-// newHalfPel makes the plain version of a function in [halfPels].
+// newHalfPel makes the plain version of a function in [HalfPels].
 //
 // Parameters:
 //   - mode: how to write the result.
 //   - width: the number of columns.
-//   - position: the part of the pixel. Refer to halfPels.
-func newHalfPel(mode moveMode, width, position int) halfPel {
+//   - position: the part of the pixel. Refer to HalfPels.
+func newHalfPel(mode Mode, width, position int) HalfPel {
 	round := uint32(1)
-	if mode == movePutNoRound {
+	if mode == PutNoRound {
 		round = 0
 	}
-	average := mode == moveAverage
+	average := mode == Average
 	switch position {
 	case 0:
 		return func(dst, src []byte, stride, height int) {
@@ -143,13 +143,13 @@ func averageBlocks(dst []byte, dstStride int, a []byte, aStride int, b []byte, b
 	}
 }
 
-// quarterFilter has the memory for the steps of a move by quarters of a pixel.
-type quarterFilter struct {
+// QuarterFilter has the memory for the steps of a move by quarters of a pixel.
+type QuarterFilter struct {
 	horizontal [16 * 17]byte
 	vertical   [16 * 16]byte
 }
 
-// move copies a block that moves by quarters of a pixel with the filter of MPEG-4.
+// Move copies a block that moves by quarters of a pixel with the filter of MPEG-4.
 //
 // Parameters:
 //   - mode: how to write the result.
@@ -158,10 +158,10 @@ type quarterFilter struct {
 //   - stride: the distance between two rows in dst and src.
 //   - width: the number of columns and rows, 8 or 16.
 //   - position: bits 0 and 1 are the quarters to the right, and bits 2 and 3 are the quarters down.
-func (f *quarterFilter) move(mode moveMode, dst, src []byte, stride, width, position int) {
+func (f *QuarterFilter) Move(mode Mode, dst, src []byte, stride, width, position int) {
 	right, down := position&3, position>>2
 	round := uint32(1)
-	if mode == movePutNoRound {
+	if mode == PutNoRound {
 		round = 0
 	}
 	horizontal, vertical := f.horizontal[:], f.vertical[:]
@@ -184,7 +184,7 @@ func (f *quarterFilter) move(mode moveMode, dst, src []byte, stride, width, posi
 		}
 		block, blockStride = vertical, 16
 	}
-	if mode == moveAverage {
+	if mode == Average {
 		averageBlock.Best(dst, stride, dst, stride, block, blockStride, width, width, 1)
 		return
 	}

@@ -22,10 +22,12 @@ func TestFind(t *testing.T) {
 	assembly := `TEXT example/a.rowAVX2(SB) /src/a_simd_amd64.go
   a_simd_amd64.go:74	0x956af8		c5d571d504		VPSRLW $0x4, Y5, Y5
   a_simd_amd64.go:75	0x956afd		62f27e2810ed		VPMOVUSWB Y5, X5
+TEXT example/a.rowAsm(SB) /src/a_amd64.s
+  a_amd64.s:9	0x956b10		62f17c281000		VMOVUPS 0(AX), Y0
 TEXT example/a.rowVector@simd512(SB) /src/a.go
   a.go:12	0x7b6fe3		62f1f54858cb		VADDPD Z3, Z1, Z1
 `
-	want := []string{"example/a.rowAVX2: a_simd_amd64.go:75: VPMOVUSWB Y5, X5"}
+	want := []string{"example/a.rowAVX2: a_simd_amd64.go:75: VPMOVUSWB Y5, X5", "example/a.rowAsm: a_amd64.s:9: VMOVUPS 0(AX), Y0"}
 	if got := find([]byte(assembly)); !slices.Equal(got, want) {
 		t.Errorf("got %q, want %q", got, want)
 	}
