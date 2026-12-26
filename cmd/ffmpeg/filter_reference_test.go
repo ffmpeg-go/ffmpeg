@@ -23,8 +23,12 @@ import (
 	"github.com/ffmpeg-go/ffmpeg/avcodec"
 	"github.com/ffmpeg-go/ffmpeg/avcodec/cbs"
 	"github.com/ffmpeg-go/ffmpeg/avcodec/dovi"
+	"github.com/ffmpeg-go/ffmpeg/avformat"
+	"github.com/ffmpeg-go/ffmpeg/avutil"
 	"github.com/ffmpeg-go/ffmpeg/internal/cbstest"
 	"github.com/ffmpeg-go/ffmpeg/internal/dovitest"
+	"github.com/ffmpeg-go/ffmpeg/internal/evctest"
+	"github.com/ffmpeg-go/ffmpeg/internal/formattest"
 	"github.com/ffmpeg-go/ffmpeg/internal/reftest"
 	"github.com/ffmpeg-go/ffmpeg/internal/testmedia"
 )
@@ -135,6 +139,83 @@ func TestReorderAgainstFFmpeg(t *testing.T) {
 			all = append(all, comparison{
 				args: "-i " + name + " -c copy -copyinkf -bsf setts=dts=N*48000:pts=NOPTS:duration=48000,dts2pts -f framecrc -",
 			})
+		}
+	}
+	compareAll(t, input, all)
+}
+
+// TestEVCAgainstFFmpeg compares the packets that the demuxer and the filter for EVC find in streams with random headers. The
+// Matroska files also contain the key frames and the configuration record.
+func TestEVCAgainstFFmpeg(t *testing.T) {
+	input := t.TempDir()
+	var all []comparison
+	for seed := range uint64(16) {
+		name := fmt.Sprintf("%d.evc", seed)
+		write(t, input, name, evctest.Stream(seed, 60))
+		for _, output := range []string{"", "-bsf evc_frame_merge ", "-ss 1 "} {
+			all = append(all, comparison{args: "-i " + name + " -c copy " + output + "-f framecrc -"})
+		}
+		all = append(all, comparison{args: "-i " + name + " -c copy -bitexact -f matroska -"})
+		reftest.FFmpeg(t, "-i", filepath.Join(input, name), "-c", "copy", filepath.Join(input, name+".mp4"))
+		all = append(all, comparison{args: "-i " + name + ".mp4 -c copy -f framecrc -"})
+	}
+	compareAll(t, input, all)
+}
+
+// TestCaptionsAgainstFFmpeg compares the filters that change closed captions to ancillary data and back.
+func TestCaptionsAgainstFFmpeg(t *testing.T) {
+	input := t.TempDir()
+	noise := testmedia.Noise(4000)
+	for i := 0; i < len(noise); i += 3 {
+		noise[i] = 0xFC // The muxer keeps only the captions with this type.
+	}
+	write(t, input, "c.mov", formattest.Write(t, "mov", formattest.File{
+		Setup: func(out *avformat.Output) {
+			out.AddStream(avcodec.Parameters{Type: avcodec.Subtitle, ID: "eia_608"}, avutil.Rational{Num: 1, Den: 25})
+		},
+		// The first packets have a small number of captions, and the last packets have more than the filter permits.
+		Packets: formattest.Packets(0, 40, 1, func(i int) ([]byte, bool) { return noise[3*i:][:3*(i*i/15+1)], true }),
+	}))
+	const write, read = "eia608_to_smpte436m", "smpte436m_to_eia608"
+	var all []comparison
+	for _, filter := range []string{
+		write, write + "," + read, write + "=cdp_frame_rate=60000/1001:initial_cdp_sequence_cntr=65535:line_number=11",
+		write + "=wrapping_type=vanc_field_2:sample_coding=8bit_color_diff_parity_error:cdp_frame_rate=film",
+		write + "=wrapping_type=77", write + "=wrapping_type=77," + read, write + "=wrapping_type=18:sample_coding=5:cdp_frame_rate=pal," + read,
+	} {
+		all = append(all, comparison{args: "-i c.mov -map 0 -c copy -bsf " + filter + " -f framecrc -"})
+	}
+	for _, filter := range []string{
+		write + "=sample_coding=1", write + "=sample_coding=10bit_luma", write + "=cdp_frame_rate=26", read,
+	} {
+		all = append(all, comparison{args: "-i c.mov -map 0 -c copy -bsf " + filter + " -f framecrc -", failure: true})
+	}
+	compareAll(t, input, all)
+}
+
+// TestHeadersAgainstFFmpeg finds the global header in packets with random start codes.
+func TestHeadersAgainstFFmpeg(t *testing.T) {
+	input := t.TempDir()
+	noise := testmedia.Noise(20_000)
+	// These bytes are the types of the units that start, contain or end a header.
+	kinds := []byte{0xB0, 0xB1, 0xB2, 0xB3, 0xB5, 0xB6, 0xB7, 0xB8, 0x00, 0x01, 0x0D, 0x0E, 0x0F, 0x20}
+	var all []comparison
+	for _, id := range []avcodec.ID{avcodec.MPEG4, "cavs", "avs2", "avs3"} {
+		name := string(id) + ".ts"
+		write(t, input, name, formattest.Write(t, "mpegts", formattest.File{
+			Setup: func(out *avformat.Output) {
+				out.AddStream(avcodec.Parameters{Type: avcodec.Video, ID: id, Width: 64, Height: 48}, avutil.Rational{Num: 1, Den: 90000})
+			},
+			Packets: formattest.Packets(0, 60, 3600, func(i int) (data []byte, isKey bool) {
+				for j := range 1 + i%6 {
+					random := noise[i*60+j*10:]
+					data = append(append(data, 0, 0, 1, kinds[int(random[0])%len(kinds)]), random[1:][:3+random[0]%5]...)
+				}
+				return data, true
+			}),
+		}))
+		for _, filter := range []string{"extract_extradata", "extract_extradata=remove=1", "remove_extra=all"} {
+			all = append(all, comparison{args: "-fflags noparse -i " + name + " -map 0 -c copy -copyinkf -bsf " + filter + " -f framecrc -"})
 		}
 	}
 	compareAll(t, input, all)

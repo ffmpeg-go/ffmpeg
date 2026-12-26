@@ -20,19 +20,12 @@ package isom
 import (
 	"encoding/binary"
 
+	"github.com/ffmpeg-go/ffmpeg/avcodec/evc"
 	"github.com/ffmpeg-go/ffmpeg/internal/bitio"
 )
 
-// These are the types of units in EVC that a configuration record can contain.
-const (
-	evcSPS      = 24
-	evcPPS      = 25
-	evcAPS      = 26
-	evcMessages = 28
-)
-
 // evcArrays gives the order of the units in a record.
-var evcArrays = [...]byte{evcSPS, evcPPS, evcAPS, evcMessages}
+var evcArrays = [...]byte{evc.UnitSPS, evc.UnitPPS, evc.UnitAPS, evc.UnitMessages}
 
 // evcRecord is the contents of a configuration record.
 type evcRecord struct {
@@ -90,8 +83,8 @@ func (e *evcRecord) add(unit []byte, kind byte, complete bool) bool {
 			continue
 		}
 		a := &e.arrays[i]
-		a.kind, a.complete = kind, complete && kind != evcMessages
-		return a.add(unit) == nil && (kind != evcSPS || e.parseSPS(unit))
+		a.kind, a.complete = kind, complete && kind != evc.UnitMessages
+		return a.add(unit) == nil && (kind != evc.UnitSPS || e.parseSPS(unit))
 	}
 	return true
 }
@@ -101,21 +94,16 @@ func (e *evcRecord) add(unit []byte, kind byte, complete bool) bool {
 // Parameters:
 //   - unit: the unit.
 func (e *evcRecord) parseSPS(unit []byte) bool {
-	const mostSets, largestDepth = 16, 6
+	const deepest = 14 // The largest number of bits in a sample.
 	if len(unit) <= unitHeader {
 		return false
 	}
 	r := bitio.NewReader(unit[unitHeader:])
-	if r.UE() >= mostSets {
-		return false
-	}
-	e.profile, e.level = byte(r.Bits(8)), byte(r.Bits(8))
-	e.tools = r.Bits64(64)
-	chroma := r.UE()
-	e.width, e.height = uint16(r.UE()), uint16(r.UE())
-	luma, color := r.UE(), r.UE()
-	e.chroma, e.lumaDepth, e.colorDepth = byte(chroma), byte(luma), byte(color)
-	return chroma <= 3 && luma <= largestDepth && color <= largestDepth
+	f, ok := evc.ReadFormat(&r)
+	e.profile, e.level, e.tools = byte(f.Profile), byte(f.Level), f.Tools
+	e.width, e.height = uint16(f.Width), uint16(f.Height)
+	e.chroma, e.lumaDepth, e.colorDepth = byte(f.Chroma), byte(f.LumaDepth-8), byte(f.ColorDepth-8)
+	return ok && f.LumaDepth <= deepest && f.ColorDepth <= deepest
 }
 
 // appendTo writes the record.

@@ -246,6 +246,9 @@ func (in *Input) StreamLimit() int { return in.options.maxStreams }
 //   - timeBase: the unit of its times.
 func (in *Input) AddStream(parameters avcodec.Parameters, timeBase avutil.Rational) *Stream {
 	s := newStream(parameters, timeBase)
+	if s.ID == "" {
+		s.ID = avcodec.None
+	}
 	s.Index, s.read.probePackets = len(in.Streams), in.options.probePackets
 	if s.Index >= in.options.maxStreams && in.fault == nil {
 		in.fault = fmt.Errorf("the file has more than %d streams; refer to the option max_streams", in.options.maxStreams)
