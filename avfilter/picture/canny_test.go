@@ -158,3 +158,19 @@ func TestActivityKernels(t *testing.T) {
 		})
 	}
 }
+
+// TestBlockDifferenceKernels compares the versions of the function that compares two blocks.
+func TestBlockDifferenceKernels(t *testing.T) {
+	const strideA, strideB = 70, 65
+	rows := rowBytes(randomValues(2, strideA*64, 255))
+	for _, size := range []int{8, 16, 32, 64} {
+		full := blockDifferencePlain(rows[0], rows[1], strideA, strideB, size, 1<<63)
+		for name, f := range blockDifference.All() {
+			for _, limit := range []uint64{1, full / 2, full, full + 1} {
+				if got := f(rows[0], rows[1], strideA, strideB, size, limit); got < limit != (full < limit) || got < limit && got != full {
+					t.Errorf("%s: the difference of blocks with the width %d is %d, want %d with the limit %d", name, size, got, full, limit)
+				}
+			}
+		}
+	}
+}

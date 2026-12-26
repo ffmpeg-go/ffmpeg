@@ -553,6 +553,9 @@ func (s *scaler) convert(in *avutil.Frame) (*avutil.Frame, error) {
 	}
 	out := &avutil.Frame{PixelFormat: link.PixelFormat, Width: link.Width, Height: link.Height}
 	out.CopyProperties(in)
+	if out.Width != in.Width || out.Height != in.Height {
+		out.SideData = out.SideData.WithoutSize()
+	}
 	out.Color.Range, out.Color.Space, out.Color.Alpha = link.Color.Range, link.Color.Space, link.Color.Alpha
 	if link.Color.Location != avutil.ChromaUnspecified {
 		out.Color.Location = link.Color.Location

@@ -90,9 +90,32 @@ func RemoveFrameData[T FrameData](list FrameDataList) FrameDataList {
 
 // WithoutChannels returns a list without the values that depend on the channel layout.
 func (l FrameDataList) WithoutChannels() FrameDataList {
+	return l.without(FrameData.DependsOnChannels)
+}
+
+// SizeDependent is a [FrameData] that can be not valid after a change of the size of the picture.
+type SizeDependent interface {
+	FrameData
+	// DependsOnSize tells if the information is not valid after a change of the size.
+	DependsOnSize() bool
+}
+
+// WithoutSize returns a list without the values that depend on the size of the picture.
+func (l FrameDataList) WithoutSize() FrameDataList {
+	return l.without(func(d FrameData) bool {
+		s, ok := d.(SizeDependent)
+		return ok && s.DependsOnSize()
+	})
+}
+
+// without returns a list without some of the values.
+//
+// Parameters:
+//   - remove: tells if a value must not be in the result.
+func (l FrameDataList) without(remove func(d FrameData) bool) FrameDataList {
 	var result FrameDataList
 	for _, d := range l {
-		if !d.DependsOnChannels() {
+		if !remove(d) {
 			result = append(result, d)
 		}
 	}
@@ -248,6 +271,9 @@ func (*RegionsOfInterest) FrameDataName() string { return "Regions Of Interest" 
 
 // DependsOnChannels implements [FrameData].
 func (*RegionsOfInterest) DependsOnChannels() bool { return false }
+
+// DependsOnSize implements [SizeDependent].
+func (*RegionsOfInterest) DependsOnSize() bool { return true }
 
 // Describe implements [FrameDescriber].
 func (r *RegionsOfInterest) Describe(*Frame, DescribeOptions) string {

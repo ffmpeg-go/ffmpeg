@@ -1909,3 +1909,25 @@ func TestCosineReference(t *testing.T) {
 		}
 	}
 }
+
+// TestCodecInformationReference compares the filters that calculate and show information about the blocks of a picture.
+func TestCodecInformationReference(t *testing.T) {
+	const source = "testsrc2=d=0.6:s=162x122:r=10,format=yuv420p,"
+	for _, method := range []string{"esa", "tss", "tdls", "ntss", "fss", "ds", "hexbs", "epzs", "umh"} {
+		filtertest.Compare(t, source+"mestimate="+method+",codecview=mvt=fp+bp", avfilter.Formats{})
+		filtertest.Compare(t, source+"mestimate="+method+":mb_size=8:search_param=24,codecview=mvt=bp", avfilter.Formats{})
+	}
+	for _, text := range []string{
+		"mestimate,scale=100:80:flags=neighbor,codecview=mvt=fp", "mestimate,showinfo,codecview=mvt=fp:ft=pf", "select=eq(n\\,0),mestimate,codecview=mvt=fp",
+		"qp=9,codecview=qp=1:block=1", "qp=x*4+y,codecview=qp=1", "qp='if(known,qp*2,40)',showinfo,codecview=qp=1", "qp,codecview=qp=1",
+	} {
+		filtertest.Compare(t, source+text, avfilter.Formats{})
+	}
+	for _, format := range []string{
+		"yuv420p", "yuva444p10le", "yuv422p12be", "gbrp16be", "gray10le", "ya16be", "rgb24", "bgra", "rgb48be", "rgb565le", "rgb555be", "bgr444le", "rgb0", "0bgr", "x2rgb10le",
+		"nv12", "nv21", "p010le", "p016be", "yuyv422", "uyvy422", "monow", "monob", "rgb8", "bgr4", "rgb4_byte", "pal8", "gbrpf32le", "grayf32be",
+		"xyz12le", "ayuv64le", "y210le", "xv30le", "xv36le", "yuv410p",
+	} {
+		filtertest.Compare(t, "testsrc2=d=0.1:s=61x37:r=10,scale=flags=accurate_rnd+bitexact,format="+format+",pixdesctest", avfilter.Formats{})
+	}
+}
