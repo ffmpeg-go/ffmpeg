@@ -1834,7 +1834,7 @@ filter,frei0r_src,wrappers,no,todo,,libavfilter/vf_frei0r.c,frei0r
 filter,fruc_vulkan,gpu,no,todo,,libavfilter/vf_fruc_vulkan.c libavfilter/vulkan.c libavfilter/vulkan_filter.c,vulkan vulkan_1_4 spirv_compiler
 filter,fspp,gpl,yes,todo,,libavfilter/vf_fspp.c libavfilter/vf_fsppdsp.c libavfilter/qp_table.c,gpl
 filter,fsync,core,yes,done,avfilter/flow,libavfilter/vf_fsync.c,avformat
-filter,gainmap,core,yes,todo,,libavfilter/vf_gainmap.c libavfilter/colorspace.c libavfilter/framesync.c,
+filter,gainmap,core,yes,done,avfilter/picture,libavfilter/vf_gainmap.c libavfilter/colorspace.c libavfilter/framesync.c,
 filter,gblur,core,yes,done,avfilter/picture,libavfilter/vf_gblur.c,
 filter,gblur_vulkan,gpu,no,todo,,libavfilter/vf_gblur_vulkan.c libavfilter/vulkan.c libavfilter/vulkan_filter.c,vulkan spirv_compiler
 filter,geq,core,yes,done,avfilter/picture,libavfilter/vf_geq.c,

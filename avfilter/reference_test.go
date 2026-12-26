@@ -2285,19 +2285,45 @@ func TestSphereConverterReference(t *testing.T) {
 	compare("yuv444p16", "fisheye:e", "-cpuflags", "0")
 }
 
+// TestGainMapReference compares the filter gainmap with FFmpeg. The filter showinfo shows the parameters of the map.
+func TestGainMapReference(t *testing.T) {
+	compare := func(primaries, transfer, otherPrimaries, otherTransfer, options string) {
+		t.Helper()
+		const source, colors = "testsrc2=d=0.08:s=64x48,", "format=gbrpf32,setparams=range=full:color_primaries="
+		graph := source + colors + primaries + ":color_trc=" + transfer + "[a];" + source + "noise=alls=20," + colors + otherPrimaries +
+			":color_trc=" + otherTransfer + "[b];[a][b]gainmap=" + options
+		filtertest.Compare(t, graph, avfilter.Formats{}, "-filter_threads", "1", "-filter_complex_threads", "1")
+		filtertest.CompareMessages(t, graph+",showinfo", nil)
+	}
+	for _, options := range []string{
+		"", "luma", "maxrgb", "luma:alternate", "rgb:alternate", "rgb:base:0:1", "min=1/3:gamma=1.5", "maxrgb:gamma=1:max=3",
+		"base_nits=100:alt_nits=300:base_offset=1/100", "base_nits=20000/3:alt_nits=100",
+	} {
+		compare("bt709", "bt709", "bt2020", "arib-std-b67", options)
+	}
+	for _, transfer := range []string{"bt470m", "bt470bg", "linear", "smpte428", "iec61966-2-1", "smpte2084", "arib-std-b67"} {
+		compare("smpte432", transfer, "bt470m", "smpte2084", "")
+	}
+}
+
 // TestBlockDenoiserReference compares the filter bm3d with FFmpeg.
 func TestBlockDenoiserReference(t *testing.T) {
 	const source = "testsrc2=d=0.08:s=96x66,noise=alls=30,format="
 	for _, options := range []string{
-		"", "sigma=10:block=8:bstep=3", "sigma=10:block=12", "sigma=10:block=20:group=4:bstep=30", "sigma=10:group=8:range=20:mstep=3",
-		"sigma=10:group=16:thmse=5000:hdthr=1:planes=5", "sigma=5:range=3:mstep=5:group=4",
+		"", "sigma=10:block=8:bstep=3", "sigma=10:block=12", "sigma=10:block=20:group=4:bstep=30", "sigma=5:range=3:mstep=5:group=4",
 	} {
 		filtertest.Compare(t, source+"yuv420p,bm3d="+options, avfilter.Formats{})
 	}
-	// With these options, the C code of FFmpeg does not use the transforms with the same memory for the input and the output. It
-	// calculates such transforms incorrectly, but its assembly code calculates them correctly.
 	for _, format := range []string{"gray", "yuva422p10", "gbrap12", "yuv444p16"} {
 		filtertest.Compare(t, source+format+",bm3d=sigma=20:group=4", avfilter.Formats{}, "-cpuflags", "0")
+	}
+	// The other options use transforms with the same memory for the input and the output. The assembly code of FFmpeg calculates such
+	// transforms correctly, but its C code does not.
+	if !reftest.UsesAssembly() {
+		return
+	}
+	for _, options := range []string{"sigma=10:group=8:range=20:mstep=3", "sigma=10:group=16:thmse=5000:hdthr=1:planes=5"} {
+		filtertest.Compare(t, source+"yuv420p,bm3d="+options, avfilter.Formats{})
 	}
 	for _, format := range []string{"gray", "yuvj444p", "gbrp"} {
 		filtertest.Compare(t, source+format+",split[a][b];[b]bm3d=sigma=10[c];[a][c]bm3d=sigma=20:estim=final:ref=1:group=4:enable='gte(n,1)'", avfilter.Formats{})

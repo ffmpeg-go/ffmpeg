@@ -845,6 +845,7 @@ These are the times of some picture filters for one second of 1280x720 video in 
 | `ssim360`, 1920x960 | 43 | 119 |
 | `ssim360=use_tape=1`, 1920x960 | 840 | 1300 |
 | `blackdetect` | 2 | 13 |
+| `gainmap` | 1020 | 3200 |
 | `v360=e:c3x2`, 1920x960, 200 frames | 1530 | 3200 |
 | `v360=e:c3x2:cubic`, 1920x960, 200 frames | 6360 | 11540 |
 | `median` | 606 | 95 |
@@ -1306,6 +1307,7 @@ These parts have a different behaviour:
 - For more than 12 bits, the filter `ssim360` calculates the tape without an integer overflow.
 - For pictures with the two eyes side by side, the filter `ssim360` uses the correct weight for each position. FFmpeg writes the weights in the wrong rows, and it ignores the bottom half of the picture.
 - For two videos with the projection `barrelsplit`, the filter `ssim360` always uses the tape. Without the tape, the result of FFmpeg is not a number, because all its weights are zero.
+- The filter `gainmap` calculates the parameters of the map again for each frame. In FFmpeg, a frame for which the map is empty also removes the values of the options `min` and `max` for the subsequent frames.
 - For 16 bits and `interp=linear`, the filter `v360` limits values that are too large. The assembly code of FFmpeg gives a dark pixel for them.
 - If the options `in_stereo` and `out_stereo` of the filter `v360` give an odd size, the second picture of a small plane starts one pixel earlier. FFmpeg then reads or writes outside the plane.
 - The messages of the filters in a `lavfi` input are warnings. In FFmpeg, most of them have the level `info`.
