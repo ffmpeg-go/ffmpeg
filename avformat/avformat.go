@@ -254,6 +254,7 @@ type MuxerDescriptor struct {
 	NoFile           bool // The muxer does not write a file.
 	NoStreams        bool // The file can have no streams.
 	NoDimensions     bool // The size of the video is not necessary.
+	FixedFrameSize   bool // The last frame of an audio stream must have the same size as the other frames.
 	OnlyPictures     bool // Each video stream must have [DispositionAttachedPicture].
 	GlobalHeader     bool // The extradata must be in the header of the file, not in the packets.
 

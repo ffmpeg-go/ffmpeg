@@ -263,3 +263,11 @@ func (w *Writer) Big32(v uint32) { binary.BigEndian.PutUint32(w.field(4), v) }
 
 // Big64 writes a number as 8 big-endian bytes.
 func (w *Writer) Big64(v uint64) { binary.BigEndian.PutUint64(w.field(8), v) }
+
+// LEB128 writes a number with 7 bits in each byte. Refer to [Reader.LEB128].
+func (w *Writer) LEB128(v uint32) {
+	for ; v >= 0x80; v >>= 7 {
+		w.Byte(byte(v) | 0x80)
+	}
+	w.Byte(byte(v))
+}

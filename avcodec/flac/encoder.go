@@ -351,7 +351,7 @@ func (e *encoder) Encode(frame *avutil.Frame, emit func(*avcodec.Packet) error) 
 	defer packet.Release()
 	packet.Allocate(len(data))
 	copy(packet.Data, data)
-	packet.SetTimes(frame)
+	packet.SetAudioTimes(frame, 0)
 	e.nextPTS = frame.PTS + int64(frame.Samples)
 	return emit(&packet)
 }

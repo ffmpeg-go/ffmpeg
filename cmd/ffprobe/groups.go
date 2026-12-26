@@ -22,6 +22,7 @@ import (
 
 	"github.com/ffmpeg-go/ffmpeg/avcodec"
 	"github.com/ffmpeg-go/ffmpeg/avformat"
+	"github.com/ffmpeg-go/ffmpeg/avutil/iamf"
 	"github.com/ffmpeg-go/ffmpeg/internal/textformat"
 )
 
@@ -122,6 +123,10 @@ func groupSize(g *avformat.StreamGroup) *avcodec.Parameters {
 //   - parameters: the relation.
 func showGroupParameters(w *textformat.Writer, parameters avformat.GroupParameters) {
 	switch v := parameters.(type) {
+	case *iamf.AudioElement:
+		showAudioElement(w, v)
+	case *iamf.MixPresentation:
+		showMixPresentation(w, v)
 	case *avformat.TileGrid:
 		w.BeginType("stream_group_component", v.GroupName())
 		defer w.End()

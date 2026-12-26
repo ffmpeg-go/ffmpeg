@@ -139,6 +139,11 @@ func (c *conversion) openOutput(o *fileOptions) error {
 		return errors.New("output file does not contain any stream")
 	}
 	f.addPadding()
+	if f.format.FixedFrameSize {
+		for i := range f.streams {
+			f.fixFrameSize(i)
+		}
+	}
 	o.privateFor(&f.format.Descriptor, avformat.OutputOptionNames)
 	if err := o.checkPrivate(); err != nil {
 		return err

@@ -452,3 +452,28 @@ func cutOptionName(text string) (name, rest string, found bool) {
 	})
 	return name, rest, found && !bad
 }
+
+// ParsePairs reads a list of keys and values, such as "a=1:b=2". A key can occur more than one time.
+//
+// Parameters:
+//   - text: the list. It can have quotation marks and backslashes, as in [NextToken].
+//   - assign: the characters that can be between a key and its value.
+//   - separators: the characters that can be between two pairs.
+func ParsePairs(text, assign, separators string) (pairs [][2]string, err error) {
+	for text != "" {
+		key, rest := NextToken(text, assign)
+		if key == "" || rest == "" {
+			return nil, fmt.Errorf("a key and a value are necessary at %q", text)
+		}
+		value, rest := NextToken(rest[1:], separators)
+		if value == "" {
+			return nil, fmt.Errorf("a value is necessary for %q", key)
+		}
+		pairs = append(pairs, [2]string{key, value})
+		text = rest
+		if text != "" {
+			text = text[1:]
+		}
+	}
+	return pairs, nil
+}

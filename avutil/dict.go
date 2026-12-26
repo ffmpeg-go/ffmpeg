@@ -133,3 +133,12 @@ func (d *Dict) rename(names []TagName, direction func(TagName) (from, to string)
 	}
 	d.entries = renamed
 }
+
+// ParseDict reads a list of tags, such as "title=One:artist=Two". Refer to [ParsePairs] for the parameters.
+func ParseDict(text, assign, separators string) (d Dict, err error) {
+	pairs, err := ParsePairs(text, assign, separators)
+	for _, p := range pairs {
+		d.Set(p[0], p[1])
+	}
+	return d, err
+}

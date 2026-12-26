@@ -90,7 +90,7 @@ type demuxer struct {
 	foundData  bool     // The program found the samples.
 	nextRoot   int64    // The position of the next atom that is not in a different atom, or zero.
 
-	tracks        []*track // The tracks of the streams, in the same order.
+	tracks        []*track // A track with immersive audio has several streams.
 	iso           bool     // The file is an MP4 file, and not a QuickTime file.
 	quickTime     bool     // An MP4 file is also compatible with QuickTime.
 	timeScale     int
@@ -213,6 +213,7 @@ func (d *demuxer) readHeader() error {
 		}
 		t.addSideData()
 	}
+	d.separateCodes()
 	for i := range d.fragments.items {
 		if item := &d.fragments.items[i]; item.position <= d.fragment.position {
 			item.read = true
@@ -239,7 +240,7 @@ func (d *demuxer) finishTrack(t *track) error {
 	switch s.Type {
 	case avcodec.Audio:
 		if s.ID == avcodec.AAC {
-			s.SkipSamples(s.InitialPadding)
+			t.skipSamples(s.InitialPadding)
 		}
 	case avcodec.Video:
 		if t.counted > 0 && t.countedTime > 0 {
@@ -266,7 +267,9 @@ func (d *demuxer) finishTrack(t *track) error {
 			}
 			rate = 0
 		}
-		s.BitRate = rate
+		for _, stream := range t.streams() {
+			stream.BitRate = rate
+		}
 	}
 	return nil
 }
@@ -364,7 +367,7 @@ func (d *demuxer) ReadPacket(p *avcodec.Packet) error {
 		}
 
 		s := t.stream
-		if s.Discard == avformat.DiscardAll {
+		if s.Discard == avformat.DiscardAll && t.immersive == nil {
 			t.finishPacket(p, sample, d.fragment.found)
 			p.Release()
 			d.resetPacket(p)
@@ -376,6 +379,14 @@ func (d *demuxer) ReadPacket(p *avcodec.Packet) error {
 		}
 		if s.Discard == avformat.DiscardNonKey && !entry.Key {
 			continue
+		}
+		if t.immersive != nil {
+			t.finishPacket(p, sample, d.fragment.found)
+			err := d.readSample(t, p, entry.Size)
+			if err != avformat.ErrAgain && !t.reader.EOF() {
+				t.sample = sample
+			}
+			return err
 		}
 		if err := d.readData(t, p, entry.Size); err != nil {
 			if !t.reader.EOF() {
@@ -674,7 +685,7 @@ func (t *track) skipAt(sample int) int {
 
 // Seek implements [avformat.Seeker].
 func (d *demuxer) Seek(s *avformat.Stream, time int64, flags avformat.SeekFlags) error {
-	selected := d.tracks[s.Index]
+	selected := d.trackOf(s)
 	sample, err := d.seekTrack(selected, time, flags)
 	if err != nil {
 		return err
@@ -683,13 +694,13 @@ func (d *demuxer) Seek(s *avformat.Stream, time int64, flags avformat.SeekFlags)
 		return d.seekTogether(selected, sample)
 	}
 	found := s.Entries[sample].Time
-	s.SkipSamples(selected.skipAt(sample))
+	selected.skipSamples(selected.skipAt(sample))
 	for _, t := range d.tracks {
 		if t == selected {
 			continue
 		}
 		if sample, err := d.seekTrack(t, avutil.RescaleTime(found, s.TimeBase, t.stream.TimeBase), flags); err == nil {
-			t.stream.SkipSamples(t.skipAt(sample))
+			t.skipSamples(t.skipAt(sample))
 		}
 	}
 	return nil

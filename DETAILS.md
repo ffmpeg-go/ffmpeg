@@ -58,6 +58,7 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avformat/ogg` | Ogg files with Vorbis, Opus, FLAC, Speex, Theora, VP8, Dirac and OGM streams |
 | `avformat/matroska` | Matroska and WebM files, WebM files in chunks, and the manifests of WebM DASH |
 | `avformat/mov` | The demuxer for MP4 and QuickTime files: the atoms, the tables of samples, fragments, edit lists, chapters, timecodes, and encryption. It also reads HEIF and AVIF pictures |
+| `avformat/iamf`, `avutil/iamf` | Immersive audio (IAMF): the demuxer and the muxer, and the description of the audio elements and the mixes. The MP4 demuxer uses the same reader |
 | `avformat/mpegts` | MPEG transport streams (`.ts`, `.m2ts`) with their programs and tables |
 | `avformat/elementary` | Files that contain only one video stream, such as `.h264`, `.hevc`, `.m4v` and `.mjpeg`, and files with DVB subtitles or teletext |
 | `avformat/isom` | The parts that MP4 and Matroska have in common: the codes of the codecs, the configuration records of H.264, HEVC, VVC, AV1 and Dolby Vision, the palettes of QuickTime, the channels, the languages, and the descriptors of MPEG-4 |
@@ -447,6 +448,8 @@ The benchmark of the MPEG-TS demuxer reads 2400 MB in each second, and the bench
 
 The benchmark of the MP4 demuxer reads a file with 100 000 samples of 1000 bytes in 25 ms. This is 4000 MB in each second.
 
+The benchmark of the IAMF demuxer reads 8,000 packets in 9 ms. The benchmark of the muxer writes them in 8 ms.
+
 The video parsers read 320 MB (H.261) to 1450 MB in each second on one core. The H.264 parser reads 400 MB in each second.
 
 ## Differences from FFmpeg
@@ -457,7 +460,7 @@ These parts give an error:
 - The types of devices, because their modules are not in the port yet. The options and the filters for devices are ready.
 - The hash functions MurmurHash3 and RIPEMD in the checksum muxers.
 - WAV files with codecs other than PCM.
-- The options `-stereo3d`, `-dump_attachment` and `-stream_group` of `ffmpeg`.
+- The options `-stereo3d` and `-dump_attachment` of `ffmpeg`.
 - The conversion of channels that have a custom order. The formats can read and write these channel layouts.
 - Some tools of USAC (xHE-AAC): the codec for speech, the time warping, the enhanced spectral band replication, and the replication with a ratio that is not 2:1. The fixed-point decoder does not decode USAC. FFmpeg has the same limits.
 
@@ -483,7 +486,10 @@ These parts of the containers have a different behaviour:
 - If a VVC picture has several subpictures, FFmpeg writes an incorrect bit depth in the configuration record. The port writes the correct one.
 - If the HEVC parameter sets contain the timing of a decoder, FFmpeg can read the values after it from an incorrect position. The port reads them from the correct position.
 - The demuxer for MPEG-TS does not find the sample rate of Opus and DTS streams yet, because it needs their parsers.
-- The MP4 demuxer does not read IAMF sound yet. For HEIF and AVIF files, it finds the pictures, the tiles, the gain maps and the EXIF metadata. The decoders for these pictures are not in the port yet.
+- For HEIF and AVIF files, the MP4 demuxer finds the pictures, the tiles, the gain maps and the EXIF metadata. The decoders for these pictures are not in the port yet.
+- If an IAMF parameter corrects the gain of more than seven channels, FFmpeg writes an incorrect bit, and its demuxer cannot read the values. The port writes the bit that the demuxer expects.
+- If a part of a mix in `-stream_group` does not start with `submix=`, FFmpeg shows an error but writes the file. The port stops. With the property `map`, the other properties that you give have priority over the properties of the source.
+- `ffprobe` does not show the IAMF parameters of decoded frames yet.
 - FFmpeg uses its DV demuxer to find the format of DV sound in QuickTime files. The port has no DV demuxer yet, so these streams keep the codec `dvaudio`.
 - If a program seeks in an MP4 file with the option `-seek_streams_individually 0`, FFmpeg can give incorrect presentation times for the other streams. The port gives the correct times.
 - The MP4 demuxer has a limit for the number of samples if the file does not contain data for each of them, and if the input is a pipe. Thus a small damaged file cannot use all memory.

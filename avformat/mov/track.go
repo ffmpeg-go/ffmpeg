@@ -127,6 +127,7 @@ type track struct {
 	samplesPerFrame uint32
 
 	protection protection
+	immersive  *immersiveTrack // It is nil if the track does not have immersive audio.
 }
 
 // sampleTables contains the tables of the header that are not necessary after the program made the index.
@@ -220,7 +221,7 @@ func (d *demuxer) readTrack(a atom) error {
 	s := d.in.AddStream(avcodec.Parameters{Type: avcodec.Data}, avutil.Rational{})
 	s.Code = -1
 	t := d.newTrack(s)
-	d.present = s.Index
+	d.present = len(d.tracks) - 1
 	if err := d.readAtoms(a); err != nil {
 		return err
 	}
@@ -245,6 +246,9 @@ func (d *demuxer) readTrack(a atom) error {
 	}
 	d.buildIndex(t)
 	t.updateDurations()
+	if t.immersive != nil {
+		t.immersive.shareIndex()
+	}
 	d.openReference(t)
 
 	if s.Type == avcodec.Video {

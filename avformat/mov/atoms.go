@@ -84,7 +84,7 @@ func init() {
 		"pcmC": (*demuxer).readPCMConfig, "dac3": (*demuxer).readAC3, "dec3": (*demuxer).readEAC3,
 		"ddts": (*demuxer).readDTS, "chan": (*demuxer).readChannels, "chnl": (*demuxer).readChannelLayout,
 		"dfLa": (*demuxer).readFLAC, "dOps": (*demuxer).readOpus, "dmlp": (*demuxer).readTrueHD,
-		"mhaC": (*demuxer).readMPEGH, "srat": (*demuxer).readSampleRate,
+		"mhaC": (*demuxer).readMPEGH, "iacb": (*demuxer).readImmersive, "srat": (*demuxer).readSampleRate,
 		"dvcC": (*demuxer).readDolbyVision, "dvvC": (*demuxer).readDolbyVision, "dvwC": (*demuxer).readDolbyVision,
 		"hvcE": (*demuxer).readEnhancementConfig, "lhvC": (*demuxer).readLayeredConfig,
 

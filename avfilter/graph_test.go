@@ -38,6 +38,21 @@ func TestGraphErrors(t *testing.T) {
 		"sine,aeval=0|0|0:c=stereo":          "3 expressions",
 		"color=c=nocolor":                    "nocolor",
 		"testsrc=d=1,split=2[a][b];[a][b]no": "no such filter",
+		"sine,pan":                           "needs a channel layout",
+		"sine,pan=stereo|c2=c0":              "does not exist in the layout",
+		"sine,pan=stereo|c0=c0|FL=c0":        "out channel 0 twice",
+		"sine,pan=stereo|c0=c0+c0":           "in channel 0 twice",
+		"sine,pan=stereo|c0=c0+FR":           "mix named and numbered",
+		"sine,pan=stereo|c0/c0":              "Syntax error after channel name",
+		"sine,pan=stereo|c0=c0 c1":           "Syntax error near",
+		"sine,pan=stereo|c0=0.5*x":           "Expected channel name",
+		"sine,channelmap":                    "layout is not set",
+		"sine,channelmap=0|1|2:stereo":       "does not match the number",
+		"sine,channelmap=0-FL|1-FL:stereo":   "twice in output layout",
+		"sine,channelmap=0-FC|1-FL:stereo":   "does not have the channel",
+		"sine,channelmap=0-FL|FR:stereo":     "Failed to parse",
+		"sine,channelmap=3":                  "input channel #3 not available",
+		"sine,channelmap=FR":                 "input channel 'FR' not available",
 	} {
 		t.Run(text, func(t *testing.T) {
 			g, _, err := newGraph(text, avfilter.Formats{})
