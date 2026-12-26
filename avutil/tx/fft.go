@@ -248,11 +248,15 @@ func splitRadixFFT[T Sample](dst, src []Complex[T], tab *tables[T]) {
 	}
 }
 
+// largestExponent is the exponent of the largest power of two with a fast transform. In FFmpeg, it is 17, and the time for
+// larger powers of two increases with the square of the size. The filter showcwt needs 18.
+const largestExponent = 18
+
 // fftCodelets returns the codelets for complex numbers.
 func fftCodelets[T Sample]() []*codelet[T] {
 	const both = outOfPlace | InPlace
 	var all []*codelet[T]
-	for n := 2; n <= 131072; n *= 2 {
+	for n := 2; n <= 262144; n *= 2 {
 		all = append(all, &codelet[T]{
 			kind: FFT, flags: both | preshuffle, factors: []int{2}, needed: 1, minN: n, maxN: n,
 			init: func(s *context[T], r *request) error {

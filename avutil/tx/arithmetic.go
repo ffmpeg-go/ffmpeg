@@ -158,8 +158,8 @@ func (a Complex[T]) scaled(x T) Complex[T] { return Complex[T]{mul(a.Re, x), mul
 
 // tables contains the factors and the codelets for one type of numbers.
 type tables[T Sample] struct {
-	cosines  [18][]T // cos(2*pi*i/n) for a quarter of the circle. The index is the exponent of n.
-	once     [18]sync.Once
+	cosines  [largestExponent + 1][]T // cos(2*pi*i/n) for a quarter of the circle. The index is the exponent of n.
+	once     [largestExponent + 1]sync.Once
 	five     [4]T // cos(72°), cos(36°), sin(72°), sin(36°)
 	three    [2]T // cos(30°), cos(60°)
 	seven    [3]Complex[T]

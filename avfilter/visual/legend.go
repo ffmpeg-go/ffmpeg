@@ -54,24 +54,6 @@ func writeText(picture *avutil.Frame, x, y int, text string, vertical bool) {
 	}
 }
 
-// fill sets all pixels of a rectangle to one value.
-//
-// Parameters:
-//   - picture: the picture.
-//   - p: the plane.
-//   - left, top, width, height: the rectangle. The part out of the picture is ignored.
-//   - value: the value.
-func fill(picture *avutil.Frame, p, left, top, width, height int, value byte) {
-	right := min(left+width, picture.Width)
-	left = min(max(left, 0), right)
-	for y := max(top, 0); y < min(top+height, picture.Height); y++ {
-		line := picture.Data[p][y*picture.Linesize[p]:][left:right]
-		for x := range line {
-			line[x] = value
-		}
-	}
-}
-
 // clockText returns the text for a time.
 //
 // Parameters:

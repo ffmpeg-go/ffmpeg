@@ -2069,6 +2069,28 @@ func TestSpectrogramReference(t *testing.T) {
 	}
 }
 
+// TestWaveletReference compares the filter showcwt with FFmpeg.
+func TestWaveletReference(t *testing.T) {
+	const pair = "aevalsrc='sin(n/9)*(0.6+0.4*sin(t*9))|0.8*sin(n/7.3+t)*random(0)':d=0.9:s=44100,"
+	const four = "aevalsrc='sin(n/9)*0.5|sin(n/7)*0.9|random(0)-0.5|sin(n*n/5000)':c=quad:d=1.1:s=8000,"
+	graphs := []string{
+		pair + "showcwt", pair + "showcwt=s=100x64:slide=scroll:mode=phase:bar=0.2", pair + "showcwt=s=100x64:slide=scroll:mode=magphase:bar=0.3:direction=rl",
+		pair + "showcwt=s=64x100:slide=scroll:mode=channel:bar=0.2:direction=ud:rotation=0.2", pair + "showcwt=s=64x100:slide=scroll:mode=stereo:bar=0.3:direction=du:rotation=-0.3",
+		pair + "showcwt=s=30x64:slide=frame:mode=stereo", four + "showcwt=s=30x64:slide=frame:direction=rl:mode=channel", four + "showcwt=s=64x30:slide=frame:direction=ud:bar=0.1", four + "showcwt=s=64x30:slide=frame:direction=du:pps=100",
+		pair + "showcwt=s=20x64:direction=rl:pps=300:rate=auto", four + "showcwt=s=64x64:bar=1:mode=magphase", four + "showcwt=s=64x64:deviation=10:pps=200:rate=100:logb=0.01,format=yuva444p",
+		pair + "aformat=cl=mono,showcwt=s=64x64:mode=stereo:min=100:max=5000:imin=0.1:imax=0.7",
+	}
+	for _, scale := range []string{"log", "bark", "mel", "erbs", "sqrt", "cbrt", "qdrt", "fm"} {
+		graphs = append(graphs, pair+"showcwt=s=100x64:min=200:scale="+scale)
+	}
+	for _, scale := range []string{"linear", "sqrt", "cbrt", "qdrt"} {
+		graphs = append(graphs, pair+"showcwt=s=100x64:imax=0.8:iscale="+scale)
+	}
+	for _, graph := range graphs {
+		filtertest.Compare(t, graph, avfilter.Formats{}, "-cpuflags", "0")
+	}
+}
+
 // TestPhaseReference compares the messages of the filter aphasemeter with FFmpeg.
 func TestPhaseReference(t *testing.T) {
 	const sound = "aevalsrc='sin(n/9)|if(lt(mod(t,3),1),sin(n/9),if(lt(mod(t,3),2),-sin(n/9),random(0)))':d=5.5:s=8000,"

@@ -133,6 +133,93 @@ func (g *growth[F]) tanh(x F) F {
 	return result
 }
 
+// Sinh32 returns the hyperbolic sine of x with the accuracy of the function sinhf in the GNU C Library.
+//
+// Parameters:
+//   - x: the argument.
+func Sinh32(x float32) float32 {
+	size, half := max(x, -x), float32(math.Copysign(.5, float64(x)))
+	switch {
+	case size != size || size < 0x1p-28:
+		return x
+	case size >= 22:
+		return half * Exp32(size)
+	}
+	t := singleGrowth.expm1(size)
+	if size < 1 {
+		return half * (2*t - float32(t*t)/(t+1))
+	}
+	return half * (t + t/(t+1))
+}
+
+// Asinh32 returns the inverse hyperbolic sine of x with the accuracy of the function asinhf in the GNU C Library.
+//
+// Parameters:
+//   - x: the argument.
+func Asinh32(x float32) float32 {
+	size := max(x, -x)
+	root := func(v float32) float32 { return float32(math.Sqrt(float64(v))) }
+	square := float32(size * size)
+	var result float32
+	switch {
+	case size != size || size < 0x1p-15:
+		return x
+	case size > 0x1p15:
+		result = Log32(size) + 6.9314718246e-01
+	case size > 2:
+		result = Log32(2*size + 1/(root(square+1)+size))
+	default:
+		result = log1p32(size + square/(1+root(1+square)))
+	}
+	return float32(math.Copysign(float64(result), float64(x)))
+}
+
+// logarithmTerms has the coefficients of the function log1pf.
+var logarithmTerms = [...]float32{
+	6.6666668653e-01, 4.0000000596e-01, 2.8571429849e-01, 2.2222198546e-01, 1.8183572590e-01, 1.5313838422e-01, 1.4798198640e-01,
+}
+
+// log1p32 returns the natural logarithm of 1 + x with the accuracy of the function log1pf in the GNU C Library.
+//
+// Parameters:
+//   - x: a number from 2^-15 to 2^20.
+func log1p32(x float32) float32 {
+	part, rest, power := x, float32(0), 0
+	if x >= .41421356 {
+		sum := 1 + x
+		bits := math.Float32bits(sum)
+		power = int(bits>>23) - 127
+		if power > 0 {
+			rest = 1 - (sum - x)
+		} else {
+			rest = x - (sum - 1)
+		}
+		rest /= sum
+		exponent := uint32(127)
+		if bits &= 1<<23 - 1; bits >= 0x3504f7 {
+			power++
+			exponent--
+		}
+		part = math.Float32frombits(bits|exponent<<23) - 1
+	}
+	high, low := float32(float32(power)*singleGrowth.ln2High), float32(float32(power)*singleGrowth.ln2Low)
+	half := float32(float32(.5*part) * part)
+	if part == 0 {
+		return high + (rest + low)
+	}
+	if max(part, -part) < 0x1p-20 {
+		r := float32(half * (1 - float32(float32(2.0/3)*part)))
+		return high - ((r - (low + rest)) - part)
+	}
+	s := part / (2 + part)
+	z := float32(s * s)
+	r := float32(s * (half + float32(z*horner(logarithmTerms[:], z))))
+	if power == 0 {
+		return part - (half - r)
+	}
+	return high - ((half - (r + (low + rest))) - part)
+}
+
 // Tanh32 returns the hyperbolic tangent of x with the accuracy of the function tanhf in the GNU C Library.
 //
 // Parameters:

@@ -40,7 +40,7 @@ func init() {
 	register(kind{
 		name: "showspectrum", description: "Convert input audio to a spectrum video output.",
 		options: append([]string{"slide", "overlap", "data", "fps"}, spectrogramOptions...), aliases: map[string]string{"s": "size"},
-		samples: []avutil.SampleFormat{avutil.SampleFloatPlanar}, pixels: spectrogramPixels, ownRate: true,
+		samples: []avutil.SampleFormat{avutil.SampleFloatPlanar}, pixels: lumaPixels, ownRate: true,
 		make: func(o *avutil.Options) (painter, error) {
 			s := &spectrumHistory{
 				spectrogram: newSpectrogram(o, 0, scaleSquareRoot, false),
@@ -68,9 +68,6 @@ func init() {
 		},
 	})
 }
-
-// spectrogramPixels has the pixel formats of the two filters.
-var spectrogramPixels = []avutil.PixelFormat{avutil.PixelFormatYUV444P, avutil.PixelFormatYUVJ444P, avutil.PixelFormatYUVA444P}
 
 // spectrumScale is a curve for the magnitudes.
 type spectrumScale int
@@ -420,7 +417,7 @@ func (g *spectrogram) drawLine(picture *avutil.Frame) {
 			position, step = g.pixel(picture, p, 0, g.position), 1
 		}
 		for i := range g.line {
-			data[position] = byte(math.RoundToEven(float64(min(max(g.line[i][p], 0), 255))))
+			data[position] = roundByte(g.line[i][p])
 			position += step
 		}
 	}
@@ -434,40 +431,6 @@ func (g *spectrogram) drawLine(picture *avutil.Frame) {
 //   - x, y: the position in the part with the spectrum.
 func (g *spectrogram) pixel(picture *avutil.Frame, p, x, y int) int {
 	return (g.top+y)*picture.Linesize[p] + g.left + x
-}
-
-// newCanvas returns a black picture. If the picture has an alpha plane, it is fully transparent.
-//
-// Parameters:
-//   - p: the output.
-func (g *spectrogram) newCanvas(p *pictureOutput) (*avutil.Frame, error) {
-	picture, err := p.newPicture(0)
-	if err != nil {
-		return nil, err
-	}
-	picture.Color.Range = avutil.RangeFull
-	erase(picture, 0, 0)
-	return picture, nil
-}
-
-// erase makes a part of the picture black.
-//
-// Parameters:
-//   - picture: the picture.
-//   - left, top: the first column and the first row of the part.
-func erase(picture *avutil.Frame, left, top int) {
-	for p := range picture.Data {
-		value := byte(0)
-		if p == 1 || p == 2 {
-			value = 128
-		}
-		for y := top; y < picture.Height; y++ {
-			line := picture.Data[p][y*picture.Linesize[p]:][left:picture.Width]
-			for x := range line {
-				line[x] = value
-			}
-		}
-	}
 }
 
 // slideMode is a method to show the new lines.
@@ -530,7 +493,7 @@ func (h *spectrumHistory) paint(s *screen, sound *avutil.Frame) (*avutil.Frame, 
 	h.mixLine()
 	if s.canvas == nil {
 		var err error
-		if s.canvas, err = h.newCanvas(&s.pictureOutput); err != nil {
+		if s.canvas, err = s.newCanvas(); err != nil {
 			return nil, err
 		}
 		if h.legend {
@@ -539,9 +502,9 @@ func (h *spectrumHistory) paint(s *screen, sound *avutil.Frame) (*avutil.Frame, 
 	}
 	switch h.slide {
 	case slideScroll:
-		h.scroll(s.canvas, 1)
+		scroll(s.canvas, h.left, h.top, h.width, h.height, h.horizontal, 1)
 	case slideBack:
-		h.scroll(s.canvas, -1)
+		scroll(s.canvas, h.left, h.top, h.width, h.height, h.horizontal, -1)
 	}
 	if h.slide != slideFull || h.position == 0 {
 		h.begin = sound.PTS
@@ -586,43 +549,13 @@ func (h *spectrumHistory) finish(s *screen) (*avutil.Frame, int64) {
 	}
 	// This erases a part of the legend also.
 	if h.horizontal {
-		erase(s.canvas, 0, h.position)
+		erase(s.canvas, 0, h.position, s.width, s.height)
 	} else {
-		erase(s.canvas, h.position, 0)
+		erase(s.canvas, h.position, 0, s.width, s.height)
 	}
 	picture := s.canvas
 	s.canvas, picture.PTS = nil, h.begin
 	return picture, h.end
-}
-
-// scroll moves the old lines.
-//
-// Parameters:
-//   - picture: the picture.
-//   - direction: the lines move to the start of the picture (1) or to the end (-1).
-func (h *spectrumHistory) scroll(picture *avutil.Frame, direction int) {
-	for p, data := range picture.Data {
-		stride := picture.Linesize[p]
-		if !h.horizontal {
-			for y := range h.height {
-				line := data[h.pixel(picture, p, 0, y):][:h.width]
-				if direction > 0 {
-					copy(line, line[1:])
-				} else {
-					copy(line[1:], line)
-				}
-			}
-			continue
-		}
-		start, step := h.pixel(picture, p, 0, 0), stride*direction
-		if direction < 0 {
-			start = h.pixel(picture, p, 0, h.height-1)
-		}
-		for range h.height - 1 {
-			copy(data[start:][:h.width], data[start+step:])
-			start += step
-		}
-	}
 }
 
 // spectrumSummary is the filter showspectrumpic. It makes one picture for the complete sound.
@@ -635,7 +568,7 @@ type spectrumSummary struct {
 func (p *spectrumSummary) Negotiate() error {
 	p.context.Inputs[0].To = avfilter.AnyAudio()
 	p.context.Inputs[0].To.SampleFormats = avfilter.NewList(avutil.SampleFloatPlanar)
-	p.offer(spectrogramPixels...)
+	p.offer(lumaPixels...)
 	return nil
 }
 
@@ -652,7 +585,7 @@ func (p *spectrumSummary) ConfigureOutput(out *avfilter.Link) error {
 // summarize returns the picture for all sound that the filter keeps. If there are more samples than the windows of all
 // lines need, a line shows the average of some windows.
 func (p *spectrumSummary) summarize() (*avutil.Frame, error) {
-	picture, err := p.newCanvas(&p.pictureOutput)
+	picture, err := p.newCanvas()
 	if err != nil {
 		return nil, err
 	}
