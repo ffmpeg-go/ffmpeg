@@ -20,6 +20,7 @@ package isom
 import (
 	"encoding/binary"
 
+	"github.com/ffmpeg-go/ffmpeg/avcodec/hevc"
 	"github.com/ffmpeg-go/ffmpeg/avcodec/nal"
 	"github.com/ffmpeg-go/ffmpeg/internal/bitio"
 )
@@ -39,7 +40,6 @@ var hevcArrays = [...]byte{hevcVPS, hevcSPS, hevcPPS, hevcPrefixSEI, hevcSuffixS
 const (
 	hevcRecordSize       = 23   // The size of a record without units.
 	largestSegmentation  = 4096 // The largest correct value of hevcRecord.segmentation.
-	mostShortReferences  = 64   // The largest number of short-term reference picture sets.
 	hevcVersion          = 1
 	mostVPS, mostSPS     = 16, 16
 	mostPPS              = 64
@@ -236,24 +236,7 @@ func (h *hevcRecord) parseProfile(r *bitio.Reader, hasProfile bool, layers int) 
 	} else {
 		r.Skip(8)
 	}
-	skipLayerProfiles(r, layers)
-}
-
-// skipLayerProfiles skips the profiles and the levels of the temporal layers.
-//
-// Parameters:
-//   - r: the parameter set.
-//   - layers: the number of temporal layers minus one.
-func skipLayerProfiles(r *bitio.Reader, layers int) {
-	const profileSize, levelSize = 88, 8
-	size := 0
-	for range layers {
-		size += int(r.Bit())*profileSize + int(r.Bit())*levelSize
-	}
-	if layers > 0 {
-		r.Skip(2 * (8 - layers))
-	}
-	r.Skip(size)
+	hevc.SkipLayerProfiles(r, layers)
 }
 
 // parseVPS reads a video parameter set.
@@ -272,18 +255,18 @@ func (h *hevcRecord) parseVPS(r *bitio.Reader) {
 	h.temporalLayers = max(h.temporalLayers, uint32(layers)+1)
 	r.Skip(17)
 	h.parseProfile(r, true, layers)
-	skipOrdering(r, layers)
+	hevc.SkipOrdering(r, layers)
 
 	largestLayer, layerSets := int(r.Bits(6)), int(r.UE())
 	r.Skip(min((largestLayer+1)*layerSets, r.Left()))
 	if r.Flag() { // Information about the time.
-		skipTiming(r)
+		hevc.SkipTiming(r)
 		for i := range r.UE() {
 			if r.Left() <= 0 {
 				return
 			}
 			r.UE()
-			skipReferenceDecoder(r, i == 0 || r.Flag(), layers)
+			hevc.SkipReferenceDecoder(r, i == 0 || r.Flag(), layers)
 		}
 	}
 	if r.Flag() {
@@ -347,71 +330,6 @@ func (h *hevcRecord) parseVPSExtension(r *bitio.Reader, internalBase bool, video
 	}
 }
 
-// skipOrdering skips the sizes of the buffers for the temporal layers.
-//
-// Parameters:
-//   - r: the parameter set.
-//   - layers: the number of temporal layers minus one.
-func skipOrdering(r *bitio.Reader, layers int) {
-	const codes = 3
-	if r.Flag() {
-		skipCodes(r, codes*layers)
-	}
-	skipCodes(r, codes)
-}
-
-// skipTiming skips the duration of a picture.
-//
-// Parameters:
-//   - r: the parameter set.
-func skipTiming(r *bitio.Reader) {
-	r.Skip(64)
-	if r.Flag() {
-		r.UE()
-	}
-}
-
-// skipReferenceDecoder skips the parameters of the hypothetical reference decoder.
-//
-// Parameters:
-//   - r: the parameter set.
-//   - common: true if the data has the common parameters.
-//   - layers: the number of temporal layers minus one.
-func skipReferenceDecoder(r *bitio.Reader, common bool, layers int) {
-	kinds, codes := 0, 2 // The number of lists for each layer, and the number of codes for each entry.
-	if common {
-		kinds = int(r.Bit()) + int(r.Bit())
-		if kinds > 0 {
-			if r.Flag() { // Parameters for parts of pictures.
-				codes = 4
-				r.Skip(19 + 8 + 4)
-			} else {
-				r.Skip(8)
-			}
-			r.Skip(15)
-		}
-	}
-	for range layers + 1 {
-		fixedRate := r.Flag() || r.Flag()
-		lowDelay := false
-		if fixedRate {
-			r.UE()
-		} else {
-			lowDelay = r.Flag()
-		}
-		entries := uint32(0)
-		if !lowDelay {
-			if entries = r.UE(); entries > 31 {
-				return
-			}
-		}
-		for range kinds * int(entries+1) {
-			skipCodes(r, codes)
-			r.Skip(1)
-		}
-	}
-}
-
 // parseSPS reads a sequence parameter set. The result is false if it is not correct.
 //
 // Parameters:
@@ -440,101 +358,36 @@ func (h *hevcRecord) parseSPS(r *bitio.Reader, layer uint32) bool {
 		if h.chroma = r.UE(); h.chroma == 3 {
 			r.Skip(1)
 		}
-		skipCodes(r, 2) // The width and the height.
+		nal.SkipCodes(r, 2) // The width and the height.
 		if r.Flag() {
-			skipCodes(r, 4) // The visible part.
+			nal.SkipCodes(r, 4) // The visible part.
 		}
 		h.luma, h.chromaDepth = r.UE(), r.UE()
 	}
 	orderBits := int(min(r.UE(), 12)) + 4
 	if !extension {
-		skipOrdering(r, layers)
+		hevc.SkipOrdering(r, layers)
 	}
-	skipCodes(r, 6) // The sizes of the blocks.
+	nal.SkipCodes(r, 6) // The sizes of the blocks.
 	if r.Flag() {
 		if extension && r.Flag() {
 			r.Skip(6)
 		} else if r.Flag() {
-			skipScalingLists(r)
+			hevc.SkipScalingLists(r)
 		}
 	}
 	r.Skip(2)
 	if r.Flag() { // Blocks without compression.
 		r.Skip(8)
-		skipCodes(r, 2)
+		nal.SkipCodes(r, 2)
 		r.Skip(1)
 	}
-	if !skipReferenceSets(r, orderBits) {
+	if !hevc.SkipReferenceSets(r, orderBits) {
 		return false
 	}
 	r.Skip(2)
 	if r.Flag() {
 		h.parseUsability(r, layers)
-	}
-	return true
-}
-
-// skipScalingLists skips the factors for the coefficients.
-//
-// Parameters:
-//   - r: the parameter set.
-func skipScalingLists(r *bitio.Reader) {
-	for size := range 4 {
-		lists := 6
-		if size == 3 {
-			lists = 2
-		}
-		for range lists {
-			codes := 1 // The position of an equal list.
-			if r.Flag() {
-				if codes = min(64, 16<<(2*size)); size > 1 {
-					codes++
-				}
-			}
-			skipCodes(r, codes)
-		}
-	}
-}
-
-// skipReferenceSets skips the sets of reference pictures. The result is false if they are not correct.
-//
-// Parameters:
-//   - r: the parameter set.
-//   - orderBits: the number of bits for the position of a picture.
-func skipReferenceSets(r *bitio.Reader, orderBits int) bool {
-	sets := r.UE()
-	if sets > mostShortReferences {
-		return false
-	}
-	pictures := uint64(0) // The number of pictures in the previous set.
-	for i := range sets {
-		if i > 0 && r.Flag() { // The set changes the previous set.
-			r.Skip(1)
-			r.UE()
-			count := uint64(0)
-			for j := uint64(0); j <= pictures && r.Left() > 0; j++ {
-				if r.Flag() || r.Flag() {
-					count++
-				}
-			}
-			pictures = count
-			continue
-		}
-		pictures = uint64(r.UE()) + uint64(r.UE())
-		if pictures*2 > uint64(max(r.Left(), 0)) {
-			return false
-		}
-		for range pictures {
-			r.UE()
-			r.Skip(1)
-		}
-	}
-	if r.Flag() { // Long-term references.
-		count := r.UE()
-		if count > 31 {
-			return false
-		}
-		r.Skip(int(count) * (orderBits + 1))
 	}
 	return true
 }
@@ -559,16 +412,16 @@ func (h *hevcRecord) parseUsability(r *bitio.Reader, layers int) {
 		}
 	}
 	if r.Flag() {
-		skipCodes(r, 2) // The position of the chroma samples.
+		nal.SkipCodes(r, 2) // The position of the chroma samples.
 	}
 	r.Skip(3)
 	if r.Flag() {
-		skipCodes(r, 4) // The part of the picture for the display.
+		nal.SkipCodes(r, 4) // The part of the picture for the display.
 	}
 	if r.Flag() {
-		skipTiming(r)
+		hevc.SkipTiming(r)
 		if r.Flag() {
-			skipReferenceDecoder(r, true, layers)
+			hevc.SkipReferenceDecoder(r, true, layers)
 		}
 	}
 	if r.Flag() {
@@ -582,14 +435,14 @@ func (h *hevcRecord) parseUsability(r *bitio.Reader, layers int) {
 // Parameters:
 //   - r: the parameter set.
 func (h *hevcRecord) parsePPS(r *bitio.Reader) {
-	skipCodes(r, 2)
+	nal.SkipCodes(r, 2)
 	r.Skip(7)
-	skipCodes(r, 3)
+	nal.SkipCodes(r, 3)
 	r.Skip(2)
 	if r.Flag() {
 		r.UE()
 	}
-	skipCodes(r, 2)
+	nal.SkipCodes(r, 2)
 	r.Skip(4)
 	const mixed, slices, tiles, wavefronts = 0, 1, 2, 3
 	hasTiles, hasWavefronts := r.Flag(), r.Flag()

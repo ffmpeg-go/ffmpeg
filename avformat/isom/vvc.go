@@ -269,7 +269,7 @@ func (v *vvcRecord) parseSPS(r *bitio.Reader) bool {
 	width, height := r.UE(), r.UE()
 	v.width, v.height = uint16(max(uint32(v.width), width)), uint16(max(uint32(v.height), height))
 	if r.Flag() {
-		skipCodes(r, 4) // The visible part.
+		nal.SkipCodes(r, 4) // The visible part.
 	}
 	if r.Flag() {
 		skipSubpictures(r, width, height, blockBits)

@@ -68,6 +68,10 @@ const (
 	PictureI       PictureType = 'I' // No other pictures.
 	PictureP       PictureType = 'P' // Pictures before it.
 	PictureB       PictureType = 'B' // Pictures before and after it.
+	PictureS       PictureType = 'S' // Pictures before it, with a motion of the full picture.
+	PictureSI      PictureType = 'i' // No other pictures. The picture is for a change to a different stream.
+	PictureSP      PictureType = 'p' // Pictures before it. The picture is for a change to a different stream.
+	PictureBI      PictureType = 'b' // No other pictures, but other pictures do not use the picture.
 )
 
 // String returns the letter for the type.
