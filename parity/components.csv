@@ -920,7 +920,7 @@ demuxer,ast,core,yes,todo,,libavformat/ast.c libavformat/astdec.c,
 demuxer,astc,core,yes,todo,,libavformat/astcdec.c,
 demuxer,au,core,yes,todo,,libavformat/au.c libavformat/pcm.c,
 demuxer,av1,core,yes,done,avformat/elementary,libavformat/av1dec.c,av1_frame_merge_bsf av1_parser
-demuxer,avi,core,yes,todo,,libavformat/avidec.c,riffdec
+demuxer,avi,core,yes,done,avformat/avi,libavformat/avidec.c,riffdec
 demuxer,avisynth,wrappers,no,todo,,libavformat/avisynth.c,avisynth riffdec
 demuxer,avr,core,yes,todo,,libavformat/avr.c libavformat/pcm.c,
 demuxer,avs,core,yes,todo,,libavformat/avs.c libavformat/voc_packet.c libavformat/voc.c,
@@ -962,7 +962,7 @@ demuxer,dsicin,core,yes,todo,,libavformat/dsicin.c,
 demuxer,dss,core,yes,todo,,libavformat/dss.c,
 demuxer,dts,core,yes,done,avformat/dts,libavformat/dtsdec.c libavformat/rawdec.c,dca_parser
 demuxer,dtshd,core,yes,done,avformat/dts,libavformat/dtshddec.c,dca_parser
-demuxer,dv,core,yes,todo,,,dvprofile
+demuxer,dv,core,yes,done,avformat/dv,,dvprofile
 demuxer,dvbsub,core,yes,done,avformat/elementary,libavformat/dvbsub.c libavformat/rawdec.c,
 demuxer,dvbtxt,core,yes,done,avformat/elementary,libavformat/dvbtxt.c libavformat/rawdec.c,
 demuxer,dvdvideo,wrappers,no,todo,,libavformat/dvdvideodec.c libavformat/dvdclut.c,mpegps_demuxer libdvdnav libdvdread
