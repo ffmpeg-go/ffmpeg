@@ -20,38 +20,6 @@ package mpegenc
 
 import "github.com/ffmpeg-go/ffmpeg/avcodec/blocks"
 
-// These are the indexes of the predictions that [slice.overlapBlock] mixes.
-const (
-	overlapMiddle = iota // With the vector of the block.
-	overlapTop           // With the vector of the block above, and so on.
-	overlapLeft
-	overlapRight
-	overlapBottom
-	overlapCount
-)
-
-// overlapWeights has the weight of each prediction for each pixel. The sum of the weights of a pixel is 8.
-var overlapWeights = [overlapCount][64]uint16{
-	overlapMiddle: {
-		4, 5, 5, 5, 5, 5, 5, 4, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 6, 6, 6, 6, 5, 5, 5, 5, 6, 6, 6, 6, 5, 5,
-		5, 5, 6, 6, 6, 6, 5, 5, 5, 5, 6, 6, 6, 6, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 4, 5, 5, 5, 5, 5, 5, 4,
-	},
-	overlapTop: {
-		2, 2, 2, 2, 2, 2, 2, 2, 1, 1, 2, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
-	},
-	overlapLeft: {
-		2, 1, 1, 1, 0, 0, 0, 0, 2, 2, 1, 1, 0, 0, 0, 0, 2, 2, 1, 1, 0, 0, 0, 0, 2, 2, 1, 1, 0, 0, 0, 0,
-		2, 2, 1, 1, 0, 0, 0, 0, 2, 2, 1, 1, 0, 0, 0, 0, 2, 2, 1, 1, 0, 0, 0, 0, 2, 1, 1, 1, 0, 0, 0, 0,
-	},
-	overlapRight: {
-		0, 0, 0, 0, 1, 1, 1, 2, 0, 0, 0, 0, 1, 1, 2, 2, 0, 0, 0, 0, 1, 1, 2, 2, 0, 0, 0, 0, 1, 1, 2, 2,
-		0, 0, 0, 0, 1, 1, 2, 2, 0, 0, 0, 0, 1, 1, 2, 2, 0, 0, 0, 0, 1, 1, 2, 2, 0, 0, 0, 0, 1, 1, 1, 2,
-	},
-	overlapBottom: {
-		32: 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2,
-	},
-}
-
 // overlapBlocks predicts a macroblock with its vectors and the vectors of the blocks near it.
 //
 // Parameters:
@@ -84,8 +52,8 @@ func (s *slice) overlapBlocks(mode blocks.Mode) {
 	sum := point{}
 	for i := range 4 {
 		x, y := 1+i&1, 1+i>>1
-		s.overlapBlock(mode, i, [overlapCount]point{
-			overlapMiddle: near[y][x], overlapTop: near[y-1][x], overlapLeft: near[y][x-1], overlapRight: near[y][x+1], overlapBottom: near[y+1][x],
+		s.overlapBlock(mode, i, [blocks.OverlapCount]point{
+			blocks.OverlapMiddle: near[y][x], blocks.OverlapTop: near[y-1][x], blocks.OverlapLeft: near[y][x-1], blocks.OverlapRight: near[y][x+1], blocks.OverlapBottom: near[y+1][x],
 		})
 		sum = sum.add(near[y][x])
 	}
@@ -98,40 +66,19 @@ func (s *slice) overlapBlocks(mode blocks.Mode) {
 //   - mode: refer to [blocks.Mode].
 //   - n: the number of the block.
 //   - vectors: the vectors for each prediction.
-func (s *slice) overlapBlock(mode blocks.Mode, n int, vectors [overlapCount]point) {
-	var sums [64]uint16
+func (s *slice) overlapBlock(mode blocks.Mode, n int, vectors [blocks.OverlapCount]point) {
+	var sum blocks.Overlap
 	stride, scratch := s.stride, s.motion.scratch
 	for i, v := range vectors {
-		if i == 0 || v != vectors[overlapMiddle] {
+		if i == 0 || v != vectors[blocks.OverlapMiddle] {
 			at, part := s.limitPosition(point{16*s.mbX + 8*(n&1), 16*s.mbY + 8*(n>>1)}.add(v.shift(1)), point{v.x & 1, v.y & 1}, 16)
 			// The prediction in the middle stays in the first columns, because other vectors can be the same.
 			target := scratch[8*min(i, 1):]
 			blocks.HalfPels[mode][blocks.Size8][part.x+2*part.y].Best(target, s.fetch(&s.previous.planes[0], at.x, at.y, 9, 9), stride, 8)
-			s.addWeighted(&sums, target, &overlapWeights[i])
+			sum.Add(i, target, stride)
 			continue
 		}
-		s.addWeighted(&sums, scratch, &overlapWeights[i])
+		sum.Add(i, scratch, stride)
 	}
-	dst := s.output.pixels(0, 8*(n&1)+8*(n>>1)*stride)
-	for y := range 8 {
-		row := dst[y*stride:][:8]
-		for x := range row {
-			row[x] = byte((sums[y*8+x] + 4) >> 3)
-		}
-	}
-}
-
-// addWeighted adds the weighted pixels of a prediction.
-//
-// Parameters:
-//   - sums: the sum for each pixel.
-//   - pixels: the prediction.
-//   - weights: the weight for each pixel.
-func (s *slice) addWeighted(sums *[64]uint16, pixels []byte, weights *[64]uint16) {
-	for y := range 8 {
-		row, sum, weight := pixels[y*s.stride:][:8], sums[y*8:][:8], weights[y*8:][:8]
-		for x, v := range row {
-			sum[x] += uint16(v) * weight[x]
-		}
-	}
+	sum.Write(s.output.pixels(0, 8*(n&1)+8*(n>>1)*stride), stride)
 }

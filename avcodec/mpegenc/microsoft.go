@@ -25,6 +25,7 @@ import (
 	"sync"
 
 	"github.com/ffmpeg-go/ffmpeg/avcodec"
+	"github.com/ffmpeg-go/ffmpeg/avcodec/blocks"
 	"github.com/ffmpeg-go/ffmpeg/avcodec/mpegtables"
 	"github.com/ffmpeg-go/ffmpeg/avutil"
 	"github.com/ffmpeg-go/ffmpeg/internal/bitio"
@@ -217,7 +218,7 @@ func newMicrosoft(frames *avcodec.Parameters, o *avutil.Options, id avcodec.ID, 
 		m.intraCodes, m.interCodes = wmv7Codes(), wmv7Codes()
 	case versionWMV8:
 		m.intraCodes, m.interCodes = usualCodes(), usualCodes()
-		e.inverse = wmvTransform
+		e.inverse = blocks.InverseWMV
 	}
 	if version >= versionWMV7 {
 		if frames.Width&1 != 0 {

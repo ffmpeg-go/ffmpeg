@@ -45,3 +45,26 @@ type LongCode struct {
 // Parameters:
 //   - w: the output.
 func (c *LongCode) Write(w *bitio.Writer) { w.Bits(int(c.Length), c.Bits) }
+
+// List returns the codes for the decoder. The symbol of a code is its index. A code with the length zero does not exist.
+//
+// Parameters:
+//   - codes: the codes.
+func List(codes []Code) []bitio.Code {
+	list := make([]bitio.Code, len(codes))
+	for i, c := range codes {
+		list[i] = bitio.Code{Bits: uint32(c.Bits), Length: int(c.Length), Symbol: int32(i)}
+	}
+	return list
+}
+
+// ListLong is [List] for codes that can have more than 16 bits.
+//
+// Parameters: refer to List.
+func ListLong(codes []LongCode) []bitio.Code {
+	list := make([]bitio.Code, len(codes))
+	for i, c := range codes {
+		list[i] = bitio.Code{Bits: c.Bits, Length: int(c.Length), Symbol: int32(i)}
+	}
+	return list
+}

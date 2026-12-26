@@ -48,6 +48,7 @@ func kernelCases() (cases []kerneltest.Case) {
 	}
 	cases = append(cases,
 		kerneltest.NewCase("forward transform", Forward, transform), kerneltest.NewCase("inverse transform", Inverse, transform),
+		kerneltest.NewCase("inverse transform of WMV 8", InverseWMV, transform),
 		kerneltest.NewCase("inverse transform of On2", InverseOn2, func(f func(b *Block, offset int32)) kerneltest.Call {
 			return func(_, _, _ []byte, words *[64]int16) int {
 				for i := range words {

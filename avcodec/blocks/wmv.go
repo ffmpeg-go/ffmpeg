@@ -15,12 +15,12 @@
 
 // Ported to Go from libavcodec/wmv2dsp.c in FFmpeg 9.1.
 
-package mpegenc
+package blocks
 
 import "github.com/ffmpeg-go/ffmpeg/internal/kernel"
 
-// wmvTransform is the inverse transform of Windows Media Video 8.
-var wmvTransform = kernel.New(inverseWMV)
+// InverseWMV is the inverse transform of Windows Media Video 8.
+var InverseWMV = kernel.New(inverseWMV)
 
 // These are the factors of the transform: 2048 * sqrt(2) * cos(i*pi/16).
 const (
@@ -37,7 +37,7 @@ const (
 //
 // Parameters:
 //   - b: the block.
-func inverseWMV(b *block) {
+func inverseWMV(b *Block) {
 	for y := range 8 {
 		row := (*[8]int16)(b[8*y:])
 		var in [8]int32
