@@ -254,10 +254,10 @@ decoder,imc,core,yes,todo,,libavcodec/imc.c,bswapdsp sinewin
 decoder,imm4,core,yes,todo,,libavcodec/imm4.c,bswapdsp idctdsp
 decoder,imm5,core,yes,todo,,libavcodec/imm5.c,h264_decoder hevc_decoder
 decoder,imm6,core,yes,todo,,libavcodec/imm6.c,h264_decoder
-decoder,indeo2,core,yes,todo,,libavcodec/indeo2.c,
-decoder,indeo3,core,yes,todo,,libavcodec/indeo3.c,hpeldsp
-decoder,indeo4,core,yes,todo,,libavcodec/indeo4.c libavcodec/ivi.c,ividsp
-decoder,indeo5,core,yes,todo,,libavcodec/indeo5.c libavcodec/ivi.c,ividsp
+decoder,indeo2,core,yes,done,avcodec/indeo,libavcodec/indeo2.c,
+decoder,indeo3,core,yes,done,avcodec/indeo,libavcodec/indeo3.c,hpeldsp
+decoder,indeo4,core,yes,done,avcodec/indeo,libavcodec/indeo4.c libavcodec/ivi.c,ividsp
+decoder,indeo5,core,yes,done,avcodec/indeo,libavcodec/indeo5.c libavcodec/ivi.c,ividsp
 decoder,interplay_acm,core,yes,todo,,libavcodec/interplayacm.c,
 decoder,interplay_dpcm,core,yes,todo,,libavcodec/dpcm.c,
 decoder,interplay_video,core,yes,todo,,libavcodec/interplayvideo.c,hpeldsp

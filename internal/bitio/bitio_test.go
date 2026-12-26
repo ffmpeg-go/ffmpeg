@@ -167,6 +167,10 @@ func TestVLC(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		sv, err := NewSwappedVLC(size, CodesFromLengths[uint8](lengths, nil))
+		if err != nil {
+			t.Fatal(err)
+		}
 		reversed := CodesFromLengths[uint8](lengths, nil)
 		for i, c := range reversed {
 			reversed[i].Bits = 0
@@ -178,8 +182,11 @@ func TestVLC(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		r, lr := NewReader(data), NewLittleReader(little)
+		r, lr, sr := NewReader(data), NewLittleReader(little), NewLittleReader(little)
 		for i, want := range symbols {
+			if got := sr.VLC(sv); got != int32(want) {
+				t.Fatalf("size %d, swapped symbol %d: got %d, want %d", size, i, got, want)
+			}
 			if got := r.VLC(v); got != int32(want) {
 				t.Fatalf("size %d, symbol %d: got %d, want %d", size, i, got, want)
 			}

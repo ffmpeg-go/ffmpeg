@@ -48,6 +48,7 @@ import (
 	_ "github.com/avsuite-go/ffmpeg/avcodec/hap"
 	_ "github.com/avsuite-go/ffmpeg/avcodec/hevc"
 	_ "github.com/avsuite-go/ffmpeg/avcodec/huffyuv"
+	_ "github.com/avsuite-go/ffmpeg/avcodec/indeo"
 	_ "github.com/avsuite-go/ffmpeg/avcodec/lame"
 	_ "github.com/avsuite-go/ffmpeg/avcodec/lcevc"
 	_ "github.com/avsuite-go/ffmpeg/avcodec/magicyuv"

@@ -54,6 +54,10 @@ func NewLittleVLC(size int, codes []Code) (*VLC, error) {
 	return newVLC(size, codes, true)
 }
 
+// NewSwappedVLC makes a table for a [LittleReader] from codes in which the last bit is the lowest one, as for [NewVLC]. The
+// functions that calculate codes from their lengths give such codes.
+func NewSwappedVLC(size int, codes []Code) (*VLC, error) { return newVLC(size, codes, true) }
+
 // MustVLC makes a table from constant data, and panics if the data is not correct.
 //
 // Parameters:
@@ -239,7 +243,7 @@ func (r *Reader) VLC(v *VLC) int32 {
 // VLC reads one code and returns its symbol. If the code does not exist, the result is -1.
 //
 // Parameters:
-//   - v: the table from [NewLittleVLC].
+//   - v: the table from [NewLittleVLC] or [NewSwappedVLC].
 func (r *LittleReader) VLC(v *VLC) int32 {
 	window := r.window()
 	used := uint(v.bits)
