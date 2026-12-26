@@ -34,14 +34,21 @@ func init() {
 			r := &random{
 				reverse: reverse{context: c, prepare: func(*avutil.Frame) error { return nil }}, size: o.Int("frames", 30, 2, 512),
 			}
-			seed := o.Int("seed", -1, -1, math.MaxUint32)
-			if seed < 0 {
-				seed = int(rand.Uint32())
-			}
-			r.generator = lfg.New(uint32(seed))
+			r.generator = lfg.New(readSeed(o))
 			return r, nil
 		},
 	})
+}
+
+// readSeed reads the option with the start value of the random numbers. By default, the value is random.
+//
+// Parameters:
+//   - o: the options.
+func readSeed(o *avutil.Options) uint32 {
+	if seed := o.Int("seed", -1, -1, math.MaxUint32); seed >= 0 {
+		return uint32(seed)
+	}
+	return rand.Uint32()
 }
 
 // random keeps some frames. For each new frame, it sends one of them. At the end, it sends the other frames in the opposite order.

@@ -917,6 +917,9 @@ These parts have a different behaviour:
 - The filter `idet` shows its results one time. FFmpeg makes each graph two times and also shows results without frames for the other one.
 - The filter `zoompan` gives the same result as the C code of FFmpeg (`-cpuflags 0`). The x86 assembly code of the scaler rounds some values differently.
 - The source `smptehdbars` marks its frames as BT.709, which is correct for its colors. FFmpeg marks them as BT.470 BG, because it compares the wrong name.
+- FFmpeg 9.1 stops with a failed assertion if `streamselect` or `astreamselect` has more than one output. Here, these filters can have several outputs.
+- The filter `segment` continues if one of its outputs is closed. In FFmpeg, the other outputs then get no frames, and the program can wait without an end.
+- The mode `ro` of the filter `perms` has no effect. In FFmpeg, it has an effect only on the messages.
 - It is not possible to change the options of a filter while it operates.
 - The resampler corrects two defects of FFmpeg. FFmpeg gives incorrect sound when it mixes three channels or more with 32-bit integers, and when it uses noise shaping for 32-bit output.
 - A float sample that is much too large becomes the largest integer, as in the C code of FFmpeg. The assembly code of FFmpeg gives the lowest integer.
