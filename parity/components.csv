@@ -133,7 +133,7 @@ decoder,brender_pix,core,yes,todo,,libavcodec/brenderpix.c,
 decoder,c93,core,yes,todo,,libavcodec/c93.c,
 decoder,cavs,core,yes,todo,,libavcodec/cavs.c libavcodec/cavsdec.c libavcodec/cavsdsp.c libavcodec/cavsdata.c,blockdsp golomb h264chroma idctdsp qpeldsp videodsp
 decoder,cbd2_dpcm,core,yes,todo,,libavcodec/dpcm.c,
-decoder,ccaption,core,yes,todo,,libavcodec/ccaption_dec.c libavcodec/ass.c,
+decoder,ccaption,core,yes,done,avcodec/captions,libavcodec/ccaption_dec.c libavcodec/ass.c,
 decoder,cdgraphics,core,yes,todo,,libavcodec/cdgraphics.c,
 decoder,cdtoons,core,yes,todo,,libavcodec/cdtoons.c,
 decoder,cdxl,core,yes,todo,,libavcodec/cdxl.c,
@@ -1174,7 +1174,7 @@ demuxer,sami,core,yes,todo,,libavformat/samidec.c libavformat/subtitles.c,
 demuxer,sap,core,yes,todo,,libavformat/sapdec.c,sdp_demuxer
 demuxer,sbc,core,yes,todo,,libavformat/sbcdec.c libavformat/rawdec.c,
 demuxer,sbg,core,yes,todo,,libavformat/sbgdec.c,
-demuxer,scc,core,yes,todo,,libavformat/sccdec.c libavformat/subtitles.c,
+demuxer,scc,core,yes,done,avformat/textsub,libavformat/sccdec.c libavformat/subtitles.c,
 demuxer,scd,core,yes,todo,,libavformat/scd.c,
 demuxer,sdns,core,yes,todo,,libavformat/sdns.c,
 demuxer,sdp,core,yes,todo,,libavformat/rtsp.c,rtpdec
@@ -1405,7 +1405,7 @@ muxer,rtp_mpegts,core,yes,todo,,libavformat/rtpenc_mpegts.c,mpegts_muxer rtp_mux
 muxer,rtsp,core,yes,todo,,libavformat/rtsp.c libavformat/rtspenc.c libavformat/httpauth.c,rtp_muxer http_protocol rtp_protocol rtpenc_chain
 muxer,sap,core,yes,todo,,libavformat/sapenc.c,rtp_muxer rtp_protocol rtpenc_chain
 muxer,sbc,core,yes,todo,,libavformat/rawenc.c,
-muxer,scc,core,yes,todo,,libavformat/sccenc.c,
+muxer,scc,core,yes,done,avformat/textsub,libavformat/sccenc.c,
 muxer,segafilm,core,yes,todo,,libavformat/segafilmenc.c,
 muxer,segment,core,yes,todo,,libavformat/segment.c,
 muxer,smjpeg,core,yes,todo,,libavformat/smjpegenc.c libavformat/smjpeg.c,
@@ -1620,7 +1620,7 @@ filter,amerge,core,yes,done,avfilter/sound,libavfilter/af_amerge.c,
 filter,ametadata,core,yes,done,avfilter/flow,libavfilter/f_metadata.c,avformat
 filter,amf_capture,gpu,no,todo,,libavfilter/vsrc_amf.c,amf
 filter,amix,core,yes,done,avfilter/sound,libavfilter/af_amix.c,
-filter,amovie,core,yes,todo,,libavfilter/src_movie.c,avcodec avformat
+filter,amovie,core,yes,done,avfilter/movie,libavfilter/src_movie.c,avcodec avformat
 filter,amplify,core,yes,done,avfilter/picture,libavfilter/vf_amplify.c,
 filter,amultiply,core,yes,done,avfilter/sound,libavfilter/af_amultiply.c,
 filter,anequalizer,core,yes,todo,,libavfilter/af_anequalizer.c,
@@ -1927,7 +1927,7 @@ filter,minterpolate,core,yes,todo,,libavfilter/vf_minterpolate.c libavfilter/mot
 filter,mix,core,yes,done,avfilter/picture,libavfilter/vf_mix.c libavfilter/framesync.c,
 filter,monochrome,core,yes,done,avfilter/picture,libavfilter/vf_monochrome.c,
 filter,morpho,core,yes,todo,,libavfilter/vf_morpho.c libavfilter/framesync.c,
-filter,movie,core,yes,todo,,libavfilter/src_movie.c,avcodec avformat
+filter,movie,core,yes,done,avfilter/movie,libavfilter/src_movie.c,avcodec avformat
 filter,mpdecimate,gpl,yes,done,gpl/picture,libavfilter/vf_mpdecimate.c,gpl pixelutils
 filter,mptestsrc,gpl,yes,todo,,libavfilter/vsrc_mptestsrc.c,gpl
 filter,msad,core,yes,done,avfilter/picture,libavfilter/vf_identity.c libavfilter/framesync.c,scene_sad
@@ -1987,8 +1987,8 @@ filter,qrencode,wrappers,no,todo,,libavfilter/qrencode.c libavfilter/textutils.c
 filter,qrencodesrc,wrappers,no,todo,,libavfilter/qrencode.c libavfilter/textutils.c,libqrencode
 filter,quirc,wrappers,no,todo,,libavfilter/vf_quirc.c,libquirc
 filter,random,core,yes,done,avfilter/flow,libavfilter/vf_random.c,
-filter,readeia608,core,yes,todo,,libavfilter/vf_readeia608.c,
-filter,readvitc,core,yes,todo,,libavfilter/vf_readvitc.c,
+filter,readeia608,core,yes,done,avfilter/picture,libavfilter/vf_readeia608.c,
+filter,readvitc,core,yes,done,avfilter/picture,libavfilter/vf_readvitc.c,
 filter,realtime,core,yes,todo,,libavfilter/f_realtime.c,
 filter,remap,core,yes,todo,,libavfilter/vf_remap.c libavfilter/framesync.c,
 filter,remap_opencl,gpu,no,todo,,libavfilter/vf_remap_opencl.c libavfilter/framesync.c libavfilter/opencl.c,opencl

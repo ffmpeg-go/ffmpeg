@@ -325,6 +325,7 @@ func open(in *avformat.Input, options *avutil.Options) (avformat.Demuxer, error)
 	d.addSections(pidSDT, d.readServices)
 	d.addSections(pidPAT, d.readPrograms)
 	d.addSections(pidEIT, d.readGuide)
+	d.addSections(pidCable, d.readAlert)
 	if err := d.read(limit / int64(d.size)); err != nil && err != io.EOF && err != avformat.ErrAgain {
 		return nil, err
 	}

@@ -13,7 +13,7 @@ ffmpeg-go is a port of [FFmpeg](https://ffmpeg.org) to the Go language. Its goal
 
 ## Status
 
-The project is at an early stage. The `ffmpeg` command converts WAV, FLAC, MP3, MP2, AAC, AC-3, E-AC-3 (Dolby Digital), DTS, Vorbis, Opus and ADPCM files, raw PCM audio and raw video. It also reads H.264 and VP9 video, writes MPEG-1, MPEG-2 and MPEG-4 video, and reads HE-AAC and xHE-AAC files, with their tags and cover pictures. It reads and writes MP4, MOV, 3GP, Matroska, WebM, Ogg, MPEG transport stream, IVF, CAF, NUT and IAMF (immersive audio) files, and copies their streams without a change. It also shows the contents of HEIC and AVIF pictures. It converts between SRT, WebVTT and ASS subtitles, also inside MKV files. It can change the sample rate, the channels, the picture size and the colors, and it can apply filters. The `ffprobe` command shows information about these files. The decoders for other video, such as HEVC and AV1, come later. The output is the same as from FFmpeg. The [parity report](parity/README.md) shows which parts of FFmpeg are complete.
+The project is at an early stage. The `ffmpeg` command converts WAV, FLAC, MP3, MP2, AAC, AC-3, E-AC-3 (Dolby Digital), DTS, Vorbis, Opus and ADPCM files, raw PCM audio and raw video. It also reads H.264 and VP9 video, writes MPEG-1, MPEG-2 and MPEG-4 video, and reads HE-AAC and xHE-AAC files, with their tags and cover pictures. It reads and writes MP4, MOV, 3GP, Matroska, WebM, Ogg, MPEG transport stream, IVF, CAF, NUT and IAMF (immersive audio) files, and copies their streams without a change. It also shows the contents of HEIC and AVIF pictures. It converts between SRT, WebVTT and ASS subtitles, also inside MKV files. It converts the closed captions of American television (NTSC line 21 and digital captions) and teletext to subtitles. It can change the sample rate, the channels, the picture size and the colors, and it can apply filters. The `ffprobe` command shows information about these files. The decoders for other video, such as HEVC and AV1, come later. The output is the same as from FFmpeg. The [parity report](parity/README.md) shows which parts of FFmpeg are complete.
 
 The project also includes a port of [SoX](https://codeberg.org/sox_ng/sox_ng), the audio tool. Almost all of its effects are ready for Go programs. The [SoX page](sox/README.md) tells you more.
 
@@ -53,6 +53,12 @@ Convert subtitles to a different format:
 ./ffmpeg -i in.srt out.vtt
 ```
 
+Get the closed captions from an H.264 video:
+
+```
+./ffmpeg -f lavfi -i "movie=in.ts[out0+subcc]" -map 0:1 captions.srt
+```
+
 Show information about a file, as text or as JSON:
 
 ```
@@ -66,7 +72,8 @@ Show information about a file, as text or as JSON:
 
 - **Easy to install:** one program, with nothing else to set up.
 - **Easy to include:** Go programs can use only the parts that they need.
-- **Same results:** each part is tested against the C version of FFmpeg.
+- **Same results:** each part from FFmpeg is tested against the C version.
+- **More formats:** some captions and subtitles that FFmpeg cannot read, with code from VLC.
 
 ## Licence
 
