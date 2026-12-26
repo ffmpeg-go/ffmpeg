@@ -19,8 +19,8 @@
 package picture
 
 import (
-	"github.com/ffmpeg-go/ffmpeg/internal/libm"
-	"github.com/ffmpeg-go/ffmpeg/internal/pixels"
+	"github.com/avsuite-go/ffmpeg/internal/libm"
+	"github.com/avsuite-go/ffmpeg/internal/pixels"
 )
 
 // turnEdge selects the pixels for the positions out of the picture. The numbers are the numbers of FFmpeg.

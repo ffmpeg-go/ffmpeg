@@ -20,7 +20,7 @@ package h264
 import (
 	"slices"
 
-	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/avutil"
 )
 
 // markReferences changes the buffer of the references after a picture that other pictures can use.

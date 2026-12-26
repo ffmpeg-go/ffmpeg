@@ -21,7 +21,7 @@ package window
 import (
 	"math"
 
-	"github.com/ffmpeg-go/ffmpeg/internal/libm"
+	"github.com/avsuite-go/ffmpeg/internal/libm"
 )
 
 // Function is a window function. The filters accept these numbers in their options.

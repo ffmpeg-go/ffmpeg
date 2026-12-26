@@ -21,7 +21,7 @@ import (
 	"encoding/binary"
 	"strings"
 
-	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/avutil"
 )
 
 // move is the conversion of one component of the output.

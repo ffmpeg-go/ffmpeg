@@ -18,7 +18,7 @@
 package h2645
 
 import (
-	"github.com/ffmpeg-go/ffmpeg/avcodec/cbs"
+	"github.com/avsuite-go/ffmpeg/avcodec/cbs"
 )
 
 // RawFilmGrain contains the film grain. A decoder adds it to the pictures. All codecs have the same elements, but the last

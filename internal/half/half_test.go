@@ -16,7 +16,7 @@ import (
 	"math"
 	"testing"
 
-	"github.com/ffmpeg-go/ffmpeg/internal/half"
+	"github.com/avsuite-go/ffmpeg/internal/half"
 )
 
 // TestFloat32 compares all numbers with their definition.

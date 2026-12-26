@@ -17,8 +17,8 @@ package pixels
 import (
 	"math"
 
-	"github.com/ffmpeg-go/ffmpeg/avfilter"
-	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/avfilter"
+	"github.com/avsuite-go/ffmpeg/avutil"
 )
 
 // Value is the type of a component in a picture.

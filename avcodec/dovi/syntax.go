@@ -19,8 +19,8 @@ package dovi
 import (
 	"math"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec/cbs"
-	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/avcodec/cbs"
+	"github.com/avsuite-go/ffmpeg/avutil"
 )
 
 // These are the values of the field CoefficientType in a [Header].

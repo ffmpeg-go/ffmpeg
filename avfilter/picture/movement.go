@@ -19,8 +19,8 @@
 package picture
 
 import (
-	"github.com/ffmpeg-go/ffmpeg/avutil"
-	"github.com/ffmpeg-go/ffmpeg/internal/pixels"
+	"github.com/avsuite-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/internal/pixels"
 )
 
 // movementFinder finds the movement of the blocks of a video for the filter minterpolate.

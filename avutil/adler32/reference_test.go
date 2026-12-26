@@ -20,7 +20,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/ffmpeg-go/ffmpeg/internal/reftest"
+	"github.com/avsuite-go/ffmpeg/internal/reftest"
 )
 
 // TestUpdateAgainstFFmpeg compares the checksum of each video frame with the framecrc output of the C version.

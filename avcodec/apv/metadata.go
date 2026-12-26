@@ -16,7 +16,7 @@
 
 package apv
 
-import "github.com/ffmpeg-go/ffmpeg/avcodec/cbs"
+import "github.com/avsuite-go/ffmpeg/avcodec/cbs"
 
 // These are the types of metadata.
 const (

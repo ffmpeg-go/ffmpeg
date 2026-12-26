@@ -16,7 +16,7 @@ package typesr
 import (
 	"math"
 
-	"github.com/ffmpeg-go/ffmpeg/sox/dolby/internal/compander"
+	"github.com/avsuite-go/ffmpeg/sox/dolby/internal/compander"
 )
 
 // The overshoot suppression. The paper does not give exact numbers for it. They have an effect only on sudden changes of the level.

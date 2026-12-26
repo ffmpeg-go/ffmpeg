@@ -21,8 +21,8 @@ import (
 	"fmt"
 	"math/bits"
 
-	"github.com/ffmpeg-go/ffmpeg/avutil"
-	"github.com/ffmpeg-go/ffmpeg/internal/bitio"
+	"github.com/avsuite-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/internal/bitio"
 )
 
 // These are the parts of the parameters that a substream can change. Each one is a bit in the field present.

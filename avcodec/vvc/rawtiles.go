@@ -16,7 +16,7 @@
 
 package vvc
 
-import "github.com/ffmpeg-go/ffmpeg/avcodec/cbs"
+import "github.com/avsuite-go/ffmpeg/avcodec/cbs"
 
 // RawTiles tells how the encoder divides the picture into tiles and slices. The unit of all sizes is a block of the largest
 // size, or a tile.

@@ -20,9 +20,9 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec"
-	"github.com/ffmpeg-go/ffmpeg/avutil"
-	_ "github.com/ffmpeg-go/ffmpeg/internal/components"
+	"github.com/avsuite-go/ffmpeg/avcodec"
+	"github.com/avsuite-go/ffmpeg/avutil"
+	_ "github.com/avsuite-go/ffmpeg/internal/components"
 )
 
 // requiredOptions gives the options that a filter cannot operate without.

@@ -21,9 +21,9 @@ import (
 	"encoding/binary"
 	"slices"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec/picture"
-	"github.com/ffmpeg-go/ffmpeg/avutil"
-	"github.com/ffmpeg-go/ffmpeg/internal/bitio"
+	"github.com/avsuite-go/ffmpeg/avcodec/picture"
+	"github.com/avsuite-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/internal/bitio"
 )
 
 const (

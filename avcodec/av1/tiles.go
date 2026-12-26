@@ -19,7 +19,7 @@ package av1
 import (
 	"fmt"
 
-	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/avutil"
 )
 
 // TileFinder finds the tiles in the packets of a stream. The encryption of a file changes only the tiles.

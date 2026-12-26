@@ -20,8 +20,8 @@ package picture
 import (
 	"math/bits"
 
-	"github.com/ffmpeg-go/ffmpeg/internal/kernel"
-	"github.com/ffmpeg-go/ffmpeg/internal/pixels"
+	"github.com/avsuite-go/ffmpeg/internal/kernel"
+	"github.com/avsuite-go/ffmpeg/internal/pixels"
 )
 
 // position is the position of a block, or a movement.

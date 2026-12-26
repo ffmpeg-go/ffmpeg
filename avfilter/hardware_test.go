@@ -16,11 +16,11 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/ffmpeg-go/ffmpeg/avfilter"
-	_ "github.com/ffmpeg-go/ffmpeg/avfilter/flow"
-	_ "github.com/ffmpeg-go/ffmpeg/avfilter/picture"
-	"github.com/ffmpeg-go/ffmpeg/avutil"
-	"github.com/ffmpeg-go/ffmpeg/internal/hardwaretest"
+	"github.com/avsuite-go/ffmpeg/avfilter"
+	_ "github.com/avsuite-go/ffmpeg/avfilter/flow"
+	_ "github.com/avsuite-go/ffmpeg/avfilter/picture"
+	"github.com/avsuite-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/internal/hardwaretest"
 )
 
 // TestCropInDevice checks that the filter crop does not change the size of a frame in a device. It only marks the area.

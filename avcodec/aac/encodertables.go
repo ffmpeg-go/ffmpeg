@@ -18,7 +18,7 @@
 
 package aac
 
-import "github.com/ffmpeg-go/ffmpeg/avutil"
+import "github.com/avsuite-go/ffmpeg/avutil"
 
 // channelPlan describes how the encoder divides the channels of a layout into elements.
 type channelPlan struct {

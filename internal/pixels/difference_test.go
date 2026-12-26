@@ -18,7 +18,7 @@ import (
 	"math/rand/v2"
 	"testing"
 
-	"github.com/ffmpeg-go/ffmpeg/internal/kernel"
+	"github.com/avsuite-go/ffmpeg/internal/kernel"
 )
 
 // sums has the functions to test.

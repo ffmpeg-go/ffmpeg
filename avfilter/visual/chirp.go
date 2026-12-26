@@ -22,8 +22,8 @@ package visual
 import (
 	"math"
 
-	"github.com/ffmpeg-go/ffmpeg/avutil/tx"
-	"github.com/ffmpeg-go/ffmpeg/internal/libm"
+	"github.com/avsuite-go/ffmpeg/avutil/tx"
+	"github.com/avsuite-go/ffmpeg/internal/libm"
 )
 
 // chirpTransform calculates the spectrum between two frequencies. It uses the method of Bluestein: a convolution of the

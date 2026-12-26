@@ -21,7 +21,7 @@
 // movement of blocks by parts of a pixel.
 package blocks
 
-import "github.com/ffmpeg-go/ffmpeg/internal/kernel"
+import "github.com/avsuite-go/ffmpeg/internal/kernel"
 
 // Block has the pixels or the coefficients of a square with eight rows.
 type Block = [64]int16

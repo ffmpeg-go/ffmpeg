@@ -25,7 +25,7 @@ import (
 	"math"
 	"simd/archsimd"
 
-	"github.com/ffmpeg-go/ffmpeg/internal/pixels"
+	"github.com/avsuite-go/ffmpeg/internal/pixels"
 )
 
 // The positions of the bytes that join two halves of a vector: the first byte of each half, the second byte of each half, and

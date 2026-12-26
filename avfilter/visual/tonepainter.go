@@ -21,13 +21,13 @@ import (
 	"errors"
 	"math"
 
-	"github.com/ffmpeg-go/ffmpeg/avfilter/draw"
-	"github.com/ffmpeg-go/ffmpeg/avutil"
-	"github.com/ffmpeg-go/ffmpeg/avutil/eval"
-	"github.com/ffmpeg-go/ffmpeg/internal/kernel"
-	"github.com/ffmpeg-go/ffmpeg/internal/libm"
-	"github.com/ffmpeg-go/ffmpeg/internal/stillimage"
-	"github.com/ffmpeg-go/ffmpeg/swscale"
+	"github.com/avsuite-go/ffmpeg/avfilter/draw"
+	"github.com/avsuite-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/avutil/eval"
+	"github.com/avsuite-go/ffmpeg/internal/kernel"
+	"github.com/avsuite-go/ffmpeg/internal/libm"
+	"github.com/avsuite-go/ffmpeg/internal/stillimage"
+	"github.com/avsuite-go/ffmpeg/swscale"
 )
 
 // tonePlane describes one plane of the picture. The rows of RGB have three values for each column.

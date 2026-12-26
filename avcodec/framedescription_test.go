@@ -17,7 +17,7 @@ package avcodec
 import (
 	"testing"
 
-	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/avutil"
 )
 
 // TestDescribe compares the descriptions with the texts that the filters of FFmpeg show.

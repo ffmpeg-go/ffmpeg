@@ -19,7 +19,7 @@ package visual
 import (
 	"math"
 
-	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/avutil"
 )
 
 // lumaPixels has the pixel formats of the filters that show the spectrum over the time.

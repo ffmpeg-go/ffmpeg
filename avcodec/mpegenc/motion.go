@@ -19,10 +19,10 @@
 package mpegenc
 
 import (
-	"github.com/ffmpeg-go/ffmpeg/avcodec/blocks"
+	"github.com/avsuite-go/ffmpeg/avcodec/blocks"
 )
 
-import "github.com/ffmpeg-go/ffmpeg/avutil"
+import "github.com/avsuite-go/ffmpeg/avutil"
 
 // vectorType tells how many vectors a macroblock has.
 type vectorType uint8

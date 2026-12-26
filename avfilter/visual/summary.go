@@ -19,8 +19,8 @@ package visual
 import (
 	"io"
 
-	"github.com/ffmpeg-go/ffmpeg/avfilter"
-	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/avfilter"
+	"github.com/avsuite-go/ffmpeg/avutil"
 )
 
 // summary collects the complete sound and then sends one picture. The filters that make one picture embed it.

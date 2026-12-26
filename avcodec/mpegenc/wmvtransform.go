@@ -17,7 +17,7 @@
 
 package mpegenc
 
-import "github.com/ffmpeg-go/ffmpeg/internal/kernel"
+import "github.com/avsuite-go/ffmpeg/internal/kernel"
 
 // wmvTransform is the inverse transform of Windows Media Video 8.
 var wmvTransform = kernel.New(inverseWMV)

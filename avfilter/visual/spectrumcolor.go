@@ -22,8 +22,8 @@ package visual
 import (
 	"math"
 
-	"github.com/ffmpeg-go/ffmpeg/avutil"
-	"github.com/ffmpeg-go/ffmpeg/internal/libm"
+	"github.com/avsuite-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/internal/libm"
 )
 
 // spectrumPalettes has the names of the palettes. The palette of the channels has a color for each channel.

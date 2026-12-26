@@ -16,7 +16,7 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/ffmpeg-go/ffmpeg/internal/testmedia"
+	"github.com/avsuite-go/ffmpeg/internal/testmedia"
 )
 
 // BenchmarkResize24 measures each version of the functions for 24-bit samples, with 1024 stereo samples.

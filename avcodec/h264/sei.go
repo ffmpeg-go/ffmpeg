@@ -21,9 +21,9 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec/nal"
-	"github.com/ffmpeg-go/ffmpeg/avcodec/sei"
-	"github.com/ffmpeg-go/ffmpeg/internal/bitio"
+	"github.com/avsuite-go/ffmpeg/avcodec/nal"
+	"github.com/avsuite-go/ffmpeg/avcodec/sei"
+	"github.com/avsuite-go/ffmpeg/internal/bitio"
 )
 
 // These are the types of messages.

@@ -22,8 +22,8 @@ package visual
 import (
 	"fmt"
 
-	"github.com/ffmpeg-go/ffmpeg/avutil"
-	"github.com/ffmpeg-go/ffmpeg/internal/libm"
+	"github.com/avsuite-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/internal/libm"
 )
 
 // writeText writes a text to the luma plane. The value of each pixel in the text changes to the opposite value. The alpha

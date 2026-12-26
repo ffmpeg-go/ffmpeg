@@ -23,9 +23,9 @@ import (
 	"math"
 	"math/bits"
 
-	"github.com/ffmpeg-go/ffmpeg/internal/libm"
-	"github.com/ffmpeg-go/ffmpeg/sox/effect"
-	"github.com/ffmpeg-go/ffmpeg/sox/internal/dsp"
+	"github.com/avsuite-go/ffmpeg/internal/libm"
+	"github.com/avsuite-go/ffmpeg/sox/effect"
+	"github.com/avsuite-go/ffmpeg/sox/internal/dsp"
 )
 
 func init() {

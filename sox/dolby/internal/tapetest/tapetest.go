@@ -22,9 +22,9 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/ffmpeg-go/ffmpeg/sox/dolby/internal/compander"
-	"github.com/ffmpeg-go/ffmpeg/sox/effect"
-	"github.com/ffmpeg-go/ffmpeg/sox/internal/soxtest"
+	"github.com/avsuite-go/ffmpeg/sox/dolby/internal/compander"
+	"github.com/avsuite-go/ffmpeg/sox/effect"
+	"github.com/avsuite-go/ffmpeg/sox/internal/soxtest"
 )
 
 // scale is the amplitude of a sine wave at the reference level of the tape, as a sample.

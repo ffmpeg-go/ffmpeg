@@ -17,8 +17,8 @@ package cmdutil
 import (
 	"fmt"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec"
-	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/avcodec"
+	"github.com/avsuite-go/ffmpeg/avutil"
 )
 
 // FindDecoder finds a decoder from its name or from the name of its codec. If the port knows the codec, but does not have

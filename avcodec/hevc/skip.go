@@ -17,8 +17,8 @@
 package hevc
 
 import (
-	"github.com/ffmpeg-go/ffmpeg/avcodec/nal"
-	"github.com/ffmpeg-go/ffmpeg/internal/bitio"
+	"github.com/avsuite-go/ffmpeg/avcodec/nal"
+	"github.com/avsuite-go/ffmpeg/internal/bitio"
 )
 
 // SkipLayerProfiles skips the profiles and the levels of the temporal layers.

@@ -20,11 +20,11 @@ import (
 	"io"
 	"math"
 
-	"github.com/ffmpeg-go/ffmpeg/avfilter"
-	"github.com/ffmpeg-go/ffmpeg/avutil"
-	"github.com/ffmpeg-go/ffmpeg/avutil/tx"
-	"github.com/ffmpeg-go/ffmpeg/internal/pixels"
-	"github.com/ffmpeg-go/ffmpeg/internal/window"
+	"github.com/avsuite-go/ffmpeg/avfilter"
+	"github.com/avsuite-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/avutil/tx"
+	"github.com/avsuite-go/ffmpeg/internal/pixels"
+	"github.com/avsuite-go/ffmpeg/internal/window"
 )
 
 func init() {

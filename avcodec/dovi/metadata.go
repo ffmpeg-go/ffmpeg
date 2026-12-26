@@ -19,7 +19,7 @@
 // scene that a display needs.
 package dovi
 
-import "github.com/ffmpeg-go/ffmpeg/avutil"
+import "github.com/avsuite-go/ffmpeg/avutil"
 
 // Metadata is the metadata of one picture.
 type Metadata struct {

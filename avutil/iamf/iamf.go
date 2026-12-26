@@ -23,7 +23,7 @@ import (
 	"bytes"
 	"encoding/binary"
 
-	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/avutil"
 )
 
 // ParameterKind is the purpose of a [Parameter].

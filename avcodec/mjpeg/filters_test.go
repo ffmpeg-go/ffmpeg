@@ -19,7 +19,7 @@ import (
 	"encoding/binary"
 	"testing"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec"
+	"github.com/avsuite-go/ffmpeg/avcodec"
 )
 
 // TestMedia100 changes a packet of Media 100 to Motion JPEG B.
