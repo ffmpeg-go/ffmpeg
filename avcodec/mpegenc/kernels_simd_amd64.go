@@ -22,7 +22,6 @@
 package mpegenc
 
 import (
-	"encoding/binary"
 	"simd/archsimd"
 
 	"github.com/ffmpeg-go/ffmpeg/internal/pixels"
@@ -58,78 +57,50 @@ func init() {
 // loadGroup reads a group of pixels.
 //
 // Parameters:
-//   - src: the pixels.
+//   - v: the block.
+//   - at: the distance from the first pixel of the block.
 //   - stride: the distance between two rows.
 //   - width: the number of columns, 16 or 8.
-func loadGroup(src []byte, stride, width int) archsimd.Uint8x16 {
+func loadGroup(v pixels.View, at, stride, width int) archsimd.Uint8x16 {
 	if width == 16 {
-		return archsimd.LoadUint8x16(src)
+		return v.Load16(at)
 	}
-	return loadRow8(src).SetElem(1, binary.LittleEndian.Uint64(src[stride:])).AsUint8x16()
+	return v.LoadPair8(at, at+stride)
 }
 
-// loadRow8 reads eight pixels.
+// storeGroup writes a group of pixels.
 //
 // Parameters:
-//   - src: the pixels.
-func loadRow8(src []byte) archsimd.Uint64x2 {
-	return archsimd.Uint64x2{}.SetElem(0, binary.LittleEndian.Uint64(src))
-}
-
-// storeGroup writes a group of pixels. Refer to [loadGroup].
-//
-// Parameters:
-//   - dst: gets the pixels.
-//   - v: the group.
-//   - stride, width: refer to loadGroup.
-func storeGroup(dst []byte, v archsimd.Uint8x16, stride, width int) {
+//   - v, at, stride, width: refer to [loadGroup].
+//   - group: the group.
+func storeGroup(v pixels.View, at, stride, width int, group archsimd.Uint8x16) {
 	if width == 16 {
-		v.Store(dst)
+		v.Store16(at, group)
 		return
 	}
-	binary.LittleEndian.PutUint64(dst, v.AsUint64x2().GetElem(0))
-	binary.LittleEndian.PutUint64(dst[stride:], v.AsUint64x2().GetElem(1))
+	v.StorePair8(at, at+stride, group)
 }
 
-// groups has all groups of a block.
-type groups [16]archsimd.Uint8x16
-
-// load reads a block that moves by half pixels.
+// mean2 calculates the average of two groups.
 //
 // Parameters:
-//   - src, stride, width: refer to [loadGroup].
-//   - count: the number of groups.
-//   - position: refer to [halfPels].
-//   - down: true to round down.
-func (g *groups) load(src []byte, stride, width, count, position int, down bool) {
-	// The average rounds up. The average of the inverted pixels rounds down.
-	flip := archsimd.Uint8x16{}
-	if down {
-		flip = archsimd.BroadcastUint8x16(0xFF)
-	}
-	step, next := 16/width*stride, position&1+position>>1*stride
-	switch position {
-	case 0:
-		for i := range g[:count] {
-			g[i] = loadGroup(src[i*step:], stride, width)
-		}
-	case 3:
-		one := archsimd.BroadcastUint8x16(1)
-		for i := range g[:count] {
-			at := src[i*step:]
-			a, b := loadGroup(at, stride, width).Xor(flip), loadGroup(at[1:], stride, width).Xor(flip)
-			c, d := loadGroup(at[stride:], stride, width).Xor(flip), loadGroup(at[next:], stride, width).Xor(flip)
-			first, second := a.Average(b), c.Average(d)
-			// The average of the averages is one too large if they are different in the lowest bit and one of them is not exact.
-			extra := a.Xor(b).Or(c.Xor(d)).And(first.Xor(second)).And(one)
-			g[i] = first.Average(second).Sub(extra).Xor(flip)
-		}
-	default:
-		for i := range g[:count] {
-			at := src[i*step:]
-			g[i] = loadGroup(at, stride, width).Xor(flip).Average(loadGroup(at[next:], stride, width).Xor(flip)).Xor(flip)
-		}
-	}
+//   - a, b: the groups.
+//   - flip: zero to round up. If all bits are one, the result is the inverted average of the inverted pixels, which rounds down.
+func mean2(a, b, flip archsimd.Uint8x16) archsimd.Uint8x16 {
+	return a.Xor(flip).Average(b.Xor(flip)).Xor(flip)
+}
+
+// mean4 calculates the average of four groups.
+//
+// Parameters:
+//   - a, b, c, d: the groups.
+//   - flip: refer to [mean2].
+func mean4(a, b, c, d, flip archsimd.Uint8x16) archsimd.Uint8x16 {
+	a, b, c, d = a.Xor(flip), b.Xor(flip), c.Xor(flip), d.Xor(flip)
+	first, second := a.Average(b), c.Average(d)
+	// The average of the averages is one too large if they are different in the lowest bit and one of them is not exact.
+	extra := a.Xor(b).Or(c.Xor(d)).And(first.Xor(second)).And(archsimd.BroadcastUint8x16(1))
+	return first.Average(second).Sub(extra).Xor(flip)
 }
 
 // The compiler must not put the functions that make kernels in the init function. Then, the kernels are slow, because the
@@ -141,16 +112,26 @@ func (g *groups) load(src []byte, stride, width, count, position int, down bool)
 //
 //go:noinline
 func newHalfPelAVX2(mode moveMode, width, position int) halfPel {
-	rows := 16 / width
+	right, down, rows := position&1, position>>1, 16/width
 	return func(dst, src []byte, stride, height int) {
-		var moved groups
-		moved.load(src, stride, width, height/rows, position, mode == movePutNoRound)
-		for i := range moved[:height/rows] {
-			d, v := dst[i*rows*stride:], moved[i]
-			if mode == moveAverage {
-				v = v.Average(loadGroup(d, stride, width))
+		pixels.PrepareSmallVectors()
+		in, out := pixels.NewView(src, stride, width+right, height+down), pixels.NewView(dst, stride, width, height)
+		flip := archsimd.BroadcastUint8x16(0)
+		if mode == movePutNoRound {
+			flip = archsimd.BroadcastUint8x16(0xFF)
+		}
+		below := down * stride
+		for at, end, step := 0, height*stride, rows*stride; at < end; at += step {
+			group := loadGroup(in, at, stride, width)
+			if position == 3 {
+				group = mean4(group, loadGroup(in, at+1, stride, width), loadGroup(in, at+below, stride, width), loadGroup(in, at+below+1, stride, width), flip)
+			} else if position != 0 {
+				group = mean2(group, loadGroup(in, at+right+below, stride, width), flip)
 			}
-			storeGroup(d, v, stride, width)
+			if mode == moveAverage {
+				group = group.Average(loadGroup(out, at, stride, width))
+			}
+			storeGroup(out, at, stride, width, group)
 		}
 	}
 }
@@ -161,13 +142,20 @@ func newHalfPelAVX2(mode moveMode, width, position int) halfPel {
 //
 //go:noinline
 func newHalfSADAVX2(width, position int) halfSAD {
-	rows := 16 / width
+	right, down, rows := position&1, position>>1, 16/width
 	return func(a, b []byte, stride, height int) int {
-		var moved groups
-		moved.load(b, stride, width, height/rows, position, false)
-		sum := archsimd.Uint64x2{}
-		for i := range moved[:height/rows] {
-			sum = sum.Add(loadGroup(a[i*rows*stride:], stride, width).SumOf8AbsDiff(moved[i]))
+		pixels.PrepareSmallVectors()
+		in, other := pixels.NewView(b, stride, width+right, height+down), pixels.NewView(a, stride, width, height)
+		up, below := archsimd.BroadcastUint8x16(0), down*stride
+		sum := archsimd.BroadcastUint64x2(0)
+		for at, end, step := 0, height*stride, rows*stride; at < end; at += step {
+			group := loadGroup(in, at, stride, width)
+			if position == 3 {
+				group = mean4(group, loadGroup(in, at+1, stride, width), loadGroup(in, at+below, stride, width), loadGroup(in, at+below+1, stride, width), up)
+			} else if position != 0 {
+				group = group.Average(loadGroup(in, at+right+below, stride, width))
+			}
+			sum = sum.Add(loadGroup(other, at, stride, width).SumOf8AbsDiff(group))
 		}
 		return int(sum.GetElem(0) + sum.GetElem(1))
 	}
@@ -182,9 +170,11 @@ func newHalfSADAVX2(width, position int) halfSAD {
 func newSADAVX2(width int) func(a, b []byte, stride, height int) int {
 	rows := 16 / width
 	return func(a, b []byte, stride, height int) int {
-		sum := archsimd.Uint64x2{}
-		for y := 0; y < height; y += rows {
-			sum = sum.Add(loadGroup(a[y*stride:], stride, width).SumOf8AbsDiff(loadGroup(b[y*stride:], stride, width)))
+		pixels.PrepareSmallVectors()
+		p, q := pixels.NewView(a, stride, width, height), pixels.NewView(b, stride, width, height)
+		sum := archsimd.BroadcastUint64x2(0)
+		for at, end, step := 0, height*stride, rows*stride; at < end; at += step {
+			sum = sum.Add(loadGroup(p, at, stride, width).SumOf8AbsDiff(loadGroup(q, at, stride, width)))
 		}
 		return int(sum.GetElem(0) + sum.GetElem(1))
 	}
@@ -199,10 +189,11 @@ func newSADAVX2(width int) func(a, b []byte, stride, height int) int {
 func newSSEAVX2(width int) func(a, b []byte, stride, height int) int {
 	rows := 16 / width
 	return func(a, b []byte, stride, height int) int {
-		sum := archsimd.Int32x8{}
-		for y := 0; y < height; y += rows {
-			p, q := loadGroup(a[y*stride:], stride, width), loadGroup(b[y*stride:], stride, width)
-			d := p.ExtendToUint16().AsInt16x16().Sub(q.ExtendToUint16().AsInt16x16())
+		pixels.PrepareSmallVectors()
+		p, q := pixels.NewView(a, stride, width, height), pixels.NewView(b, stride, width, height)
+		sum := archsimd.BroadcastInt32x8(0)
+		for at, end, step := 0, height*stride, rows*stride; at < end; at += step {
+			d := loadGroup(p, at, stride, width).ExtendToUint16().Sub(loadGroup(q, at, stride, width).ExtendToUint16()).AsInt16x16()
 			sum = sum.Add(d.DotProductPairs(d))
 		}
 		return addLanes(sum)
@@ -223,9 +214,11 @@ func addLanes(v archsimd.Int32x8) int {
 //
 // Parameters: refer to sumPixels.
 func sumPixelsAVX2(src []byte, stride int) int {
-	sum := archsimd.Uint64x2{}
+	pixels.PrepareSmallVectors()
+	in, zero := pixels.NewView(src, stride, 16, 16), archsimd.BroadcastUint8x16(0)
+	sum := archsimd.BroadcastUint64x2(0)
 	for y := range 16 {
-		sum = sum.Add(archsimd.LoadUint8x16(src[y*stride:]).SumOf8AbsDiff(archsimd.Uint8x16{}))
+		sum = sum.Add(in.Load16(y * stride).SumOf8AbsDiff(zero))
 	}
 	return int(sum.GetElem(0) + sum.GetElem(1))
 }
@@ -234,48 +227,45 @@ func sumPixelsAVX2(src []byte, stride int) int {
 //
 // Parameters: refer to sumSquares.
 func sumSquaresAVX2(src []byte, stride int) int {
-	sum := archsimd.Int32x8{}
+	in, sum := pixels.NewView(src, stride, 16, 16), archsimd.BroadcastInt32x8(0)
 	for y := range 16 {
-		v := archsimd.LoadUint8x16(src[y*stride:]).ExtendToUint16().AsInt16x16()
+		v := in.Load16(y * stride).ExtendToUint16().AsInt16x16()
 		sum = sum.Add(v.DotProductPairs(v))
 	}
 	return addLanes(sum)
-}
-
-// loadWords reads eight pixels and extends them to 16 bits.
-//
-// Parameters:
-//   - src: the pixels.
-func loadWords(src []byte) archsimd.Int16x8 {
-	return loadRow8(src).AsUint8x16().ExtendLo8ToUint16().AsInt16x8()
 }
 
 // readPixelsAVX2 is [readPixels] with vectors.
 //
 // Parameters: refer to readPixels.
 func readPixelsAVX2(b *block, src []byte, stride int) {
-	for y := range 8 {
-		loadWords(src[y*stride:]).Store(b[y*8:])
+	in := pixels.NewView(src, stride, 8, 8)
+	for y := 0; y < 8; y += 2 {
+		in.LoadPair8(y*stride, (y+1)*stride).ExtendToUint16().AsInt16x16().StoreArray((*[16]int16)(b[y*8:]))
 	}
+	archsimd.ClearAVXUpperBits()
 }
 
 // subtractPixelsAVX2 is [subtractPixels] with vectors.
 //
 // Parameters: refer to subtractPixels.
 func subtractPixelsAVX2(d *block, a, b []byte, stride int) {
-	for y := range 8 {
-		loadWords(a[y*stride:]).Sub(loadWords(b[y*stride:])).Store(d[y*8:])
+	p, q := pixels.NewView(a, stride, 8, 8), pixels.NewView(b, stride, 8, 8)
+	for y := 0; y < 8; y += 2 {
+		v := p.LoadPair8(y*stride, (y+1)*stride).ExtendToUint16().Sub(q.LoadPair8(y*stride, (y+1)*stride).ExtendToUint16())
+		v.AsInt16x16().StoreArray((*[16]int16)(d[y*8:]))
 	}
+	archsimd.ClearAVXUpperBits()
 }
 
 // addPixelsAVX2 is [addPixels] with vectors.
 //
 // Parameters: refer to addPixels.
 func addPixelsAVX2(dst []byte, stride int, b *block) {
+	out := pixels.NewView(dst, stride, 8, 8)
 	for y := 0; y < 8; y += 2 {
-		d := dst[y*stride:]
-		v := loadGroup(d, stride, 8).ExtendToUint16().AsInt16x16().AddSaturated(archsimd.LoadInt16x16(b[y*8:]))
-		storeGroup(d, pixels.LimitToBytes(v), stride, 8)
+		v := out.LoadPair8(y*stride, (y+1)*stride).ExtendToUint16().AsInt16x16().AddSaturated(archsimd.LoadInt16x16Array((*[16]int16)(b[y*8:])))
+		out.StorePair8(y*stride, (y+1)*stride, pixels.LimitToBytes(v))
 	}
 	archsimd.ClearAVXUpperBits()
 }
@@ -284,17 +274,15 @@ func addPixelsAVX2(dst []byte, stride int, b *block) {
 //
 // Parameters: refer to averageBlocks.
 func averageBlocksAVX2(dst []byte, dstStride int, a []byte, aStride int, b []byte, bStride, width, height int, round uint32) {
-	flip := archsimd.BroadcastUint8x16(uint8(round) - 1) // Refer to groups.load.
-	if width == 16 {
-		for y := range height {
-			p, q := archsimd.LoadUint8x16(a[y*aStride:]).Xor(flip), archsimd.LoadUint8x16(b[y*bStride:]).Xor(flip)
-			p.Average(q).Xor(flip).Store(dst[y*dstStride:])
-		}
-		return
-	}
+	pixels.PrepareSmallVectors()
+	p, q := pixels.NewView(a, aStride, width, height), pixels.NewView(b, bStride, width, height)
+	out, flip := pixels.NewView(dst, dstStride, width, height), archsimd.BroadcastUint8x16(uint8(round)-1)
 	for y := range height {
-		p, q := loadRow8(a[y*aStride:]).AsUint8x16().Xor(flip), loadRow8(b[y*bStride:]).AsUint8x16().Xor(flip)
-		binary.LittleEndian.PutUint64(dst[y*dstStride:], p.Average(q).Xor(flip).AsUint64x2().GetElem(0))
+		if width == 16 {
+			out.Store16(y*dstStride, mean2(p.Load16(y*aStride), q.Load16(y*bStride), flip))
+		} else {
+			out.Store8(y*dstStride, mean2(p.Load8(y*aStride), q.Load8(y*bStride), flip))
+		}
 	}
 }
 
@@ -310,35 +298,75 @@ func lowpassWords(v *[8]archsimd.Int16x16, round archsimd.Int16x16) archsimd.Uin
 	return pixels.LimitToBytes(sum.Add(round).ShiftAllRight(5))
 }
 
-// storeRow copies one row of pixels.
+// rowOrder has the positions of the pixels for one pair of factors in [lowpassRowsAVX2]. Each half of a vector makes eight
+// results. The first half contains the pixels from the start of the row, and the second half those from orderShift.
+type rowOrder [4][32]int8
+
+// orderShift is the distance between the pixels in the two halves of a vector.
+const orderShift = 1
+
+// newRowOrder calculates the positions. The filter uses a mirror of the row for the pixels that are not in it.
 //
 // Parameters:
-//   - dst, src: the rows.
-//   - width: the number of pixels, 16 or 8.
-func storeRow(dst, src []byte, width int) {
-	if width == 16 {
-		archsimd.LoadUint8x16(src).Store(dst)
-		return
+//   - width: the number of columns, 16 or 8.
+func newRowOrder(width int) (order rowOrder) {
+	mirror := func(x int) int8 {
+		if x < 0 {
+			x = -1 - x
+		} else if x > width {
+			x = 2*width + 1 - x
+		}
+		return int8(x)
 	}
-	binary.LittleEndian.PutUint64(dst, binary.LittleEndian.Uint64(src))
+	for i := range width {
+		shift := int8(0)
+		if i >= 8 {
+			shift = orderShift
+		}
+		for pair := range order {
+			order[pair][2*i], order[pair][2*i+1] = mirror(i-3+2*pair)-shift, mirror(i-2+2*pair)-shift
+		}
+	}
+	return order
 }
+
+// rowOrders has the positions for blocks with 16 and 8 columns.
+var rowOrders = [blockSizes]rowOrder{newRowOrder(16), newRowOrder(8)}
 
 // lowpassRowsAVX2 is [lowpassRows] with vectors.
 //
 // Parameters: refer to lowpassRows.
 func lowpassRowsAVX2(dst, src []byte, stride, width, height int, round uint32) {
+	in, out := pixels.NewView(src, stride, width+1, height), pixels.NewView(dst, 16, width, height)
+	order := &rowOrders[size16]
+	if width == 8 {
+		order = &rowOrders[size8]
+	}
+	order0, order1 := archsimd.LoadInt8x32Array(&order[0]), archsimd.LoadInt8x32Array(&order[1])
+	order2, order3 := archsimd.LoadInt8x32Array(&order[2]), archsimd.LoadInt8x32Array(&order[3])
+	// Each 16-bit value has the factors for two pixels. The factors are -1, 3, -6, 20, 20, -6, 3 and -1.
+	factors0 := archsimd.BroadcastUint16x16(3<<8 | 0xFF).AsInt8x32()
+	factors1 := archsimd.BroadcastUint16x16(20<<8 | 0xFA).AsInt8x32()
+	factors2 := archsimd.BroadcastUint16x16(0xFA<<8 | 20).AsInt8x32()
+	factors3 := archsimd.BroadcastUint16x16(0xFF<<8 | 3).AsInt8x32()
 	half := archsimd.BroadcastInt16x16(int16(15 + round))
-	var line [3 + 17 + 3 + 16]byte // The vectors are longer than the row.
-	var v [8]archsimd.Int16x16
 	for y := range height {
-		row := src[y*stride:][:width+1]
-		storeRow(line[3:], row, width)
-		line[3+width] = row[width]
-		mirrorEnds(line[:], width)
-		for i := range v {
-			v[i] = archsimd.LoadUint8x16(line[i:]).ExtendToUint16().AsInt16x16()
+		var row archsimd.Uint8x32
+		if width == 16 {
+			row = row.SetLo(in.Load16(y * stride)).SetHi(in.Load16(y*stride + orderShift))
+		} else {
+			row = row.SetLo(in.Load8(y*stride).SetElem(8, src[y*stride+8]))
 		}
-		lowpassWords(&v, half).Store(dst[y*16:])
+		sum := row.PermuteOrZeroGrouped(order0).DotProductPairsSaturated(factors0).
+			Add(row.PermuteOrZeroGrouped(order1).DotProductPairsSaturated(factors1)).
+			Add(row.PermuteOrZeroGrouped(order2).DotProductPairsSaturated(factors2)).
+			Add(row.PermuteOrZeroGrouped(order3).DotProductPairsSaturated(factors3))
+		v := pixels.LimitToBytes(sum.Add(half).ShiftAllRight(5))
+		if width == 16 {
+			out.Store16(y*16, v)
+		} else {
+			out.Store8(y*16, v)
+		}
 	}
 	archsimd.ClearAVXUpperBits()
 }
@@ -347,18 +375,27 @@ func lowpassRowsAVX2(dst, src []byte, stride, width, height int, round uint32) {
 //
 // Parameters: refer to lowpassColumns.
 func lowpassColumnsAVX2(dst, src []byte, stride, width int, round uint32) {
-	half := archsimd.BroadcastInt16x16(int16(15 + round))
+	pixels.PrepareSmallVectors()
 	var rows [3 + 17 + 3]archsimd.Int16x16
+	in, out := pixels.NewView(src, stride, width, width+1), pixels.NewView(dst, 16, width, width)
+	half := archsimd.BroadcastInt16x16(int16(15 + round))
 	for y := range width + 1 {
-		row := loadRow8(src[y*stride:]).AsUint8x16()
 		if width == 16 {
-			row = archsimd.LoadUint8x16(src[y*stride:])
+			rows[y+3] = in.Load16(y * stride).ExtendToUint16().AsInt16x16()
+		} else {
+			rows[y+3] = in.Load8(y * stride).ExtendToUint16().AsInt16x16()
 		}
-		rows[y+3] = row.ExtendToUint16().AsInt16x16()
 	}
-	mirrorEnds(rows[:], width)
+	for i := range 3 { // This is [mirrorEnds]. A call of a generic function copies the vectors with slow instructions.
+		rows[2-i], rows[width+4+i] = rows[3+i], rows[width+3-i]
+	}
 	for y := range width {
-		lowpassWords((*[8]archsimd.Int16x16)(rows[y:]), half).Store(dst[y*16:])
+		v := lowpassWords((*[8]archsimd.Int16x16)(rows[y:]), half)
+		if width == 16 {
+			out.Store16(y*16, v)
+		} else {
+			out.Store8(y*16, v)
+		}
 	}
 	archsimd.ClearAVXUpperBits()
 }
