@@ -37,6 +37,7 @@ import (
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/h264"
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/hap"
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/hevc"
+	_ "github.com/ffmpeg-go/ffmpeg/avcodec/lagarith"
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/lame"
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/lcevc"
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/mjpeg"

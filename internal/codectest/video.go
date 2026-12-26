@@ -117,6 +117,9 @@ func decodeVideo(tb testing.TB, id avcodec.ID, data []byte, properties avcodec.P
 		tb.Fatal(err)
 	}
 	stream := avcodec.Parameters{Type: avcodec.Video, ID: id}
+	if bytes.HasPrefix(data, []byte(ivfSignature)) && len(data) > 16 { // Some codecs do not have the size in the stream.
+		stream.Width, stream.Height = int(binary.LittleEndian.Uint16(data[12:])), int(binary.LittleEndian.Uint16(data[14:]))
+	}
 	decoder, err := avcodec.OpenDecoder(descriptor, &stream, avutil.Rational{Num: 1, Den: 25}, avutil.NewOptions(nil))
 	if err != nil {
 		tb.Fatal(err)

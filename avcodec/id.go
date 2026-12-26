@@ -58,6 +58,7 @@ const (
 	MJPEG      ID = "mjpeg"
 	JPEGLS     ID = "jpegls"
 	IPU        ID = "ipu"
+	Lagarith   ID = "lagarith"
 	H261       ID = "h261"
 	H263       ID = "h263"
 	H264       ID = "h264"

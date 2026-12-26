@@ -74,6 +74,7 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avcodec/apv`, `avcodec/lcevc` | The syntax of all headers of APV and of the LCEVC enhancement for `avcodec/cbs`, the parsers, and the bitstream filters `apv_metadata` and `lcevc_metadata`. `avcodec/lcevc` also has the merger that adds the LCEVC data to the packets of the base stream |
 | `avcodec/evc` | The headers of EVC, the parser, and the bitstream filter `evc_frame_merge` |
 | `avcodec/prores`, `avcodec/hap`, `avcodec/dv` | The bitstream filters `prores_metadata`, `hapqa_extract` and `dv_error_marker`. The package `avcodec/dv` also has the properties of all DV formats. The decoders are not in the port yet |
+| `avcodec/lagarith` | The decoder for Lagarith: the range decoder, the predictions and the types of frames |
 | `avcodec/smpte436` | Ancillary data in the form of SMPTE 436M, and the bitstream filters `eia608_to_smpte436m` and `smpte436m_to_eia608` for closed captions |
 | `avcodec/dvbsub` | The parser for DVB subtitles |
 | `avcodec/captions` | The decoders for closed captions (CEA-608 and CEA-708), teletext and emergency alerts (SCTE 18) |
@@ -119,6 +120,7 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avfilter/movie` | The filters that open a media file and decode its streams |
 | `avfilter/draw` | Rectangles, masks and text in all pixel formats |
 | `gpl/picture` | The filters for pictures that need the GPL, such as `eq` |
+| `gpl/lagarith` | The encoder for Lagarith, which the original project publishes with the GPL |
 | `avutil/tx` | The transforms: FFT, MDCT, and the transforms for real numbers |
 | `avutil/hash` | The hash functions, by their FFmpeg names |
 | `avutil/eval` | The expressions in the options of the filters |
@@ -1030,7 +1032,7 @@ The decoder for line 21 captions reads 17 MB in each second. The decoder for dig
 
 ## Parts that are not from FFmpeg
 
-FFmpeg does not have these decoders, or it needs a separate library for them. The port has the code of VLC, and for `hdmv_text_subtitle` also code of libbluray. The parity report does not count them.
+FFmpeg does not have these decoders, or it needs a separate library for them. The port has the code of VLC, and for `hdmv_text_subtitle` also code of libbluray. For Kate, it also has code of libkate. The parity report does not count them.
 
 | Decoder | Data | Input |
 | --- | --- | --- |
@@ -1061,6 +1063,27 @@ The decoders give the same subtitles as VLC, with these differences:
 - The TextST decoder also reads the styles of the disc. It uses the transparency of the colors as libbluray does, which is the opposite of VLC.
 
 The Ogg demuxer also reads OggSpots, which contains a picture for each part of an audio stream. VLC has a decoder for this format. The port gives the PNG or JPEG pictures as a usual video stream. It thus needs a decoder for these pictures only to change them, and not to copy them.
+
+### The Lagarith encoder
+
+Lagarith is a lossless codec for AVI files on Windows. FFmpeg has only a decoder. The package `gpl/lagarith` has the code of the original encoder, version 1.3.27. The codec has the GPL, thus the command `ffmpeg` of this repository does not have the encoder. A program gets it when it imports `github.com/ffmpeg-go/ffmpeg/gpl/lagarith`.
+
+The encoder accepts the pixel formats `gbrp`, `gbrap`, `yuv420p` and `yuv422p`. For the two YUV formats, the width must be a multiple of 4. For `yuv420p`, the height must be a multiple of 2. These are the limits of the original codec.
+
+The packets have the same bytes as those of the original encoder with one thread, with these differences:
+
+- The original encoder can store a plane without range coding, if this makes it some bytes smaller. FFmpeg cannot decode such a plane. The port always uses range coding.
+- If a plane has only differences of 128 or more, the port changes the frequencies such that their sum is a power of two. FFmpeg refuses the other sums, and the original encoder possibly does not stop.
+- The port does not make an empty packet for a picture that is equal to the one before.
+
+The encoder and the decoder process the planes of a picture at the same time. This table shows the time in milliseconds for 40 pictures of 1920x1080 with noise, on a computer with 4 cores.
+
+| Work | C, 1 thread | C, 4 threads | Port, 1 thread | Port, 4 threads |
+| --- | ---: | ---: | ---: | ---: |
+| Decode `yuv420p` | 1792 | 591 | 2690 | 1648 |
+| Decode `gbrp` | 3779 | 1211 | 5286 | 2124 |
+| Encode `yuv420p` | 722 | - | 1423 | 965 |
+| Encode `gbrp` | 1708 | - | 3272 | 1325 |
 
 ## Differences from FFmpeg
 

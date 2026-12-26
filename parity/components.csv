@@ -268,7 +268,7 @@ decoder,jpegls,core,yes,todo,,libavcodec/jpeglsdec.c libavcodec/jpegls.c,mjpeg_d
 decoder,jv,core,yes,todo,,libavcodec/jvdec.c,blockdsp
 decoder,kgv1,core,yes,todo,,libavcodec/kgv1dec.c,
 decoder,kmvc,core,yes,todo,,libavcodec/kmvc.c,
-decoder,lagarith,core,yes,todo,,libavcodec/lagarith.c libavcodec/lagarithrac.c,llviddsp
+decoder,lagarith,core,yes,done,avcodec/lagarith,libavcodec/lagarith.c libavcodec/lagarithrac.c,llviddsp
 decoder,lead,core,yes,todo,,libavcodec/leaddec.c libavcodec/jpegquanttables.c,blockdsp idctdsp jpegtables
 decoder,libaom_av1,wrappers,no,todo,,libavcodec/libaomdec.c libavcodec/libaom.c,libaom itut_t35
 decoder,libaribb24,wrappers,no,todo,,libavcodec/libaribb24.c libavcodec/ass.c,libaribb24
