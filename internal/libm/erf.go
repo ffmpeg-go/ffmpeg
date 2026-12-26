@@ -52,6 +52,29 @@ var (
 	}
 )
 
+// pairs returns the value of a polynomial. It adds the terms in the same order as the C library of GNU, thus the last bit is
+// also the same.
+//
+// Parameters:
+//   - c: the coefficients, with the constant term first. There are five to nine of them.
+//   - x: the variable.
+func pairs(c []float64, x float64) float64 {
+	square := float64(x * x)
+	fourth := float64(square * square)
+	sum := c[0] + float64(x*c[1])
+	for i, power := range [...]float64{square, fourth, float64(fourth * square), float64(fourth * fourth)} {
+		switch rest := c[2*i+2:]; len(rest) {
+		case 0:
+			return sum
+		case 1:
+			return sum + float64(power*rest[0])
+		default:
+			sum += float64(power * (rest[0] + float64(x*rest[1])))
+		}
+	}
+	return sum
+}
+
 // Erf returns the error function of x. Differently from [math.Erf], the result is the same on all computers.
 //
 // Parameters:
@@ -65,10 +88,10 @@ func Erf(x float64) float64 {
 		return x + float64(1.28379167095512586316e-01*x)
 	case size < 0.84375:
 		square := float64(x * x)
-		return x + float64(x*(polynomial(erfSmallP[:], square)/polynomial(erfSmallQ[:], square)))
+		return x + float64(x*(pairs(erfSmallP[:], square)/pairs(erfSmallQ[:], square)))
 	case size < 1.25:
 		s := size - 1
-		ratio := polynomial(erfMiddleP[:], s) / polynomial(erfMiddleQ[:], s)
+		ratio := pairs(erfMiddleP[:], s) / pairs(erfMiddleQ[:], s)
 		return math.Copysign(8.45062911510467529297e-01+ratio, x)
 	}
 	p, q := erfLargeP[:], erfLargeQ[:]
@@ -76,7 +99,7 @@ func Erf(x float64) float64 {
 		p, q = erfLargestP[:], erfLargestQ[:]
 	}
 	s := 1 / float64(size*size)
-	ratio := polynomial(p, s) / polynomial(q, s)
+	ratio := pairs(p, s) / pairs(q, s)
 	z := math.Float64frombits(math.Float64bits(size) &^ (1<<32 - 1)) // The square of z is exact.
 	r := float64(FastExp(float64(-z*z)-0.5625) * FastExp(float64((z-size)*(z+size))+ratio))
 	return math.Copysign(1-r/size, x)

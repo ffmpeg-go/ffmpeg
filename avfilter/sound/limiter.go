@@ -117,7 +117,9 @@ func (l *limiter) ConfigureInput(in *avfilter.Link) error {
 func peak(samples []float64) float64 {
 	largest := 0.
 	for _, x := range samples {
-		largest = max(largest, math.Abs(x))
+		if size := math.Abs(x); size > largest {
+			largest = size
+		}
 	}
 	return largest
 }

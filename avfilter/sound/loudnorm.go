@@ -78,7 +78,7 @@ type loudNorm struct {
 	gains       [steps]float64
 	oldest      int     // The index of the oldest gain.
 	gain        float64 // The newest gain.
-	weights     [21]float64
+	weights     []float64
 	loud        bool // The output reached the specified loudness.
 	limiter     truePeakLimiter
 }
@@ -144,16 +144,7 @@ func (l *loudNorm) ConfigureInput(in *avfilter.Link) error {
 	}
 	l.oldest = 1
 
-	// The weights are a normal distribution with a standard deviation of 3.5 steps.
-	total := 0.
-	for i := range l.weights {
-		x := float64(i - len(l.weights)/2)
-		l.weights[i] = float64(1 / float64(3.5*math.Sqrt(2*math.Pi)) * libm.Exp(-(x * x / 24.5)))
-		total += l.weights[i]
-	}
-	for i := range l.weights {
-		l.weights[i] *= 1 / total
-	}
+	l.weights = normalWeights(21, 3.5)
 	return nil
 }
 

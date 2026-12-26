@@ -17,6 +17,7 @@ import (
 	"fmt"
 	"hash/adler32"
 	"io"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -468,10 +469,65 @@ func TestColorReference(t *testing.T) {
 	}
 }
 
+// TestMessageReference compares the messages of the filters that show measurements with those of FFmpeg.
+func TestMessageReference(t *testing.T) {
+	empty := regexp.MustCompile(`\[Parsed_volumedetect_\d\] n_samples: 0\n`)
+	address := regexp.MustCompile(`(?m)^\[(Parsed_\w+) @ \w+\] `)
+	sound := "aevalsrc='(mod(n*n,777)/777-0.5)*gt(mod(t,2),0.7)|random(0)*lt(mod(t,3),1)':s=48000:d=5"
+	for _, text := range []string{
+		"volumedetect", "aformat=s16p,volume=0.01,volumedetect", "atrim=end=0.003,volumedetect", "silencedetect=d=0.1",
+		"silencedetect=d=0.0003:m=1:n=-40dB", "aformat=s16p,silencedetect=n=0.01:d=0.01", "aformat=s32,silencedetect=d=0.5",
+		"loudnorm=print_format=json", "loudnorm=I=-12:TP=-9:print_format=summary", "atrim=end=2,loudnorm=print_format=json",
+		"aformat=cl=5.1,loudnorm=LRA=12:print_format=json", "aformat=cl=mono,loudnorm=dual_mono=1:print_format=json",
+	} {
+		t.Run(text, func(t *testing.T) {
+			t.Parallel()
+			text := sound + "," + text
+			command := reftest.Command(t, "-loglevel", "info", "-nostats", "-filter_complex", text+"[out]", "-map", "[out]", "-f", "null", "-")
+			output, err := command.CombinedOutput()
+			if err != nil {
+				t.Fatalf("%v: %s", err, output)
+			}
+			// FFmpeg makes the graph two times. The first graph gets no sound.
+			want := address.ReplaceAllString(string(output), "[$1] ")
+			want = empty.ReplaceAllString(want, "")
+
+			g, sink, err := newGraph(text, avfilter.Formats{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			var messages []string
+			g.Log = func(c *avfilter.Context, text string) { messages = append(messages, "["+c.Name+"] "+text+"\n") }
+			for err == nil {
+				var frame *avutil.Frame
+				if frame, err = sink.Read(); err == nil {
+					frame.Release()
+				}
+			}
+			g.Close()
+			if len(messages) == 0 {
+				t.Fatal("the filter shows no messages")
+			}
+			for _, message := range messages {
+				before, after, found := strings.Cut(want, message)
+				if !found {
+					t.Fatalf("FFmpeg does not show %q, but\n%s", message, want)
+				}
+				want = before + after
+			}
+			if strings.Contains(want, "detect_") {
+				t.Errorf("FFmpeg also shows\n%s", want)
+			}
+		})
+	}
+}
+
 // TestAudioReference compares the audio filters and sources with FFmpeg.
 func TestAudioReference(t *testing.T) {
 	noise := "aevalsrc='mod(n*n,777)/777-0.5|random(0)-0.5':d=0.5"
 	four := "aevalsrc='sin(n/9)|sin(n/7)|sin(n/5)|sin(n/3)':c=quad:d=0.1"
+	// The volume of this sound changes, and it has silence.
+	steps := "aevalsrc='(mod(n*n,777)/777-0.5)*gt(mod(t,2),0.7)|random(0)*lt(mod(t,3),1)':s=48000:d=5"
 	graphs := map[string][]string{
 		"pcm_s16le": {
 			"sine=d=1",
@@ -627,6 +683,14 @@ func TestAudioReference(t *testing.T) {
 			noise + ",aecho=0.8:0.9:30|17.3|200:0.5|0.3|0.2",
 			noise + ",biquad=1:-0.5:0.3:0.2:0.4:0.1:m=0.6",
 			noise + ",equalizer=1000:o:1.5:3:b=3000",
+			steps + ",dynaudnorm=f=100:g=5",
+			steps + ",dynaudnorm=f=50:g=9:n=0:b=1:r=0.2:t=0.05",
+			steps + ",dynaudnorm=f=60:g=7:c=1:h=FR",
+			steps + ",dynaudnorm=f=60:g=7:o=0.7",
+			steps + ",dynaudnorm=f=60:g=7:v='p*0.8+t/100+ch/10':n=0:enable='mod(floor(t),2)'",
+			noise + ",loudnorm=I=-9:TP=-9",
+			steps + ",loudnorm=I=-12:TP=-9",
+			steps + ",loudnorm=measured_I=-20:measured_LRA=6:measured_TP=-30:measured_thresh=-35",
 		},
 	}
 	for name := range strings.FieldsSeq("equalizer bass lowshelf treble highshelf tiltshelf bandpass bandreject lowpass highpass allpass") {
@@ -637,6 +701,19 @@ func TestAudioReference(t *testing.T) {
 			}
 			graphs["pcm_f32le"] = append(graphs["pcm_f32le"], noise+","+name+options)
 		}
+	}
+	limits := ":start_threshold=-30dB:stop_threshold=-25dB"
+	for _, options := range []string{
+		"start_periods=1", "stop_periods=-1:stop_duration=0.3", "stop_periods=2:stop_silence=0.1:enable='lt(t,3)'",
+		"start_periods=3:start_duration=0.01:start_silence=0.02:start_mode=all:timestamp=copy",
+	} {
+		graphs["pcm_f64le"] = append(graphs["pcm_f64le"], steps+",silenceremove="+options+limits)
+	}
+	for method := range strings.FieldsSeq("avg rms peak median ptp dev") {
+		text := steps + ",silenceremove=start_periods=1:start_duration=0.004:start_silence=0.003:stop_periods=-1:" +
+			"stop_duration=0.02:stop_silence=0.01:window=0.005:detection=" + method + limits
+		graphs["pcm_f32le"] = append(graphs["pcm_f32le"], text)
+		graphs["pcm_f64le"] = append(graphs["pcm_f64le"], text)
 	}
 	for codec, graphs := range graphs {
 		name := strings.TrimSuffix(strings.TrimPrefix(codec, "pcm_"), "le")

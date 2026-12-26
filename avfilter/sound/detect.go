@@ -195,7 +195,9 @@ func findSilence[T int16 | int32 | float32 | float64](d *silenceDetector, frame 
 			x := samples[i*step]
 			switch silent := x < noise && x > -noise; {
 			case !silent && run.count != 0:
-				d.finish(run, c, frame.PTS+d.time(int64(i)), frame)
+				if run.count = 0; run.start != avutil.NoTimestamp {
+					d.finish(run, c, frame.PTS+d.time(int64(i)), frame)
+				}
 			case silent && run.start == avutil.NoTimestamp:
 				if run.count++; run.count >= needed {
 					run.start = frame.PTS + d.time(int64(i)+1-d.duration)
@@ -230,7 +232,7 @@ func (d *silenceDetector) time(samples int64) int64 {
 	return avutil.RescaleTime(samples, avutil.Rational{Num: 1, Den: in.SampleRate}, in.TimeBase)
 }
 
-// finish stops a silence. It shows a message if the silence was sufficiently long.
+// finish stops a silence and shows a message.
 //
 // Parameters:
 //   - run: the silence.
@@ -238,11 +240,9 @@ func (d *silenceDetector) time(samples int64) int64 {
 //   - end: the time of the end.
 //   - frame: the present frame, or nil after the last one.
 func (d *silenceDetector) finish(run *silentRun, channel int, end int64, frame *avutil.Frame) {
-	if run.start != avutil.NoTimestamp {
-		d.log(channel, "silence_end: "+d.note(frame, channel, "silence_end", end)+
-			" | silence_duration: "+d.note(frame, channel, "silence_duration", end-run.start))
-	}
-	*run = silentRun{start: avutil.NoTimestamp}
+	d.log(channel, "silence_end: "+d.note(frame, channel, "silence_end", end)+
+		" | silence_duration: "+d.note(frame, channel, "silence_duration", end-run.start))
+	run.start = avutil.NoTimestamp
 }
 
 // note puts a time in the metadata of a frame. It returns the text of the time.
@@ -299,6 +299,8 @@ func (d *silenceDetector) FilterFrame(_ *avfilter.Link, frame *avutil.Frame) err
 // Close implements [avfilter.Closer]. It shows a silence that continues until the end.
 func (d *silenceDetector) Close() {
 	for c := range d.runs {
-		d.finish(&d.runs[c], c, d.end, nil)
+		if run := &d.runs[c]; run.start != avutil.NoTimestamp {
+			d.finish(run, c, d.end, nil)
+		}
 	}
 }
