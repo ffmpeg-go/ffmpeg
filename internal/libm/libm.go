@@ -157,3 +157,33 @@ func Exp(x float64) float64 {
 	n := math.RoundToEven(x / ln2[0])
 	return math.Ldexp(series(double{1, 0}, reduce(x, n, ln2), 1, 1).high, int(n))
 }
+
+// Exp64To32 returns [Exp] as a float32. It is much faster than Exp.
+//
+// Parameters:
+//   - x: the exponent.
+func Exp64To32(x float64) float32 {
+	v := math.Exp(x)
+	return narrow(x, v, float64(v*0x1p-48), Exp)
+}
+
+// Cos64To32 returns [Cos] as a float32. It is much faster than Cos.
+//
+// Parameters:
+//   - x: the angle in radians.
+func Cos64To32(x float64) float32 { return narrow(x, math.Cos(x), 0x1p-46, Cos) }
+
+// narrow rounds the result of a function to a float32. The package math can give different results on different computers. If
+// the difference can change the rounding, narrow uses an accurate function.
+//
+// Parameters:
+//   - x: the argument of the function.
+//   - v: the result from the package math.
+//   - tolerance: the largest possible error of v.
+//   - accurate: the accurate function.
+func narrow(x, v, tolerance float64, accurate func(float64) float64) float32 {
+	if low := float32(v - tolerance); low == float32(v+tolerance) {
+		return low
+	}
+	return float32(accurate(x))
+}

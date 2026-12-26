@@ -542,7 +542,7 @@ decoder,vmdvideo,core,yes,todo,,libavcodec/vmdvideo.c,
 decoder,vmix,core,yes,todo,,libavcodec/vmixdec.c,idctdsp
 decoder,vmnc,core,yes,todo,,libavcodec/vmnc.c,
 decoder,vnull,core,yes,todo,,libavcodec/null.c,
-decoder,vorbis,core,yes,todo,,libavcodec/vorbisdec.c libavcodec/vorbisdsp.c libavcodec/vorbis.c libavcodec/vorbis_data.c,
+decoder,vorbis,core,yes,done,avcodec/vorbis,libavcodec/vorbisdec.c libavcodec/vorbisdsp.c libavcodec/vorbis.c libavcodec/vorbis_data.c,
 decoder,vp3,core,yes,todo,,libavcodec/vp3.c libavcodec/jpegquanttables.c,hpeldsp vp3dsp videodsp
 decoder,vp4,core,yes,todo,,,vp3_decoder
 decoder,vp5,core,yes,todo,,libavcodec/vp5.c libavcodec/vp56.c libavcodec/vp56data.c libavcodec/vp5dsp.c libavcodec/vpx_rac.c,h264chroma hpeldsp videodsp vp3dsp

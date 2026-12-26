@@ -45,7 +45,8 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avcodec/pcm`, `avcodec/flac`, `avcodec/mpegaudio`, `avcodec/rawvideo` | The codecs. `mpegaudio` has the decoders for MP1, MP2 and MP3, and the MP2 encoders |
 | `avcodec/ac3` | The decoders and the encoders for AC-3 and E-AC-3, with floating-point and fixed-point numbers, the parser, and the bitstream filter `eac3_core` |
 | `avcodec/aac` | The decoders for AAC, HE-AAC and USAC (xHE-AAC) with floating-point numbers, the decoders for AAC and HE-AAC with fixed-point numbers, the decoder for LATM, the encoder for AAC, the parsers, and the bitstream filter `aac_adtstoasc` |
-| `avcodec/vorbis`, `avcodec/vp3`, `avcodec/vpx`, `avcodec/dirac` | The parsers and the headers of these codecs, which the containers need |
+| `avcodec/vorbis` | The decoder and the parser for Vorbis |
+| `avcodec/vp3`, `avcodec/vpx`, `avcodec/dirac` | The parsers and the headers of these codecs, which the containers need |
 | `avcodec/nal`, `avcodec/av1`, `avcodec/mpeg4audio`, `avcodec/opus` | The parts of these streams that the containers need: units with start codes (H.264, HEVC, VVC), the units and the sequence header of AV1, the configuration of AAC, and the durations of Opus packets |
 | `avcodec/h264`, `avcodec/hevc`, `avcodec/mpegvideo`, `avcodec/mpeg4video`, `avcodec/h263`, `avcodec/h261`, `avcodec/mjpeg` | The parsers of these video codecs. They also find the properties of a stream (size, pixel format, colors, frame rate) while the decoders are not in the port yet |
 | `avcodec/lcevc`, `avcodec/dvbsub` | The parsers for the LCEVC enhancement of a video stream and for DVB subtitles |
@@ -350,6 +351,13 @@ This table compares the decoders for HE-AAC files of 7 minutes at 44.1 kHz, with
 
 For a USAC file without spectral band replication, the C version uses 281 ms, the vector code 230 ms, and plain Go 268 ms.
 
+This table compares the Vorbis decoder for files at 44.1 kHz. Old files use the floor of type 0.
+
+| File | C version | Port, vector code | Port, plain Go |
+| --- | ---: | ---: | ---: |
+| Floor of type 1 | 772 | 827 | 1105 |
+| Floor of type 0 | 1424 | 1312 | 1537 |
+
 This table compares the MP2 encoders for 4.5 minutes of audio at 48 kHz.
 
 | Encoder | C version | Port, vector code | Port, plain Go |
@@ -369,9 +377,9 @@ This table compares the methods of the AAC encoder (`-aac_coder`) for 1 minute o
 
 | Method | C version | Port, vector code | Port, plain Go |
 | --- | ---: | ---: | ---: |
-| `fast` | 481 | 647 | 816 |
-| `twoloop` | 1408 | 2106 | 2311 |
-| `nmr` | 960 | 1739 | 2110 |
+| `fast` | 508 | 646 | 731 |
+| `twoloop` | 1431 | 2044 | 2261 |
+| `nmr` | 1081 | 1590 | 2005 |
 
 The C version starts several threads and sends each packet through them. The audio packets are small, so this has a large effect. Do not expect the same difference for complex codecs. The C version is faster when the resampler or the scaler does most of the work, because its assembly code is faster than the vector code of the port.
 

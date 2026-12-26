@@ -73,6 +73,16 @@ func TestKernels(t *testing.T) {
 				t.Errorf("%s: the sum of %d samples is different", name, n)
 			}
 		}
+		clear(want)
+		copy(want, last)
+		multiply(want, window)
+		for name, f := range Multiply.All() {
+			got := make([]float32, 2*n)
+			copy(got, last)
+			if f(got, window); !slices.Equal(got, want) {
+				t.Errorf("%s: the product of %d samples is different", name, n)
+			}
+		}
 		sum, difference := slices.Clone(last), slices.Clone(next)
 		butterfly(sum, difference)
 		for name, f := range Butterfly.All() {
