@@ -331,8 +331,8 @@ decoder,mp3_mediacodec,gpu,no,todo,,libavcodec/mediacodecdec.c,mediacodec mpegau
 decoder,mp3adu,core,yes,done,avcodec/mpegaudio,libavcodec/mpegaudiodec_fixed.c,mpegaudio
 decoder,mp3adufloat,core,yes,done,avcodec/mpegaudio,libavcodec/mpegaudiodec_float.c,mpegaudio
 decoder,mp3float,core,yes,done,avcodec/mpegaudio,libavcodec/mpegaudiodec_float.c,mpegaudio
-decoder,mp3on4,core,yes,todo,,libavcodec/mpegaudiodec_fixed.c,mpegaudio mpeg4audio
-decoder,mp3on4float,core,yes,todo,,libavcodec/mpegaudiodec_float.c,mpegaudio mpeg4audio
+decoder,mp3on4,core,yes,done,avcodec/mpegaudio,libavcodec/mpegaudiodec_fixed.c,mpegaudio mpeg4audio
+decoder,mp3on4float,core,yes,done,avcodec/mpegaudio,libavcodec/mpegaudiodec_float.c,mpegaudio mpeg4audio
 decoder,mpc7,core,yes,todo,,libavcodec/mpc7.c libavcodec/mpc.c,bswapdsp mpegaudiodsp
 decoder,mpc8,core,yes,todo,,libavcodec/mpc8.c libavcodec/mpc.c,mpegaudiodsp
 decoder,mpeg1_cuvid,gpu,no,todo,,libavcodec/cuviddec.c,cuvid

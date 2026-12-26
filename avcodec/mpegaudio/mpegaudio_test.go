@@ -45,14 +45,15 @@ var checksums = map[string]map[string]uint32{
 // Parameters:
 //   - tb: the test.
 //   - name: the name of the decoder.
+//   - extradata: the configuration of the stream, or nil.
 //   - frames: the frames.
-func decode(tb testing.TB, name string, frames [][]byte) (sum uint32, samples int) {
+func decode(tb testing.TB, name string, extradata []byte, frames [][]byte) (sum uint32, samples int) {
 	tb.Helper()
 	k, err := avcodec.DecoderByName(name)
 	if err != nil {
 		tb.Fatal(err)
 	}
-	d, err := k.New(&avcodec.Parameters{Type: avcodec.Audio, ID: k.ID}, avutil.NewOptions(nil))
+	d, err := k.New(&avcodec.Parameters{Type: avcodec.Audio, ID: k.ID, Extradata: extradata}, avutil.NewOptions(nil))
 	if err != nil {
 		tb.Fatal(err)
 	}
@@ -77,7 +78,7 @@ func TestDecode(t *testing.T) {
 	for _, s := range mpegtest.Streams {
 		packets := s.Frames(20)
 		for name, want := range checksums[s.Name] {
-			if got, samples := decode(t, name, packets); got != want || samples == 0 {
+			if got, samples := decode(t, name, nil, packets); got != want || samples == 0 {
 				t.Errorf("%s, %s: the checksum of %d samples is %#x, not %#x", s.Name, name, samples, got, want)
 			}
 		}
@@ -193,13 +194,17 @@ func FuzzParser(f *testing.F) {
 func FuzzDecode(f *testing.F) {
 	for _, s := range mpegtest.Streams {
 		f.Add(s.Frames(1)[0])
+		_, packets := s.Multichannel(5, 1)
+		f.Add(packets[0])
 	}
+	surround, _ := mpegtest.Streams[5].Multichannel(5, 0)
 	f.Fuzz(func(t *testing.T, data []byte) {
 		for k := range avcodec.Decoders() {
-			if !slices.Contains([]avcodec.ID{mpegaudio.MP1, mpegaudio.MP2, mpegaudio.MP3, mpegaudio.MP3ADU}, k.ID) {
+			ids := []avcodec.ID{mpegaudio.MP1, mpegaudio.MP2, mpegaudio.MP3, mpegaudio.MP3ADU, mpegaudio.MP3On4}
+			if !slices.Contains(ids, k.ID) {
 				continue
 			}
-			d, err := k.New(&avcodec.Parameters{Type: avcodec.Audio, ID: k.ID}, avutil.NewOptions(nil))
+			d, err := k.New(&avcodec.Parameters{Type: avcodec.Audio, ID: k.ID, Extradata: surround}, avutil.NewOptions(nil))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -222,10 +227,10 @@ func BenchmarkDecode(b *testing.B) {
 		packets := s.Frames(20)
 		for name := range checksums[s.Name] {
 			b.Run(fmt.Sprintf("layer%d/%s", s.Layer, name), func(b *testing.B) {
-				_, samples := decode(b, name, packets)
+				_, samples := decode(b, name, nil, packets)
 				b.SetBytes(int64(samples) * 4)
 				for b.Loop() {
-					decode(b, name, packets)
+					decode(b, name, nil, packets)
 				}
 			})
 		}
