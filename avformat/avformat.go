@@ -204,12 +204,17 @@ const (
 	ProbeScoreExtension = 50 // Only the file name agrees.
 	ProbeScoreRetry     = 25 // Try again with more data if the score is not larger. Also the score without a file.
 
+	contentTypeBonus = 30 // The server of the file also gives the content type of the format.
+
 	ProbeScoreStreamRetry = ProbeScoreRetry - 1 // The same for the data of one stream.
 )
 
 // DemuxerDescriptor describes a demuxer.
 type DemuxerDescriptor struct {
 	Descriptor
+
+	// ContentTypes lists the content types of the format on web servers.
+	ContentTypes []string
 
 	// Probe examines the start of a file and returns a score. It is nil if the format has no header.
 	Probe func(start []byte) int
@@ -356,8 +361,9 @@ func id3Size(start []byte) int {
 //
 // Parameters:
 //   - name: the name of the file.
+//   - contentType: the content type from the server, or empty.
 //   - start: the first bytes of the file.
-func probe(name string, start []byte) (best *DemuxerDescriptor, bestScore int) {
+func probe(name, contentType string, start []byte) (best *DemuxerDescriptor, bestScore int) {
 	// The score for an extension that agrees is larger if a tag hides the start of the format.
 	extensionScore, most := 1, ProbeScoreMax
 	for {
@@ -386,6 +392,9 @@ func probe(name string, start []byte) (best *DemuxerDescriptor, bestScore int) {
 			}
 		} else if d.hasExtension(name) {
 			score = ProbeScoreExtension
+		}
+		if slices.ContainsFunc(d.ContentTypes, func(t string) bool { return strings.EqualFold(t, contentType) }) {
+			score = min(score+contentTypeBonus, ProbeScoreMax)
 		}
 		if score > bestScore {
 			best, bestScore = d, score

@@ -43,8 +43,9 @@ const (
 
 func init() {
 	avformat.RegisterDemuxer(&avformat.DemuxerDescriptor{
-		Descriptor: avformat.Descriptor{Name: "aac", LongName: "raw ADTS AAC (Advanced Audio Coding)", Extensions: []string{"aac"}},
-		Probe:      probeADTS, GenericIndex: true, Open: id3.WithTags(openADTS),
+		Descriptor:   avformat.Descriptor{Name: "aac", LongName: "raw ADTS AAC (Advanced Audio Coding)", Extensions: []string{"aac"}},
+		ContentTypes: []string{"audio/aac", "audio/aacp", "audio/x-aac"},
+		Probe:        probeADTS, GenericIndex: true, Open: id3.WithTags(openADTS),
 	})
 	avformat.RegisterDemuxer(&avformat.DemuxerDescriptor{
 		Descriptor: avformat.Descriptor{Name: "loas", LongName: "LOAS AudioSyncStream", Options: raw.Options},

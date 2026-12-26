@@ -23,6 +23,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"syscall"
 	"testing"
 	"time"
@@ -63,23 +64,27 @@ func TestNetworkAgainstFFmpeg(t *testing.T) {
 	dir := t.TempDir()
 	write(t, dir, "in.wav", testmedia.WAVE(48000, 2, testmedia.Audio(48000, 2)))
 	source := filepath.Join(dir, "in.ts")
-	reftest.FFmpeg(t, "-i", filepath.Join(dir, "in.wav"), "-c:a", "mp2", source)
+	reftest.FFmpeg(t, "-i", filepath.Join(dir, "in.wav"), "-t", "1.5", "-c:a", "mp2", source)
 	want := reftest.FFmpeg(t, "-i", source, "-c", "copy", "-f", "framemd5", "-")
-	send := func(p program, address string) *exec.Cmd {
-		return p(t, "-re", "-readrate_initial_burst", "0.5", "-i", source, "-c", "copy", "-f", "mpegts", address)
+	send := func(p program, options []string, address string) *exec.Cmd {
+		args := []string{"-re", "-readrate_initial_burst", "0.5", "-i", source, "-c", "copy", "-f", "mpegts"}
+		return p(t, append(append(args, options...), address)...)
 	}
-	receive := func(p program, address, out string) *exec.Cmd {
-		return p(t, "-i", address, "-c", "copy", "-f", "framemd5", out)
+	receive := func(p program, options []string, address, out string) *exec.Cmd {
+		return p(t, append(slices.Clone(options), "-i", address, "-c", "copy", "-f", "framemd5", out)...)
 	}
+	listen := []string{"-listen", "1"}
 	for _, test := range []struct {
 		name            string
-		network, format string // The format of the address has a verb for the port.
-		waiting         string // The options of the program that starts first.
+		network, format string   // The format of the address has a verb for the port.
+		waiting         []string // The options of the program that starts first.
 		senderWaits     bool
 	}{
-		{"TCP server receives", "tcp", "tcp://127.0.0.1:%d", "?listen=1", false},
-		{"TCP server sends", "tcp", "tcp://127.0.0.1:%d", "?listen=1", true},
-		{"UDP", "udp", "udp://127.0.0.1:%d", "?timeout=2000000", false},
+		{"TCP server receives", "tcp", "tcp://127.0.0.1:%d", listen, false},
+		{"TCP server sends", "tcp", "tcp://127.0.0.1:%d", listen, true},
+		{"UDP", "udp", "udp://127.0.0.1:%d", []string{"-timeout", "2000000"}, false},
+		{"HTTP server receives", "tcp", "http://127.0.0.1:%d/a", listen, false},
+		{"HTTP server sends", "tcp", "http://127.0.0.1:%d/a", listen, true},
 	} {
 		for direction, programs := range map[string][2]program{"from the port": {port, reftest.Command}, "to the port": {reftest.Command, port}} {
 			t.Run(test.name+" "+direction, func(t *testing.T) {
@@ -87,9 +92,9 @@ func TestNetworkAgainstFFmpeg(t *testing.T) {
 				address := fmt.Sprintf(test.format, nettest.Port(t, test.network))
 				out := filepath.Join(t.TempDir(), "out")
 				if test.senderWaits {
-					connect(t, send(programs[0], address+test.waiting), receive(programs[1], address, out))
+					connect(t, send(programs[0], test.waiting, address), receive(programs[1], nil, address, out))
 				} else {
-					connect(t, receive(programs[1], address+test.waiting, out), send(programs[0], address))
+					connect(t, receive(programs[1], test.waiting, address, out), send(programs[0], nil, address))
 				}
 				got, err := os.ReadFile(out)
 				if err != nil || !bytes.Equal(got, want) {

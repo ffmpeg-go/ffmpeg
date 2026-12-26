@@ -39,7 +39,8 @@ func init() {
 		Descriptor: avformat.Descriptor{
 			Name: "matroska,webm", LongName: "Matroska / WebM", Extensions: []string{"mkv", "mk3d", "mka", "mks", "webm"},
 		},
-		Probe: probe,
+		ContentTypes: []string{"audio/webm", "audio/x-matroska", "video/webm", "video/x-matroska"},
+		Probe:        probe,
 		Open: func(in *avformat.Input, _ *avutil.Options) (avformat.Demuxer, error) {
 			return open(in, false)
 		},

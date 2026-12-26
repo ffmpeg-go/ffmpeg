@@ -73,6 +73,7 @@ import (
 	_ "github.com/ffmpeg-go/ffmpeg/avformat/file"
 	_ "github.com/ffmpeg-go/ffmpeg/avformat/flac"
 	_ "github.com/ffmpeg-go/ffmpeg/avformat/flv"
+	_ "github.com/ffmpeg-go/ffmpeg/avformat/http"
 	_ "github.com/ffmpeg-go/ffmpeg/avformat/iamf"
 	_ "github.com/ffmpeg-go/ffmpeg/avformat/ivf"
 	_ "github.com/ffmpeg-go/ffmpeg/avformat/matroska"

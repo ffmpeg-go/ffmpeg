@@ -241,9 +241,13 @@ func (in *Input) now() int64 { return time.Now().UnixMicro() }
 // The result is the format and its score.
 func (in *Input) findFormat(name string) (*DemuxerDescriptor, int) {
 	most := max(in.options.formatProbeSize, 2048)
+	contentType := ""
+	if typed, ok := in.Reader.resource.(TypedResource); ok {
+		contentType = typed.ContentType()
+	}
 	for size := 2048; ; size *= 2 {
 		start := in.Reader.Peek(size)
-		d, score := probe(name, start)
+		d, score := probe(name, contentType, start)
 		last := size >= most || len(start) < size
 		if d != nil && score > ProbeScoreRetry || last {
 			if d != nil && score <= ProbeScoreRetry {

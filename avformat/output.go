@@ -126,16 +126,16 @@ type PacketFlusher interface {
 	FlushPackets() error
 }
 
-// encoderName is the metadata tag that shows which program made the file. It has the same contents as in
+// EncoderName is the metadata tag that shows which program made the file. It has the same contents as in
 // FFmpeg, because the port must make the same files.
-const encoderName = "Lavf63.16.100"
+const EncoderName = "Lavf63.16.100"
 
 // Vendor returns the name of the program for formats that always need a name.
 func (out *Output) Vendor() string {
 	if out.BitExact {
 		return "ffmpeg"
 	}
-	return encoderName
+	return EncoderName
 }
 
 // NewOutput makes an output.
@@ -271,7 +271,7 @@ func (out *Output) WriteHeader(private map[string]string) error {
 	if out.BitExact {
 		out.Metadata.Delete("encoder")
 	} else {
-		out.Metadata.Set("encoder", encoderName)
+		out.Metadata.Set("encoder", EncoderName)
 	}
 	muxer, err := out.Format.New(out, options)
 	if err := errors.Join(options.Err(), err); err != nil {

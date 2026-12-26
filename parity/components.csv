@@ -2177,10 +2177,10 @@ protocol,file,core,yes,in_progress,avformat/file,libavformat/file.c,
 protocol,ftp,core,yes,todo,,libavformat/ftp.c,tcp_protocol
 protocol,gopher,core,yes,todo,,libavformat/gopher.c,tcp_protocol
 protocol,gophers,core,no,todo,,libavformat/gopher.c,tls_protocol
-protocol,http,core,yes,todo,,libavformat/http.c libavformat/httpauth.c libavformat/httpcookie.c,tcp_protocol
+protocol,http,core,yes,done,avformat/http,libavformat/http.c libavformat/httpauth.c libavformat/httpcookie.c,tcp_protocol
 protocol,httpproxy,core,yes,done,avformat/network,libavformat/http.c libavformat/httpauth.c libavformat/httpcookie.c,tcp_protocol
-protocol,https,core,no,todo,,libavformat/http.c libavformat/httpauth.c libavformat/httpcookie.c,tls_protocol
-protocol,icecast,core,yes,todo,,libavformat/icecast.c,http_protocol
+protocol,https,core,no,done,avformat/http,libavformat/http.c libavformat/httpauth.c libavformat/httpcookie.c,tls_protocol
+protocol,icecast,core,yes,done,avformat/http,libavformat/icecast.c,http_protocol
 protocol,ipfs_gateway,core,no,todo,,libavformat/ipfsgateway.c,https_protocol
 protocol,ipns_gateway,core,no,todo,,libavformat/ipfsgateway.c,https_protocol
 protocol,libamqp,wrappers,no,todo,,libavformat/libamqp.c,librabbitmq network

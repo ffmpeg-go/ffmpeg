@@ -60,7 +60,9 @@ const (
 func init() {
 	d := avformat.Descriptor{Name: "mp3", LongName: "MP2/3 (MPEG audio layer 2/3)", Extensions: []string{"mp2", "mp3", "m2a", "mpa"},
 		Options: []string{"usetoc"}}
-	avformat.RegisterDemuxer(&avformat.DemuxerDescriptor{Descriptor: d, Probe: probe, GenericIndex: true, Open: open})
+	avformat.RegisterDemuxer(&avformat.DemuxerDescriptor{
+		Descriptor: d, ContentTypes: []string{"audio/mpeg"}, Probe: probe, GenericIndex: true, Open: open,
+	})
 }
 
 // xingOffset returns the number of bytes between the header of a frame and the Xing tag.

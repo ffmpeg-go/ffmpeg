@@ -21,7 +21,7 @@ It reads FLV, AVI and raw DV files.
 It also shows the contents of HEIC and AVIF pictures.
 It converts between SRT, WebVTT and ASS subtitles, also inside MKV files.
 It converts the closed captions of American television (NTSC line 21 and digital captions) and teletext to subtitles.
-It sends and receives live streams over TCP, UDP and encrypted (TLS) connections.
+It sends and receives live streams over TCP, UDP and encrypted (TLS) connections, and it reads and writes files on web servers.
 It can change the sample rate, the channels, the picture size and the colors, and it can apply filters.
 The `ffprobe` command shows information about these files.
 The decoders for other video, such as AV1, come later.
@@ -65,6 +65,12 @@ Send a video over the network as it plays, and receive it on a different compute
 ```
 ./ffmpeg -re -i in.mp4 -c copy -f mpegts udp://192.168.1.20:5000
 ./ffmpeg -i udp://:5000 -c copy out.mkv
+```
+
+Convert a file from a web server:
+
+```
+./ffmpeg -i https://example.com/song.mp3 song.wav
 ```
 
 Convert subtitles to a different format:

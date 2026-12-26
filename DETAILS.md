@@ -110,6 +110,7 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avformat/riff` | The codec numbers and the headers that WAV, Matroska, AVI and other formats have in common |
 | `avformat/file` | The protocols `file`, `pipe`, `fd` and `md5` |
 | `avformat/network` | The protocols `tcp`, `udp`, `unix`, `tls` and `httpproxy` |
+| `avformat/http` | The protocols `http`, `https` and `icecast`: files on web servers, uploads, internet radio, and a server for one client |
 | `swresample` | Conversion of the sample format, the sample rate and the channels, with dither |
 | `swscale` | Conversion of the size, the pixel format and the colors of pictures |
 | `avfilter` | The filter graph: its description, the selection of formats, and the links between the filters |
@@ -1018,8 +1019,18 @@ A resource can also implement these interfaces:
 |---|---|
 | `PacketResource` | The writer fills one packet of the network, and then sends it |
 | `ShortSeeker` | The reader reads and discards data for a short distance, because a new request takes more time |
+| `TypedResource` | The content type from the server helps to find the format |
+| `TaggedResource` | The metadata of a station, such as the title of the song, goes to the metadata of the input |
 
 A protocol can use a different protocol as its transport. For example, `tls` calls `network.Dial` with a `tcp` address or an `httpproxy` address. All connections use the type `network.Stream`, which adds the context and the time limits to a `net.Conn`.
+
+The protocol `http` has these parts:
+
+- `session` sends a request. It follows redirects, gives the password, keeps the cookies, and tries again after an error.
+- `download` reads a file. It uses ranges for seek operations, and continues at the same position after the connection stops.
+- `upload` and `server` send data whose size is not known before its end.
+
+It uses `net/http` only to read the messages, because FFmpeg keeps one connection and controls when to use it again.
 
 The first interrupt (Ctrl-C) ends the context of the inputs. The command then writes the end of the output files and closes the connections. The second interrupt stops the program immediately.
 
@@ -1067,6 +1078,9 @@ These parts give an error:
 These parts have a different behaviour:
 
 - The protocol `tls` uses the Go library for encryption, and always verifies the server as a default. The option `verify=0` disables this.
+- At the end of an upload, the protocol `http` waits up to 5 seconds for the answer of the server, and reports an error status. FFmpeg does not examine the answer.
+- If a web server does not give the size of a file, the end of the connection is the end of the file. FFmpeg also shows an error.
+- The protocol `http` does not have the corrections for the servers AkamaiGHost and MediaGateway, which gave incorrect file sizes.
 - With the option `bitrate`, the protocol `udp` waits in the write operation. FFmpeg uses a separate thread and a queue.
 - With `-re`, the command waits in the goroutine that also reads the other inputs. FFmpeg waits in the thread of the file.
 - FFmpeg shows the streams with SCTE 27 subtitles as streams without a known codec. It does not show emergency alerts.

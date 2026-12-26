@@ -159,11 +159,8 @@ func (a *Access) Open(address string) (Resource, error) {
 	if own.Blocked == "" {
 		own.Blocked = own.Options["protocol_blacklist"]
 	}
-	if own.Allowed != "" && !inList(p.Name, own.Allowed) {
-		return nil, fmt.Errorf("protocol %q is not on the list of permitted protocols %q", p.Name, own.Allowed)
-	}
-	if inList(p.Name, own.Blocked) {
-		return nil, fmt.Errorf("protocol %q is on the list of blocked protocols %q", p.Name, own.Blocked)
+	if err := own.Permits(p.Name); err != nil {
+		return nil, err
 	}
 	if own.Allowed == "" {
 		own.Allowed = p.Allowed
@@ -172,6 +169,20 @@ func (a *Access) Open(address string) (Resource, error) {
 		return nil, err
 	}
 	return p.Open(address, &own)
+}
+
+// Permits returns an error if the lists do not permit a protocol.
+//
+// Parameters:
+//   - name: the name of the protocol.
+func (a *Access) Permits(name string) error {
+	if a.Allowed != "" && !inList(name, a.Allowed) {
+		return fmt.Errorf("protocol %q is not on the list of permitted protocols %q", name, a.Allowed)
+	}
+	if inList(name, a.Blocked) {
+		return fmt.Errorf("protocol %q is on the list of blocked protocols %q", name, a.Blocked)
+	}
+	return nil
 }
 
 // With returns a copy with different options, to open an address that is a part of this one.

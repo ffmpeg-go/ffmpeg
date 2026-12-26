@@ -39,7 +39,7 @@ func init() {
 		},
 	})
 	d.Extensions, d.Options = []string{"vtt", "webvtt"}, []string{"kind"}
-	avformat.RegisterDemuxer(&avformat.DemuxerDescriptor{Descriptor: d, Probe: probeWebVTT, Open: openWebVTT})
+	avformat.RegisterDemuxer(&avformat.DemuxerDescriptor{Descriptor: d, ContentTypes: []string{"text/vtt"}, Probe: probeWebVTT, Open: openWebVTT})
 }
 
 const (

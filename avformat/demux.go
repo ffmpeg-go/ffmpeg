@@ -372,7 +372,7 @@ func (in *Input) probeCodec(s *Stream, p *avcodec.Packet) {
 //
 // The result is the probe score, or zero if the codec is not known.
 func (in *Input) codecFromData(s *Stream) int {
-	d, score := probe("", s.read.probeData)
+	d, score := probe("", "", s.read.probeData)
 	if d == nil {
 		return 0
 	}
@@ -1001,6 +1001,7 @@ func (in *Input) openParser(s *Stream) {
 // Parameters:
 //   - p: the packet. It must be empty.
 func (in *Input) readFrame(p *avcodec.Packet) error {
+	defer in.updateMetadata()
 	for len(in.parsed) == 0 {
 		if err := in.readRaw(p); err != nil {
 			// Get the last frames from the parsers.
@@ -1141,6 +1142,18 @@ func compareWrapped(a, b int64, wrapBits int) int64 {
 		c -= modulo
 	}
 	return int64(c)
+}
+
+// updateMetadata gets the new metadata of the resource, for example the title of a song on an internet radio station.
+func (in *Input) updateMetadata() {
+	if tagged, ok := in.Reader.resource.(TaggedResource); ok {
+		if tags := tagged.TakeMetadata(); tags.Len() > 0 {
+			for key, value := range tags.All() {
+				in.Metadata.Set(key, value)
+			}
+			in.MetadataUpdated = true
+		}
+	}
 }
 
 // readWithPTS is ReadPacket for the option genpts. It reads future packets to find a presentation time.
