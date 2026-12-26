@@ -439,9 +439,9 @@ decoder,prosumer,core,yes,todo,,libavcodec/prosumer.c,
 decoder,psd,core,yes,todo,,libavcodec/psd.c,
 decoder,ptx,core,yes,todo,,libavcodec/ptx.c,
 decoder,qcelp,core,yes,done,avcodec/qcelp,libavcodec/qcelpdec.c libavcodec/celp_filters.c libavcodec/acelp_vectors.c libavcodec/acelp_filters.c,lsp
-decoder,qdm2,core,yes,todo,,libavcodec/qdm2.c,mpegaudiodsp
+decoder,qdm2,core,yes,done,avcodec/qdesign,libavcodec/qdm2.c,mpegaudiodsp
 decoder,qdm2_at,gpu,no,todo,,libavcodec/audiotoolboxdec.c,audiotoolbox
-decoder,qdmc,core,yes,todo,,libavcodec/qdmc.c,
+decoder,qdmc,core,yes,done,avcodec/qdesign,libavcodec/qdmc.c,
 decoder,qdmc_at,gpu,no,todo,,libavcodec/audiotoolboxdec.c,audiotoolbox
 decoder,qdraw,core,yes,todo,,libavcodec/qdrw.c,
 decoder,qoa,core,yes,todo,,libavcodec/qoadec.c,

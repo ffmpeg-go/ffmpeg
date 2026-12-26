@@ -65,6 +65,7 @@ import (
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/pcm"
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/prores"
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/qcelp"
+	_ "github.com/ffmpeg-go/ffmpeg/avcodec/qdesign"
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/ra144"
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/rawvideo"
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/sipr"
