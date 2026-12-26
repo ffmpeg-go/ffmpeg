@@ -858,7 +858,7 @@ encoder,v210,core,yes,todo,,libavcodec/v210enc.c,
 encoder,vbn,core,yes,todo,,libavcodec/vbnenc.c,texturedspenc
 encoder,vc2,core,yes,todo,,libavcodec/vc2enc.c libavcodec/vc2enc_dwt.c libavcodec/diractab.c,
 encoder,vnull,core,yes,todo,,libavcodec/null.c,
-encoder,vorbis,core,yes,todo,,libavcodec/vorbisenc.c libavcodec/vorbis.c libavcodec/vorbis_data.c,audio_frame_queue
+encoder,vorbis,core,yes,done,avcodec/vorbis,libavcodec/vorbisenc.c libavcodec/vorbis.c libavcodec/vorbis_data.c,audio_frame_queue
 encoder,vp8_mediacodec,gpu,no,todo,,libavcodec/mediacodecenc.c,mediacodec
 encoder,vp8_v4l2m2m,gpu,no,todo,,libavcodec/v4l2_m2m_enc.c,v4l2_m2m vp8_v4l2_m2m
 encoder,vp8_vaapi,gpu,no,todo,,libavcodec/vaapi_encode_vp8.c,VAEncPictureParameterBufferVP8 vaapi_encode
