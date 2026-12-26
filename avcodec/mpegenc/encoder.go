@@ -260,6 +260,7 @@ type slice struct {
 	errors                 [3]int
 	predictedMeans         []int16 // The mean values of the blocks. Nil if the format does not need them.
 	predictedEdges         [][16]int16
+	searchCodes            [2]int // The codes for the range of the vectors of the two directions. The search uses them for the costs.
 }
 
 // mbIndex returns the index of a macroblock in the tables. The tables have more rows and columns at the edges.

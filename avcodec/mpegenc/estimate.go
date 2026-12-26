@@ -182,7 +182,7 @@ func (s *slice) estimateInter() {
 	m, xy := &s.motion, s.xy
 	s.setWindows(false)
 	s.setPenalties()
-	m.costs = &s.vectorCosts[s.forwardCode]
+	m.costs = &s.vectorCosts[s.searchCodes[0]]
 	s.setLimits()
 	m.still = false
 
@@ -503,7 +503,7 @@ func (s *slice) estimateFirst() {
 	m, xy, shift, table := &s.motion, s.xy, s.vectorShift, s.vectors.inter
 	s.setWindows(false)
 	m.penalty.pre = s.penaltyFactor(s.options.comparePre)
-	m.costs = &s.vectorCosts[s.forwardCode]
+	m.costs = &s.vectorCosts[s.searchCodes[0]]
 	s.setLimits()
 	m.still = false
 
@@ -588,8 +588,8 @@ func (s *slice) measurePair(v, predicted vectorPair) int {
 	cost := func(costs *[2*maxDistance + 1]uint8, d point) int {
 		return (int(costs[d.x+maxDistance]) + int(costs[d.y+maxDistance])) * m.penalty.final
 	}
-	return cost(&s.vectorCosts[s.forwardCode], v.forward.sub(predicted.forward)) +
-		cost(&s.vectorCosts[s.backwardCode], v.backward.sub(predicted.backward)) +
+	return cost(&s.vectorCosts[s.searchCodes[0]], v.forward.sub(predicted.forward)) +
+		cost(&s.vectorCosts[s.searchCodes[1]], v.backward.sub(predicted.backward)) +
 		s.compareFinal.functions[size16](s, m.source[0].pixels(0, 0), m.scratch, stride, 16)
 }
 
@@ -751,15 +751,15 @@ func (s *slice) estimateB() {
 	between, before := s.next.pts-s.previous.pts, s.current.pts-s.previous.pts
 	unit := int64(1) << (16 - s.vectorShift)
 	final := m.penalty.final
-	forward := s.estimateDirection(t.forward, 0, s.forwardCode, int(before*unit/between)) + 3*final
-	backward := s.estimateDirection(t.backward, 2, s.backwardCode, int((before-between)*unit/between)) + 2*final
+	forward := s.estimateDirection(t.forward, 0, s.searchCodes[0], int(before*unit/between)) + 3*final
+	backward := s.estimateDirection(t.backward, 2, s.searchCodes[1], int((before-between)*unit/between)) + 2*final
 	m.still = false
 	both := s.refinePair() + final
 	forwardFields, backwardFields := noScore, noScore
 	if s.options.flags.Has(avcodec.FlagFieldMotion) {
-		m.costs = &s.vectorCosts[s.forwardCode]
+		m.costs = &s.vectorCosts[s.searchCodes[0]]
 		forwardFields = s.searchFields(0, &t.bFields[0], &t.bSelect[0], t.forward[xy].point())
-		m.costs = &s.vectorCosts[s.backwardCode]
+		m.costs = &s.vectorCosts[s.searchCodes[1]]
 		backwardFields = s.searchFields(2, &t.bFields[1], &t.bSelect[1], t.backward[xy].point())
 	}
 

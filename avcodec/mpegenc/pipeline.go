@@ -162,6 +162,9 @@ func (e *encoder) checkTime(pts int64) (int64, error) {
 
 // copyPixels copies the pixels of a frame and repeats the pixels at the edges.
 //
+// An interlaced MPEG-2 picture has an even number of macroblock rows. If the frame has an odd number of complete rows,
+// FFmpeg reads memory below the frame for the last row, and thus its output is not defined. This function repeats the pixels.
+//
 // Parameters:
 //   - p: gets the pixels.
 //   - frame: the frame.
@@ -723,6 +726,9 @@ func (e *encoder) encodePicture() error {
 	}
 	e.keepsPicture = e.keepsAll || !e.intraOnly && e.kind != avutil.PictureB
 
+	for _, s := range e.slices {
+		s.searchCodes = [2]int{e.forwardCode, e.backwardCode}
+	}
 	if entries := e.rates.entries; entries != nil {
 		if e.pictureNumber >= len(entries) {
 			return errors.New("Input is longer than 2-pass log file")
@@ -731,6 +737,7 @@ func (e *encoder) encodePicture() error {
 			return err
 		}
 		e.forwardCode, e.backwardCode = entries[e.pictureNumber].forwardCode, entries[e.pictureNumber].backwardCode
+		e.slices[0].searchCodes = [2]int{e.forwardCode, e.backwardCode} // FFmpeg does not change the other slices.
 	} else if !e.fixedScale {
 		kind := e.lastReferenceKind
 		if e.kind == avutil.PictureB {

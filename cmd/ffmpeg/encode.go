@@ -545,8 +545,7 @@ func (s *encodedStream) flush() error {
 		return err
 	}
 	if s.statistics != nil {
-		// FFmpeg writes the last line two times.
-		if err := errors.Join(s.writeStatistics(), s.statistics.Close()); err != nil {
+		if err := s.statistics.Close(); err != nil {
 			return err
 		}
 	}
