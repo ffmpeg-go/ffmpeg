@@ -148,7 +148,17 @@ func BenchmarkGraph(b *testing.B) {
 		"color=s=1280x720:d=1,hflip",
 		"color=s=1280x720:d=1,vflip",
 		"testsrc2=s=1280x720:d=1",
+		"color=s=1280x720:d=1,format=yuva420p[a];color=s=1280x720:d=1[b];[b][a]overlay",
+		"color=s=1280x720:d=1,transpose",
+		"color=s=1280x720:d=1,fade=n=100",
+		"color=s=1280x720:d=1,negate",
+		"color=s=1280x720:d=1,lutyuv=y=negval",
+		"color=s=1280x720:d=1,select='lt(scene,2)'",
+		"color=s=1280x720:d=1,drawbox=10:10:900:500:red@0.5",
+		"color=s=1280x720:d=1,drawgrid=w=100:h=100:c=red@0.5",
 		"sine=d=1:r=48000,volume=0.5",
+		"sine=d=1:r=48000,atempo=1.5",
+		"sine=d=1:r=48000,aformat=fltp,asplit[a][b];[a][b]amix",
 	} {
 		b.Run(text, func(b *testing.B) {
 			for b.Loop() {

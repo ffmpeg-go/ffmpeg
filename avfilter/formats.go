@@ -19,6 +19,7 @@ package avfilter
 
 import (
 	"slices"
+	"strings"
 
 	"github.com/ffmpeg-go/ffmpeg/avutil"
 )
@@ -71,6 +72,21 @@ func AnyPixelFormat(condition func(d *avutil.PixelDescriptor) bool) *List[avutil
 		}
 	}
 	return l
+}
+
+// PixelFormatsByName returns the pixel formats in a list.
+//
+// Parameters:
+//   - names: the names with spaces between them. An unknown name is an error in the program.
+func PixelFormatsByName(names string) (formats []avutil.PixelFormat) {
+	for name := range strings.FieldsSeq(names) {
+		format, err := avutil.ParsePixelFormat(name)
+		if err != nil {
+			panic(err)
+		}
+		formats = append(formats, format)
+	}
+	return formats
 }
 
 // AnySampleFormat returns a list with all sample formats.
