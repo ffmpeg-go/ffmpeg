@@ -42,6 +42,8 @@ cd "$work/source"
 # The archive of Debian does not contain these two libraries, and the effects do not need them.
 sed -i 's/ libebur128 / /; s/ libgsm / /' Makefile.am
 sed -i 's, libebur128/Makefile libgsm/Makefile , ,' configure.ac
+# With the static library, the program does not need the package libgsm1. CI does not install it if the program is in the cache.
+sed -i 's/ -lgsm"/ -l:libgsm.a"/' configure.ac
 autoreconf --install
 
 # Without -ffp-contract=off, the compiler joins multiplications and additions on ARM, and the results are different.
