@@ -357,6 +357,8 @@ type Parameters struct {
 	SliceMinMacroblocks int
 	Slices              int
 	SlicesMax           int
+
+	lossless bool // The stream has no loss of information.
 }
 
 // flatMatrix4 and flatMatrix8 are matrices without weights.

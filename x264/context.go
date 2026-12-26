@@ -103,7 +103,7 @@ type frameState[P sample] struct {
 	frameIndex           int
 	frameNumber          int
 	frameThreads         int // The number of pictures that the threads encode at the same time.
-	unitType             int
+	unitType             UnitType
 	unitPriority         int
 	displayedFields      int64
 	lastDisplayedFields  int
@@ -189,14 +189,13 @@ type coder[P sample] struct {
 	shared *sharedState[P]
 
 	active     bool
-	phase      int // The thread for the next picture.
 	index      int
 	sliceStart int // The first row of macroblocks of the thread.
 	sliceEnd   int
 	slicePass  int
 	mutex      sync.Mutex
 	changed    sync.Cond
-	done       chan error // Gets the result of the thread.
+	done       chan struct{} // The thread sends a value after its slices are complete.
 
 	units  unitWriter
 	cabac  cabacCoder[P]
@@ -233,6 +232,7 @@ type coder[P sample] struct {
 	pairs                      *pairBuffers[P]
 	black                      [8 * outputStride]P // Samples with the value zero.
 	decision                   *analysis[P]
+	slice                      sliceWriter[P]
 }
 
 // scratchBuffers has memory for results that a function needs only for a short time.

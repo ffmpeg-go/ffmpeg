@@ -214,7 +214,7 @@ func (h *coder[P]) readStatistics() error {
 		total += float64(quantizer)
 	}
 	if !p.Stitchable {
-		h.pps.quantizer = int(total/float64(count)+0.5) - offset
+		h.pps.quantizer = min(int(total/float64(count)+0.5), maxQuantizerSpec[P]())
 	}
 	if p.Rate.Method == RateAverage {
 		return h.planPasses()

@@ -121,13 +121,13 @@ func (a *analysis[P]) outside() bool {
 // useHint uses the information of the program that the macroblock did not change. It returns false if the encoder must search.
 func (a *analysis[P]) useHint() bool {
 	h, mb, f := a.coder, &a.coder.mb, a.coder.output
-	if f.info == nil || f.info[mb.at]&InfoConstant == 0 {
+	if f.info == nil || f.info[mb.at]&MacroblockConstant == 0 {
 		return false
 	}
 	r := h.references[0][0]
 	if h.header.mbaff || f.index-r.index != 1 || h.header.weighted || int(r.effectiveQuantizers[mb.at]) > mb.quantizer {
 		if h.param.Analysis.UpdateHints {
-			f.info[mb.at] &^= InfoConstant
+			f.info[mb.at] &^= MacroblockConstant
 		}
 		return false
 	}
