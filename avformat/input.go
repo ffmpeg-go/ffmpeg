@@ -84,6 +84,9 @@ type InputOptions struct {
 	// HeaderOnly stops the search for the stream information. Then only the properties in the header are known.
 	HeaderOnly bool
 
+	// Contained prevents that the demuxer opens more files. Use it for a file that a different file contains.
+	Contained bool
+
 	// Prepare is a function that can change the streams before the search for the stream information. It can be nil.
 	Prepare func(in *Input) error
 }
@@ -120,7 +123,7 @@ func OpenInput(address string, options InputOptions) (*Input, error) {
 
 // access returns the way to open the files of the input.
 func (o *InputOptions) access() Access {
-	a := Access{Direction: ForReading, Context: o.Context, Warn: o.Warn, Options: maps.Clone(o.Hints)}
+	a := Access{Direction: ForReading, Context: o.Context, Warn: o.Warn, Options: maps.Clone(o.Hints), Closed: o.Contained}
 	if a.Options == nil {
 		a.Options = map[string]string{}
 	}
@@ -233,25 +236,42 @@ func (in *Input) SetDataStart(position int64) { in.dataStart = position }
 // now returns the date in microseconds since 1970.
 func (in *Input) now() int64 { return time.Now().UnixMicro() }
 
-// findFormat finds the format from the start of the file. It uses more and more data until it is sure.
+// findFormat finds the format from the start of the file.
 //
 // Parameters:
 //   - name: the name of the file.
 //
 // The result is the format and its score.
 func (in *Input) findFormat(name string) (*DemuxerDescriptor, int) {
-	most := max(in.options.formatProbeSize, 2048)
 	contentType := ""
 	if typed, ok := in.Reader.resource.(TypedResource); ok {
 		contentType = typed.ContentType()
 	}
+	return DetectFormat(name, contentType, in.options.formatProbeSize, in.Reader.Peek, in.Warn)
+}
+
+// UsualProbeSize is the largest number of bytes that the program usually reads to find a format.
+const UsualProbeSize = 1 << 20
+
+// DetectFormat finds the format of a file. It uses more and more data until it is sure.
+//
+// Parameters:
+//   - name: the name of the file. Its extension helps to find the format.
+//   - contentType: the content type from the server, or empty.
+//   - most: the largest number of bytes to read.
+//   - peek: the function that returns the first bytes of the file. Its result is shorter at the end of the file.
+//   - warn: gets a message if the result is not sure.
+//
+// The result is the format and its score. The format is nil if it is not known.
+func DetectFormat(name, contentType string, most int, peek func(size int) []byte, warn func(string)) (*DemuxerDescriptor, int) {
+	most = max(most, 2048)
 	for size := 2048; ; size *= 2 {
-		start := in.Reader.Peek(size)
+		start := peek(size)
 		d, score := probe(name, contentType, start)
 		last := size >= most || len(start) < size
 		if d != nil && score > ProbeScoreRetry || last {
 			if d != nil && score <= ProbeScoreRetry {
-				in.Warn(fmt.Sprintf("Format %s detected only with low score of %d, misdetection possible!", d.Name, score))
+				warn(fmt.Sprintf("Format %s detected only with low score of %d, misdetection possible!", d.Name, score))
 			}
 			return d, score
 		}

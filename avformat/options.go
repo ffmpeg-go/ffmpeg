@@ -117,7 +117,7 @@ func (i *inputOptions) read(o *avutil.Options) {
 	i.seekAny = o.Bool("seek2any", false)
 	i.skipDuration = o.Bool("skip_estimate_duration_from_pts", false)
 	i.probeSize = o.Int("probesize", 5_000_000, 32, math.MaxInt64)
-	i.formatProbeSize = o.Int("formatprobesize", 1<<20, 0, math.MaxInt32-1)
+	i.formatProbeSize = o.Int("formatprobesize", UsualProbeSize, 0, math.MaxInt32-1)
 	i.analyze = int64(o.Int("analyzeduration", 0, 0, math.MaxInt64))
 	i.durationProbe = int64(o.Int("duration_probesize", 0, 0, math.MaxInt64))
 	i.skipBytes = int64(o.Int("skip_initial_bytes", 0, 0, math.MaxInt64-1))

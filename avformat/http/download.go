@@ -213,7 +213,9 @@ func (d *download) readExchange(p []byte) (int, error) {
 	if !d.current.compressed {
 		p = p[:min(int64(len(p)), limit-d.position)]
 	}
-	return d.current.body.Read(p)
+	n, err := d.current.body.Read(p)
+	d.current.complete = err == io.EOF
+	return n, err
 }
 
 // classify tells if the end of the data is too early.
@@ -316,7 +318,7 @@ func (d *download) Seek(offset int64, whence int) (int64, error) {
 //
 // The result is nil if the connection is not usable.
 func (d *download) finish(x *exchange, position int64) *exchange {
-	if x == nil || !x.keepAlive || x.compressed || x.end == 0 || x.end-position > d.ShortSeek() {
+	if x == nil || !x.keepAlive || !x.complete && (x.compressed || x.end == 0 || x.end-position > d.ShortSeek()) {
 		return nil
 	}
 	if _, err := io.Copy(io.Discard, x.Response.Body); err != nil {
@@ -342,6 +344,9 @@ func (d *download) ShortSeek() int64 {
 // ContentType implements [avformat.TypedResource].
 func (d *download) ContentType() string { return d.contentType }
 
+// Location implements [avformat.LocatedResource].
+func (d *download) Location() string { return d.location }
+
 // TakeMetadata implements [avformat.TaggedResource].
 func (d *download) TakeMetadata() avutil.Dict {
 	taken := d.metadata
@@ -354,7 +359,11 @@ func (d *download) Write([]byte) (int, error) { return 0, errors.ErrUnsupported 
 
 // Close implements [avformat.Resource].
 func (d *download) Close() error {
-	d.current.close()
+	if x := d.finish(d.current, d.position); d.shared != nil && x != nil {
+		d.shared.give(x)
+	} else {
+		d.current.close()
+	}
 	d.current = nil
 	return nil
 }

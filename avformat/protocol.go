@@ -19,6 +19,7 @@ package avformat
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"maps"
 	"net/url"
@@ -52,15 +53,28 @@ type Access struct {
 	// selects the protocols that it can use. Thus a file from the network cannot open the files of the computer.
 	Allowed, Blocked string
 
+	// Closed prevents that the program opens an address.
+	Closed bool
+
+	// Shared is data that the resources of one program have in common, such as the connections to a web server. It belongs to
+	// the protocols, and it can be nil. Only one goroutine can use such resources.
+	Shared any
+
 	// Warn gets messages about problems that do not stop the operation. It can be nil.
 	Warn func(message string)
 }
+
+// errClosed is the error for an address in a file that must not refer to other files.
+var errClosed = errors.New("a file inside a different file cannot open more files, for security reasons")
 
 // Protocol opens the addresses that start with its name and a colon.
 type Protocol struct {
 	Name    string
 	Options []string // The names of the options, also those of the protocols that this protocol uses.
 	Allowed string   // The usual value for [Access.Allowed], or empty if the protocol does not open other addresses.
+
+	// Nested tells that a different protocol can follow the name and a plus sign, such as "crypto+http://host/file".
+	Nested bool
 
 	// Open opens an address. For output, it makes a new resource. All fields of the parameter have a value.
 	Open func(address string, a *Access) (Resource, error)
@@ -117,6 +131,11 @@ func ProtocolOf(address string) (*Protocol, error) {
 	if p := protocols.Get(name); p != nil {
 		return p, nil
 	}
+	if outer, _, found := strings.Cut(name, "+"); found {
+		if p := protocols.Get(outer); p != nil && p.Nested {
+			return p, nil
+		}
+	}
 	return nil, fmt.Errorf("protocol %q not found", name)
 }
 
@@ -141,6 +160,9 @@ func (a *Access) Open(address string) (Resource, error) {
 	p, err := ProtocolOf(address)
 	if err != nil {
 		return nil, err
+	}
+	if a.Closed {
+		return nil, fmt.Errorf("%s: %w", address, errClosed)
 	}
 	own := *a
 	if own.Direction == 0 {

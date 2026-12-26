@@ -69,6 +69,12 @@ type TypedResource interface {
 	ContentType() string
 }
 
+// LocatedResource is a resource whose server can send the program to a different address.
+type LocatedResource interface {
+	// Location returns the address of the data. The addresses in a file are relative to it.
+	Location() string
+}
+
 // TaggedResource is a resource that gives metadata which is not in the data, such as an internet radio station.
 type TaggedResource interface {
 	// TakeMetadata returns the metadata that is new since the last call.

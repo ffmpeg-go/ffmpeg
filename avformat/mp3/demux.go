@@ -445,13 +445,16 @@ func frameAt(b []byte) (size int, header uint32) {
 // skipJunk goes to the first position with two frames.
 func (d *demuxer) skipJunk() error {
 	r := d.in.Reader
-	b := r.Peek(junkLimit + mpegaudio.MaxCodedFrameSize + mpegaudio.HeaderSize)
 	for i := range junkLimit {
+		b := r.Peek(i + 4) // Do not read more than necessary, because the data can come from a live stream.
 		if len(b) < i+4 {
 			return fmt.Errorf("failed to find two consecutive MPEG audio frames: %w", avutil.ErrInvalidData)
 		}
 		size, first := frameAt(b[i:])
-		if size == 0 || len(b) < i+size+4 {
+		if size == 0 {
+			continue
+		}
+		if b = r.Peek(i + size + 4); len(b) < i+size+4 {
 			continue
 		}
 		if next, second := frameAt(b[i+size:]); next > 0 && first&sameHeader == second&sameHeader {

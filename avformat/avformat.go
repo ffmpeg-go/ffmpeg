@@ -219,6 +219,9 @@ type DemuxerDescriptor struct {
 	// Probe examines the start of a file and returns a score. It is nil if the format has no header.
 	Probe func(start []byte) int
 
+	// Accepts tells if a file can have the format, from its name and its content type. It is nil if all files can have it.
+	Accepts func(name, contentType string) bool
+
 	NoFile bool // The demuxer does not read a file. The address has a different meaning.
 
 	// These fields tell how the format stores times.
@@ -385,6 +388,9 @@ func probe(name, contentType string, start []byte) (best *DemuxerDescriptor, bes
 	}
 	for d := range demuxers.All() {
 		score := 0
+		if d.Accepts != nil && !d.Accepts(name, contentType) {
+			continue
+		}
 		if d.Probe != nil {
 			score = d.Probe(start)
 			if d.hasExtension(name) {

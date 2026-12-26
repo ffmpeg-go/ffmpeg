@@ -52,6 +52,7 @@ type session struct {
 	access            *avformat.Access
 	address, location string // The address from the user, and the address after the redirects.
 	jar               *cookiejar.Jar
+	shared            *Shared // It is nil if the session has its own cookies and connections.
 	auth, proxyAuth   httpauth.State
 	redirects         map[string]redirect // The redirects that the server permits to use again.
 }
@@ -77,6 +78,7 @@ type exchange struct {
 	source    *restorer
 	reader    *bufio.Reader
 	keepAlive bool // The server accepts more requests through the connection.
+	complete  bool // The program read all data.
 
 	// The answer is nil if an upload did not wait for it.
 	*http.Response
@@ -104,10 +106,20 @@ func (x *exchange) close() {
 func newSession(address string, o *options, a *avformat.Access) (*session, error) {
 	s := &session{options: o, access: a, address: address, location: address, redirects: map[string]redirect{}}
 	s.auth.Method = o.authMethod
-	s.jar, _ = cookiejar.New(nil) // Without options, there is no error.
+	if s.shared, _ = a.Shared.(*Shared); s.shared != nil {
+		s.jar = s.shared.jar
+	} else {
+		s.jar, _ = cookiejar.New(nil) // Without options, there is no error.
+	}
 	target, err := url.Parse(address)
 	if err != nil {
 		return s, nil // The parser is more strict than this program. Then the session has no cookies.
+	}
+	if s.shared != nil {
+		if s.shared.seen[target.Hostname()] {
+			return s, nil // Do not replace the new values that the server gave.
+		}
+		s.shared.seen[target.Hostname()] = true
 	}
 	for line := range strings.Lines(o.cookies) {
 		cookie, err := http.ParseSetCookie(strings.TrimSpace(line))
@@ -297,7 +309,9 @@ func (s *session) exchange(r *request) (*exchange, error) {
 		return nil, err
 	}
 	old := r.reuse
-	r.reuse = nil
+	if r.reuse = nil; old == nil {
+		old = s.shared.take(lower.String())
+	}
 	if old != nil && old.keepAlive && old.target == lower.String() {
 		x := &exchange{target: old.target, conn: old.conn, source: old.source, reader: old.reader}
 		if err := s.send(x, r, header, waits); err == nil {

@@ -27,6 +27,8 @@ import (
 	"encoding/hex"
 	"fmt"
 	"strings"
+
+	"github.com/ffmpeg-go/ffmpeg/internal/attributes"
 )
 
 // Method is a method of authentication. A larger value is safer.
@@ -64,9 +66,9 @@ func (s *State) Challenge(header string) {
 	name, rest, _ := strings.Cut(strings.TrimSpace(header), " ")
 	switch {
 	case strings.EqualFold(name, "Basic") && s.Method <= Basic:
-		*s = State{Method: Basic, values: parseValues(rest)}
+		*s = State{Method: Basic, values: attributes.Parse(rest)}
 	case strings.EqualFold(name, "Digest") && s.Method <= Digest:
-		values := parseValues(rest)
+		values := attributes.Parse(rest)
 		if _, known := hashes[strings.TrimSuffix(values["algorithm"], "-sess")]; !known {
 			return
 		}
@@ -79,42 +81,8 @@ func (s *State) Challenge(header string) {
 // Parameters:
 //   - header: the value of the header.
 func (s *State) Update(header string) {
-	if nonce := parseValues(header)["nextnonce"]; nonce != "" && s.values != nil {
+	if nonce := attributes.Parse(header)["nextnonce"]; nonce != "" && s.values != nil {
 		s.values["nonce"], s.count = nonce, 0
-	}
-}
-
-// parseValues reads a list such as `realm="a", nonce="b"`.
-//
-// Parameters:
-//   - text: the list.
-func parseValues(text string) map[string]string {
-	values := map[string]string{}
-	for {
-		text = strings.TrimLeft(text, " ,\t")
-		name, rest, found := strings.Cut(text, "=")
-		if !found {
-			return values
-		}
-		var value strings.Builder
-		if quoted, isQuoted := strings.CutPrefix(rest, `"`); isQuoted {
-			i := 0
-			for ; i < len(quoted) && quoted[i] != '"'; i++ {
-				if quoted[i] == '\\' && i+1 < len(quoted) {
-					i++
-				}
-				value.WriteByte(quoted[i])
-			}
-			text = quoted[min(i+1, len(quoted)):]
-		} else {
-			end := strings.IndexAny(rest, ", ")
-			if end < 0 {
-				end = len(rest)
-			}
-			value.WriteString(rest[:end])
-			text = rest[end:]
-		}
-		values[strings.ToLower(strings.TrimSpace(name))] = value.String()
 	}
 }
 

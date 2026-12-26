@@ -52,12 +52,12 @@ func New(in *avformat.Input, stream *avformat.Stream, options *avutil.Options) *
 func (d *Demuxer) ReadPacket(p *avcodec.Packet) error {
 	r := d.in.Reader
 	p.Position = r.Tell()
-	block := r.Peek(d.blockSize)
-	if len(block) == 0 {
+	size := min(r.Available(), d.blockSize) // Do not wait for a full block, because the data can come from a live stream.
+	if size == 0 {
 		if err := r.Err(); err != nil {
 			return err
 		}
 		return io.EOF
 	}
-	return r.ReadPacket(p, len(block))
+	return r.ReadPacket(p, size)
 }

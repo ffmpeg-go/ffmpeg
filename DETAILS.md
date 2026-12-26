@@ -108,7 +108,9 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avformat/checksum`, `avformat/null` | Muxers for tests: they write checksums, or discard the packets |
 | `avdevice/lavfi` | An input that gets its streams from a filter graph, with the closed captions of the pictures |
 | `avformat/riff` | The codec numbers and the headers that WAV, Matroska, AVI and other formats have in common |
-| `avformat/file` | The protocols `file`, `pipe`, `fd` and `md5` |
+| `avformat/hls` | HTTP Live Streaming (`.m3u8`): live and recorded streams, with several qualities, languages and subtitles, and encrypted segments |
+| `avformat/file` | The protocols `file`, `pipe`, `fd`, `md5` and `data` |
+| `avformat/crypto` | The protocol `crypto`, which encrypts or decrypts a different file with AES |
 | `avformat/network` | The protocols `tcp`, `udp`, `unix`, `tls` and `httpproxy` |
 | `avformat/http` | The protocols `http`, `https` and `icecast`: files on web servers, uploads, internet radio, and a server for one client |
 | `avformat/rtmp` | The protocols `rtmp`, `rtmps`, `rtmpt`, `rtmpts`, `rtmpe` and `rtmpte`: live streams to and from media servers, and a server for one client |
@@ -1023,6 +1025,7 @@ A resource can also implement these interfaces:
 | `ShortSeeker` | The reader reads and discards data for a short distance, because a new request takes more time |
 | `TimeSeeker` | The server goes to a time, and then continues to send the stream |
 | `TypedResource` | The content type from the server helps to find the format |
+| `LocatedResource` | The server gives a different address for the file. The addresses in the file start from it |
 | `TaggedResource` | The metadata of a station, such as the title of the song, goes to the metadata of the input |
 
 A protocol can use a different protocol as its transport. For example, `tls` calls `network.Dial` with a `tcp` address or an `httpproxy` address. All connections use the type `network.Stream`, which adds the context and the time limits to a `net.Conn`.
@@ -1034,6 +1037,19 @@ The protocol `http` has these parts:
 - `upload` and `server` send data whose size is not known before its end.
 
 It uses `net/http` only to read the messages, because FFmpeg keeps one connection and controls when to use it again. The type `Poster` sends the requests of other protocols.
+
+A demuxer that opens many files from one server puts a `http.Shared` in the field `Shared` of its `Access`. The files then use the same cookies, and each complete file gives its connection to the next file.
+
+The demuxer `hls` has these parts:
+
+- `playlist` reads the text of a playlist. It does not open files, and thus a test or a fuzzer can call it directly.
+- `loader` opens the files, and makes sure that a playlist from the network cannot read the files of the computer.
+- `source` joins the segments of one playlist into one stream of bytes. It adds the header segments, removes the ID3 tags, and asks for the next segment before the program needs it.
+- `stream` gives these bytes to the demuxer of the segments. It reads the playlist of a live stream again until the server ends the stream.
+- `demux` reads the playlists that the program selected, and gives the packets in the order of their times.
+- `encryption` decrypts the samples of the method SAMPLE-AES. The package `avformat/crypto` decrypts full segments.
+
+One processor core reads more than 400 MB of segments in each second from a local web server.
 
 The protocols for RTMP give the reader an FLV file, and they accept an FLV file from the writer. The package `avformat/rtmp` has these parts:
 
@@ -1097,6 +1113,7 @@ These parts have a different behaviour:
 - The protocol `http` does not have the corrections for the servers AkamaiGHost and MediaGateway, which gave incorrect file sizes.
 - If the other program ends an RTMP stream with a command, the port ends the input without an error. FFmpeg waits for the end of the connection, and then shows an error.
 - An RTMP publisher finds an error of the server at the next write operation. FFmpeg examines the messages of the server after 10 packets.
+- If a playlist has MP3 segments with ID3 tags, the demuxer `hls` uses the time of a tag from the first frame of its segment, and keeps the title. FFmpeg uses the time some frames too early, and discards the title.
 - The protocol `rtmpt` always sends all data that waits in one request. Thus the option `rtmp_flush_interval` has no effect. At the end, it sends the last packets, which FFmpeg discards.
 - The protocol `rtmpe` finds the key of the server also if the server puts it in the other half of the handshake.
 - The FLV muxer gives an error for PCM and ADPCM sound with more than two channels. FFmpeg stops with a failed assertion.

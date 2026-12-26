@@ -115,6 +115,18 @@ var modeMasks = [8]uint64{
 	Mode3F2R:     frontLeft | frontRight | frontCenter | sideLeft | sideRight,
 }
 
+// Layout returns the channels of a mode.
+//
+// Parameters:
+//   - hasLowFrequency: add the low-frequency channel.
+func (m Mode) Layout(hasLowFrequency bool) avutil.ChannelLayout {
+	mask := modeMasks[m]
+	if hasLowFrequency {
+		mask |= lowFrequency
+	}
+	return avutil.LayoutFromMask(mask)
+}
+
 // mapLocations contains the channels for each bit of the channel map in a dependent frame. The first element is for the
 // highest bit.
 var mapLocations = [16]uint64{

@@ -18,6 +18,8 @@ package httpauth
 import (
 	"strings"
 	"testing"
+
+	"github.com/ffmpeg-go/ffmpeg/internal/attributes"
 )
 
 // TestBasic uses the example of RFC 7617.
@@ -43,7 +45,7 @@ func TestDigest(t *testing.T) {
 		}
 		s.Header("user", "secret", "/file", "GET")
 		name, rest, _ := strings.Cut(s.Header("user", "secret", "/file", "GET"), " ")
-		v := parseValues(rest)
+		v := attributes.Parse(rest)
 		if name != "Digest" || v["nc"] != "00000002" || v["qop"] != "auth" || v["algorithm"] != algorithm {
 			t.Errorf("got %+v", v)
 		}

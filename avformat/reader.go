@@ -67,6 +67,9 @@ func NewMemoryReader(data []byte) *Reader {
 	}
 }
 
+// Resource returns the resource. Do not change its position.
+func (r *Reader) Resource() Resource { return r.resource }
+
 // Seekable tells if the reader can go to each position in the input.
 func (r *Reader) Seekable() bool { return r.resource.Seekable() }
 
@@ -96,6 +99,7 @@ func (r *Reader) receive(p []byte) int {
 		n, err := r.resource.Read(p)
 		r.position += int64(n)
 		if n > 0 {
+			r.eof = false // A live stream can continue after its end.
 			return n
 		}
 		if err != nil {
@@ -167,6 +171,15 @@ func (r *Reader) Peek(n int) []byte {
 		r.eof = false // The program did not read past the end yet.
 	}
 	return r.buffer[r.next:min(r.next+n, r.end)]
+}
+
+// Available returns the number of bytes that the program can read without the resource. If there are none, the function first
+// waits for the next bytes. It is zero only at the end of the input.
+func (r *Reader) Available() int {
+	if r.next == r.end {
+		r.Peek(1)
+	}
+	return r.end - r.next
 }
 
 // Next returns the next bytes and goes past them. The result is shorter at the end of the input. It is valid until the next
@@ -280,6 +293,11 @@ func (r *Reader) SeekToTime(to time.Duration) error {
 	}
 	r.next, r.end, r.kept, r.eof = 0, 0, 0, false
 	return nil
+}
+
+// Restart discards all data and sets the position to zero. Use it after the resource started again with different data.
+func (r *Reader) Restart() {
+	r.next, r.end, r.position, r.kept, r.eof, r.err = 0, 0, 0, 0, false, nil
 }
 
 // isNear tells if it is faster to read the data before a position than to do a seek operation.

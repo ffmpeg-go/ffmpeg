@@ -999,7 +999,7 @@ demuxer,h264,core,yes,done,avformat/elementary,libavformat/h264dec.c libavformat
 demuxer,hca,core,yes,todo,,libavformat/hca.c,
 demuxer,hcom,core,yes,todo,,libavformat/hcom.c libavformat/pcm.c,
 demuxer,hevc,core,yes,done,avformat/elementary,libavformat/hevcdec.c libavformat/rawdec.c,
-demuxer,hls,core,yes,todo,,libavformat/hls.c libavformat/hls_sample_encryption.c libavformat/ac3_channel_layout_tab.c,aac_demuxer ac3_demuxer adts_header ac3_parser eac3_demuxer mov_demuxer mpegts_demuxer
+demuxer,hls,core,yes,done,avformat/hls,libavformat/hls.c libavformat/hls_sample_encryption.c libavformat/ac3_channel_layout_tab.c,aac_demuxer ac3_demuxer adts_header ac3_parser eac3_demuxer mov_demuxer mpegts_demuxer
 demuxer,hnm,core,yes,todo,,libavformat/hnm.c,
 demuxer,hxvs,core,yes,todo,,libavformat/hxvs.c,h264_parser hevc_parser
 demuxer,iamf,core,yes,done,avformat/iamf,libavformat/iamfdec.c,iamfdec
@@ -2167,8 +2167,8 @@ protocol,bluray,wrappers,no,todo,,libavformat/bluray.c,libbluray
 protocol,cache,core,yes,todo,,libavformat/cache.c,
 protocol,concat,core,yes,todo,,libavformat/concat.c,
 protocol,concatf,core,yes,todo,,libavformat/concat.c,
-protocol,crypto,core,yes,todo,,libavformat/crypto.c,
-protocol,data,core,yes,todo,,libavformat/data_uri.c,
+protocol,crypto,core,yes,done,avformat/crypto,libavformat/crypto.c,
+protocol,data,core,yes,done,avformat/file,libavformat/data_uri.c,
 protocol,dtls,core,no,todo,,libavformat/tls.c,openssl schannel gnutls mbedtls udp_protocol
 protocol,fd,core,yes,in_progress,avformat/file,libavformat/file.c,
 protocol,ffrtmpcrypt,core,no,done,avformat/rtmp,libavformat/rtmpcrypt.c libavformat/rtmpdigest.c libavformat/rtmpdh.c,gcrypt gmp openssl mbedtls tcp_protocol
