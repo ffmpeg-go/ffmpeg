@@ -15,6 +15,9 @@
 // A method of the package simd/archsimd can need AVX-512 although its vectors have only 256 bits. A processor that has only AVX2
 // stops the program at such an instruction. A test does not find the error if the processor of the test has AVX-512.
 //
+// The command also finds functions that use the package simd and do not call kernel.FinishVectors. The scalar operations after such
+// a function are very slow.
+//
 // Usage:
 //
 //	avx2 PACKAGES
@@ -43,6 +46,8 @@ var (
 	function = regexp.MustCompile(`^TEXT (\S+)\(SB\)`)
 	// instruction finds an instruction with the prefix 0x62. In a 64-bit program, only AVX-512 uses this prefix.
 	instruction = regexp.MustCompile(`^\s+(\S+\.(?:go|s):\d+)\s+0x[0-9a-f]+\s+62[0-9a-f]{10,}\s+(.*\S)`)
+	// wide finds a register with 256 bits.
+	wide = regexp.MustCompile(`\bY\d+\b`)
 )
 
 func main() {
@@ -77,7 +82,7 @@ func run(packages []string, out io.Writer) error {
 		if len(fields) < 4 {
 			continue
 		}
-		if strings.Contains(fields[3], "_simd_amd64.go") {
+		if strings.Contains(fields[3], "_simd") {
 			archives = append(archives, fields[2])
 		}
 		// The disassembler ignores the assembly files in the archive of a package. Thus the program assembles them again.
@@ -106,7 +111,7 @@ func run(packages []string, out io.Writer) error {
 	}
 	if found := slices.Concat(lines...); len(found) > 0 {
 		fmt.Fprintln(out, strings.Join(found, "\n"))
-		return errors.New("use other vector methods in these lines")
+		return errors.New("change these lines")
 	}
 	return nil
 }
@@ -127,18 +132,30 @@ func command(arguments ...string) ([]byte, error) {
 	return output, nil
 }
 
-// find returns the AVX-512 instructions with their functions and positions.
+// find returns the AVX-512 instructions with their functions and positions. It also returns the functions that use the package simd
+// and leave data in the upper halves of the registers. The names of these functions must end with "Vector". The compiler adds "@simd256".
 //
 // Parameters:
 //   - assembly: the output of the disassembler.
 func find(assembly []byte) (lines []string) {
-	name := ""
+	name, clean := "", true
+	finish := func() {
+		if !clean {
+			lines = append(lines, name+": there is no call of kernel.FinishVectors")
+		}
+	}
 	for line := range strings.Lines(string(assembly)) {
 		if match := function.FindStringSubmatch(line); match != nil {
-			name = match[1]
+			finish()
+			name, clean = match[1], true
+		} else if strings.Contains(line, "VZEROUPPER") {
+			clean = true
+		} else if strings.HasSuffix(name, "Vector@simd256") && wide.MatchString(line) {
+			clean = false
 		} else if match := instruction.FindStringSubmatch(line); match != nil && !strings.Contains(name, "512") {
 			lines = append(lines, fmt.Sprintf("%s: %s: %s", name, match[1], match[2]))
 		}
 	}
+	finish()
 	return lines
 }

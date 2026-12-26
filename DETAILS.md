@@ -507,7 +507,7 @@ With `make ASM=1` or `go build -tags ffasm`, a program also contains assembly co
 
 These rules prevent slow vector code on amd64:
 
-- If a function uses only 128-bit vectors, call `pixels.PrepareSmallVectors` at its start. If it uses 256-bit vectors, call `archsimd.ClearAVXUpperBits` at its end.
+- If a function uses only 128-bit vectors, call `pixels.PrepareSmallVectors` at its start. If it uses 256-bit vectors, call `archsimd.ClearAVXUpperBits` at its end. If it uses the package `simd`, call `kernel.FinishVectors` after its last vector operation.
 - Use a broadcast of zero, and not an empty vector such as `archsimd.Uint8x16{}`. Go makes an empty vector with an SSE instruction.
 - Do not put vectors in an array or in a structure after the first 256-bit instruction. Do not copy arrays there.
 - Use `pixels.View` to read and write the rows of a block. It examines the size of the block one time. A slice needs a check for each row.
@@ -1020,10 +1020,11 @@ This table shows the processor time for audio filters. The input is 10 minutes o
 | `headphone`, 5.1 channels, 2000 values of response (1 minute) | 330 | 370 |
 | `headphone=type=time`, 5.1 channels, 2000 values of response (1 minute) | 4960 | 3194 |
 | `afwtdn=sigma=0.1` (1 minute) | 690 | 682 |
-| `surround` (1 minute) | 623 | 1214 |
+| `mcompand` (1 minute) | 700 | 809 |
+| `surround` (1 minute) | 541 | 851 |
 | `afftfilt` (1 minute) | 461 | 516 |
 | `aspectralstats` (1 minute) | 307 | 311 |
-| `adrc` (1 minute) | 1049 | 792 |
+| `adrc` (1 minute) | 873 | 639 |
 | `apsyclip` (1 minute) | 2595 | 3700 |
 | `acontrast` | 1052 | 1393 |
 | `deesser=0.5` | 667 | 766 |
@@ -1131,7 +1132,7 @@ The inverse transform of `wmv2` has no vector code. With more than one core, `mj
 
 The benchmark `BenchmarkKernels` measures each function that has vector code.
 
-If the upper half of a vector register contains data, each change between SSE and AVX instructions is very slow. On a 2.1 GHz Intel Xeon (Emerald Rapids), it needs approximately 50 ns. Go uses SSE instructions to clear and to copy arrays. Go also restores the full registers after it stops a goroutine, and it does not clear the upper halves. Thus a function with only 128-bit vectors can be slow too. [Add an accelerated function](#add-an-accelerated-function) has the rules that prevent this. They made the MPEG-4 encoder 1.4 times faster.
+If the upper half of a vector register contains data, each change between SSE and AVX instructions is very slow. On a 2.1 GHz Intel Xeon (Emerald Rapids), it needs approximately 50 ns. Go uses SSE instructions to clear and to copy arrays. Go also restores the full registers after it stops a goroutine, and it does not clear the upper halves. Thus a function with only 128-bit vectors can be slow too. [Add an accelerated function](#add-an-accelerated-function) has the rules that prevent this. They made the MPEG-4 encoder 1.4 times faster, and the filter `mcompand` 6 times faster after a change of the channel layout.
 
 This table compares the vector code with the first assembly code. It shows the CPU time of the full command on one core of a 2.1 GHz Intel Xeon, in milliseconds. The values are the median of 5 runs for the encoders and 9 runs for the decoders. The results of the decoders change by up to 10% between runs.
 
@@ -1300,6 +1301,7 @@ These parts have a different behaviour:
 - If two times the option `taps` is not a power of two, the source `afireqsrc` of FFmpeg gives incorrect coefficients, and most of them are zero. The port gives the correct coefficients.
 - In the filter `afftfilt`, the functions `real` and `imag` always read the spectrum of the input. In FFmpeg, the values of a different channel can be wrong, because the filter writes its result to the same memory.
 - The output of the filter `afwtdn` always has the same length as the input. In FFmpeg, there is no output for some very short inputs, and there are too many samples at the end of some other inputs.
+- In the filter `mcompand`, the delay is correct for more than one channel. The first samples are zeros. In FFmpeg, the channels use the same position in their buffers, and the first samples can contain any data. As in FFmpeg, the gain of a band has no effect.
 - The filter `adrc` gives an error if the option `channels` contains an unknown name.
 - The option `map` of the filter `headphone` gives the channel for each input, in any order. In FFmpeg, this is correct only with `type=time`.
 - If the impulse responses for the filter `headphone` have different lengths, the port adds zeros at the end of the short responses. FFmpeg uses old data, or it delays the short responses.
@@ -1517,7 +1519,7 @@ To move to a new FFmpeg release, build that release and run `go run ./tools/cmd/
 - **Pull requests:** `tools/cmd/affected` finds the changed packages and all packages that import them. CI tests only those packages on amd64 and arm64, with vector code and with plain Go code.
 - **Required check:** The job `CI passed` gives one result for each pull request. It passes when the other jobs pass, or when no package is affected and thus no test is necessary. Use only this check in the branch rule for `main`.
 - **Fused operations:** On arm64, Go can join a multiplication and an addition to one operation that rounds only one time. The result can then have a different last bit. CI runs `tools/cmd/fused`, which finds these operations. To prevent one, use an explicit conversion for the product, such as `float64(a*b) + c`.
-- **AVX-512 instructions:** A method of `simd/archsimd` can need AVX-512 although its vectors have only 256 bits. A processor that has only AVX2 stops the program at such an instruction. CI runs `tools/cmd/avx2`, which finds these instructions in AVX2 code.
+- **AVX-512 instructions:** A method of `simd/archsimd` can need AVX-512 although its vectors have only 256 bits. A processor that has only AVX2 stops the program at such an instruction. CI runs `tools/cmd/avx2`, which finds these instructions in AVX2 code. It also finds functions that do not call `kernel.FinishVectors`.
 - **Main branch:** CI builds and tests all modules on amd64 and arm64, at both levels. It also builds them for Windows and macOS.
 - **Caches:** CI keeps the Go build output and the C versions of FFmpeg and SoX. It builds a C version again only when its script `scripts/build-reference.sh` or `scripts/build-sox-reference.sh` changes.
 
