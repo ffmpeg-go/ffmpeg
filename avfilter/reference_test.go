@@ -879,7 +879,7 @@ func TestWaveletNoiseReference(t *testing.T) {
 	const sound = "aevalsrc='random(0)-0.5+sin(n/9)|mod(n,70)/199+random(1)*0.1':d=1:n=777,aformat=dblp,"
 	for _, text := range []string{
 		"afwtdn", "afwtdn=sigma=0.1", "atrim=end_sample=40999,afwtdn=sigma=0.05:wavet=sym2:levels=1:samples=1000:softness=3",
-		"atrim=end_sample=41500,afwtdn=sigma=0.05:wavet=rbior68:levels=4:samples=2000", "afwtdn=profile=1:wavet=bl3:samples=600",
+		"atrim=end_sample=41900,afwtdn=sigma=0.05:wavet=rbior68:levels=4:samples=2000", "afwtdn=profile=1:wavet=bl3:samples=600",
 		"afwtdn=adaptive=1:wavet=deb10:percent=50", "afwtdn=profile=1:adaptive=1:wavet=coif5:samples=4096",
 		"atrim=end_sample=40950,afwtdn=sigma=0.2:wavet=sym4:levels=2:enable='gt(t,0.4)'",
 	} {
@@ -887,15 +887,15 @@ func TestWaveletNoiseReference(t *testing.T) {
 	}
 }
 
-// TestMultibandReference compares the filter mcompand with FFmpeg. The tests do not use frequencies near the half of the sample rate,
-// because these filters make rounding errors much larger.
+// TestMultibandReference compares the filter mcompand with FFmpeg. The input does not use sine functions,
+// because the filters make rounding errors much larger.
 func TestMultibandReference(t *testing.T) {
 	const (
-		stereo = "aevalsrc='random(0)-0.5+sin(n/9)|mod(n,70)/199+random(1)*0.1':d=1:n=1024,aformat=dblp,mcompand="
-		mono   = "aevalsrc='random(0)-0.5+sin(n/9)':d=1:n=777,aformat=dblp,mcompand="
+		stereo = "aevalsrc='random(0)-0.5+mod(n,90)/50|mod(n,70)/199+random(1)*0.1':d=1:n=1024,aformat=dblp,mcompand="
+		mono   = "aevalsrc='random(0)-0.5+mod(n,90)/50':d=1:n=777,aformat=dblp,mcompand="
 	)
 	for _, text := range []string{
-		stereo + "0.005\\,0.1 6 -47/-40\\,-34/-34\\,-17/-33 100 | 0.003\\,0.05 6 -47/-40\\,-34/-34\\,-17/-33 400 | 0\\,0.025 6 -38/-31\\,-28/-28\\,-0/-25 8000",
+		stereo + "0.005\\,0.1 6 -47/-40\\,-34/-34\\,-17/-33 100 | 0.003\\,0.05 6 -47/-40\\,-34/-34\\,-17/-33 400 | 0\\,0.025 6 -38/-31\\,-28/-28\\,-0/-25 22000",
 		mono + "0.005\\,0.1\\,0.1\\,0.2 6 -47/-40\\,-34/-34\\,-17/-33 100 | 0.003\\,0.05 3 -47/-60\\,-34/-34\\,-17/-13 8000 0 -10 5 | 0\\,0.05 3 -47/-60\\,-34/-34\\,-17/-13 0",
 		mono + "0.005\\,0.1 6 -47/-40\\,-34/-34\\,-17/-33 100 0.005 | 0.003\\,0.05 3 -47/-60\\,-34/-34\\,-17/-13 6000 0.003,atrim=start_sample=221,asetpts=N",
 	} {
