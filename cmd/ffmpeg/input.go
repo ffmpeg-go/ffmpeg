@@ -99,6 +99,8 @@ type inputFile struct {
 	lastTime    int64   // The last decoding time in microseconds. Before the first packet, it is zero as in FFmpeg.
 	finished    bool
 	rate        *readRate // The speed limit, or nil.
+
+	newStreams int // The number of streams, with those that the demuxer found after the start and for which there was a warning.
 }
 
 // inputStream is one stream of an input file.
@@ -440,6 +442,23 @@ func (s *inputStream) needed() bool {
 	return s.live() || s.layers != nil && s == s.layers.enhancement && s.layers.base.live()
 }
 
+// reportNewStream shows a warning for the first packet of a stream that the demuxer found after the start. The program does
+// not use these streams.
+//
+// Parameters:
+//   - p: the packet.
+func (f *inputFile) reportNewStream(p *avcodec.Packet) {
+	if p.Stream < f.newStreams {
+		return
+	}
+	f.newStreams = p.Stream + 1
+	s, time := f.in.Streams[p.Stream], "NOPTS"
+	if p.DTS != avutil.NoTimestamp {
+		time = fmt.Sprintf("%.6g", float64(p.DTS)*s.TimeBase.Float())
+	}
+	f.conversion.log.Print(cmdutil.LogWarning, "New %s stream with index %d at pos:%d and DTS:%ss", s.Type, p.Stream, p.Position, time)
+}
+
 // step reads one packet and sends it to its receivers.
 func (f *inputFile) step() error {
 	if !slices.ContainsFunc(f.streams, (*inputStream).live) {
@@ -464,6 +483,10 @@ func (f *inputFile) step() error {
 			return f.restart()
 		}
 		return f.end()
+	}
+	if p.Stream >= len(f.streams) {
+		f.reportNewStream(&p)
+		return nil
 	}
 	s := f.streams[p.Stream]
 	if !s.needed() {

@@ -1518,3 +1518,95 @@ func TestControlReference(t *testing.T) {
 		filtertest.CompareMessages(t, text, first)
 	}
 }
+
+// TestRepairReference compares the filters that make blocks, noise and flashes smaller, or that change the colors.
+func TestRepairReference(t *testing.T) {
+	const noise = "testsrc2=d=0.3:s=160x112:r=10,noise=alls=25:all_seed=9,format="
+	var graphs []string
+	for _, format := range []string{"yuv420p", "gray", "gbrp", "yuv422p10", "gray16", "yuva444p12"} {
+		graphs = append(graphs, noise+format+",deblock", noise+format+",deblock=weak:4:0.3:0.2:0.3:planes=5", noise+format+",deblock=block=16:alpha=1:beta=1:gamma=1:delta=1",
+			noise+format+",yaepblur", noise+format+",yaepblur=r=20:p=7:s=3000", noise+format+",guided", noise+format+",guided=radius=9:eps=0.002:mode=fast:sub=3:planes=15",
+			noise+format+",split[a][b];[b]hflip[c];[a][c]guided=guidance=on:radius=2:eps=0.1:planes=7",
+			noise+format+",split[a][b];[b]negate[c];[a][c]varblur=min_r=2:max_r=30:planes=7", noise+format+",split[a][b];[b]vflip[c];[a][c]varblur")
+	}
+	graphs = append(graphs,
+		noise+"gbrpf32,split[a][b];[b]vflip[c];[a][c]varblur=max_r=20",
+		noise+"yuv420p,crop=33:5,yaepblur=r=30", noise+"yuv410p,crop=60:8,guided=radius=20",
+		"testsrc2=d=0.3:s=128x96:r=10,greyedge", "testsrc2=d=0.3:s=128x96:r=10,greyedge=0:5:2.3", "testsrc2=d=0.3:s=128x96:r=10,greyedge=2:0:0.7", "testsrc2=d=0.3:s=128x96:r=10,greyedge=1:20:3",
+		"testsrc2=d=0.3:s=128x96:r=10,greyedge=0:1:0",
+		"testsrc2=d=3:s=99x77:r=10,format=rgb24,negate=enable='mod(n,2)',photosensitivity",
+		"testsrc2=d=3:s=99x77:r=10,format=bgr24,negate=enable='lt(mod(n,7),3)',photosensitivity=f=5:t=0.5:skip=3:blend=0.6",
+		"testsrc2=d=1:s=99x77:r=10,format=bgr24,negate=enable='lt(mod(n,7),3)',photosensitivity=bypass=1",
+	)
+	for _, count := range []int{1, 2, 3, 4, 5, 9, 64} {
+		graphs = append(graphs, fmt.Sprintf("testsrc2=d=0.2:s=96x80:r=10,format=gbrpf32[v];testsrc=d=0.1:s=320x320,format=gbrpf32,split[s][t];[t]hflip,negate[u];"+
+			"[v][s][u]colormap=patch_size=40x40:nb_patches=%d:type=%d:kernel=%d", count, count%2, count/2%2))
+	}
+	for _, text := range graphs {
+		filtertest.Compare(t, text, avfilter.Formats{})
+	}
+	filtertest.CompareMessages(t, "testsrc2=d=1:s=64x48:r=10,format=rgb24,negate=enable='lt(mod(n,7),3)',photosensitivity,metadata=print", regexp.MustCompile(`(?s)^.*?Stream mapping`))
+}
+
+// TestPositionReference compares the filters that take pixels or fields from other positions or other frames.
+func TestPositionReference(t *testing.T) {
+	const video = "testsrc2=d=1:s=64x48:r=10,format="
+	const maps = "nullsrc=s=70x50:r=5:d=1,format=gray16,geq='mod(X*3+N*7,66)'[x];nullsrc=s=70x50:r=5:d=1,format=gray16,geq='mod(Y*2+X/5,48)'[y];"
+	var graphs []string
+	for _, format := range []string{"yuv444p", "rgb24", "abgr", "gbrap", "bgra64", "yuva444p10", "rgb48"} {
+		graphs = append(graphs, maps+video+format+"[v];[v][x][y]remap=fill=0x4080c0a0")
+	}
+	graphs = append(graphs, maps+video+"gray10[v];[v][x][y]remap=gray:red", maps+video+"gray[v];[v][x][y]remap=format=gray")
+	list := filepath.Join(t.TempDir(), "list")
+	if err := os.WriteFile(list, []byte("# test\n0,1 +\n0,0 -\n;x\n1,1\n2,3 = b\n3,3 t =\n4,5 b\n5,6\n6,6\n7,8\n8,9\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	pattern := filepath.Join(t.TempDir(), "pattern")
+	if err := os.WriteFile(pattern, []byte("-1,1 +\n0,0 - t\n1,-1\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, format := range []string{"yuv420p", "rgb24", "gbrp10"} {
+		graphs = append(graphs, video+format+",telecine,fps=25/2,detelecine", video+format+",telecine=bottom:2332,fps=25/2,detelecine=b:2332:start_frame=2", video+format+",detelecine=pattern=0113:start_frame=1",
+			video+format+",detelecine=t:55111", video+format+",detelecine=pattern=2332:start_frame=5", video+format+",detelecine=pattern=202:start_frame=2",
+			video+format+",fieldhint="+list, video+format+",fieldhint="+pattern+":pattern")
+	}
+	for _, format := range []string{"yuv420p", "yuv410p", "yuvj444p"} {
+		for _, options := range []string{"", "=tilt=0", "=start=black:end=frame", "=start=frame:end=black:hold=5", "=pad=30", "=hold=9:pad=20:end=frame", "=start=black:hold=6"} {
+			graphs = append(graphs, "testsrc2=d=6:s=34x26:r=10,format="+format+",tiltandshift"+options)
+		}
+	}
+	filtertest.CompareMessages(t, "testsrc2=d=1:s=64x48:r=10,detelecine=pattern=2332:start_frame=5", regexp.MustCompile(`(?s)^.*?Stream mapping`))
+	for _, text := range graphs {
+		if strings.Contains(text, "detelecine") {
+			text += ",copy" // FFmpeg writes to frames that a different filter still has. The filters copy and fps prevent this.
+		}
+		filtertest.Compare(t, text, avfilter.Formats{})
+	}
+}
+
+// TestSmallPictures makes sure that filters which look at near pixels accept pictures that are smaller than the area they use.
+func TestSmallPictures(t *testing.T) {
+	for _, size := range []string{"1x1", "2x1", "1x9", "7x2", "9x9"} {
+		for _, format := range []string{"yuv420p", "gray16", "gbrpf32"} {
+			for _, filter := range []string{"deblock", "deblock=weak", "yaepblur=r=9", "guided=radius=9", "split,varblur", "greyedge", "greyedge=2:0:3", "photosensitivity",
+				"tiltandshift", "detelecine", "split=3,colormap=patch_size=1x1", "split[a][b];[b]format=gray16,split[c][d];[a][c][d]remap"} {
+				text := fmt.Sprintf("testsrc=d=0.3:r=10:s=%s,format=%s,%s", size, format, filter)
+				graph, sink, err := filtertest.NewGraph(text, avfilter.Formats{})
+				if err != nil {
+					t.Errorf("%s: %v", text, err)
+					continue
+				}
+				for err == nil {
+					var frame *avutil.Frame
+					if frame, err = sink.Read(); err == nil {
+						frame.Release()
+					}
+				}
+				if err != io.EOF {
+					t.Errorf("%s: %v", text, err)
+				}
+				graph.Close()
+			}
+		}
+	}
+}

@@ -171,6 +171,9 @@ type planeCombiner struct {
 	whole func(dst pixels.RowSet, inputs []pixels.RowSet, depth int)
 	// anySize permits inputs with different sizes. It is only for the function whole.
 	anySize bool
+	// sync replaces the usual properties of the inputs. After the start, an input other than the first one can then have no picture.
+	// In this case, the filter does not change the first picture.
+	sync []avfilter.SyncInput
 }
 
 // ConfigureOutput implements [avfilter.OutputConfigurer].
@@ -181,6 +184,9 @@ func (p *planeCombiner) ConfigureOutput(out *avfilter.Link) error {
 	inputs := make([]avfilter.SyncInput, len(p.Context.Inputs))
 	for i := range inputs {
 		inputs[i] = avfilter.SyncInput{Level: 1, Before: avfilter.ExtensionStop, After: p.after}
+	}
+	if p.sync != nil {
+		copy(inputs, p.sync)
 	}
 	if p.combine != nil {
 		p.row = p.combine(out.PixelFormat.Descriptor().Component[0].Depth)
@@ -208,7 +214,7 @@ func checkSizes(c *avfilter.Context) error {
 func (p *planeCombiner) makeFrame() error {
 	link := p.Context.Outputs[0]
 	pts := avutil.RescaleTime(p.PTS, p.TimeBase, link.TimeBase)
-	if p.Context.Disabled {
+	if p.Context.Disabled || p.Current(len(p.Inputs)-1) == nil {
 		out := p.Take(0)
 		out.PTS = pts
 		return link.Push(out)
