@@ -18,6 +18,8 @@
 
 package mpegenc
 
+import "github.com/ffmpeg-go/ffmpeg/internal/kernel"
+
 // These are the scales of the numbers in the quantizer.
 const (
 	factorShift = 21 // The scale of the factors that replace a division.
@@ -53,6 +55,7 @@ type unquantizer struct{ intra, inter unquantizeFunc }
 type scanOrder struct {
 	order [64]uint8 // The index in the block for each position in the scan.
 	end   [64]uint8 // The largest index for this position and all positions before it.
+	rank  [64]uint8 // The position in the scan plus one, for each index in the block.
 }
 
 // newScan makes an order.
@@ -65,6 +68,7 @@ func newScan(order [64]uint8) *scanOrder {
 	for i, j := range order {
 		end = max(end, j)
 		s.end[i] = end
+		s.rank[j] = uint8(i + 1)
 	}
 	return s
 }
@@ -197,26 +201,44 @@ func (s *slice) begin(b *block, n, qscale int) blockPlan {
 // quantizeBlock is the usual [quantizer].
 func quantizeBlock(s *slice, b *block, n, qscale int) (last int, overflow bool) {
 	plan := s.begin(b, n, qscale)
-	order := &s.scan.order
-	last = 63
-	for ; last >= plan.first; last-- {
-		j := order[last]
-		if quantizeLevel(b[j], plan.factors[j], plan.bias) > 0 {
-			break
-		}
-		b[j] = 0
+	mean := b[0]
+	if plan.first > 0 {
+		b[0] = 0
 	}
-	all := int64(0)
-	for i := plan.first; i <= last; i++ {
-		j := order[i]
-		level := max(quantizeLevel(b[j], plan.factors[j], plan.bias), 0)
-		all |= level
-		if b[j] < 0 {
+	rank, all := quantizeLevels.Best(b, plan.factors, plan.bias, &s.scan.rank)
+	if plan.first > 0 {
+		b[0] = mean
+	}
+	return max(rank, plan.first) - 1, all > s.tables.maxLevel
+}
+
+// quantizeLevels quantizes the coefficients of a block.
+var quantizeLevels = kernel.New(quantizeAll)
+
+// quantizeAll is the plain version of [quantizeLevels].
+//
+// Parameters:
+//   - b: the coefficients. The function writes the levels.
+//   - factors, bias: refer to [blockPlan]. The bias must be less than 1<<factorShift, so that zeros do not change.
+//   - ranks: refer to [scanOrder].
+//
+// It returns the largest rank of a level that is not zero, or 0 if all levels are zero. It also returns a number that has all
+// bits of the absolute levels.
+func quantizeAll(b *block, factors *[64]int32, bias int64, ranks *[64]uint8) (rank, all int) {
+	for i, v := range b {
+		level := max(quantizeLevel(v, factors[i], bias), 0)
+		if level == 0 {
+			b[i] = 0
+			continue
+		}
+		rank = max(rank, int(ranks[i]))
+		all |= int(level)
+		if v < 0 {
 			level = -level
 		}
-		b[j] = int16(level)
+		b[i] = int16(level)
 	}
-	return last, all > int64(s.tables.maxLevel)
+	return rank, all
 }
 
 // quantizeLevel quantizes the absolute value of a coefficient. The result is zero or negative if the coefficient is too small.

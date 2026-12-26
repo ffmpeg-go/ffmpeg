@@ -43,10 +43,51 @@ var logParts = func() (table [logSteps*3/4 + 1]logPart) {
 // Parameters:
 //   - x: the argument.
 func FastLog(x float64) float64 {
-	const smallest, half = 0x1p-1022, 0x3fe6a09e667f3bcd // The bits of the square root of 1/2.
+	const smallest = 0x1p-1022
 	if !(x >= smallest && x <= math.MaxFloat64) {
 		return math.Log(x)
 	}
+	y := fastLogarithm(x)
+	return y.high + y.low
+}
+
+// FastLog2 is a version of [FastLog] for the base 2.
+//
+// Parameters:
+//   - x: the argument.
+func FastLog2(x float64) float64 {
+	const smallest = 0x1p-1022
+	if !(x >= smallest && x <= math.MaxFloat64) {
+		return math.Log2(x)
+	}
+	return fastLogarithm(x).mul(inverseLn2).high
+}
+
+// FastPow returns x to the power y. It is accurate if the logarithm of the result is not much larger than 10. It is fast enough
+// for each sample.
+//
+// Parameters:
+//   - x: the base. It is not negative.
+//   - y: the exponent.
+func FastPow(x, y float64) float64 {
+	const smallest = 0x1p-1022
+	if !(x >= smallest && x <= math.MaxFloat64) {
+		return math.Pow(x, y)
+	}
+	power := fastLogarithm(x).mul(double{y, 0})
+	if !(math.Abs(power.high) < 700) {
+		return math.Pow(x, y)
+	}
+	return fastExponential(power)
+}
+
+// fastLogarithm returns the natural logarithm of a positive number. The low part is not always smaller than the last bit of the
+// high part.
+//
+// Parameters:
+//   - x: the argument.
+func fastLogarithm(x float64) double {
+	const half = 0x3fe6a09e667f3bcd // The bits of the square root of 1/2.
 	// x = 2^k * m. The number m is between the square roots of 1/2 and 2.
 	bits := math.Float64bits(x)
 	k := (int64(bits) - half) >> 52
@@ -63,5 +104,5 @@ func FastLog(x float64) float64 {
 	rest := float64(square * (-0.5 + float64(r*(1./3)) +
 		float64(square*(-0.25+float64(r*(1./5))+float64(square*(-1./6+float64(r*(1./7))))))))
 	sum := base + r
-	return sum + (base - sum + r + (low + rest))
+	return double{sum, base - sum + r + (low + rest)}
 }

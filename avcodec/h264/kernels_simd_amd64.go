@@ -20,7 +20,6 @@
 package h264
 
 import (
-	"encoding/binary"
 	"simd/archsimd"
 
 	"github.com/ffmpeg-go/ffmpeg/internal/pixels"
@@ -47,27 +46,9 @@ func canRead(b block[uint8], width, height int) bool { return len(b.pix) >= (hei
 //
 // Parameters:
 //   - src: the samples.
-func load(src []uint8) archsimd.Int16x16 {
-	return archsimd.LoadUint8x16(src).ExtendToUint16().BitsToInt16()
-}
-
-// store writes the first samples of a vector.
-//
-// Parameters:
-//   - dst: the output.
-//   - v: the samples.
-//   - width: the number of samples, 16, 8, 4 or 2.
-func store(dst []uint8, v archsimd.Uint8x16, width int) {
-	switch width {
-	case 16:
-		v.Store(dst)
-	case 8:
-		binary.LittleEndian.PutUint64(dst, v.AsUint64x2().GetElem(0))
-	case 4:
-		binary.LittleEndian.PutUint32(dst, v.AsUint32x4().GetElem(0))
-	default:
-		binary.LittleEndian.PutUint16(dst, v.AsUint16x8().GetElem(0))
-	}
+//   - at: the position of the first sample.
+func load(src pixels.View, at int) archsimd.Int16x16 {
+	return src.Load16(at).ExtendToUint16().BitsToInt16()
 }
 
 // tap6Words is [tap6] for vectors.
@@ -82,10 +63,10 @@ func tap6Words(a, b, c, d, e, f archsimd.Int16x16) archsimd.Int16x16 {
 // alongRow applies the filter to the samples of one row.
 //
 // Parameters:
-//   - src: the row.
-func alongRow(src []uint8) archsimd.Int16x16 {
-	src = src[:vectorSize+5]
-	return tap6Words(load(src), load(src[1:]), load(src[2:]), load(src[3:]), load(src[4:]), load(src[5:]))
+//   - src: the samples.
+//   - at: the position of the first sample.
+func alongRow(src pixels.View, at int) archsimd.Int16x16 {
+	return tap6Words(load(src, at), load(src, at+1), load(src, at+2), load(src, at+3), load(src, at+4), load(src, at+5))
 }
 
 // halfHorizontalAVX2 is [halfHorizontal] with vectors.
@@ -97,9 +78,11 @@ func halfHorizontalAVX2(dst, src block[uint8], width, height int, most int32) {
 		return
 	}
 	half := archsimd.BroadcastInt16x16(16)
-	for y := range height {
-		v := alongRow(src.pix[y*src.stride:])
-		store(dst.pix[y*dst.stride:], pixels.LimitToBytes(v.Add(half).ShiftAllRight(5)), width)
+	in, out := pixels.NewView(src.pix, src.stride, vectorSize+5, height), pixels.NewView(dst.pix, dst.stride, width, height)
+	from := 0
+	for to := 0; to < height*dst.stride; to += dst.stride {
+		out.StorePart(to, width, pixels.LimitToBytes(alongRow(in, from).Add(half).ShiftAllRight(5)))
+		from += src.stride
 	}
 	archsimd.ClearAVXUpperBits()
 }
@@ -113,13 +96,16 @@ func halfVerticalAVX2(dst, src block[uint8], width, height int, most int32) {
 		return
 	}
 	half := archsimd.BroadcastInt16x16(16)
-	a, b, c := load(src.pix), load(src.pix[src.stride:]), load(src.pix[2*src.stride:])
-	d, e := load(src.pix[3*src.stride:]), load(src.pix[4*src.stride:])
-	for y := range height {
-		f := load(src.pix[(y+5)*src.stride:])
+	in, out := pixels.NewView(src.pix, src.stride, vectorSize, height+5), pixels.NewView(dst.pix, dst.stride, width, height)
+	row := func(y int) archsimd.Int16x16 { return load(in, y*src.stride) }
+	a, b, c, d, e := row(0), row(1), row(2), row(3), row(4)
+	from := 5 * src.stride
+	for to := 0; to < height*dst.stride; to += dst.stride {
+		f := load(in, from)
 		v := tap6Words(a, b, c, d, e, f)
-		store(dst.pix[y*dst.stride:], pixels.LimitToBytes(v.Add(half).ShiftAllRight(5)), width)
+		out.StorePart(to, width, pixels.LimitToBytes(v.Add(half).ShiftAllRight(5)))
 		a, b, c, d, e = b, c, d, e, f
+		from += src.stride
 	}
 	archsimd.ClearAVXUpperBits()
 }
@@ -135,14 +121,17 @@ func halfBothAVX2(dst, src block[uint8], width, height int, most int32) {
 	// The sum of the products needs more than 16 bits. This order of additions and shifts gives the same result with 16 bits.
 	// If one of the additions gets to the limit, the sample gets the largest or the smallest value in all cases.
 	half := archsimd.BroadcastInt16x16(32)
-	row := func(y int) archsimd.Int16x16 { return alongRow(src.pix[y*src.stride:]) }
+	in, out := pixels.NewView(src.pix, src.stride, vectorSize+5, height+5), pixels.NewView(dst.pix, dst.stride, width, height)
+	row := func(y int) archsimd.Int16x16 { return alongRow(in, y*src.stride) }
 	a, b, c, d, e := row(0), row(1), row(2), row(3), row(4)
-	for y := range height {
-		f := row(y + 5)
+	from := 5 * src.stride
+	for to := 0; to < height*dst.stride; to += dst.stride {
+		f := alongRow(in, from)
 		outer, near, middle := a.Add(f), b.Add(e), c.Add(d)
 		v := outer.Sub(near).ShiftAllRight(2).SubSaturated(near).AddSaturated(middle).ShiftAllRight(2).Add(middle)
-		store(dst.pix[y*dst.stride:], pixels.LimitToBytes(v.Add(half).ShiftAllRight(6)), width)
+		out.StorePart(to, width, pixels.LimitToBytes(v.Add(half).ShiftAllRight(6)))
 		a, b, c, d, e = b, c, d, e, f
+		from += src.stride
 	}
 	archsimd.ClearAVXUpperBits()
 }
@@ -155,9 +144,12 @@ func meanBlockAVX2(dst, src block[uint8], width, height int) {
 		meanBlock(dst, src, width, height)
 		return
 	}
-	for y := range height {
-		out := dst.pix[y*dst.stride:]
-		store(out, archsimd.LoadUint8x16(out).Average(archsimd.LoadUint8x16(src.pix[y*src.stride:])), width)
+	pixels.PrepareSmallVectors()
+	in, out := pixels.NewView(src.pix, src.stride, vectorSize, height), pixels.NewView(dst.pix, dst.stride, vectorSize, height)
+	from := 0
+	for to := 0; to < height*dst.stride; to += dst.stride {
+		out.StorePart(to, width, out.Load16(to).Average(in.Load16(from)))
+		from += src.stride
 	}
 }
 
@@ -165,23 +157,26 @@ func meanBlockAVX2(dst, src block[uint8], width, height int) {
 //
 // Parameters: refer to moveChroma.
 func moveChromaAVX2(dst, src block[uint8], width, height, x, y int) {
-	if x|y == 0 || width > 8 || !canRead(src, vectorSize+1, height+1) {
+	if x|y == 0 || width > 8 || !canRead(src, 9, height+1) {
 		moveChroma(dst, src, width, height, x, y)
 		return
 	}
+	pixels.PrepareSmallVectors()
 	scale := func(v int) archsimd.Uint16x8 { return archsimd.BroadcastUint16x8(uint16(v)) }
 	a, b, c, d := scale((8-x)*(8-y)), scale(x*(8-y)), scale((8-x)*y), scale(x*y)
 	half, order := scale(32), archsimd.LoadInt8x16Array(&pixels.LowBytes)
-	row := func(y int) (left, right archsimd.Uint16x8) {
-		in := src.pix[y*src.stride:]
-		return archsimd.LoadUint8x16(in).ExtendLo8ToUint16(), archsimd.LoadUint8x16(in[1:]).ExtendLo8ToUint16()
+	in, out := pixels.NewView(src.pix, src.stride, 9, height+1), pixels.NewView(dst.pix, dst.stride, width, height)
+	row := func(at int) (left, right archsimd.Uint16x8) {
+		return in.Load8(at).ExtendLo8ToUint16(), in.Load8(at + 1).ExtendLo8ToUint16()
 	}
 	left, right := row(0)
-	for i := range height {
+	from := src.stride
+	for to := 0; to < height*dst.stride; to += dst.stride {
 		v := left.Mul(a).Add(right.Mul(b))
-		left, right = row(i + 1)
+		left, right = row(from)
 		v = v.Add(left.Mul(c)).Add(right.Mul(d)).Add(half).ShiftAllRight(6)
-		store(dst.pix[i*dst.stride:], v.AsUint8x16().PermuteOrZero(order), width)
+		out.StorePart(to, width, v.AsUint8x16().PermuteOrZero(order))
+		from += src.stride
 	}
 }
 
@@ -198,7 +193,7 @@ var (
 func spreadStrengths(l *limits) archsimd.Int16x16 {
 	v := archsimd.LoadInt32x4Array(&l.strengths).AsUint8x16()
 	first := v.PermuteOrZero(archsimd.LoadInt8x16Array(&firstStrengths)).AsInt16x8()
-	return archsimd.Int16x16{}.SetLo(first).SetHi(v.PermuteOrZero(archsimd.LoadInt8x16Array(&lastStrengths)).AsInt16x8())
+	return archsimd.BroadcastInt16x16(0).SetLo(first).SetHi(v.PermuteOrZero(archsimd.LoadInt8x16Array(&lastStrengths)).AsInt16x8())
 }
 
 // deblockLumaAVX2 is [deblockLuma] with vectors.
@@ -209,19 +204,19 @@ func deblockLumaAVX2(pix []uint8, e edge, l *limits, most int32) {
 		deblockLuma(pix, e, l, most)
 		return
 	}
-	at, step := e.at, e.across
-	if e.along == 1 {
+	if step := e.across; e.along == 1 {
+		rows := pixels.NewView(pix[e.at-3*step:], step, vectorSize, 6)
 		p1, p0, q0, q1 := filterLumaWords(l,
-			load(pix[at-3*step:]), load(pix[at-2*step:]), load(pix[at-step:]),
-			load(pix[at:]), load(pix[at+step:]), load(pix[at+2*step:]))
-		pixels.LimitToBytes(p1).Store(pix[at-2*step:])
-		pixels.LimitToBytes(p0).Store(pix[at-step:])
-		pixels.LimitToBytes(q0).Store(pix[at:])
-		pixels.LimitToBytes(q1).Store(pix[at+step:])
+			load(rows, 0), load(rows, step), load(rows, 2*step), load(rows, 3*step), load(rows, 4*step), load(rows, 5*step))
+		rows.Store16(step, pixels.LimitToBytes(p1))
+		rows.Store16(2*step, pixels.LimitToBytes(p0))
+		rows.Store16(3*step, pixels.LimitToBytes(q0))
+		rows.Store16(4*step, pixels.LimitToBytes(q1))
 	} else {
-		p2, p1, p0, q0, q1, q2 := loadColumns(pix[at-4:], e.along)
+		rows := pixels.NewView(pix[e.at-4:], e.along, 8, vectorSize)
+		p2, p1, p0, q0, q1, q2 := loadColumns(rows, e.along)
 		p1, p0, q0, q1 = filterLumaWords(l, p2, p1, p0, q0, q1, q2)
-		storeColumns(pix[at-2:], e.along, p1, p0, q0, q1)
+		storeColumns(rows, e.along, p1, p0, q0, q1)
 	}
 	archsimd.ClearAVXUpperBits()
 }
@@ -252,7 +247,7 @@ func filterLumaWords(l *limits, p2, p1, p0, q0, q1, q2 archsimd.Int16x16) (newP1
 	one := archsimd.BroadcastInt16x16(1)
 	used := isNear(p0, q0, archsimd.BroadcastInt16x16(int16(l.alpha))).And(isNear(p1, p0, beta)).And(isNear(q1, q0, beta))
 	// A sample that must not change gets a strength of zero.
-	used = used.And(strength.GreaterEqual(archsimd.Int16x16{}))
+	used = used.And(strength.GreaterEqual(archsimd.BroadcastInt16x16(0)))
 	strength = strength.Masked(used)
 	usedP, usedQ := isNear(p2, p0, beta).And(used), isNear(q2, q0, beta).And(used)
 	middle := p0.Add(q0).Add(one).ShiftAllRight(1)
@@ -267,13 +262,11 @@ func filterLumaWords(l *limits, p2, p1, p0, q0, q1, q2 archsimd.Int16x16) (newP1
 // loadColumns reads the three samples at the two sides of a vertical edge.
 //
 // Parameters:
-//   - pix: the plane, from the fourth sample before the edge.
+//   - pix: the samples, from the fourth sample before the edge.
 //   - stride: the distance between two rows.
-func loadColumns(pix []uint8, stride int) (p2, p1, p0, q0, q1, q2 archsimd.Int16x16) {
+func loadColumns(pix pixels.View, stride int) (p2, p1, p0, q0, q1, q2 archsimd.Int16x16) {
 	row := func(y int) archsimd.Int16x16 {
-		above := archsimd.LoadUint8x16(pix[y*stride:]).ExtendLo8ToUint16().BitsToInt16()
-		below := archsimd.LoadUint8x16(pix[(y+8)*stride:]).ExtendLo8ToUint16().BitsToInt16()
-		return archsimd.Int16x16{}.SetLo(above).SetHi(below)
+		return pix.LoadPair8(y*stride, (y+8)*stride).ExtendToUint16().BitsToInt16()
 	}
 	// Each step puts the elements of two rows at alternate positions.
 	r0, r1, r2, r3, r4, r5, r6, r7 := row(0), row(1), row(2), row(3), row(4), row(5), row(6), row(7)
@@ -292,25 +285,27 @@ func loadColumns(pix []uint8, stride int) (p2, p1, p0, q0, q1, q2 archsimd.Int16
 // storeColumns writes the four samples next to a vertical edge.
 //
 // Parameters:
-//   - pix: the plane, from the second sample before the edge.
+//   - pix: the samples, from the fourth sample before the edge.
 //   - stride: the distance between two rows.
 //   - p1, p0, q0, q1: the values.
-func storeColumns(pix []uint8, stride int, p1, p0, q0, q1 archsimd.Int16x16) {
+func storeColumns(pix pixels.View, stride int, p1, p0, q0, q1 archsimd.Int16x16) {
 	limit := func(v archsimd.Int16x16) archsimd.Int16x16 {
-		return v.Max(archsimd.Int16x16{}).Min(archsimd.BroadcastInt16x16(255))
+		return v.Max(archsimd.BroadcastInt16x16(0)).Min(archsimd.BroadcastInt16x16(255))
 	}
 	// Each 16-bit element gets the values of two columns.
 	left := limit(p1).Or(limit(p0).ShiftAllLeft(8))
 	right := limit(q0).Or(limit(q1).ShiftAllLeft(8))
-	var rows [16]uint32
 	low, high := left.InterleaveLoGrouped(right).AsUint32x8(), left.InterleaveHiGrouped(right).AsUint32x8()
-	low.GetLo().Store(rows[:])
-	high.GetLo().Store(rows[4:])
-	low.GetHi().Store(rows[8:])
-	high.GetHi().Store(rows[12:])
-	for y, v := range rows[:] { // Without the brackets, the program makes a copy with slow instructions.
-		binary.LittleEndian.PutUint32(pix[y*stride:], v)
+	store := func(y int, rows archsimd.Uint32x4) { // It writes four rows.
+		pix.Put4(y*stride+2, rows.GetElem(0))
+		pix.Put4((y+1)*stride+2, rows.GetElem(1))
+		pix.Put4((y+2)*stride+2, rows.GetElem(2))
+		pix.Put4((y+3)*stride+2, rows.GetElem(3))
 	}
+	store(0, low.GetLo())
+	store(4, high.GetLo())
+	store(8, low.GetHi())
+	store(12, high.GetHi())
 }
 
 // deblockChromaAVX2 is [deblockChroma] with vectors, for edges with eight samples.
@@ -321,28 +316,31 @@ func deblockChromaAVX2(pix []uint8, e edge, l *limits, most int32) {
 		deblockChroma(pix, e, l, most)
 		return
 	}
-	at, step := e.at, e.across
-	row := func(at int) archsimd.Int16x8 {
-		return archsimd.LoadUint8x16(pix[at:]).ExtendLo8ToUint16().BitsToInt16()
+	pixels.PrepareSmallVectors()
+	step, number := e.across, 4 // The stride and the number of rows.
+	if e.along != 1 {
+		step, number = e.along, 8
 	}
+	rows := pixels.NewView(pix[e.at-2*e.across:], step, 8, number)
+	row := func(at int) archsimd.Int16x8 { return rows.Load8(at).ExtendLo8ToUint16().BitsToInt16() }
 	if e.along == 1 {
-		p0, q0 := filterChromaWords(l, row(at-2*step), row(at-step), row(at), row(at+step))
+		p0, q0 := filterChromaWords(l, row(0), row(step), row(2*step), row(3*step))
 		order := archsimd.LoadInt8x16Array(&pixels.LowBytes)
-		store(pix[at-step:], p0.AsUint8x16().PermuteOrZero(order), 8)
-		store(pix[at:], q0.AsUint8x16().PermuteOrZero(order), 8)
+		rows.Store8(step, p0.AsUint8x16().PermuteOrZero(order))
+		rows.Store8(2*step, q0.AsUint8x16().PermuteOrZero(order))
 		return
 	}
 	// Each step puts the elements of two rows at alternate positions.
-	at -= 2
-	line := func(y int) archsimd.Int16x8 { return row(at + y*e.along) }
+	line := func(y int) archsimd.Int16x8 { return row(y * step) }
 	r0, r1, r2, r3, r4, r5, r6, r7 := line(0), line(1), line(2), line(3), line(4), line(5), line(6), line(7)
 	a0, a1, a2, a3 := r0.InterleaveLo(r4), r1.InterleaveLo(r5), r2.InterleaveLo(r6), r3.InterleaveLo(r7)
 	b0, b1, b2, b3 := a0.InterleaveLo(a2), a1.InterleaveLo(a3), a0.InterleaveHi(a2), a1.InterleaveHi(a3)
 	p0, q0 := filterChromaWords(l, b0.InterleaveLo(b1), b0.InterleaveHi(b1), b2.InterleaveLo(b3), b2.InterleaveHi(b3))
-	var pairs [8]uint16
-	p0.Or(q0.ShiftAllLeft(8)).AsUint16x8().StoreArray(&pairs)
-	for y, v := range pairs[:] {
-		binary.LittleEndian.PutUint16(pix[at+1+y*e.along:], v)
+	pairs := p0.Or(q0.ShiftAllLeft(8)).AsUint16x8()
+	low, high := pairs.AsUint64x2().GetElem(0), pairs.AsUint64x2().GetElem(1)
+	for y := range 4 {
+		rows.Put2(y*step+1, uint16(low>>(16*y)))
+		rows.Put2((y+4)*step+1, uint16(high>>(16*y)))
 	}
 }
 
@@ -356,7 +354,7 @@ var strengthPairs = [16]int8{0, 1, 0, 1, 4, 5, 4, 5, 8, 9, 8, 9, 12, 13, 12, 13}
 //   - p1, p0: the samples before the edge.
 //   - q0, q1: the samples after the edge.
 func filterChromaWords(l *limits, p1, p0, q0, q1 archsimd.Int16x8) (newP0, newQ0 archsimd.Int16x8) {
-	beta, zero := archsimd.BroadcastInt16x8(int16(l.beta)), archsimd.Int16x8{}
+	beta, zero := archsimd.BroadcastInt16x8(int16(l.beta)), archsimd.BroadcastInt16x8(0)
 	strength := archsimd.LoadInt32x4Array(&l.strengths).AsUint8x16().
 		PermuteOrZero(archsimd.LoadInt8x16Array(&strengthPairs)).AsInt16x8()
 	used := p0.Sub(q0).Abs().Less(archsimd.BroadcastInt16x8(int16(l.alpha))).

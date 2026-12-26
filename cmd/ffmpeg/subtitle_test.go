@@ -15,6 +15,7 @@
 package main
 
 import (
+	"bytes"
 	"os"
 	"path/filepath"
 	"testing"
@@ -98,4 +99,58 @@ func TestDamagedSubtitlesAgainstFFmpeg(t *testing.T) {
 		}
 	}
 	compareAll(t, input, all)
+}
+
+// addCaptions puts captions into an H.264 file.
+//
+// Parameters:
+//   - video: the file. Each picture must have only one slice.
+//   - captions: the caption bytes. Each picture gets two of them.
+func addCaptions(video, captions []byte) (file []byte) {
+	start := []byte{0, 0, 1}
+	for _, unit := range bytes.Split(video, start)[1:] {
+		if kind := unit[0] & 31; (kind == 1 || kind == 5) && len(captions) > 1 {
+			message := append([]byte("\xB5\x00\x31GA94\x03\xC1\xFF\xFC"), captions[0], captions[1], 0xFF)
+			file = append(append(file, start...), 6, 4, byte(len(message)))
+			file = append(append(file, message...), 0x80)
+			captions = captions[2:]
+		}
+		file = append(append(file, start...), unit...)
+	}
+	return file
+}
+
+// TestVideoCaptionsAgainstFFmpeg gets the captions of the pictures with a filter graph.
+func TestVideoCaptionsAgainstFFmpeg(t *testing.T) {
+	input := t.TempDir()
+	video, err := os.ReadFile("../../avcodec/h264/testdata/baseline.h264")
+	if err != nil {
+		t.Fatal(err)
+	}
+	write(t, input, "video.h264", addCaptions(video, []byte("\x94\x25\x94\xAD\x94\x70\xC8\xE5\xEC\xEC\xEF\x80\x94\xAD\xC8\x80")))
+	write(t, input, "sound.wav", testmedia.WAVE(8000, 1, testmedia.Audio(8000*2, 1)))
+	var all []comparison
+	for _, args := range []string{
+		"-f lavfi -i movie=video.h264[out0+subcc] -map 0:1 -f ass -bitexact -",
+		"-real_time 1 -f lavfi -i movie=video.h264[out0+subcc] -map 0:1 -f srt -bitexact -",
+		"-f lavfi -i movie=video.h264[out+subcc] -map 0:1 -c copy -f scc -",
+		"-f lavfi -i movie=video.h264[out+subcc] -map 0 -c:s copy -f framecrc -",
+		"-f lavfi -i movie=video.h264:loop=3:discontinuity=0.1 -f framecrc -",
+		"-f lavfi -i amovie=sound.wav:sp=0.5 -f framecrc -",
+		"-f lavfi -i movie=sound.wav:s=da:f=wav -f framecrc -",
+		"-f lavfi -i movie=sound.wav:s=0:loop=2:discontinuity=1 -f framecrc -",
+	} {
+		all = append(all, comparison{args: args})
+	}
+	compareAll(t, input, all)
+	for _, args := range []string{
+		"movie=missing.wav", "movie=sound.wav", "movie", "movie=sound.wav:s=0+0[out0][out1]", "movie=sound.wav:s=9", "movie=sound.wav:s=x",
+		"movie=sound.wav:s=0+0:loop=2[out0][out1]", "sine[out0+cc]",
+	} {
+		command := port(t, "-f", "lavfi", "-i", args, "-f", "null", "-")
+		command.Dir = input
+		if output, err := command.CombinedOutput(); err == nil {
+			t.Errorf("%s gives no error: %s", args, output)
+		}
+	}
 }
