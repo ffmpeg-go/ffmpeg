@@ -128,15 +128,37 @@ func BitLength(payload []byte) int {
 //   - header: the number of bytes in its header. The function copies the header as it is.
 func Payload(unit []byte, header int) []byte {
 	header = min(header, len(unit))
+	escape := []byte{0, 0, 3}
 	payload := append(make([]byte, 0, len(unit)), unit[:header]...)
 	rest := unit[header:]
 	for {
-		i := bytes.Index(rest, []byte{0, 0, 3})
+		i := bytes.Index(rest, escape)
 		if i < 0 {
 			return append(payload, rest...)
 		}
 		payload = append(payload, rest[:i+2]...)
 		rest = rest[i+3:]
+	}
+}
+
+// AppendPayload writes the contents of a NAL unit at the end of a buffer. It adds the bytes that prevent an incorrect start
+// code.
+//
+// Parameters:
+//   - dst: the buffer.
+//   - payload: the contents.
+func AppendPayload(dst, payload []byte) []byte {
+	zeros := []byte{0, 0}
+	start := 0 // The first byte that is not in the buffer yet.
+	for i := 0; ; {
+		next := bytes.Index(payload[i:], zeros)
+		if next < 0 || i+next+2 >= len(payload) {
+			return append(dst, payload[start:]...)
+		}
+		if i += next + 2; payload[i] <= 3 {
+			dst = append(append(dst, payload[start:i]...), 3)
+			start = i
+		}
 	}
 }
 

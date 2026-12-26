@@ -1528,7 +1528,7 @@ bsf,eia608_to_smpte436m,core,yes,todo,,libavcodec/bsf/eia608_to_smpte436m.c,smpt
 bsf,evc_frame_merge,core,yes,todo,,libavcodec/bsf/evc_frame_merge.c,evcparse
 bsf,extract_extradata,core,yes,in_progress,avcodec/bsf,libavcodec/bsf/extract_extradata.c libavcodec/av1_parse.c libavcodec/h2645_parse.c,
 bsf,filter_units,core,yes,in_progress,avcodec/cbs,libavcodec/bsf/filter_units.c,cbs
-bsf,h264_metadata,core,yes,todo,,libavcodec/bsf/h264_metadata.c libavcodec/h264_levels.c libavcodec/h2645data.c,const_nan cbs_h264
+bsf,h264_metadata,core,yes,done,avcodec/h264,libavcodec/bsf/h264_metadata.c libavcodec/h264_levels.c libavcodec/h2645data.c,const_nan cbs_h264
 bsf,h264_mp4toannexb,core,yes,done,avcodec/bsf,libavcodec/bsf/h264_mp4toannexb.c,
 bsf,h264_redundant_pps,core,yes,todo,,libavcodec/bsf/h264_redundant_pps.c,cbs_h264
 bsf,hapqa_extract,core,yes,todo,,libavcodec/bsf/hapqa_extract.c libavcodec/hap.c,

@@ -262,9 +262,5 @@ func codePayload(c *cbs.Coder, name string, payload *[]byte) {
 	if c.Reading() {
 		*payload = make([]byte, max(len(bytes.TrimRight(c.Rest(), "\x00"))-1, 0))
 	}
-	for i, b := range *payload {
-		value := int(b)
-		c.U(8, name, &value, i)
-		(*payload)[i] = byte(value)
-	}
+	c.Bytes(name, *payload, 0)
 }
