@@ -108,6 +108,9 @@ func (r *readState) absorb(found *avcodec.Parameters) {
 	r.codec = *found
 	r.codec.ID, r.codec.Type, r.codec.Tag = old.ID, old.Type, old.Tag
 	r.codec.SideData = old.SideData
+	if found.Width == 0 || found.Height == 0 {
+		r.codec.Width, r.codec.Height = old.Width, old.Height // The decoder had no header, but the parser can find one.
+	}
 	if len(old.Extradata) > 0 {
 		r.codec.Extradata = old.Extradata // The decoders for LATM find the extradata in the packets.
 	}

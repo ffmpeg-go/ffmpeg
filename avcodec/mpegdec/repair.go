@@ -44,16 +44,17 @@ func (r repairer) SetType(mb int, intra bool) {
 	}
 }
 
-// Motion implements [conceal.Codec].
+// Motion implements [conceal.Codec]. As in FFmpeg, the number of the reference is that of the field.
 func (r repairer) Motion(mb, quarter int) (conceal.Vector, int) {
 	v := r.current.vectors[0][r.blockOf(mb, quarter)]
-	return conceal.Vector{X: int(v.x), Y: int(v.y)}, 0
+	return conceal.Vector{X: int(v.x), Y: int(v.y)}, int(r.current.fields[mb][0])
 }
 
 // CopyMotion implements [conceal.Codec].
 func (r repairer) CopyMotion(mb int) {
 	at := r.blockOf(mb, 0)
 	r.current.vectors[0][at] = r.previous.vectors[0][at]
+	r.current.fields[mb][0] = r.previous.fields[mb][0]
 }
 
 // SetMotion implements [conceal.Codec].

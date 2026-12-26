@@ -20,6 +20,7 @@ package mpegenc
 
 import (
 	"github.com/avsuite-go/ffmpeg/avcodec/blocks"
+	"github.com/avsuite-go/ffmpeg/avcodec/mpegtables"
 	"github.com/avsuite-go/ffmpeg/internal/kernel"
 )
 
@@ -110,11 +111,6 @@ type codeLengths struct {
 	escape       int         // The length of a coefficient that is not in the tables.
 }
 
-// nonLinearScales has the second scale of the quantizer in MPEG-2.
-var nonLinearScales = [32]int{
-	0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 12, 14, 16, 18, 20, 22, 24, 28, 32, 36, 40, 44, 48, 52, 56, 64, 72, 80, 88, 96, 104, 112,
-}
-
 // quantizerTables has the matrices and the values that the quantizer calculates from them.
 type quantizerTables struct {
 	intraMatrix, interMatrix   [64]uint16
@@ -148,7 +144,7 @@ func (t *quantizerTables) prepare(first int) {
 		t.scales[q] = 2 * q
 	}
 	if t.nonLinear {
-		t.scales = nonLinearScales
+		t.scales = mpegtables.NonlinearScales
 	}
 	for q := first; q < len(t.scales); q++ {
 		for i := range 64 {

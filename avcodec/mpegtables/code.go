@@ -68,3 +68,21 @@ func ListLong(codes []LongCode) []bitio.Code {
 	}
 	return list
 }
+
+// LengthCode is a code for which only the length is known. The codes of a list are in ascending order.
+type LengthCode struct {
+	Symbol int8
+	Length int8 // A negative length is for a code that has no meaning.
+}
+
+// ListLengths returns the codes for the decoder.
+//
+// Parameters:
+//   - codes: the codes.
+func ListLengths(codes []LengthCode) []bitio.Code {
+	lengths, symbols := make([]int8, len(codes)), make([]int8, len(codes))
+	for i, c := range codes {
+		lengths[i], symbols[i] = c.Length, c.Symbol
+	}
+	return bitio.CodesFromLengths(lengths, symbols)
+}

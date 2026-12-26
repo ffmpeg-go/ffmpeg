@@ -134,6 +134,7 @@ type h263 struct {
 func openH263(stream *avcodec.Parameters, _ *avutil.Options) (avcodec.Decoder, error) {
 	d := new(h263)
 	d.initializeH263(stream, d)
+	d.Stream.PixelFormat = avutil.PixelNone // The first correct header gives the format.
 	d.Stream.Color.Location = avutil.ChromaCenter
 	return d, nil
 }

@@ -132,6 +132,7 @@ type decoder struct {
 	noPadding    bool                // The slices possibly do not end with a marker.
 	partitions   bool                // The slices possibly have the parts of the macroblocks after each other.
 	halfChroma   bool                // Refer to [decoder.moveField].
+	hasRealEdges bool                // Refer to [decoder.limitChroma].
 	edgeBug      bool                // Refer to [decoder.moveFieldChroma].
 	lastMean     [3]int              // The last mean value of each plane for the codecs that do not use the table.
 }
@@ -273,6 +274,9 @@ func (d *decoder) show(p *shown, time int64, emit func(*avutil.Frame) error) err
 	}
 	defer f.Release()
 	f.Width, f.Height = d.Stream.Width, d.Stream.Height
+	if f.SampleAspect.Num == 0 {
+		f.SampleAspect = d.Stream.SampleAspect // A header after the picture can have it.
+	}
 	f.PTS, f.Duration = d.times.Guess(p.time, time), p.duration
 	return emit(f)
 }
@@ -292,9 +296,16 @@ func (d *decoder) decodePicture(packet *avcodec.Packet) (*shown, error) {
 		return nil, err
 	}
 	if d.means == nil {
+		if d.Stream.PixelFormat == avutil.PixelNone {
+			d.Stream.PixelFormat = avutil.PixelFormatYUV420P
+		}
 		if err := d.resize(); err != nil {
 			return nil, err
 		}
+	}
+	d.Stream.VideoDelay = 1
+	if d.lowDelay {
+		d.Stream.VideoDelay = 0
 	}
 	if err := d.self.prepare(); err != nil {
 		return nil, err

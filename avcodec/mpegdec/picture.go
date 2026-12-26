@@ -154,12 +154,13 @@ func (d *decoder) newPicture(packet *avcodec.Packet) (*shown, error) {
 	return p, nil
 }
 
-// newDummy returns a gray picture that replaces an absent reference.
+// newDummy returns a gray picture that replaces an absent reference. It has the time of the last packet, because the decoder can
+// also show it.
 //
 // Parameters:
 //   - luma: the value of the luma.
 func (d *decoder) newDummy(luma byte) (*shown, error) {
-	p, err := d.newPicture(&avcodec.Packet{PTS: avutil.NoTimestamp})
+	p, err := d.newPicture(&d.lastPacket)
 	if err != nil {
 		return nil, err
 	}

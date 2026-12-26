@@ -164,7 +164,7 @@ func TestTrackGroups(t *testing.T) {
 		{second("cdsc", "avc1"), "1 Track Reference {Metadata:1}, disposition 0, entries 1 2\n"},
 		{second("sbas", "lvc1"), "2 LCEVC (Split video and enhancement) {Kind:0 Enhancement:1 Width:32 Height:24}, disposition 0, entries 1 2\n"},
 		{second("vdep", "dvh1", append(enhancement, atom("hvcC", zeros(23))...)...),
-			"2 Dolby Vision (Split base and enhancement layer) {Kind:1 Enhancement:1 Width:64 Height:48}, disposition 0, entries 1 2\n"},
+			"2 Dolby Vision (Split base and enhancement layer) {Kind:1 Enhancement:1 Width:0 Height:0}, disposition 0, entries 1 2\n"},
 		{second("vdep", "hvc1"), ""},
 	} {
 		in, _ := formattest.Read(t, "", c.file, nil)

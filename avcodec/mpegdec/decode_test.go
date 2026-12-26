@@ -1,0 +1,136 @@
+// This file is part of ffmpeg-go.
+//
+// ffmpeg-go is free software; you can redistribute it and/or
+// modify it under the terms of the GNU Lesser General Public
+// License as published by the Free Software Foundation; either
+// version 2.1 of the License, or (at your option) any later version.
+//
+// ffmpeg-go is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+// Lesser General Public License for more details.
+
+package mpegdec
+
+import (
+	"fmt"
+	"testing"
+
+	"github.com/avsuite-go/ffmpeg/avcodec"
+	"github.com/avsuite-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/internal/codectest"
+)
+
+// streamKind describes a kind of random streams.
+type streamKind struct {
+	name string
+	make func(seed uint64, pictures int) *codectest.Clip
+	want []string // The summaries of the first streams.
+}
+
+// mpeg4Kind describes the streams of an encoder of MPEG-4.
+//
+// Parameters:
+//   - tag: the code of the codec in the file.
+//   - encoder: the name of the encoder in the stream.
+//   - want: the summaries of the first streams.
+func mpeg4Kind(tag, encoder string, want ...string) streamKind {
+	return streamKind{"MPEG-4 " + tag + " " + encoder, func(seed uint64, pictures int) *codectest.Clip {
+		return randomMPEG4(seed, tag, encoder, pictures)
+	}, want}
+}
+
+// kinds has the kinds of the random streams.
+var kinds = []streamKind{
+	mpeg4Kind("FMP4", "Lavc63.1.100", "yuv420p 116x111 12 9e684910", "yuv420p 46x18 12 0e0c5966", "yuv420p 26x103 12 00dd537d"),
+	mpeg4Kind("FMP4", "Lavc0.18.40"),
+	mpeg4Kind("XVID", "XviD0001", "yuv420p 116x111 12 e7f8e8a3", "yuv420p 46x18 12 e2461cef", "yuv420p 26x103 12 49498695"),
+	mpeg4Kind("XVIX", "XviD0050"),
+	mpeg4Kind("DIVX", "DivX501b999p"),
+	mpeg4Kind("DX50", "DivX503b1393p"),
+	mpeg4Kind("UMP4", "none"),
+}
+
+// randomPictures is the number of pictures in a random stream.
+const randomPictures = 12
+
+// TestRandom compares the frames of random streams with those of FFmpeg.
+func TestRandom(t *testing.T) {
+	for _, kind := range kinds {
+		for seed, want := range kind.want {
+			if got := kind.make(uint64(seed), randomPictures).Summary(t); got != want {
+				t.Errorf("%s, stream %d: got %q, want %q", kind.name, seed, got, want)
+			}
+		}
+		for seed := range uint64(40) {
+			t.Run(fmt.Sprint(kind.name, "/", seed), func(t *testing.T) {
+				t.Parallel()
+				kind.make(seed, randomPictures).Compare(t, "-cpuflags", "0")
+			})
+		}
+	}
+}
+
+// TestDiscard makes sure that the decoders obey the property Discard.
+func TestDiscard(t *testing.T) {
+	for _, kind := range kinds {
+		kind.make(1, randomPictures).CheckDiscard(t)
+	}
+}
+
+// FuzzDecode decodes damaged streams. The decoders must not fail with a panic.
+func FuzzDecode(f *testing.F) {
+	for i, kind := range kinds {
+		for seed := range uint64(4) {
+			clip := kind.make(seed, 3)
+			f.Add(uint8(i), clip.Extradata, clip.Packets[0], clip.Packets[1], clip.Packets[2])
+		}
+	}
+	f.Fuzz(func(t *testing.T, index uint8, extradata, first, second, third []byte) {
+		clip := kinds[int(index)%len(kinds)].make(0, 1)
+		clip.Extradata, clip.Packets = extradata, [][]byte{first, second, third, first}
+		descriptor, err := avcodec.FindDecoder(clip.Parameters.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		decoder, err := descriptor.New(&clip.Parameters, avutil.NewOptions(nil))
+		if err != nil {
+			return
+		}
+		defer avcodec.Close(decoder)
+		for _, data := range clip.Packets {
+			_ = decoder.Decode(&avcodec.Packet{Data: data}, ignore)
+		}
+		_ = decoder.Decode(nil, ignore)
+	})
+}
+
+// BenchmarkDecode measures the speed of the decoders.
+func BenchmarkDecode(b *testing.B) {
+	for _, kind := range kinds {
+		if len(kind.want) == 0 {
+			continue
+		}
+		clip := kind.make(1, randomPictures)
+		b.Run(kind.name, func(b *testing.B) {
+			b.ReportAllocs()
+			pixels := 0
+			for b.Loop() {
+				clip.Decode(b, func(f *avutil.Frame) error {
+					pixels += f.Width * f.Height
+					return ignore(f)
+				})
+			}
+			b.ReportMetric(float64(pixels)/1e6/b.Elapsed().Seconds(), "Mpixel/s")
+		})
+	}
+}
+
+// ignore releases a frame.
+//
+// Parameters:
+//   - f: the frame.
+func ignore(f *avutil.Frame) error {
+	f.Release()
+	return nil
+}

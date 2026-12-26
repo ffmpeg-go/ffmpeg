@@ -59,6 +59,7 @@ func (d *decoder) move(direction int, reference *shown, mode blocks.Mode) {
 		v := vectors[0]
 		at, half := point{16*d.x + v.x>>1, 16*d.y + v.y>>1}, v.x&1+v.y&1<<1
 		d.moveBlock(reference, 0, mode, blocks.Size16, at, half, 16)
+		d.limitChroma(reference, d.isOutside(reference, at, point{half & 1, half >> 1}, 16))
 		half |= v.y&2 | v.x&2>>1
 		at = point{at.x >> 1, at.y >> 1}
 		d.moveBlock(reference, 1, mode, blocks.Size8, at, half, 8)
@@ -128,6 +129,35 @@ func (d *decoder) moveLuma8(reference *shown, mode blocks.Mode, n int, v point, 
 	blocks.HalfPels[mode][blocks.Size8][half.x+2*half.y].Best(dst, src, stride, 8)
 }
 
+// isOutside tells if a part of a macroblock of the luma is outside of the reference.
+//
+// Parameters:
+//   - reference: the reference.
+//   - at: the position in full pixels.
+//   - part: the parts of a pixel.
+//   - height: the number of rows. It is 8 if the position is in a field.
+func (d *decoder) isOutside(reference *shown, at, part point, height int) bool {
+	p := &reference.planes[0]
+	return at.x < 0 || at.y < 0 || at.x+16+part.x > p.Width || at.y+height+part.y > p.Height*height/16
+}
+
+// limitChroma sets the size of the chroma planes of a reference. Usually, a reference has the size of all macroblocks. But some
+// encoders use copies of the last pixels in the size of the picture. FFmpeg then also uses the pixels after them if the luma is in
+// the picture.
+//
+// Parameters:
+//   - reference: the reference.
+//   - isOutside: a part of the luma is outside of the picture, or the chroma does not depend on the position of the luma.
+func (d *decoder) limitChroma(reference *shown, isOutside bool) {
+	width, height := 8*d.mbWidth, 8*d.mbHeight
+	if d.hasRealEdges && isOutside {
+		width, height = d.width/2, d.height/2
+	}
+	for i := 1; i < 3; i++ {
+		reference.planes[i].Width, reference.planes[i].Height = width, height
+	}
+}
+
 // chromaRounds gives the result of a division by 8 for each remainder of a division by 16. The number of blocks is 4, and the
 // chroma has half the size.
 var chromaRounds = [16]int{0, 0, 0, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 1, 1}
@@ -140,6 +170,7 @@ var chromaRounds = [16]int{0, 0, 0, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 1, 1}
 func (d *decoder) moveChroma(reference *shown, mode blocks.Mode, sum point) {
 	v := point{chromaRounds[sum.x&15] + sum.x>>3, chromaRounds[sum.y&15] + sum.y>>3}
 	at, half := d.limit(point{8*d.x + v.x>>1, 8*d.y + v.y>>1}, point{v.x & 1, v.y & 1}, 8)
+	d.limitChroma(reference, true)
 	d.moveBlock(reference, 1, mode, blocks.Size8, at, half.x+2*half.y, 8)
 	d.moveBlock(reference, 2, mode, blocks.Size8, at, half.x+2*half.y, 8)
 }
@@ -176,7 +207,7 @@ func (d *decoder) moveField(reference *shown, mode blocks.Mode, target, source i
 	src, stride := m.block(d.spare, 0, at, 16+half&1, 8+half>>1)
 	blocks.HalfPels[mode][blocks.Size16][half].Best(d.pixels(0, 0, target), src, stride, 8)
 
-	isOutside := at.x < 0 || at.y < 0 || at.x+16+half&1 > 16*d.mbWidth || at.y+8+half>>1 > 8*d.mbHeight
+	isOutside := d.isOutside(reference, at, point{half & 1, half >> 1}, 8)
 	half |= v.y&2 | v.x&2>>1
 	at = point{at.x >> 1, at.y >> 1}
 	if d.halfChroma {
@@ -195,6 +226,7 @@ func (d *decoder) moveField(reference *shown, mode blocks.Mode, target, source i
 //   - half: refer to [decoder.moveBlock].
 //   - isOutside: a part of the luma is outside of the reference.
 func (d *decoder) moveFieldChroma(m *fieldMove, at point, half int, isOutside bool) {
+	d.limitChroma(m.reference, isOutside)
 	for i := 1; i < 3; i++ {
 		src, stride := m.block(d.spare, i, at, 8+half&1, 4+half>>1)
 		if d.edgeBug && isOutside && i == 1 && m.source == 1 && half>>1 != 0 {

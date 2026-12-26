@@ -196,7 +196,7 @@ decoder,flac,core,yes,done,avcodec/flac,libavcodec/flacdec.c libavcodec/flacdata
 decoder,flashsv,core,yes,todo,,libavcodec/flashsv.c,inflate_wrapper
 decoder,flashsv2,core,yes,todo,,libavcodec/flashsv.c,inflate_wrapper
 decoder,flic,core,yes,todo,,libavcodec/flicvideo.c,
-decoder,flv,core,yes,todo,,libavcodec/flvdec.c,h263_decoder
+decoder,flv,core,yes,done,avcodec/mpegdec,libavcodec/flvdec.c,h263_decoder
 decoder,fmvc,core,yes,todo,,libavcodec/fmvc.c,
 decoder,fourxm,core,yes,todo,,libavcodec/4xm.c,blockdsp bswapdsp
 decoder,fraps,core,yes,todo,,libavcodec/fraps.c,bswapdsp huffman
@@ -214,10 +214,10 @@ decoder,gsm,core,yes,todo,,libavcodec/gsmdec.c libavcodec/gsmdec_data.c libavcod
 decoder,gsm_ms,core,yes,todo,,libavcodec/gsmdec.c libavcodec/gsmdec_data.c libavcodec/msgsmdec.c,
 decoder,gsm_ms_at,gpu,no,todo,,libavcodec/audiotoolboxdec.c,audiotoolbox
 decoder,h261,core,yes,todo,,libavcodec/h261dec.c libavcodec/h261data.c libavcodec/h261.c,mpegvideodec
-decoder,h263,core,yes,todo,,libavcodec/h263dec.c libavcodec/h263.c libavcodec/ituh263dec.c libavcodec/mpeg4video.c libavcodec/mpeg4videodec.c libavcodec/h263data.c,h263dsp mpegvideodec
+decoder,h263,core,yes,done,avcodec/mpegdec,libavcodec/h263dec.c libavcodec/h263.c libavcodec/ituh263dec.c libavcodec/mpeg4video.c libavcodec/mpeg4videodec.c libavcodec/h263data.c,h263dsp mpegvideodec
 decoder,h263_v4l2m2m,gpu,no,todo,,libavcodec/v4l2_m2m_dec.c,v4l2_m2m h263_v4l2_m2m
-decoder,h263i,core,yes,todo,,libavcodec/intelh263dec.c,h263_decoder
-decoder,h263p,core,yes,todo,,,h263_decoder
+decoder,h263i,core,yes,done,avcodec/mpegdec,libavcodec/intelh263dec.c,h263_decoder
+decoder,h263p,core,yes,done,avcodec/mpegdec,,h263_decoder
 decoder,h264,core,yes,done,avcodec/h264,libavcodec/h264dec.c libavcodec/h264_cabac.c libavcodec/h264_cavlc.c libavcodec/h264_direct.c libavcodec/h264_loopfilter.c libavcodec/h264_mb.c libavcodec/h264_picture.c libavcodec/h264_refs.c libavcodec/h264_slice.c libavcodec/h264data.c libavcodec/h274.c,bswapdsp cabac golomb h264chroma h264dsp h264parse h264pred h264qpel h264_sei videodsp
 decoder,h264_amf,gpu,no,todo,,libavcodec/amfdec.c,amf
 decoder,h264_cuvid,gpu,no,todo,,libavcodec/cuviddec.c,cuvid h264_mp4toannexb_bsf
@@ -344,7 +344,7 @@ decoder,mpeg2_mmal,gpu,no,todo,,libavcodec/mmaldec.c,mmal
 decoder,mpeg2_qsv,gpu,no,todo,,libavcodec/qsvdec.c,qsvdec
 decoder,mpeg2_v4l2m2m,gpu,no,todo,,libavcodec/v4l2_m2m_dec.c,v4l2_m2m mpeg2_v4l2_m2m
 decoder,mpeg2video,core,yes,todo,,libavcodec/mpeg12dec.c libavcodec/mpeg12.c libavcodec/mpeg12data.c,mpegvideodec
-decoder,mpeg4,core,yes,todo,,libavcodec/mpeg4videodec.c libavcodec/mpeg4videodsp.c libavcodec/xvididct.c,h263_decoder qpeldsp
+decoder,mpeg4,core,yes,done,avcodec/mpegdec,libavcodec/mpeg4videodec.c libavcodec/mpeg4videodsp.c libavcodec/xvididct.c,h263_decoder qpeldsp
 decoder,mpeg4_cuvid,gpu,no,todo,,libavcodec/cuviddec.c,cuvid
 decoder,mpeg4_mediacodec,gpu,no,todo,,libavcodec/mediacodecdec.c,mediacodec
 decoder,mpeg4_mmal,gpu,no,todo,,,mmal

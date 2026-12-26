@@ -324,6 +324,7 @@ func (d *decoder) readSegment(marker byte) (isComplete bool, err error) {
 		d.lossless = marker == markerLossless || marker == markerLS
 		d.isLS = marker == markerLS
 		d.progressive = marker == markerFirstFrame+2
+		d.Stream.Profile = avcodec.KnownGrade(int(marker))
 		err = d.readHeader()
 	case markerParameters:
 		err = d.readParameters()

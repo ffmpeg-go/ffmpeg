@@ -200,6 +200,42 @@ func (f *QuarterFilter) Move(mode Mode, dst, src []byte, stride, width, position
 	}
 }
 
+// MoveOld is [QuarterFilter.Move] with the error of old versions of FFmpeg. If both parts of the position are in the middle between
+// two half pixels, they used the average of more pixels.
+//
+// Parameters: refer to Move.
+func (f *QuarterFilter) MoveOld(mode Mode, dst, src []byte, stride, width, position int) {
+	right, down := position&3, position>>2
+	if right&1 == 0 || down == 0 {
+		f.Move(mode, dst, src, stride, width, position)
+		return
+	}
+	round := uint32(1)
+	if mode == PutNoRound {
+		round = 0
+	}
+	var middle [16 * 16]byte // The pixels that are half a pixel to the right and down.
+	filterRows.Best(f.horizontal[:], src, stride, width, width+1, round)
+	filterColumns.Best(f.vertical[:], src[right>>1:], stride, width, round)
+	filterColumns.Best(middle[:], f.horizontal[:], 16, width, round)
+	corner, horizontal := src[down>>1*stride+right>>1:], f.horizontal[down>>1*16:]
+	for y := range width {
+		row, full, across, along, both := dst[y*stride:][:width], corner[y*stride:], horizontal[y*16:], f.vertical[y*16:], middle[y*16:]
+		for x := range row {
+			var v uint32
+			if down == 2 {
+				v = (uint32(along[x]) + uint32(both[x]) + round) >> 1
+			} else {
+				v = (uint32(full[x]) + uint32(across[x]) + uint32(along[x]) + uint32(both[x]) + 1 + round) >> 2
+			}
+			if mode == Average {
+				v = (uint32(row[x]) + v + 1) >> 1
+			}
+			row[x] = byte(v)
+		}
+	}
+}
+
 // These are the functions for quarter pixels that use most of the time.
 var (
 	averageBlock  = kernel.New(averageBlocks)

@@ -36,8 +36,8 @@ func TestUserData(t *testing.T) {
 		if err := h.Read(&avcodec.Parameters{}, append(data, 0, 0, 1), true); err != nil {
 			t.Errorf("%s: %v", c.text, err)
 		}
-		if h.hasDivX != c.hasDivX || h.Packed != c.packed {
-			t.Errorf("%s: got %v and %v", c.text, h.hasDivX, h.Packed)
+		if h.DivX.IsKnown != c.hasDivX || h.Packed != c.packed {
+			t.Errorf("%s: got %v and %v", c.text, h.DivX.IsKnown, h.Packed)
 		}
 	}
 }
@@ -45,7 +45,7 @@ func TestUserData(t *testing.T) {
 // TestTimes calculates the times of pictures that are not in the order of the display.
 func TestTimes(t *testing.T) {
 	h := Headers{FrameRate: avutil.Rational{Num: 25, Den: 1}}
-	h.layer.timeBits = 5
+	h.TimeBits = 5
 	stream := &avcodec.Parameters{}
 	for i, c := range []struct {
 		first, second byte
@@ -60,8 +60,8 @@ func TestTimes(t *testing.T) {
 		if err := h.Read(stream, []byte{0, 0, 1, 0xB6, c.first, c.second, 0xFF}, false); err != nil {
 			t.Fatal(err)
 		}
-		if h.Picture != c.kind || h.Time != c.time {
-			t.Errorf("picture %d: got %v at %d, want %v at %d", i, h.Picture, h.Time, c.kind, c.time)
+		if h.Type != c.kind || h.Time != c.time {
+			t.Errorf("picture %d: got %v at %d, want %v at %d", i, h.Type, h.Time, c.kind, c.time)
 		}
 	}
 }

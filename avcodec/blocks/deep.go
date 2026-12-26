@@ -31,14 +31,21 @@ var (
 	Deep12 = DeepTransform{[8]int32{0, 45451, 42813, 38531, 32767, 25746, 17734, 9041}, 16, 17, true, 12}
 )
 
-// line transforms one row or column. The results are not rounded or shifted.
+// StudioTransform is the inverse transform for the 10-bit samples of the MPEG-4 profile for studios. The coefficients have more
+// than 16 bits, thus the rows keep fewer fraction bits.
+var StudioTransform = DeepTransform{Deep10.factors, 13, 21, false, 10}
+
+// coefficient is a type for a coefficient.
+type coefficient interface{ int16 | int32 }
+
+// deepLine transforms one row or column. The results are not rounded or shifted.
 //
 // Parameters:
+//   - w: the factors. Refer to [DeepTransform].
 //   - v: the coefficients.
 //   - step: the distance between two coefficients.
 //   - round: the function adds this number to the sums.
-func (t *DeepTransform) line(v []int16, step int, round int32) (sums, differences [4]int32) {
-	w := &t.factors
+func deepLine[C coefficient](w *[8]int32, v []C, step int, round int32) (sums, differences [4]int32) {
 	_ = v[7*step]
 	c0, c1, c2, c3 := int32(v[0]), int32(v[step]), int32(v[2*step]), int32(v[3*step])
 	c4, c5, c6, c7 := int32(v[4*step]), int32(v[5*step]), int32(v[6*step]), int32(v[7*step])
@@ -67,25 +74,37 @@ func (t *DeepTransform) line(v []int16, step int, round int32) (sums, difference
 //   - dst: the samples.
 //   - stride: the distance between two rows in dst, in samples.
 //   - b: the coefficients.
-func (t *DeepTransform) Write(dst []uint16, stride int, b *Block) {
+func (t *DeepTransform) Write(dst []uint16, stride int, b *Block) { writeDeep(t, dst, stride, b) }
+
+// WriteWide is [DeepTransform.Write] for coefficients with more than 16 bits.
+//
+// Parameters: refer to Write.
+func (t *DeepTransform) WriteWide(dst []uint16, stride int, b *[64]int32) {
+	writeDeep(t, dst, stride, b)
+}
+
+// writeDeep transforms a block and writes the samples.
+//
+// Parameters: refer to [DeepTransform.Write].
+func writeDeep[C coefficient](t *DeepTransform, dst []uint16, stride int, b *[64]C) {
 	for y := range 8 {
 		row := b[y*8:][:8]
 		if t.halfMean && row[1]|row[2]|row[3]|row[4]|row[5]|row[6]|row[7] == 0 {
-			mean := int16((int32(row[0]) + 1) >> 1)
+			mean := C((int32(row[0]) + 1) >> 1)
 			for x := range row {
 				row[x] = mean
 			}
 			continue
 		}
-		sums, differences := t.line(row, 1, 1<<(t.rowShift-1))
+		sums, differences := deepLine(&t.factors, row, 1, 1<<(t.rowShift-1))
 		for i := range sums {
-			row[i], row[7-i] = int16(sums[i]>>t.rowShift), int16(differences[i]>>t.rowShift)
+			row[i], row[7-i] = C(sums[i]>>t.rowShift), C(differences[i]>>t.rowShift)
 		}
 	}
 	largest := int32(1)<<uint(t.depth) - 1
 	round := int32(1) << (t.columnShift - 1) / t.factors[4] * t.factors[4]
 	for x := range 8 {
-		sums, differences := t.line(b[x:], 8, round)
+		sums, differences := deepLine(&t.factors, b[x:], 8, round)
 		for i := range sums {
 			dst[i*stride+x] = uint16(min(max(sums[i]>>t.columnShift, 0), largest))
 			dst[(7-i)*stride+x] = uint16(min(max(differences[i]>>t.columnShift, 0), largest))

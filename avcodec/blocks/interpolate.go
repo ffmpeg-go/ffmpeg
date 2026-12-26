@@ -41,6 +41,9 @@ func (p *Plane) Block(x, y, width, height int, spare []byte, stride int) ([]byte
 	if x >= 0 && y >= 0 && x+width <= p.Width && y+height <= p.Height {
 		return p.Pix[y*p.Stride+x:], p.Stride
 	}
+	if p.Width == 0 || p.Height == 0 {
+		return spare, stride // There is no pixel to copy.
+	}
 	before := min(max(-x, 0), width)
 	after := min(max(x+width-p.Width, 0), width)
 	for i := range height {

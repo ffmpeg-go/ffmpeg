@@ -16,16 +16,17 @@
 
 // Ported to Go from libavcodec/mpeg4videodec.c and libavcodec/mpeg4videodefs.h in FFmpeg 9.1.
 
-// Package mpeg4video contains the parts of MPEG-4 part 2 video that the program needs without a decoder.
+// Package mpeg4video contains the parts of MPEG-4 part 2 video that the parser, the bitstream filter and
+// the decoder need.
 package mpeg4video
 
 import (
+	"errors"
 	"fmt"
-	"math/bits"
 	"regexp"
+	"strconv"
 
 	"github.com/avsuite-go/ffmpeg/avcodec"
-	"github.com/avsuite-go/ffmpeg/avcodec/h263"
 	"github.com/avsuite-go/ffmpeg/avutil"
 	"github.com/avsuite-go/ffmpeg/internal/bitio"
 )
@@ -39,62 +40,44 @@ const (
 	codeGroup        = 0x1B3
 	codeVisualObject = 0x1B5
 	codePicture      = 0x1B6
-	codeSlice        = 0x1B7
+	CodeSlice        = 0x1B7 // The start of a slice in the profile for studios.
 	codeExtension    = 0x1B8
 )
 
-// These are the types of video objects.
-const (
-	typeSimple         = 1
-	typeSimpleStudio   = 14
-	typeCoreStudio     = 15
-	typeAdvancedSimple = 17
-)
+// ErrNotCoded tells that there is no data for a picture. The decoder shows the last picture again.
+var ErrNotCoded = errors.New("no picture")
 
-// These are the shapes of a picture.
-const (
-	shapeRectangle = iota
-	shapeBinary
-	shapeBinaryOnly
-	shapeGray
-)
-
-// These are the values of layer.sprites.
-const (
-	spriteStatic = 1
-	spriteGlobal = 2 // Global motion compensation.
-)
-
-// profileStudio is the profile for studios. Its headers have a different syntax.
-const profileStudio = 14
-
-// layer contains the header of a video object layer (VOL).
-type layer struct {
-	objectType int
-	shape      int
-	hasControl bool // The header tells if there are B pictures.
-	timeBits   int  // The size of the time in a picture header.
-	sprites    int
-	studio     bool // The headers have the syntax of the profile for studios.
+// Version is the version of the encoder that made a stream.
+type Version struct {
+	IsKnown       bool
+	Number, Build int // Some encoders have only one of the numbers.
 }
+
+// Before tells if the stream is from an encoder with a smaller number.
+//
+// Parameters:
+//   - number: the number.
+func (v Version) Before(number int) bool { return v.IsKnown && v.Number < number }
 
 // Headers reads the headers of a stream and keeps the information that the next pictures need.
 type Headers struct {
+	Layer
+	PictureHeader
 	Width, Height int
-	LowDelay      bool // There are no B pictures.
-	QuarterSample bool // The unit of motion is one quarter of a pixel.
+	LowDelay      bool // There are no B-pictures.
 	Packed        bool // A packet can contain more than one picture, as in the files of DivX.
-	Picture       avutil.PictureType
-	Time          int64           // The time of the last picture. The unit is the inverse of the numerator of the frame rate.
+	DivX, Xvid    Version
+	Lavc          Version         // The build of the encoder of FFmpeg.
 	FrameRate     avutil.Rational // The numerator is the number of time units in one second.
+	Tag           string          // The code of the codec in the file, if it is important.
+	IsRepeated    bool            // The header of the last picture tells that it has no data.
+	FixesTimes    bool            // The times of the I-pictures and the P-pictures are not always correct.
 
-	layer    layer
-	hasDivX  bool  // The encoder is DivX.
 	pictures int   // The number of pictures that the function read.
-	seconds  int64 // The time in seconds of the last I or P picture, and of the one before it.
+	seconds  int64 // The time in seconds of the last I- or P-picture, and of the one before it.
 	before   int64
-	lastTime int64 // The time of the last I or P picture.
-	distance int64 // The time between that picture and the one before it.
+	lastTime int64 // The time of the last I- or P-picture.
+	unit     int   // The time between two fields or pictures, or zero if it is not known.
 }
 
 // invalid returns an error for incorrect data.
@@ -113,24 +96,56 @@ func unsupported(what string) error {
 	return fmt.Errorf("MPEG-4 video with %s: %w", what, avutil.ErrUnsupported)
 }
 
-// Read reads all headers up to the first picture.
+// Read reads all headers up to the first picture. It does not read the parts that only a decoder needs.
 //
 // Parameters:
 //   - stream: the format of the stream. The function sets the properties that it finds.
 //   - data: the packet or the extradata.
 //   - isExtradata: true if it is not an error that data does not contain a picture.
 func (h *Headers) Read(stream *avcodec.Parameters, data []byte, isExtradata bool) error {
-	if !h.layer.studio && stream.BitsPerRawSample != 8 {
+	r := bitio.NewReader(data)
+	if err := h.read(stream, &r, isExtradata, false); !errors.Is(err, ErrNotCoded) {
+		return err
+	}
+	return nil
+}
+
+// ReadAll reads all headers up to the data of the first picture. The error is [ErrNotCoded] if that picture has no data.
+//
+// Parameters:
+//   - stream, isExtradata: refer to [Headers.Read].
+//   - r: the packet or the extradata.
+func (h *Headers) ReadAll(stream *avcodec.Parameters, r *bitio.Reader, isExtradata bool) error {
+	return h.read(stream, r, isExtradata, true)
+}
+
+// read reads all headers up to the first picture.
+//
+// Parameters:
+//   - stream, r, isExtradata: refer to [Headers.ReadAll].
+//   - isComplete: read all parts of the header of the picture.
+func (h *Headers) read(stream *avcodec.Parameters, r *bitio.Reader, isExtradata, isComplete bool) error {
+	h.IsRepeated = false
+	size := r.Left()
+	if !h.IsStudio && stream.BitsPerRawSample != 8 {
 		stream.BitsPerRawSample = 0
 	}
+	if h.Tag == "WV1F" && r.Peek(24) == 'W'<<16|'V'<<8|'0' {
+		r.Skip(24)
+		if r.Bits(8) == 0xF0 {
+			return h.readPicture(r, isComplete)
+		}
+	}
 	hasLayer := false
-	r := bitio.NewReader(data)
 	for {
-		used, code := avcodec.NextCode(data[r.Position()/8:], 0xFF)
+		used, code := avcodec.NextCode(r.Rest(), 0xFF)
 		r.Skip(8 * used)
 		if code>>8 != 1 {
-			if isExtradata || len(data) == 1 {
-				return nil // DivX writes one byte for a picture that is the same as the last picture.
+			switch {
+			case size == 8 && (h.DivX.IsKnown || h.Xvid.IsKnown) || h.Tag == "QMP4":
+				return ErrNotCoded // DivX writes one byte for a picture that is the same as the last picture.
+			case isExtradata && r.Left() == 0:
+				return nil
 			}
 			return invalid("no picture")
 		}
@@ -140,11 +155,11 @@ func (h *Headers) Read(stream *avcodec.Parameters, data []byte, isExtradata bool
 				continue
 			}
 			hasLayer = true
-			if err := h.readLayer(stream, &r); err != nil {
+			if err := h.readLayer(stream, r); err != nil {
 				return err
 			}
 		case code == codeUserData:
-			h.readUserData(&r)
+			h.readUserData(r)
 		case code == codeGroup:
 			if r.Peek(23) != 0 {
 				hours, minutes := r.Bits(5), r.Bits(6)
@@ -158,24 +173,22 @@ func (h *Headers) Read(stream *avcodec.Parameters, data []byte, isExtradata bool
 			}
 			switch {
 			case profile == profileStudio && level > 0 && level < 9:
-				h.layer.studio = true
-			case h.layer.studio:
+				h.IsStudio = true
+			case h.IsStudio:
 				return unsupported("different profiles")
 			}
 			stream.Profile, stream.Level = avcodec.KnownGrade(profile), avcodec.KnownGrade(level)
 		case code == codeVisualObject:
-			if err := h.readVisualObject(stream, &r); err != nil {
+			if err := h.readVisualObject(stream, r); err != nil {
 				return err
 			}
 		case code == codePicture:
-			if h.layer.studio {
-				return h.readStudioPicture(stream, &r)
+			if h.IsStudio {
+				return h.readStudioPicture(stream, r)
 			}
-			return h.readPicture(&r)
+			return h.readPicture(r, isComplete)
 		}
-		if r.Align(); r.Left() < 0 {
-			r.SetPosition(8 * len(data))
-		}
+		r.Align()
 	}
 }
 
@@ -186,7 +199,7 @@ func (h *Headers) Read(stream *avcodec.Parameters, data []byte, isExtradata bool
 //   - r: the header.
 func (h *Headers) readVisualObject(stream *avcodec.Parameters, r *bitio.Reader) error {
 	const video, stillTexture = 1, 2
-	if h.layer.studio {
+	if h.IsStudio {
 		r.Skip(4)
 		if r.Bits(4) != video {
 			return unsupported("an object that is not video")
@@ -212,274 +225,73 @@ func (h *Headers) readVisualObject(stream *avcodec.Parameters, r *bitio.Reader) 
 	return nil
 }
 
-// readLayer reads the header of a video object layer.
-//
-// Parameters:
-//   - stream: the format of the stream.
-//   - r: the header.
-func (h *Headers) readLayer(stream *avcodec.Parameters, r *bitio.Reader) error {
-	l := &h.layer
-	r.Skip(1)
-	l.objectType = int(r.Bits(8))
-	if l.objectType == typeCoreStudio || l.objectType == typeSimpleStudio {
-		if stream.Profile.Or(profileStudio) != profileStudio {
-			return invalid("profile")
-		}
-		l.studio, stream.Profile = true, avcodec.KnownGrade(profileStudio)
-		return h.readStudioLayer(stream, r)
-	}
-	if l.studio {
-		return unsupported("different profiles")
-	}
-
-	version := uint32(1)
-	if r.Flag() {
-		version = r.Bits(4)
-		r.Skip(3)
-	}
-	stream.SampleAspect = h263.ReadAspect(r)
-	if l.hasControl = r.Flag(); l.hasControl {
-		r.Skip(2) // The chroma format.
-		h.LowDelay = r.Flag()
-		if r.Flag() {
-			r.Skip(79) // The model of the buffer.
-		}
-	} else if h.pictures == 0 {
-		h.LowDelay = l.objectType == typeSimple || l.objectType == typeAdvancedSimple
-	}
-	if l.shape = int(r.Bits(2)); l.shape == shapeGray && version != 1 {
-		r.Skip(4)
-	}
-	r.Skip(1)
-	units := r.Bits(16)
-	h.FrameRate.Num = int(units)
-	if stream.FrameRate = h.FrameRate; units == 0 {
-		return invalid("frame rate")
-	}
-	l.timeBits = max(bits.Len32(units-1), 1)
-	r.Skip(1)
-	h.FrameRate.Den = 1
-	if r.Flag() { // The frame rate is constant.
-		h.FrameRate.Den = int(r.Bits(l.timeBits))
-	}
-	stream.FrameRate = h.FrameRate
-	if l.shape == shapeBinaryOnly {
-		return nil
-	}
-	if l.shape == shapeRectangle {
-		h.readSize(r, 13)
-	}
-	return h.readTools(r, version)
-}
-
-// readSize reads the size of the picture.
-//
-// Parameters:
-//   - r: the header.
-//   - size: the number of bits of the width and the height.
-func (h *Headers) readSize(r *bitio.Reader, size int) {
-	r.Skip(1)
-	width := int(r.Bits(size))
-	r.Skip(1)
-	height := int(r.Bits(size))
-	r.Skip(1)
-	if width != 0 && height != 0 {
-		h.Width, h.Height = width, height
-	}
-}
-
-// readTools reads the part of a layer header about the tools of the codec.
-//
-// Parameters:
-//   - r: the header.
-//   - version: the version of the syntax.
-func (h *Headers) readTools(r *bitio.Reader, version uint32) error {
-	l := &h.layer
-	r.Skip(2)
-	l.sprites = int(r.Bits(1))
-	if version != 1 {
-		l.sprites = l.sprites<<1 | int(r.Bits(1))
-	}
-	if l.sprites == spriteStatic || l.sprites == spriteGlobal {
-		if l.sprites == spriteStatic {
-			r.Skip(4 * 14) // The size and the position.
-		}
-		if points := r.Bits(6); points > 3 {
-			return invalid("number of points for the global motion")
-		}
-		r.Skip(3)
-		if l.sprites == spriteStatic {
-			r.Skip(1)
-		}
-	}
-	if r.Flag() {
-		r.Skip(8) // The precision of the samples.
-	}
-	if r.Flag() {
-		for range 2 {
-			if r.Flag() && !skipMatrix(r) {
-				return invalid("quantization matrix")
-			}
-		}
-	}
-	h.QuarterSample = version != 1 && r.Flag()
-	if r.Left() < 4 {
-		return invalid("size of the layer header")
-	}
-	return nil // The other fields are only important for a decoder.
-}
-
-// skipMatrix skips a quantization matrix. The result is false if the data is too short.
-//
-// Parameters:
-//   - r: the header.
-func skipMatrix(r *bitio.Reader) bool {
-	for range 64 {
-		if r.Left() < 8 {
-			return false
-		}
-		if r.Bits(8) == 0 {
-			break
-		}
-	}
-	return true
-}
+// These are the texts of the encoders.
+var (
+	divXText = regexp.MustCompile(`^DivX\s*(\d+)(?:Build|b)\s*(\d+)(p?)`) // A letter p tells that packets can contain two pictures.
+	xvidText = regexp.MustCompile(`^XviD\s*(\d+)`)
+	lavcText = regexp.MustCompile(`^Lavc\s*(\d+)\.\s*(\d+)\.\s*(\d+)`)
+	// These are the texts of old versions of FFmpeg.
+	buildText = regexp.MustCompile(`^FFmpe[^b]+b\s*(\d+)`)
+	longText  = regexp.MustCompile(`^FFmpeg\s*v\s*\d+\.\s*\d+\.\s*\d+\s*/\s*libavcodec\s*build:\s*(\d+)`)
+)
 
 // readUserData finds the name of the encoder.
 //
 // Parameters:
 //   - r: the data.
 func (h *Headers) readUserData(r *bitio.Reader) {
-	const most = 255
+	const most, firstBuild = 255, 4600
 	var text []byte
-	for len(text) < most && r.Left() > 0 && r.Peek(23) != 0 {
-		text = append(text, byte(r.Bits(8)))
-	}
-	if found := divXName.FindSubmatch(text); found != nil {
-		h.hasDivX, h.Packed = true, len(found[1]) > 0
-	}
-}
-
-// divXName is the text that the encoder DivX writes. A letter p at the end means that packets can contain two pictures.
-var divXName = regexp.MustCompile(`^DivX\s*\d+(?:Build|b)\s*\d+(p?)`)
-
-// pictureTypes gives the type of a picture for each code.
-var pictureTypes = [4]avutil.PictureType{avutil.PictureI, avutil.PictureP, avutil.PictureB, avutil.PictureS}
-
-// readPicture reads the header of a picture.
-//
-// Parameters:
-//   - r: the header.
-func (h *Headers) readPicture(r *bitio.Reader) error {
-	l := &h.layer
-	h.Picture = pictureTypes[r.Bits(2)]
-	if h.Picture == avutil.PictureB && h.LowDelay && !l.hasControl {
-		h.LowDelay = false // The header of the layer is not correct.
-	}
-	seconds := int64(0)
-	for r.Flag() {
-		seconds++
-	}
-	r.Skip(1)
-	if l.timeBits == 0 || r.Peek(l.timeBits+1)&1 == 0 {
-		l.timeBits = h.guessTimeBits(r)
-	}
-	units, increment := int64(h.FrameRate.Num), int64(r.Bits(l.timeBits))
-
-	if h.Picture == avutil.PictureB {
-		h.Time = (h.before+seconds)*units + increment
-		if left := h.lastTime - h.Time; left <= 0 || left >= h.distance {
-			return nil // The order of the pictures is not correct. A decoder drops this one.
-		}
-	} else {
-		h.before = h.seconds
-		h.seconds += seconds
-		h.Time = h.seconds*units + increment
-		h.distance, h.lastTime = h.Time-h.lastTime, h.Time
-	}
-	r.Skip(1)
-	if !r.Flag() {
-		return nil // The picture has no data.
-	}
-	h.pictures++
-	return nil
-}
-
-// guessTimeBits finds the size of the time in a picture header, if there is no correct header of the layer.
-//
-// Parameters:
-//   - r: the picture header.
-func (h *Headers) guessTimeBits(r *bitio.Reader) (size int) {
-	predicted := h.Picture == avutil.PictureP || h.Picture == avutil.PictureS && h.layer.sprites == spriteGlobal
-	for size = 1; size < 16; size++ {
-		if predicted && r.Peek(size+6)&0x37 == 0x30 || !predicted && r.Peek(size+5)&0x1F == 0x18 {
-			break
+	isComplete := false // The text ends with a zero.
+	for read := 0; read < most && r.Left() > 0 && r.Peek(23) != 0; read++ {
+		c := byte(r.Bits(8))
+		if isComplete = isComplete || c == 0; !isComplete {
+			text = append(text, c)
 		}
 	}
-	return size
-}
-
-// next moves the reader to the next start code. The headers of the profile for studios need it.
-//
-// Parameters:
-//   - r: the header.
-func next(r *bitio.Reader) {
-	for r.Align(); r.Left() >= 24 && r.Peek(24) != 1; {
-		r.Skip(8)
+	// number returns a number in the text.
+	number := func(digits []byte) int {
+		n, _ := strconv.ParseInt(string(digits), 10, 32) // The largest number replaces a number that is too large.
+		return int(n)
+	}
+	if found := divXText.FindSubmatch(text); found != nil {
+		h.DivX, h.Packed = Version{true, number(found[1]), number(found[2])}, len(found[3]) > 0
+	}
+	if found := buildText.FindSubmatch(text); found != nil {
+		h.Lavc = Version{IsKnown: true, Number: number(found[1])}
+	} else if found := longText.FindSubmatch(text); found != nil {
+		h.Lavc = Version{IsKnown: true, Number: number(found[1])}
+	} else if found := lavcText.FindSubmatch(text); found != nil {
+		h.Lavc = Version{IsKnown: true, Number: number(found[1])&0xFF<<16 | number(found[2])&0xFF<<8 | number(found[3])&0xFF}
+	} else if string(text) == "ffmpeg" {
+		h.Lavc = Version{IsKnown: true, Number: firstBuild}
+	}
+	if found := xvidText.FindSubmatch(text); found != nil {
+		h.Xvid = Version{IsKnown: true, Number: number(found[1])}
 	}
 }
 
-// readStudioLayer reads the header of a layer in the profile for studios.
-//
-// Parameters:
-//   - stream: the format of the stream.
-//   - r: the header.
-func (h *Headers) readStudioLayer(stream *avcodec.Parameters, r *bitio.Reader) error {
-	const chroma420, chroma422 = 1, 2
-	r.Skip(4)
-	h.layer.shape = int(r.Bits(2))
-	r.Skip(5)
-	if h.layer.shape != shapeRectangle {
-		return unsupported("a shape that is not a rectangle")
+// SetEncoder finds the encoder from the code of the codec, if the stream does not have a text of the encoder.
+func (h *Headers) SetEncoder() {
+	if !h.Xvid.IsKnown && !h.DivX.IsKnown && !h.Lavc.IsKnown {
+		switch h.Tag {
+		case "XVID", "XVIX", "RMP4", "ZMP4", "SIPP":
+			h.Xvid = Version{IsKnown: true}
+		case "DIVX":
+			if h.ObjectType == 0 && !h.HasControl {
+				h.DivX = Version{IsKnown: true, Number: 400, Build: -1}
+			}
+		}
 	}
-	isRGB, chroma := r.Flag(), r.Bits(2)
-	if chroma <= chroma420 || isRGB && chroma == chroma422 {
-		return invalid("chroma format")
+	if h.Xvid.IsKnown {
+		h.DivX = Version{}
 	}
-	if r.Bits(4) != 10 {
-		return unsupported("this bit depth")
-	}
-	stream.BitsPerRawSample = 10
-	switch {
-	case isRGB:
-		stream.PixelFormat = avutil.PixelFormatGBRP10LE
-	case chroma == chroma422:
-		stream.PixelFormat = avutil.PixelFormatYUV422P10LE
-	default:
-		stream.PixelFormat = avutil.PixelFormatYUV444P10LE
-	}
-	h.readSize(r, 14)
-	stream.SampleAspect = h263.ReadAspect(r)
-	r.Skip(4 + 3*16 + 3 + 12 + 16) // The frame rate, the bit rate and the model of the buffer.
-	h.LowDelay = r.Flag()
-	r.Skip(1)
-	next(r)
-	return nil
 }
 
-// readStudioPicture reads the header of a picture in the profile for studios.
-//
-// Parameters:
-//   - stream: the format of the stream.
-//   - r: the header.
-func (h *Headers) readStudioPicture(stream *avcodec.Parameters, r *bitio.Reader) error {
-	if stream.BitsPerRawSample == 0 {
-		return invalid("no layer header")
-	}
-	if r.Left() > 32 {
-		r.Skip(4*17 + 4 + 12) // The time code and the number of the picture.
-		h.Picture = pictureTypes[r.Bits(2)]
-	}
-	h.pictures++
-	return nil
+// fixDelay changes LowDelay for the first picture of old encoders, which do not write this information. It tells if this
+// was necessary.
+func (h *Headers) fixDelay() bool {
+	isOld := h.ObjectType == 0 && !h.HasControl && !h.DivX.IsKnown
+	h.LowDelay = h.LowDelay || isOld
+	return isOld
 }

@@ -37,6 +37,7 @@ func init() {
 		{"h263", "H.263 / H.263-1996, H.263+ / H.263-1998 / H.263 version 2", avcodec.H263, openH263},
 		{"h263i", "Intel H.263", "h263i", openIntel},
 		{"h263p", "H.263 / H.263-1996, H.263+ / H.263-1998 / H.263 version 2", avcodec.H263P, openH263},
+		{"mpeg4", "MPEG-4 part 2", avcodec.MPEG4, openMPEG4},
 	} {
 		avcodec.RegisterDecoder(&avcodec.DecoderDescriptor{
 			Descriptor: avcodec.Descriptor{Name: d.name, LongName: d.longName, ID: d.id, Type: avcodec.Video},
