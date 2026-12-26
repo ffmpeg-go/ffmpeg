@@ -433,8 +433,8 @@ decoder,pixlet,core,yes,todo,,libavcodec/pixlet.c,
 decoder,pjs,core,yes,done,avcodec/textsub,libavcodec/textdec.c libavcodec/ass.c,
 decoder,png,core,yes,done,avcodec/png,libavcodec/png.c libavcodec/pngdec.c libavcodec/pngdsp.c,inflate_wrapper
 decoder,ppm,core,yes,done,avcodec/pnm,libavcodec/pnmdec.c libavcodec/pnm.c,
-decoder,prores,core,yes,todo,,libavcodec/proresdec.c libavcodec/proresdsp.c libavcodec/proresdata.c,blockdsp idctdsp
-decoder,prores_raw,core,yes,todo,,libavcodec/prores_raw.c libavcodec/proresdsp.c libavcodec/proresdata.c,blockdsp idctdsp
+decoder,prores,core,yes,done,avcodec/prores,libavcodec/proresdec.c libavcodec/proresdsp.c libavcodec/proresdata.c,blockdsp idctdsp
+decoder,prores_raw,core,yes,done,avcodec/prores,libavcodec/prores_raw.c libavcodec/proresdsp.c libavcodec/proresdata.c,blockdsp idctdsp
 decoder,prosumer,core,yes,todo,,libavcodec/prosumer.c,
 decoder,psd,core,yes,todo,,libavcodec/psd.c,
 decoder,ptx,core,yes,todo,,libavcodec/ptx.c,

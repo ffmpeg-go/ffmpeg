@@ -16,6 +16,7 @@ import (
 	"fmt"
 	"testing"
 
+	"github.com/avsuite-go/ffmpeg/avutil"
 	"github.com/avsuite-go/ffmpeg/internal/kerneltest"
 )
 
@@ -78,6 +79,29 @@ func kernelCases() (cases []kerneltest.Case) {
 			return func(dst, _, _ []byte, words *[64]int16) int { f(dst, kerneltest.Stride, words[0]); return 0 }
 		}),
 	)
+	cases = append(cases, kerneltest.NewCase("inverse transform of ProRes RAW", InverseWide, func(
+		f func(t *DeepTransform, b *[64]int32)) kerneltest.Call {
+		return func(dst, _, _ []byte, words *[64]int16) int {
+			var b [64]int32
+			for i, v := range words {
+				b[i] = int32(v)
+			}
+			f(&SensorTransform, &b)
+			copy(avutil.View[int32](dst), b[:])
+			return 0
+		}
+	}))
+	for name, t := range map[string]*DeepTransform{"10 bits": &Deep10, "12 bits": &Deep12, "ProRes": &ProRes10, "ProRes 12 bits": &ProRes12} {
+		cases = append(cases, kerneltest.NewCase("inverse transform "+name, WriteDeep, func(
+			f func(t *DeepTransform, dst []uint16, stride int, b *Block)) kerneltest.Call {
+			return func(dst, _, _ []byte, words *[64]int16) int {
+				b := *words
+				clear(b[9:16]) // This row has only its mean.
+				f(t, avutil.View[uint16](dst), kerneltest.Stride/2, &b)
+				return 0
+			}
+		}))
+	}
 	for _, width := range []int{16, 8} {
 		for round := range uint32(2) {
 			name := fmt.Sprintf("filter %d round %d", width, round)
