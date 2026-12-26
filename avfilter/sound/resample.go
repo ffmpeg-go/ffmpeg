@@ -93,6 +93,13 @@ func (r *resample) ConfigureOutput(out *avfilter.Link) (err error) {
 func (r *resample) mixOptions(in, out *avfilter.Link) swresample.Options {
 	options := r.options
 	encoding := avutil.MatrixEncodingNone
+	m, found := avutil.FindFrameData[avutil.DownmixMatrix](in.SideData)
+	if found && m.Channels == in.Layout.Channels && out.Layout == avutil.Stereo {
+		options.Matrix = [][]float64{m.Levels[0][:m.Channels], m.Levels[1][:m.Channels]}
+		if m.Type == avutil.DownmixLtRt {
+			encoding = avutil.MatrixEncodingDolby
+		}
+	}
 	if info, found := avutil.FindFrameData[avutil.DownmixInfo](in.SideData); found {
 		center, surround := info.Center, info.Surround
 		// The levels and the method for a surround decoder are only for a stereo output.
@@ -128,11 +135,13 @@ func (r *resample) Activate() error {
 	}
 	for frame := in.Next(); frame != nil; frame = in.Next() {
 		result := &avutil.Frame{}
-		result.CopyProperties(frame)
+		err := r.converter.Convert(result, frame)
+		pts, duration := result.PTS, result.Duration
+		result.CopyProperties(frame) // The converter removes all the properties, but only the times are different.
+		result.PTS, result.Duration = pts, duration
 		if in.Layout != out.Layout {
 			result.SideData = result.SideData.WithoutChannels()
 		}
-		err := r.converter.Convert(result, frame)
 		frame.Release()
 		if err != nil {
 			return err

@@ -223,6 +223,9 @@ func (p *Packet) SetBuffer(b *avutil.Buffer, data []byte) {
 //   - f: the frame.
 func (p *Packet) SetTimes(f *avutil.Frame) {
 	p.PTS, p.DTS, p.Duration, p.Key = f.PTS, f.PTS, f.Duration, true
+	if skip, found := avutil.FindFrameData[avutil.SkipSamples](f.SideData); found {
+		p.SkipStart, p.SkipEnd = skip.Start, skip.End
+	}
 }
 
 // Rescale converts the times and the duration to a different time base.

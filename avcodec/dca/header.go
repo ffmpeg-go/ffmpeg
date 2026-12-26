@@ -26,6 +26,7 @@ import (
 	"encoding/binary"
 	"fmt"
 	"math/bits"
+	"slices"
 
 	"github.com/ffmpeg-go/ffmpeg/avutil"
 	"github.com/ffmpeg-go/ffmpeg/internal/bitio"
@@ -153,11 +154,11 @@ func (m speakerMask) speakers(yield func(speaker) bool) {
 	}
 }
 
-// pairCount returns the number of speakers for a mask in which one bit can represent a pair of speakers.
+// CountChannels returns the number of speakers for a mask in an extension substream. One bit can represent a pair of speakers.
 //
 // Parameters:
 //   - mask: the mask.
-func pairCount(mask uint32) int {
+func CountChannels(mask uint32) int {
 	const pairs = 0xAE66 // The bits that represent two speakers.
 	return bits.OnesCount32(mask&0xFFFF) + bits.OnesCount32(mask&pairs)
 }
@@ -293,6 +294,35 @@ func isSync(word uint32) bool {
 		return true
 	}
 	return false
+}
+
+// HeaderCounts counts the headers of core frames in a file for each order of the bits and each sample rate.
+type HeaderCounts [4 * len(SampleRates)]int
+
+// Add examines some data and counts it if it is a correct header.
+//
+// Parameters:
+//   - data: the bytes. They can be the end of a file.
+func (c *HeaderCounts) Add(data []byte) {
+	if len(data) < 6 {
+		return
+	}
+	word := coreMarker(binary.BigEndian.Uint32(data), binary.BigEndian.Uint16(data[4:]))
+	order := slices.Index([]uint32{syncCore, syncCoreLittle, syncCore14, syncCore14Little}, word)
+	if order < 0 {
+		return
+	}
+	if h, err := ParseHeader(data); err == nil {
+		c[order+4*slices.Index(SampleRates[:], h.SampleRate)]++
+	}
+}
+
+// Most returns the largest count and the sum of all counts.
+func (c *HeaderCounts) Most() (most, total int) {
+	for _, n := range c {
+		most, total = max(most, n), total+n
+	}
+	return most, total
 }
 
 // normalize converts a frame to the big-endian order with 16 bits in each word.

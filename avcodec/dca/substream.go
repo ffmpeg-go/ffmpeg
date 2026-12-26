@@ -124,7 +124,7 @@ func (s *substream) parseConstants(index int) error {
 		width := int(r.Bits(2)+1) * 4
 		s.mixes = make([]int, r.Bits(2)+1)
 		for i := range s.mixes {
-			s.mixes[i] = pairCount(r.Bits(width))
+			s.mixes[i] = CountChannels(r.Bits(width))
 		}
 	}
 	return nil
@@ -202,7 +202,7 @@ func (s *substream) parseFormat() error {
 		return invalid("list of the speakers")
 	}
 	for i := range sets {
-		sets[i] = pairCount(r.Bits(width))
+		sets[i] = CountChannels(r.Bits(width))
 	}
 	for _, speakers := range sets {
 		channels := int(r.Bits(5)) + 1

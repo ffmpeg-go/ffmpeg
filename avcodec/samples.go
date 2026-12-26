@@ -296,8 +296,9 @@ func (q *FrameTimes) Remove(p *Packet, samples int) {
 // trimmer removes the samples that a packet marks.
 type trimmer struct {
 	Decoder
-	base avutil.Rational // The time base of the packets.
-	skip int             // The number of samples to remove from the next frames.
+	base   avutil.Rational // The time base of the packets.
+	skip   int             // The number of samples to remove from the next frames.
+	manual bool            // The program removes the samples.
 }
 
 // Delayer is an audio decoder whose first samples have no meaning.
@@ -310,7 +311,8 @@ type DelayFinder interface {
 	TakeDelay() int
 }
 
-// OpenDecoder makes a decoder. An audio decoder obeys the fields SkipStart, SkipEnd and Discard of the packets.
+// OpenDecoder makes a decoder. An audio decoder obeys the fields SkipStart, SkipEnd and Discard of the packets. If the option
+// "skip_manual" is on, it only adds [avutil.SkipSamples] to the frames.
 //
 // Parameters:
 //   - d: the type of the decoder.
@@ -318,6 +320,7 @@ type DelayFinder interface {
 //   - base: the time base of the packets. If it is zero, the decoder removes samples but does not correct the times.
 //   - options: the options of the decoder.
 func OpenDecoder(d *DecoderDescriptor, stream *Parameters, base avutil.Rational, options *avutil.Options) (Decoder, error) {
+	manual := d.Type == Audio && options.Bool("skip_manual", false)
 	decoder, err := d.New(stream, options)
 	if optionErr := options.Err(); optionErr != nil {
 		return nil, optionErr
@@ -325,7 +328,7 @@ func OpenDecoder(d *DecoderDescriptor, stream *Parameters, base avutil.Rational,
 	if err != nil || d.Type != Audio {
 		return decoder, err
 	}
-	t := &trimmer{Decoder: decoder, base: base}
+	t := &trimmer{Decoder: decoder, base: base, manual: manual}
 	if delayer, ok := decoder.(Delayer); ok {
 		t.skip = delayer.Delay()
 	}
@@ -352,6 +355,13 @@ func (d *trimmer) Decode(packet *Packet, emit func(*avutil.Frame) error) error {
 			if data := packet.SideData.Get(SideStrings); data != nil {
 				f.Metadata, _ = UnpackStrings(data) // The samples are correct without the metadata.
 			}
+		}
+		if d.manual {
+			if packet != nil && (d.skip > 0 || packet.SkipEnd > 0) {
+				f.SideData = avutil.SetFrameData(f.SideData, avutil.SkipSamples{Start: d.skip, End: packet.SkipEnd})
+				d.skip = 0
+			}
+			return emit(f)
 		}
 		if packet != nil && packet.Discard {
 			d.skip = max(d.skip-f.Samples, 0)

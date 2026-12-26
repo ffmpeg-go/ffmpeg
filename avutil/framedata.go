@@ -125,3 +125,26 @@ func (DownmixInfo) FrameDataName() string { return "Metadata relevant to a downm
 
 // DependsOnChannels implements [FrameData].
 func (DownmixInfo) DependsOnChannels() bool { return true }
+
+// DownmixMatrix contains the levels with which the maker of a stream wants a program to mix the channels to stereo.
+type DownmixMatrix struct {
+	Type     DownmixType
+	Channels int           // The number of channels of the frame.
+	Levels   [2][8]float64 // The factors of the channels for the left and the right output.
+}
+
+// FrameDataName implements [FrameData].
+func (DownmixMatrix) FrameDataName() string { return "Downmix Matrix" }
+
+// DependsOnChannels implements [FrameData].
+func (DownmixMatrix) DependsOnChannels() bool { return true }
+
+// SkipSamples tells how many samples at the start and at the end of the frame are not a part of the audio. A decoder gives this
+// information only if the program wants to remove these samples itself.
+type SkipSamples struct{ Start, End int }
+
+// FrameDataName implements [FrameData].
+func (SkipSamples) FrameDataName() string { return "Skip samples" }
+
+// DependsOnChannels implements [FrameData].
+func (SkipSamples) DependsOnChannels() bool { return false }

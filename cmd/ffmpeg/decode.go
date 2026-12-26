@@ -100,7 +100,7 @@ func (d *decoder) open() (err error) {
 
 // options returns the options for a decoder.
 func (d *decoder) options(descriptor *avcodec.DecoderDescriptor) *avutil.Options {
-	return d.stream.options.forCodec(&descriptor.Descriptor, d.stream.file.options)
+	return d.stream.options.forDecoder(&descriptor.Descriptor, d.stream.file.options)
 }
 
 // close releases the resources of the decoder.
