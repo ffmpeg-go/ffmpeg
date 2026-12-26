@@ -59,10 +59,10 @@ const ivfSignature = "DKIF"
 func packetsOf(tb testing.TB, id avcodec.ID, data []byte) (packets [][]byte) {
 	tb.Helper()
 	const header, packetHeader = 32, 12
-	if !bytes.HasPrefix(data, []byte(ivfSignature)) || len(data) < header {
+	if !bytes.HasPrefix(data, []byte(ivfSignature)) {
 		return Parse(tb, id, data, 4096)
 	}
-	for data = data[header:]; len(data) > packetHeader; {
+	for data = data[min(header, len(data)):]; len(data) > packetHeader; {
 		size := min(uint64(binary.LittleEndian.Uint32(data)), uint64(len(data)-packetHeader))
 		data = data[packetHeader:]
 		packets, data = append(packets, data[:size:size]), data[size:]

@@ -64,6 +64,7 @@ import (
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/tta"
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/vorbis"
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/vp3"
+	_ "github.com/ffmpeg-go/ffmpeg/avcodec/vp8"
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/vp9"
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/vpx"
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/vvc"

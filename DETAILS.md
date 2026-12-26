@@ -57,7 +57,7 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avcodec/dsd` | The decoders for DSD, the format of the Super Audio CD |
 | `avcodec/vorbis` | The encoder, the decoder and the parser for Vorbis |
 | `avcodec/opus` | The encoder, the decoder and the parser for Opus, and the filter that changes the gain. The encoder uses only CELT. The files with `silk` contain the method for voices, and the files with `celt` the method for music. The type `celtFrame` contains the parts of CELT that a decoder and an encoder have in common |
-| `avcodec/vp3`, `avcodec/vpx`, `avcodec/dirac` | The parsers and the headers of these codecs, which the containers need. `avcodec/vpx` also has the syntax of all headers for `avcodec/cbs`, and the bitstream filters for VP9 |
+| `avcodec/vp3`, `avcodec/vpx`, `avcodec/dirac` | The parsers and the headers of these codecs, which the containers need. `avcodec/vpx` also has the arithmetic decoder of VP7, VP8 and VP9, the syntax of all headers for `avcodec/cbs`, and the bitstream filters for VP9 |
 | `avcodec/cbs` | The reader and the writer for coded headers, and the bitstream filters `trace_headers` and `filter_units`, which use them |
 | `avcodec/av1` | The syntax of all AV1 headers for `avcodec/cbs`, the parser, and the bitstream filters `av1_metadata`, `av1_frame_merge` and `av1_frame_split` |
 | `avcodec/reorder` | The bitstream filter `dts2pts`, which calculates the presentation times from the order of the pictures. `avcodec/h264` and `avcodec/hevc` find this order |
@@ -67,8 +67,9 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avcodec/h264` | The decoder for H.264 also has the profiles with 10 bits, 4:2:2 and 4:4:4, and fields. [The H.264 decoder](#the-h264-decoder) describes its parts. The parser, the syntax of the headers and the filters are in the same package |
 | `avcodec/hevc` | The decoder for HEVC with 8, 10 and 12 bits, and the formats 4:0:0, 4:2:0, 4:2:2 and 4:4:4. [The HEVC decoder](#the-hevc-decoder) describes its parts. The parser, the syntax of the headers and the filters are in the same package |
 | `avcodec/cabac` | The arithmetic decoder of HEVC |
+| `avcodec/vp8` | The decoders for VP7 and VP8. The interface `version` contains the steps that are different for each format |
 | `avcodec/vp9` | The decoder for VP9 with all profiles: 8, 10 and 12 bits, and the formats 4:2:0, 4:2:2, 4:4:0, 4:4:4 and RGB. [The VP9 decoder](#the-vp9-decoder) describes its parts |
-| `avcodec/blocks` | The operations on blocks of pixels that many video codecs have in common: the transform with 8x8 coefficients, the inverse transforms for 10 and 12 bits, and the movement of blocks by half and quarter pixels |
+| `avcodec/blocks` | The operations on blocks of pixels that many video codecs have in common: the transform with 8x8 coefficients, the inverse transforms for 10 and 12 bits, the movement of blocks by half and quarter pixels, and the interpolation with six pixels |
 | `avcodec/mpegenc` | The encoders for MPEG-1, MPEG-2 and MPEG-4 video, and for the formats with the same structure: H.261, H.263, Flash video, RealVideo 1 and 2, the MPEG-4 versions of Microsoft, WMV 1 and 2, motion JPEG, AMV and SpeedHQ. [The MPEG video encoders](#the-mpeg-video-encoders) describes their parts |
 | `avcodec/conceal` | The repair of pictures that have damaged or lost macroblocks. A decoder gives its data through the interface `conceal.Codec` |
 | `avcodec/sei` | The messages in a video stream that become side data of frames, such as captions, HDR data and stereo 3D |
@@ -372,7 +373,7 @@ The type `decoder` divides a packet into frames, reads the headers and keeps the
 | --- | --- |
 | `decoder.go`, `header.go` | Read the headers, select the probabilities and give the frames to the user |
 | `work.go` | Divides the frame into columns of tiles, and starts the loop filter when a row is complete |
-| `rangecoder.go`, `probability.go` | The arithmetic decoder, and the changes to the probabilities after a frame |
+| `probability.go` | The changes to the probabilities after a frame |
 | `block.go`, `motion.go`, `coefficients.go` | Read the modes, the vectors and the coefficients of a block |
 | `picture.go`, `intra.go`, `inter.go`, `transform.go` | Make the samples. The type `samplePainter` is generic, with one version for 8 bits and one for more bits |
 | `loopfilter.go` | Finds the edges of the transform blocks and filters them |
@@ -1148,6 +1149,9 @@ These parts have a different behaviour:
 - FFmpeg uses incorrect sizes when it repairs a damaged H.264 picture with more than 8 bits, or with the formats 4:2:2 and 4:4:4. The port repairs all formats correctly.
 - If an H.264 slice is damaged, the assembly code and the C code of FFmpeg can give different samples, because coefficients stay in the memory. The port agrees with the assembly code or with the C code, but not always with the two. If a damaged slice overlaps the next one, FFmpeg filters some edges two times. The port filters them one time.
 - If a damaged H.264 slice is too short, FFmpeg can read the bytes after it. The port reads zeros.
+- If a VP8 stream has coefficients that are too large for the format, the vector code of the port, the assembly code of FFmpeg and the C code of FFmpeg can give different samples.
+- If a VP8 or VP7 packet ends too early, the missing part of the frame is green in the port. FFmpeg shows the contents of an older frame there.
+- In some VP7 streams, a frame changes the brightness of the previous frame. FFmpeg can also change the previous frame after the user gets it. The port does not.
 - If a VP9 stream has coefficients that are too large for the format, the assembly code and the C code of FFmpeg give different samples. The port agrees with the C code (`-cpuflags 0`).
 - If a VP9 block uses a reference with a size that is not permitted, FFmpeg adds its coefficients to a subsequent block. The port removes them.
 - The VP9 decoder does not export the quantizers (`-export_side_data venc_params`).

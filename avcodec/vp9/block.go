@@ -18,6 +18,8 @@
 
 package vp9
 
+import "github.com/ffmpeg-go/ffmpeg/avcodec/vpx"
+
 // blockSize is the size of a block. The value is three times the level of the block, plus the partition. The levels are 0 for
 // squares of 64 samples to 3 for squares of 8 samples.
 type blockSize uint8
@@ -86,10 +88,10 @@ func (b *block) isSmall() bool { return b.size > size8x8 }
 type tile struct {
 	*work
 	block
-	coder        *rangeCoder
-	coders       []*rangeCoder // For each row of tiles.
-	exhausted    int           // The number of the square that has no data, or -1.
-	start, end   int           // The columns, in units of 8 samples.
+	coder        *vpx.Coder
+	coders       []*vpx.Coder // For each row of tiles.
+	exhausted    int          // The number of the square that has no data, or -1.
+	start, end   int          // The columns, in units of 8 samples.
 	left         [8]neighbor
 	leftModes    [16]uint8 // For units of 4 samples. This is only for frames without motion.
 	leftVectors  [16][2]vector
@@ -132,10 +134,10 @@ func (t *tile) decodeSquare(row, column, level int) {
 	partition := partitionSplit
 	switch {
 	case level == 3 || inWidth && inHeight:
-		partition = t.coder.tree(partitionTree, p[:])
-	case inWidth && !t.coder.bit(p[1]):
+		partition = t.coder.Tree(partitionTree, p[:])
+	case inWidth && !t.coder.Bit(p[1]):
 		partition = partitionHorizontal
-	case !inWidth && inHeight && !t.coder.bit(p[2]):
+	case !inWidth && inHeight && !t.coder.Bit(p[2]):
 		partition = partitionVertical
 	}
 	t.counts.partitions[level][context][partition]++
@@ -224,7 +226,7 @@ func (t *tile) decodeModes() {
 	b.skip = h.segmented && s.skip
 	if !b.skip {
 		context := number(t.above[b.column].skip) + number(t.left[b.row&7].skip)
-		b.skip = c.bit(t.used.skip[context])
+		b.skip = c.Bit(t.used.skip[context])
 		t.counts.skip[context][number(b.skip)]++
 	}
 	switch {
@@ -234,7 +236,7 @@ func (t *tile) decodeModes() {
 		b.intra = s.reference == 0
 	default:
 		context := intraContext(above, left)
-		inter := c.bit(t.used.inter[context])
+		inter := c.Bit(t.used.inter[context])
 		t.counts.inter[context][number(inter)]++
 		b.intra = !inter
 	}
@@ -318,10 +320,10 @@ func (t *tile) decodeSegment() (predicted bool) {
 		return false
 	case h.withoutMotion():
 		if h.updatesMap {
-			b.segment = c.tree(segmentTree, h.mapTree[:])
+			b.segment = c.Tree(segmentTree, h.mapTree[:])
 		}
 	case !h.updatesMap || h.predictsMap &&
-		c.bit(h.mapPredictions[number(t.above[b.column].predicted)+number(t.left[b.row&7].predicted)]):
+		c.Bit(h.mapPredictions[number(t.above[b.column].predicted)+number(t.left[b.row&7].predicted)]):
 		predicted = true
 		if !h.resilient && t.lastSegments != nil {
 			segment := uint8(7)
@@ -333,7 +335,7 @@ func (t *tile) decodeSegment() (predicted bool) {
 			b.segment = int(segment)
 		}
 	default:
-		b.segment = c.tree(segmentTree, h.mapTree[:])
+		b.segment = c.Tree(segmentTree, h.mapTree[:])
 	}
 	if h.updatesMap || h.withoutMotion() {
 		for y := range b.visibleHeight {
@@ -397,7 +399,7 @@ func (t *tile) decodeTransform(above, left *neighbor) {
 	}
 	b.transform = transform4
 	decode := func(p []uint8, counts []uint32) {
-		for b.transform < most && c.bit(p[b.transform]) {
+		for b.transform < most && c.Bit(p[b.transform]) {
 			b.transform++
 		}
 		counts[b.transform]++
@@ -441,13 +443,13 @@ func (t *tile) decodeKeyModes() {
 	if b.isSmall() {
 		b.eachPart(func(i int) {
 			x, y := i&1, i>>1
-			b.modes[i] = uint8(c.tree(intraTree, keyModeProbabilities[above[x]][left[y]][:]))
+			b.modes[i] = uint8(c.Tree(intraTree, keyModeProbabilities[above[x]][left[y]][:]))
 			above[x], left[y] = b.modes[i], b.modes[i]
 		})
 		above[1], left[1] = b.modes[3], b.modes[3]
 		above[0], left[0] = b.modes[2], b.modes[1]
 	} else {
-		mode := uint8(c.tree(intraTree, keyModeProbabilities[above[0]][left[0]][:]))
+		mode := uint8(c.Tree(intraTree, keyModeProbabilities[above[0]][left[0]][:]))
 		b.modes = [4]uint8{mode, mode, mode, mode}
 		for i := range above {
 			above[i] = mode
@@ -456,14 +458,14 @@ func (t *tile) decodeKeyModes() {
 			left[i] = mode
 		}
 	}
-	b.chromaMode = uint8(c.tree(intraTree, keyChromaProbabilities[b.modes[3]][:]))
+	b.chromaMode = uint8(c.Tree(intraTree, keyChromaProbabilities[b.modes[3]][:]))
 }
 
 // decodeIntraModes decodes the modes of a block without motion in a frame with motion.
 func (t *tile) decodeIntraModes() {
 	b, group := &t.block, sizeProperties[t.size].group
 	decode := func(i int) {
-		b.modes[i] = uint8(t.coder.tree(intraTree, t.used.luma[group][:]))
+		b.modes[i] = uint8(t.coder.Tree(intraTree, t.used.luma[group][:]))
 		t.counts.luma[group][b.modes[i]]++
 	}
 	if b.isSmall() {
@@ -473,6 +475,17 @@ func (t *tile) decodeIntraModes() {
 		b.modes[1], b.modes[2], b.modes[3] = b.modes[0], b.modes[0], b.modes[0]
 	}
 	mode := b.modes[3]
-	b.chromaMode = uint8(t.coder.tree(intraTree, t.used.chroma[mode][:]))
+	b.chromaMode = uint8(t.coder.Tree(intraTree, t.used.chroma[mode][:]))
 	t.counts.chroma[mode][b.chromaMode]++
+}
+
+// number returns 1 for true and 0 for false.
+//
+// Parameters:
+//   - v: the value.
+func number(v bool) int {
+	if v {
+		return 1
+	}
+	return 0
 }

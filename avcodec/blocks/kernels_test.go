@@ -87,6 +87,20 @@ func kernelCases() (cases []kerneltest.Case) {
 				}))
 		}
 	}
+	filters := []Taps{{0, -6, 123, 12, -1, 0}, {2, -11, 108, 36, -8, 1}, {3, -16, 77, 77, -16, 3}, {0, 0, 96, 32, 0, 0}}
+	for i := range filters {
+		for _, width := range []int{16, 8, 4} {
+			for name, step := range map[string]int{"rows": 1, "columns": kerneltest.Stride} {
+				cases = append(cases, kerneltest.NewCase(fmt.Sprintf("interpolate %s, width %d, filter %d", name, width, i), Interpolator,
+					func(f Interpolate) kerneltest.Call {
+						return func(dst, a, _ []byte, _ *[64]int16) int {
+							f(dst, a, kerneltest.Stride, kerneltest.Stride, step, width, width-1, &filters[i])
+							return 0
+						}
+					}))
+			}
+		}
+	}
 	return cases
 }
 

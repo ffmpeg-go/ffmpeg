@@ -549,8 +549,8 @@ decoder,vp5,core,yes,todo,,libavcodec/vp5.c libavcodec/vp56.c libavcodec/vp56dat
 decoder,vp6,core,yes,todo,,libavcodec/vp6.c libavcodec/vp56.c libavcodec/vp56data.c libavcodec/vp6dsp.c libavcodec/vpx_rac.c,h264chroma hpeldsp huffman videodsp vp3dsp
 decoder,vp6a,core,yes,todo,,,vp6_decoder
 decoder,vp6f,core,yes,todo,,,vp6_decoder
-decoder,vp7,core,yes,todo,,libavcodec/vp8.c libavcodec/vp8data.c libavcodec/vpx_rac.c,h264pred videodsp vp8dsp
-decoder,vp8,core,yes,todo,,libavcodec/vp8.c libavcodec/vp8data.c libavcodec/vpx_rac.c,h264pred videodsp vp8dsp
+decoder,vp7,core,yes,done,avcodec/vp8,libavcodec/vp8.c libavcodec/vp8data.c libavcodec/vpx_rac.c,h264pred videodsp vp8dsp
+decoder,vp8,core,yes,done,avcodec/vp8,libavcodec/vp8.c libavcodec/vp8data.c libavcodec/vpx_rac.c,h264pred videodsp vp8dsp
 decoder,vp8_cuvid,gpu,no,todo,,libavcodec/cuviddec.c,cuvid
 decoder,vp8_mediacodec,gpu,no,todo,,libavcodec/mediacodecdec.c,mediacodec
 decoder,vp8_qsv,gpu,no,todo,,libavcodec/qsvdec.c,qsvdec

@@ -21,81 +21,11 @@
 package vp9
 
 import (
-	"encoding/binary"
 	"math"
 	"simd/archsimd"
 
 	"github.com/ffmpeg-go/ffmpeg/internal/pixels"
 )
-
-// The positions of the bytes that join two halves of a vector: the first byte of each half, the second byte of each half, and
-// so on.
-var joinHalves = [16]int8{0, 8, 1, 9, 2, 10, 3, 11, 4, 12, 5, 13, 6, 14, 7, 15}
-
-// interleaveBytes takes one byte of each vector in turn, for all bytes.
-//
-// Parameters:
-//   - a, b: the vectors.
-func interleaveBytes(a, b archsimd.Uint8x16) (low, high archsimd.Uint8x16) {
-	order := archsimd.LoadInt8x16Array(&joinHalves)
-	x, y := a.AsUint64x2(), b.AsUint64x2()
-	return x.InterleaveLo(y).AsUint8x16().PermuteOrZero(order), x.InterleaveHi(y).AsUint8x16().PermuteOrZero(order)
-}
-
-// loadColumns reads 16 rows with 8 samples and returns the columns. It also reads the 8 samples after them.
-//
-// Parameters:
-//   - pix: the samples, from the first one.
-//   - stride: the distance between two rows.
-//   - columns: the output.
-func loadColumns(pix []uint8, stride int, columns []archsimd.Uint8x16) {
-	var a, b [8]archsimd.Uint8x16
-	for i := range a {
-		first := archsimd.LoadUint8x16(pix[2*i*stride:]).AsUint64x2()
-		second := archsimd.LoadUint8x16(pix[(2*i+1)*stride:]).AsUint64x2()
-		a[i] = first.InterleaveLo(second).AsUint8x16().PermuteOrZero(archsimd.LoadInt8x16Array(&joinHalves))
-	}
-	for i := 0; i < 8; i += 2 {
-		x, y := a[i].AsUint16x8(), a[i+1].AsUint16x8()
-		b[i], b[i+1] = x.InterleaveLo(y).AsUint8x16(), x.InterleaveHi(y).AsUint8x16()
-	}
-	for i := 0; i < 8; i += 4 {
-		x, y, z, w := b[i].AsUint32x4(), b[i+2].AsUint32x4(), b[i+1].AsUint32x4(), b[i+3].AsUint32x4()
-		a[i], a[i+1] = x.InterleaveLo(y).AsUint8x16(), x.InterleaveHi(y).AsUint8x16()
-		a[i+2], a[i+3] = z.InterleaveLo(w).AsUint8x16(), z.InterleaveHi(w).AsUint8x16()
-	}
-	columns = columns[:8]
-	for i := range 4 {
-		x, y := a[i].AsUint64x2(), a[4+i].AsUint64x2()
-		columns[2*i], columns[2*i+1] = x.InterleaveLo(y).AsUint8x16(), x.InterleaveHi(y).AsUint8x16()
-	}
-}
-
-// storeColumns is the opposite of [loadColumns].
-//
-// Parameters: refer to loadColumns.
-func storeColumns(pix []uint8, stride int, columns []archsimd.Uint8x16) {
-	columns = columns[:8]
-	var a, b [8]archsimd.Uint8x16 // The first four vectors are for the first 8 rows.
-	for i := range 4 {
-		a[i], a[4+i] = interleaveBytes(columns[2*i], columns[2*i+1])
-	}
-	for i := 0; i < 8; i += 4 {
-		x, y, z, w := a[i].AsUint16x8(), a[i+1].AsUint16x8(), a[i+2].AsUint16x8(), a[i+3].AsUint16x8()
-		b[i], b[i+1] = x.InterleaveLo(y).AsUint8x16(), x.InterleaveHi(y).AsUint8x16()
-		b[i+2], b[i+3] = z.InterleaveLo(w).AsUint8x16(), z.InterleaveHi(w).AsUint8x16()
-	}
-	for i := range 8 {
-		x, y := b[i>>1&1+i&4].AsUint32x4(), b[i>>1&1+i&4+2].AsUint32x4()
-		v := x.InterleaveLo(y)
-		if i&1 != 0 {
-			v = x.InterleaveHi(y)
-		}
-		rows := v.AsUint64x2()
-		binary.LittleEndian.PutUint64(pix[2*i*stride:], rows.GetElem(0))
-		binary.LittleEndian.PutUint64(pix[(2*i+1)*stride:], rows.GetElem(1))
-	}
-}
 
 // filterEdgeAVX2 is [filterEdge] with vectors.
 //
@@ -116,7 +46,7 @@ func filterEdgeAVX2(pix []uint8, at, across, along int, widths *[2]uint8, limits
 	var v [16]archsimd.Uint8x16
 	if across == 1 {
 		for i := 8 - reach; i < 8+reach; i += 8 {
-			loadColumns(pix[at+i-8:], along, v[i:])
+			pixels.LoadColumns(pix[at+i-8:], pix[at+i-8+8*along:], along, v[i:])
 		}
 	} else {
 		for i := 8 - reach; i < 8+reach; i++ {
@@ -131,10 +61,10 @@ func filterEdgeAVX2(pix []uint8, at, across, along int, widths *[2]uint8, limits
 			v[i].Store(pix[at+(i-8)*across:])
 		}
 	case changed <= 4:
-		storeColumns(pix[at-4:], along, v[4:])
+		pixels.StoreColumns(pix[at-4:], pix[at-4+8*along:], along, v[4:])
 	default:
-		storeColumns(pix[at-8:], along, v[:])
-		storeColumns(pix[at:], along, v[8:])
+		pixels.StoreColumns(pix[at-8:], pix[at-8+8*along:], along, v[:])
+		pixels.StoreColumns(pix[at:], pix[at+8*along:], along, v[8:])
 	}
 }
 
@@ -146,39 +76,6 @@ func perSegment(a, b uint8) archsimd.Uint8x16 {
 	const everyByte = math.MaxUint64 / 255
 	return archsimd.Uint64x2{}.SetElem(0, uint64(a)*everyByte).SetElem(1, uint64(b)*everyByte).AsUint8x16()
 }
-
-// differences returns the absolute differences.
-//
-// Parameters:
-//   - a, b: the samples.
-func differences(a, b archsimd.Uint8x16) archsimd.Uint8x16 {
-	return a.SubSaturated(b).Or(b.SubSaturated(a))
-}
-
-// isAtMost tells which values are not larger than a limit. All bits of a lane are 1 if this is true.
-//
-// Parameters:
-//   - v: the values.
-//   - limit: the limits.
-func isAtMost(v, limit archsimd.Uint8x16) archsimd.Uint8x16 {
-	return v.SubSaturated(limit).Equal(archsimd.Uint8x16{}).ToInt8x16().ToBits()
-}
-
-// isEmpty tells if all bits are zero.
-//
-// Parameters:
-//   - v: the vector.
-func isEmpty(v archsimd.Uint8x16) bool {
-	w := v.AsUint64x2()
-	return w.GetElem(0)|w.GetElem(1) == 0
-}
-
-// choose returns the bits of one of two vectors.
-//
-// Parameters:
-//   - mask: the bits that are 1 select a.
-//   - a, b: the vectors.
-func choose(mask, a, b archsimd.Uint8x16) archsimd.Uint8x16 { return a.And(mask).Or(b.AndNot(mask)) }
 
 // filterLines filters 16 lines that cross an edge. It returns the number of samples at each side of the edge that can have new
 // values.
@@ -195,51 +92,51 @@ func filterLines(v *[16]archsimd.Uint8x16, widths *[2]uint8, limits *[2]threshol
 	high := perSegment(uint8(a.high), uint8(b.high))
 
 	p3, p2, p1, p0, q0, q1, q2, q3 := v[4], v[5], v[6], v[7], v[8], v[9], v[10], v[11]
-	atEdge := differences(p1, p0).Max(differences(q1, q0))
-	most := atEdge.Max(differences(p3, p2)).Max(differences(p2, p1)).Max(differences(q2, q1)).Max(differences(q3, q2))
-	step := differences(p0, q0)
-	half := differences(p1, q1).AsUint16x8().ShiftAllRight(1).AsUint8x16().And(archsimd.BroadcastUint8x16(0x7F))
-	mask := isAtMost(most, inside).And(isAtMost(step.AddSaturated(step).AddSaturated(half), edge)).And(perWidth(4))
-	if isEmpty(mask) {
+	atEdge := pixels.Differences(p1, p0).Max(pixels.Differences(q1, q0))
+	most := atEdge.Max(pixels.Differences(p3, p2)).Max(pixels.Differences(p2, p1)).Max(pixels.Differences(q2, q1)).Max(pixels.Differences(q3, q2))
+	step := pixels.Differences(p0, q0)
+	half := pixels.Differences(p1, q1).AsUint16x8().ShiftAllRight(1).AsUint8x16().And(archsimd.BroadcastUint8x16(0x7F))
+	mask := pixels.IsAtMost(most, inside).And(pixels.IsAtMost(step.AddSaturated(step).AddSaturated(half), edge)).And(perWidth(4))
+	if pixels.IsEmpty(mask) {
 		return 0
 	}
 
 	one := archsimd.BroadcastUint8x16(1)
-	flat := atEdge.Max(differences(p2, p0)).Max(differences(q2, q0)).Max(differences(p3, p0)).Max(differences(q3, q0))
-	isFlat := isAtMost(flat, one).And(mask).And(perWidth(8))
+	flat := atEdge.Max(pixels.Differences(p2, p0)).Max(pixels.Differences(q2, q0)).Max(pixels.Differences(p3, p0)).Max(pixels.Differences(q3, q0))
+	isFlat := pixels.IsAtMost(flat, one).And(mask).And(perWidth(8))
 	changed = 2
-	if narrow := mask.AndNot(isFlat); !isEmpty(narrow) {
-		filterDetails(v, narrow, isAtMost(atEdge, high))
+	if narrow := mask.AndNot(isFlat); !pixels.IsEmpty(narrow) {
+		filterDetails(v, narrow, pixels.IsAtMost(atEdge, high))
 	}
-	if isEmpty(isFlat) {
+	if pixels.IsEmpty(isFlat) {
 		return changed
 	}
 
 	var wide [16]archsimd.Uint8x16
 	isWide := isFlat.And(perWidth(16))
-	if !isEmpty(isWide) {
+	if !pixels.IsEmpty(isWide) {
 		flat = archsimd.Uint8x16{}
 		for i := range 4 {
-			flat = flat.Max(differences(v[i], p0)).Max(differences(v[15-i], q0))
+			flat = flat.Max(pixels.Differences(v[i], p0)).Max(pixels.Differences(v[15-i], q0))
 		}
-		isWide = isWide.And(isAtMost(flat, one))
+		isWide = isWide.And(pixels.IsAtMost(flat, one))
 	}
 	original := *v
 	original[6], original[7], original[8], original[9] = p1, p0, q0, q1
-	if !isEmpty(isWide) {
+	if !pixels.IsEmpty(isWide) {
 		smoothLines(&original, 8, &wide)
 	}
-	if !isEmpty(isFlat.AndNot(isWide)) {
+	if !pixels.IsEmpty(isFlat.AndNot(isWide)) {
 		var short [16]archsimd.Uint8x16
 		smoothLines(&original, 4, &short)
 		for i := 5; i < 11; i++ {
-			v[i] = choose(isFlat, short[i], v[i])
+			v[i] = pixels.Choose(isFlat, short[i], v[i])
 		}
 		changed = 3
 	}
-	if !isEmpty(isWide) {
+	if !pixels.IsEmpty(isWide) {
 		for i := 1; i < 15; i++ {
-			v[i] = choose(isWide, wide[i], v[i])
+			v[i] = pixels.Choose(isWide, wide[i], v[i])
 		}
 		changed = 7
 	}

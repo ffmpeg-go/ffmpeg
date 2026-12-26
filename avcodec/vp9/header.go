@@ -298,19 +298,19 @@ func (h *header) prepareSegment(s *segment, depth int) {
 // Parameters:
 //   - c: the decoder.
 //   - old: the old value.
-func readChange(c *rangeCoder, old uint8) uint8 {
+func readChange(c *vpx.Coder, old uint8) uint8 {
 	var code int
 	switch {
-	case !c.bit(128):
-		code = c.bits(4)
-	case !c.bit(128):
-		code = c.bits(4) + 16
-	case !c.bit(128):
-		code = c.bits(5) + 32
+	case !c.Bit(128):
+		code = c.Bits(4)
+	case !c.Bit(128):
+		code = c.Bits(4) + 16
+	case !c.Bit(128):
+		code = c.Bits(5) + 32
 	default:
-		code = c.bits(7)
+		code = c.Bits(7)
 		if code >= 65 {
-			code = code<<1 - 65 + c.number(128)
+			code = code<<1 - 65 + c.Number(128)
 		}
 		code += 64
 	}
@@ -346,9 +346,9 @@ func readChange(c *rangeCoder, old uint8) uint8 {
 // Parameters:
 //   - c: the decoder.
 //   - list: the probabilities.
-func changeEach(c *rangeCoder, list []uint8) {
+func changeEach(c *vpx.Coder, list []uint8) {
 	for i := range list {
-		if c.bit(252) {
+		if c.Bit(252) {
 			list[i] = readChange(c, list[i])
 		}
 	}
@@ -359,10 +359,10 @@ func changeEach(c *rangeCoder, list []uint8) {
 // Parameters:
 //   - c: the decoder.
 //   - list: the probabilities.
-func replaceEach(c *rangeCoder, list ...*uint8) {
+func replaceEach(c *vpx.Coder, list ...*uint8) {
 	for _, p := range list {
-		if c.bit(252) {
-			*p = uint8(c.bits(7)<<1 | 1)
+		if c.Bit(252) {
+			*p = uint8(c.Bits(7)<<1 | 1)
 		}
 	}
 }
@@ -384,12 +384,12 @@ func pointers(list []uint8) (result []*uint8) {
 //   - c: the decoder.
 //   - base: the probabilities that the stream changes.
 //   - used: the output.
-func (h *header) readModel(c *rangeCoder, base *model, used *frameModel) {
+func (h *header) readModel(c *vpx.Coder, base *model, used *frameModel) {
 	used.probabilities = base.probabilities
 	h.transform = transform4
 	if !h.lossless {
-		if h.transform = c.bits(2); h.transform == transform32 {
-			h.transform += c.number(128)
+		if h.transform = c.Bits(2); h.transform == transform32 {
+			h.transform += c.Number(128)
 		}
 		if h.transform == transformPerBlock {
 			changeEach(c, used.transform8[:])
@@ -420,8 +420,8 @@ func (h *header) readModel(c *rangeCoder, base *model, used *frameModel) {
 	changeEach(c, used.inter[:])
 	h.compound = compoundNever
 	if h.allowsCompound() {
-		if h.compound = c.number(128); h.compound != compoundNever {
-			h.compound += c.number(128)
+		if h.compound = c.Number(128); h.compound != compoundNever {
+			h.compound += c.Number(128)
 		}
 		if h.compound == compoundPerBlock {
 			changeEach(c, used.compound[:])
@@ -451,7 +451,7 @@ func (h *header) readModel(c *rangeCoder, base *model, used *frameModel) {
 // Parameters:
 //   - c: the decoder.
 //   - used: the output.
-func (h *header) readVectorModel(c *rangeCoder, used *probabilities) {
+func (h *header) readVectorModel(c *vpx.Coder, used *probabilities) {
 	replaceEach(c, pointers(used.joint[:])...)
 	for i := range used.components {
 		p := &used.components[i]
@@ -480,8 +480,8 @@ func (h *header) readVectorModel(c *rangeCoder, used *probabilities) {
 //   - c: the decoder.
 //   - base: the probabilities that the stream changes.
 //   - used: the output.
-func readTokenModel(c *rangeCoder, base *[2][2][6][6][3]uint8, used *[2][2][6][6][11]uint8) {
-	changes := c.bit(128)
+func readTokenModel(c *vpx.Coder, base *[2][2][6][6][3]uint8, used *[2][2][6][6][11]uint8) {
+	changes := c.Bit(128)
 	for plane := range base {
 		for inter := range base[plane] {
 			for band := range base[plane][inter] {
