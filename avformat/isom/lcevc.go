@@ -24,11 +24,37 @@ import (
 	"github.com/ffmpeg-go/ffmpeg/internal/bitio"
 )
 
+// LCEVCFormat is the format of an LCEVC stream.
+type LCEVCFormat struct {
+	Profile, Level, Sublevel       byte
+	HasPlanes, HasFields, IsBottom bool // The flags processed_planes_type_flag, picture_type_bit_flag and field_type_bit_flag.
+	lcevc.Global
+}
+
 // lcevcRecord is the contents of a configuration record.
 type lcevcRecord struct {
-	profile, level byte
-	lcevc.Global
+	LCEVCFormat
 	arrays [2]unitArray // The units of key frames and of other frames.
+}
+
+// ParseLCEVC returns the format of an LCEVC stream. The fields that are not known are zero.
+//
+// Parameters:
+//   - extradata: a record, or units with start codes.
+func ParseLCEVC(extradata []byte) LCEVCFormat {
+	const recordSize = 13
+	if len(extradata) >= recordSize && extradata[0] == 1 {
+		return LCEVCFormat{Profile: extradata[1], Level: extradata[2]} // The record does not contain the flags.
+	}
+	var l lcevcRecord
+	for unit := range unitsWithHeader(extradata) {
+		if kind, ok := nal.LCEVC.Type(unit); ok && (kind == nal.LCEVCKeySlice || kind == nal.LCEVCSlice) {
+			if _, err := l.parse(unit); err != nil {
+				break
+			}
+		}
+	}
+	return l.LCEVCFormat
 }
 
 // AppendLCEVC adds the configuration record lvcC of an LCEVC stream to a slice.
@@ -83,15 +109,25 @@ func (l *lcevcRecord) parse(unit []byte) ([]byte, error) {
 		switch block.Kind {
 		case lcevc.SequenceConfig:
 			if keep = !hasSequence; keep {
-				l.profile, l.level = byte(r.Bits(4)), byte(r.Bits(4))
+				l.Profile, l.Level, l.Sublevel = byte(r.Bits(4)), byte(r.Bits(4)), byte(r.Bits(2))
 				hasSequence = true
 			}
 		case lcevc.GlobalConfig:
 			if !hasGlobal {
+				l.HasPlanes = r.Peek(1) != 0
 				l.Global = lcevc.ParseGlobal(&r)
 				keep = l.Width != 0 && l.Height != 0
 				hasGlobal = keep
 			}
+		case lcevc.PictureConfig:
+			hasEnhancement := r.Bits(1) == 0
+			r.Skip(4)
+			l.HasFields = r.Bits(1) != 0
+			r.Skip(2)
+			if hasEnhancement {
+				r.Skip(16)
+			}
+			l.IsBottom = l.HasFields && r.Bits(1) != 0
 		case lcevc.AdditionalInfo:
 			keep = true
 		}
@@ -115,7 +151,7 @@ func (l *lcevcRecord) parse(unit []byte) ([]byte, error) {
 //   - dst: the function appends the record to this slice.
 func (l *lcevcRecord) appendTo(dst []byte) []byte {
 	depth := byte(l.Depth * 2)
-	dst = append(dst, 1, l.profile, l.level, byte(l.Chroma)<<6|depth<<3|depth, 0xFF)
+	dst = append(dst, 1, l.Profile, l.Level, byte(l.Chroma)<<6|depth<<3|depth, 0xFF)
 	dst = binary.BigEndian.AppendUint32(dst, uint32(l.Width))
 	dst = binary.BigEndian.AppendUint32(dst, uint32(l.Height))
 	dst = append(dst, 0xFF)

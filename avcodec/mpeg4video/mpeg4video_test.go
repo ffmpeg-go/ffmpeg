@@ -15,6 +15,7 @@
 package mpeg4video
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/ffmpeg-go/ffmpeg/avcodec"
@@ -61,6 +62,50 @@ func TestTimes(t *testing.T) {
 		}
 		if h.Picture != c.kind || h.Time != c.time {
 			t.Errorf("picture %d: got %v at %d, want %v at %d", i, h.Picture, h.Time, c.kind, c.time)
+		}
+	}
+}
+
+// TestUnpack separates packets that have two pictures. FFmpeg gives the same packets.
+func TestUnpack(t *testing.T) {
+	const (
+		picture = "\x00\x00\x01\xB6"
+		big     = picture + "a picture with real contents"
+		text    = "\x00\x00\x01\xB2DivX503b1393"
+	)
+	for _, c := range []struct {
+		name     string
+		in, want []string
+		warnings int
+	}{
+		{"usual packets", []string{big, picture + "1"}, []string{big, picture + "1"}, 0},
+		{"text", []string{text + "p\x00" + big, big}, []string{text + "\x00\x00" + big, big}, 0},
+		{"packed", []string{picture + "1" + picture + "2", picture + "0", picture + "3"}, []string{picture + "1", picture + "2", picture + "3"}, 0},
+		{"a real picture after a packed one", []string{picture + "1" + picture + "2", big, picture}, []string{picture + "1", picture + "2", big}, 0},
+		{"three pictures", []string{picture + "1" + picture + "2" + picture + "3"}, []string{picture + "1"}, 1},
+		{"no empty picture", []string{picture + "1" + picture + "2", picture + "3" + picture + "4", picture}, []string{picture + "1", picture + "3", picture + "4"}, 1},
+	} {
+		warnings := 0
+		format := &avcodec.BitstreamFormat{Warn: func(string) { warnings++ }}
+		format.ID, format.Extradata = avcodec.MPEG4, []byte(text+"p\x00")
+		f, err := avcodec.NewBitstreamFilter("mpeg4_unpack_bframes", format, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if string(format.Extradata) != text+"\x00\x00" {
+			t.Errorf("got the extradata %q", format.Extradata)
+		}
+		var got []string
+		for _, data := range c.in {
+			if err := f.Filter(&avcodec.Packet{Data: []byte(data)}, func(p *avcodec.Packet) error {
+				got = append(got, string(p.Data))
+				return nil
+			}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if !slices.Equal(got, c.want) || warnings != c.warnings {
+			t.Errorf("%s: got %q and %d messages, want %q and %d messages", c.name, got, warnings, c.want, c.warnings)
 		}
 	}
 }
