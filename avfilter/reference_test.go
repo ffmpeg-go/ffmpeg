@@ -2244,6 +2244,47 @@ func TestSphereSimilarityReference(t *testing.T) {
 	filtertest.CompareMessages(t, source+"yuv420p[a];testsrc2=d=0.12:s=200x100,format=yuv420p[b];[a][b]ssim360,metadata=print", first)
 }
 
+// TestSphereConverterReference compares the filter v360 with FFmpeg.
+func TestSphereConverterReference(t *testing.T) {
+	const source = "testsrc2=d=0.04:s=212x132,noise=alls=30,format="
+	compare := func(format, options string, arguments ...string) {
+		t.Helper()
+		filtertest.Compare(t, source+format+",v360="+options, avfilter.Formats{}, arguments...)
+	}
+	for _, name := range []string{
+		"e", "c3x2", "c6x1", "eac", "flat", "dfisheye", "barrel", "c1x6", "sg", "mercator", "ball", "hammer", "sinusoidal", "fisheye", "pannini",
+		"cylindrical", "tetrahedron", "barrelsplit", "tsp", "he", "equisolid", "og", "octahedron", "cylindricalea",
+	} {
+		compare("yuv420p", "e:"+name+":yaw=20:pitch=30:roll=5")
+		compare("yuv420p", name+":e:yaw=20:pitch=30:interp=cubic")
+	}
+	compare("yuv420p", "e:perspective:v_fov=100")
+	for _, name := range []string{"near", "lagrange9", "lanczos", "spline16", "gauss", "mitchell"} {
+		compare("yuv420p", "e:flat:h_fov=100:v_fov=60:w=300:h=200:pitch=70:interp="+name)
+	}
+	for _, options := range []string{
+		"in_stereo=sbs", "in_stereo=tb:out_stereo=sbs", "out_stereo=tb", "h_flip=1:v_flip=1", "d_flip=1", "ih_flip=1", "iv_flip=1:in_trans=1",
+		"out_trans=1:in_trans=1", "h_offset=.3:v_offset=-.5:yaw=40", "rorder=ryp:yaw=40:pitch=20:roll=70", "d_fov=100", "w=100:h=60",
+	} {
+		compare("yuv420p", "e:flat:"+options)
+		compare("yuv420p", "c3x2:c3x2:"+options)
+	}
+	for _, options := range []string{
+		"e:c3x2:out_pad=.05:out_forder=fblrud:out_frot=012301", "e:barrel:fout_pad=5", "c6x1:e:in_pad=.05:in_forder=fblrud:in_frot=012301", "eac:e:fin_pad=5",
+		"fisheye:e:id_fov=130", "sg:e:ih_fov=200:iv_fov=120", "e:og:d_fov=150", "e:flat:h_fov=80:v_fov=50:w=300", "e:flat:h_fov=80:v_fov=50:h=200",
+	} {
+		compare("yuv420p", options)
+	}
+	for _, format := range []string{"gray", "yuv422p", "yuv440p", "gbrp", "yuva444p", "gbrap", "yuv420p10", "yuva444p10", "gbrap12"} {
+		compare(format, "e:flat:h_fov=120")
+	}
+	for _, format := range []string{"yuva420p", "yuva444p", "gbrap", "yuva444p10"} {
+		compare(format, "fisheye:e:cubic:alpha_mask=1")
+	}
+	// The assembly code of FFmpeg does not limit the values that become larger than 16 bits.
+	compare("yuv444p16", "fisheye:e", "-cpuflags", "0")
+}
+
 // TestBlockDenoiserReference compares the filter bm3d with FFmpeg.
 func TestBlockDenoiserReference(t *testing.T) {
 	const source = "testsrc2=d=0.08:s=96x66,noise=alls=30,format="

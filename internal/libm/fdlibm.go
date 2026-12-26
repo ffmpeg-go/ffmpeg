@@ -14,7 +14,7 @@ package libm
 
 import "math"
 
-// The methods and the constants in this file are from the files e_asinf.c, s_tanh.c, s_tanhf.c, s_expm1.c, s_expm1f.c, s_tanf.c, k_tanf.c and s_erff.c in
+// The methods and the constants in this file are from the files e_acosf.c, e_asinf.c, s_tanh.c, s_tanhf.c, s_expm1.c, s_expm1f.c, s_tanf.c, k_tanf.c and s_erff.c in
 // the version 2.39 of the GNU C Library. In the functions for float32, almost all steps are in single precision, and the rounding errors of each step are a part of the
 // result. This is the notice of the files:
 //
@@ -241,14 +241,15 @@ var tangentTerms = [...]float32{
 // Tan32 returns the tangent of x with the accuracy of the function tanf in the GNU C Library.
 //
 // Parameters:
-//   - x: the angle in radians, from 0 to 2.3.
+//   - x: the angle in radians, from -100 to 100.
 func Tan32(x float32) float32 {
-	if x <= math.Pi/4 {
+	if max(x, -x) <= math.Pi/4 {
 		return tangent(x, 0, false)
 	}
-	rest := float64(x) - math.Pi/2
+	quarters := math.Round(float64(x) / (math.Pi / 2))
+	rest := float64(x) - float64(quarters*(math.Pi/2))
 	first := float32(rest)
-	return tangent(first, float32(rest-float64(first)), true)
+	return tangent(first, float32(rest-float64(first)), int(quarters)&1 != 0)
 }
 
 // tangent returns the tangent of x+rest, or the negative reciprocal of it.
@@ -390,4 +391,41 @@ func Asin32(x float32) float32 {
 		return -v
 	}
 	return v
+}
+
+// Acos32 returns the arc cosine of x with the accuracy of the function acosf in the GNU C Library.
+//
+// Parameters:
+//   - x: the cosine.
+func Acos32(x float32) float32 {
+	const (
+		halfTurn = float32(3.1415925026e+00)
+		high     = float32(1.5707962513e+00) // One half of halfTurn, and the rest of the exact value.
+		low      = float32(7.5497894159e-08)
+	)
+	numerator := [...]float32{1.6666667163e-01, -3.2556581497e-01, 2.0121252537e-01, -4.0055535734e-02, 7.9153501429e-04, 3.4793309169e-05}
+	denominator := [...]float32{1, -2.4033949375e+00, 2.0209457874e+00, -6.8828397989e-01, 7.7038154006e-02}
+	// rest returns the relative difference between a small angle and its sine. Its parameter is the square of the sine.
+	rest := func(t float32) float32 { return float32(t*horner(numerator[:], t)) / horner(denominator[:], t) }
+	size := max(x, -x)
+	switch {
+	case x == 1:
+		return 0
+	case x == -1:
+		return halfTurn + float32(2*low)
+	case !(size < 1):
+		return float32(math.NaN())
+	case size <= 0x1p-26:
+		return high + low
+	case size < .5:
+		return high - (x - (low - float32(x*rest(float32(x*x)))))
+	}
+	t := float32((1 - size) * .5)
+	root, r := float32(math.Sqrt(float64(t))), rest(t)
+	if x < 0 {
+		return halfTurn - float32(2*(root+(float32(r*root)-low)))
+	}
+	top := math.Float32frombits(math.Float32bits(root) &^ 0xfff)
+	c := (t - float32(top*top)) / (root + top)
+	return float32(2 * (top + (float32(r*root) + c)))
 }

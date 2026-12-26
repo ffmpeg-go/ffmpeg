@@ -377,9 +377,10 @@ func TestSinglePrecision(t *testing.T) {
 		{"Exp32", Exp32, 100, 0xc214ff4f},
 		{"Tanh32", Tanh32, math.Inf(1), 0x91cd7e53},
 		{"Sinh32", Sinh32, 80, 0xd66dd9db},
+		{"Acos32", Acos32, 1, 0x9ba422e6},
 		{"Asin32", Asin32, 1, 0xb6ccd37a},
 		{"Asinh32", Asinh32, math.Inf(1), 0xdaceb24c},
-		{"Tan32", Tan32, 2.3, 0x5b97da9c},
+		{"Tan32", Tan32, 100, 0xa8861cdf},
 		{"Erf32", Erf32, math.Inf(1), 0xbabbd1f2},
 		{"Pow32 base", func(x float32) float32 { return Pow32(x, 0.29) }, math.Inf(1), 0xdaf202cd},
 		{"Pow32 exponent", func(x float32) float32 { return Pow32(1.37, x) }, 300, 0x7a0a3bbf},
@@ -406,7 +407,7 @@ func TestSinglePrecision(t *testing.T) {
 		t.Errorf("Atan232: got the checksum %08x", sum)
 	}
 	negativeZero := float32(math.Copysign(0, -1))
-	for _, tt := range []struct{ y, x, want float32 }{{0, 0, 0}, {0, 1, 0}, {1, 0, math.Pi / 2}, {0, -1, math.Pi}, {negativeZero, -1, -math.Pi}, {-1, 0, -math.Pi / 2}, {-1, 1, -math.Pi / 4}} {
+	for _, tt := range []struct{ y, x, want float32 }{{0, 0, 0}, {0, 1, 0}, {1, 0, math.Pi / 2}, {0, -1, math.Pi}, {negativeZero, -1, -math.Pi}, {0, negativeZero, math.Pi}, {-1, 0, -math.Pi / 2}, {-1, 1, -math.Pi / 4}} {
 		if got := Atan232(tt.y, tt.x); got != tt.want {
 			t.Errorf("Atan232(%v, %v) is %v, not %v", tt.y, tt.x, got, tt.want)
 		}

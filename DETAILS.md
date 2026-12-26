@@ -293,6 +293,7 @@ These common parts are for more picture filters. The parts whose names start wit
 - `planeCombiner`: a filter that calculates each value from the values at the same position in several pictures. A new filter supplies only a function for one row. The filter `maskedmerge` is an example.
 - `comparison`: a filter that compares two videos and shows the result for each component, such as `psnr`.
 - `sphereView`: the projection of a sphere on a picture. The filter `ssim360` uses it.
+- `projections`: the table of the 25 projections of the filter `v360`. A new projection supplies a function from the picture to a direction, and a function from a direction to the picture. The functions `radial`, `cylinder` and `cubeProjection` make the projections that have a common method.
 - `pairFilter`: a filter with a second video that can have a different size. A new filter supplies only a `pairMethod`. The filters `convolve` and `morpho` are examples.
 - `spectrumTransform`: the two-dimensional Fourier transform of a plane. The filters `convolve`, `fftfilt` and `fftdnoiz` use it.
 - `motionSearch`: the search for the movement of a block, with nine methods. The filters `mestimate` and `minterpolate` use it. A filter can supply its own function for the difference between two blocks.
@@ -844,6 +845,8 @@ These are the times of some picture filters for one second of 1280x720 video in 
 | `ssim360`, 1920x960 | 43 | 119 |
 | `ssim360=use_tape=1`, 1920x960 | 840 | 1300 |
 | `blackdetect` | 2 | 13 |
+| `v360=e:c3x2`, 1920x960, 200 frames | 1530 | 3200 |
+| `v360=e:c3x2:cubic`, 1920x960, 200 frames | 6360 | 11540 |
 | `median` | 606 | 95 |
 | `median=5` | 615 | 817 |
 | `median=20` | 640 | 1050 |
@@ -951,6 +954,8 @@ In a function with vectors, do not copy an array in a loop. The compiler uses ol
 The filter `estdif` compares the pixels near each pair of rows along many slopes. FFmpeg calculates the cost of each slope again for each pixel. The port calculates the costs of a full row for each slope and adds the adjacent costs. Thus the time increases less when the search is larger.
 
 The filter `removelogo` replaces each pixel of the logo with the mean value of the pixels in a circle. FFmpeg adds all pixels of the circle again for each pixel of the logo. The port keeps the sums of each row from its start, and thus it needs only two values for each row of the circle.
+
+The filter `v360` calculates the position in the input for each pixel at the start. FFmpeg keeps the coordinates of all pixels that the interpolation uses. The port usually keeps only the first pixel of each square, and a list of pixels for the positions near the borders. For `interp=cubic`, this decreases the size of the map from 96 bytes to 36 bytes for each pixel. The time decreased from 81 ms to 57 ms for each frame.
 
 The filter `bm3d` searches for similar blocks. It stops the comparison of two blocks when the difference is too large for the group. FFmpeg always compares all rows.
 
@@ -1301,6 +1306,8 @@ These parts have a different behaviour:
 - For more than 12 bits, the filter `ssim360` calculates the tape without an integer overflow.
 - For pictures with the two eyes side by side, the filter `ssim360` uses the correct weight for each position. FFmpeg writes the weights in the wrong rows, and it ignores the bottom half of the picture.
 - For two videos with the projection `barrelsplit`, the filter `ssim360` always uses the tape. Without the tape, the result of FFmpeg is not a number, because all its weights are zero.
+- For 16 bits and `interp=linear`, the filter `v360` limits values that are too large. The assembly code of FFmpeg gives a dark pixel for them.
+- If the options `in_stereo` and `out_stereo` of the filter `v360` give an odd size, the second picture of a small plane starts one pixel earlier. FFmpeg then reads or writes outside the plane.
 - The messages of the filters in a `lavfi` input are warnings. In FFmpeg, most of them have the level `info`.
 - The filters that show sound as pictures use the time base of the video for the end time of their output. FFmpeg uses the time base of the sound, and a subsequent filter such as `fps` can then make thousands of frames.
 - The filters `showcqt`, `showcwt`, `showfreqs`, `showspatial`, `showspectrum` and `showspectrumpic`, and the option `phase` of the source `sinc`, agree with the C code of FFmpeg (`-cpuflags 0`). The assembly code of FFmpeg rounds the transforms differently.
