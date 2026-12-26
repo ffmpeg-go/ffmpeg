@@ -64,6 +64,7 @@ type Parameters struct {
 	Width, Height int
 	SampleAspect  avutil.Rational // The width of a pixel divided by its height. Zero if it is not known.
 	FrameRate     avutil.Rational // Zero if it is not known.
+	TimeBase      avutil.Rational // The time base of the frames for an encoder. Zero in all other cases.
 	Color         avutil.Color
 	FieldOrder    FieldOrder
 	VideoDelay    int // The number of frames that a decoder must keep to put the frames in the correct order.
@@ -383,13 +384,31 @@ type DecoderDescriptor struct {
 	New func(stream *Parameters, options *avutil.Options) (Decoder, error)
 }
 
+// StatisticsEncoder is an [Encoder] that can encode a stream in two passes. The program must keep the statistics of the first
+// pass, and give them to the encoder for the second pass in the option "stats".
+type StatisticsEncoder interface {
+	Encoder
+	// Statistics returns the statistics for the last packet.
+	Statistics() string
+}
+
+// VideoSupport has the properties of the frames that a video encoder accepts. An empty list or a zero accepts all values.
+type VideoSupport struct {
+	PixelFormats []avutil.PixelFormat // The best format is first.
+	FrameRates   []avutil.Rational
+	RateLimit    int // The largest numerator and denominator of the frame rate.
+	Ranges       []avutil.ColorRange
+	Location     avutil.ChromaLocation
+	Location422  avutil.ChromaLocation // The location for the pixel format yuv422p, if it is different.
+}
+
 // EncoderDescriptor describes an encoder.
 type EncoderDescriptor struct {
 	Descriptor
 
 	// SampleFormats lists the formats that an audio encoder accepts, with the best one first.
-	// For a video encoder that accepts all pixel formats, it is empty.
 	SampleFormats []avutil.SampleFormat
+	VideoSupport
 	// SampleRates and Layouts list the values that an audio encoder accepts. They are empty if it accepts all values.
 	SampleRates []int
 	Layouts     []avutil.ChannelLayout

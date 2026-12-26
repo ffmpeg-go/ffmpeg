@@ -239,6 +239,16 @@ func (f *outputFile) makeQueues() {
 	}
 }
 
+// setAspect calculates the shape of a pixel if the user gave the shape of the image.
+//
+// Parameters:
+//   - p: gets the shape of a pixel.
+func (s *streamBase) setAspect(p *avcodec.Parameters) {
+	if s.aspect.Num != 0 {
+		p.SampleAspect = s.aspect.Mul(avutil.Rational{Num: p.Height, Den: p.Width})
+	}
+}
+
 // setReady tells the file that the format of a stream is complete. The function starts the file if all streams are
 // ready.
 //
@@ -249,9 +259,7 @@ func (s *streamBase) setReady(base avutil.Rational) error {
 	if s.ready = true; t.TimeBase.Num == 0 {
 		t.TimeBase = base
 	}
-	if s.aspect.Num != 0 {
-		t.SampleAspect = s.aspect.Mul(avutil.Rational{Num: t.Height, Den: t.Width})
-	}
+	s.setAspect(&t.Parameters)
 	t.Aspect = t.SampleAspect
 	if err := s.openFilter(); err != nil {
 		return err

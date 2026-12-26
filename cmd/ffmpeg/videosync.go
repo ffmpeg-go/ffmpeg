@@ -63,6 +63,9 @@ type frameTiming struct {
 	method   syncMethod
 	maxRate  avutil.Rational // The largest frame rate, or zero.
 
+	supported []avutil.Rational // The frame rates that the encoder accepts, or nil.
+	limit     int               // The largest numerator and denominator of the frame rate, or zero.
+
 	// The first frame locks these fields.
 	locked bool
 	base   avutil.Rational // The time base for the encoder.
@@ -126,6 +129,12 @@ func (t *frameTiming) lockVideo(chosen avutil.Rational, p avfilter.Properties) {
 		if t.maxRate.Num != 0 && (t.rate.Num == 0 || t.rate.Float() > t.maxRate.Float()) {
 			t.rate = t.maxRate
 		}
+	}
+	if t.rate.Num > 0 && len(t.supported) > 0 {
+		t.rate = t.rate.Nearest(t.supported)
+	}
+	if t.rate.Num > 0 && t.limit > 0 {
+		t.rate, _ = avutil.Reduce(int64(t.rate.Num), int64(t.rate.Den), int64(t.limit))
 	}
 	t.locked, t.base = true, chosen
 	if t.base.Num == 0 && t.rate.Num > 0 {

@@ -159,7 +159,7 @@ func newDisplay(h *RawSequenceHeader, more *RawSequenceExtension) *RawSequenceDi
 func aspectCode(aspect avutil.Rational) int {
 	const squarePixels = 1
 	aspect, _ = avutil.Reduce(int64(aspect.Num), int64(aspect.Den), math.MaxUint16)
-	return max(squarePixels, slices.Index(displayAspects[:], aspect))
+	return max(squarePixels, slices.Index(DisplayAspects[:], aspect))
 }
 
 // findFrameRate finds the elements of an MPEG-2 header that are nearest to a frame rate.

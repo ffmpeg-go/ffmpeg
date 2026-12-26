@@ -764,11 +764,11 @@ encoder,movtext,core,yes,todo,,libavcodec/movtextenc.c libavcodec/ass_split.c,
 encoder,mp2,core,yes,done,avcodec/mpegaudio,libavcodec/mpegaudioenc.c libavcodec/mpegaudio.c libavcodec/mpegaudiodata.c libavcodec/mpegaudiodsp_data.c libavcodec/mpegaudiotabs.c,
 encoder,mp2fixed,core,yes,done,avcodec/mpegaudio,libavcodec/mpegaudioenc.c libavcodec/mpegaudio.c libavcodec/mpegaudiodata.c libavcodec/mpegaudiodsp_data.c libavcodec/mpegaudiotabs.c,
 encoder,mp3_mf,gpu,no,todo,,libavcodec/mfenc.c libavcodec/mf_utils.c,mediafoundation
-encoder,mpeg1video,core,yes,todo,,libavcodec/mpeg12enc.c,mpegvideoenc
+encoder,mpeg1video,core,yes,done,avcodec/mpegenc,libavcodec/mpeg12enc.c,mpegvideoenc
 encoder,mpeg2_qsv,gpu,no,todo,,libavcodec/qsvenc_mpeg2.c,qsvenc
 encoder,mpeg2_vaapi,gpu,no,todo,,libavcodec/vaapi_encode_mpeg2.c,cbs_mpeg2 vaapi_encode
-encoder,mpeg2video,core,yes,todo,,libavcodec/mpeg12enc.c,mpegvideoenc
-encoder,mpeg4,core,yes,todo,,libavcodec/mpeg4videoenc.c,h263_encoder qpeldsp
+encoder,mpeg2video,core,yes,done,avcodec/mpegenc,libavcodec/mpeg12enc.c,mpegvideoenc
+encoder,mpeg4,core,yes,done,avcodec/mpegenc,libavcodec/mpeg4videoenc.c,h263_encoder qpeldsp
 encoder,mpeg4_mediacodec,gpu,no,todo,,libavcodec/mediacodecenc.c,mediacodec extract_extradata_bsf
 encoder,mpeg4_v4l2m2m,gpu,no,todo,,libavcodec/v4l2_m2m_enc.c,v4l2_m2m mpeg4_v4l2_m2m
 encoder,msmpeg4v2,core,yes,todo,,,msmpeg4enc

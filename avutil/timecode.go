@@ -106,7 +106,7 @@ func (t *Timecode) Text(frame int) string {
 			sign = "-"
 		}
 	}
-	hours := frame / (fps * 3600)
+	hours, minutes, seconds, frame := splitFrame(frame, fps)
 	if t.Wrap {
 		hours %= 24
 	}
@@ -114,7 +114,27 @@ func (t *Timecode) Text(frame int) string {
 	for limit := 10; limit <= 10000 && fps > limit; limit *= 10 {
 		digits++
 	}
-	return fmt.Sprintf("%s%02d:%02d:%02d%c%0*d", sign, hours, frame/(fps*60)%60, frame/fps%60, separator, digits, frame%fps)
+	return fmt.Sprintf("%s%02d:%02d:%02d%c%0*d", sign, hours, minutes, seconds, separator, digits, frame)
+}
+
+// Digits returns the parts of the timecode of a frame.
+//
+// Parameters:
+//   - frame: the number of the frame after the first one.
+func (t *Timecode) Digits(frame int) (hours, minutes, seconds, frames int) {
+	if frame += t.Start; t.Drop {
+		frame = addDropped(frame, t.frames)
+	}
+	return splitFrame(frame, t.frames)
+}
+
+// splitFrame divides the number of a frame into the parts of a timecode.
+//
+// Parameters:
+//   - frame: the number of the frame.
+//   - fps: the number of frames in one second.
+func splitFrame(frame, fps int) (hours, minutes, seconds, frames int) {
+	return frame / (fps * 3600), frame / (fps * 60) % 60, frame / fps % 60, frame % fps
 }
 
 // addDropped adds the numbers that a timecode omits. It omits the first numbers in each minute, but not in each tenth minute.

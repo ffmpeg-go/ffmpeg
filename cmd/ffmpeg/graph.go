@@ -97,6 +97,8 @@ type outputOptions struct {
 
 	// These fields are zero or empty if the encoder accepts all values.
 	pixelFormat   avutil.PixelFormat
+	color         avutil.Color
+	video         avcodec.VideoSupport // The values to select from, if the user did not give them.
 	width, height int
 	sampleFormats []avutil.SampleFormat
 	sampleRates   []int
@@ -243,7 +245,8 @@ func (out *graphOutput) bind(receiver graphReceiver, o outputOptions) {
 	out.frameTiming.rate, out.frameTiming.maxRate, out.frameTiming.method = o.rate, o.maxRate, o.sync
 	out.frameTiming.settings = &out.graph.conversion.syncSettings
 	p := &out.properties
-	p.PixelFormat, p.Width, p.Height = o.pixelFormat, o.width, o.height
+	out.frameTiming.supported, out.frameTiming.limit = o.video.FrameRates, o.video.RateLimit
+	p.PixelFormat, p.Width, p.Height, p.Color = o.pixelFormat, o.width, o.height, o.color
 	p.SampleRate, p.Layout = o.sampleRate, o.layout
 }
 
@@ -447,11 +450,26 @@ func (out *graphOutput) connect(graph *avfilter.Graph, pad avfilter.OpenPad) err
 				return err
 			}
 		}
-		set("pix_fmts", p.PixelFormat != avutil.PixelNone, p.PixelFormat)
+		if p.PixelFormat != avutil.PixelNone {
+			formats["pix_fmts"] = p.PixelFormat.String()
+		} else if len(o.video.PixelFormats) > 0 {
+			formats["pix_fmts"] = joined(o.video.PixelFormats)
+		}
 		set("color_spaces", p.Color.Space != avutil.SpaceUnspecified, p.Color.Space)
-		set("color_ranges", p.Color.Range != avutil.RangeUnknown, p.Color.Range)
+		if p.Color.Range != avutil.RangeUnknown {
+			formats["color_ranges"] = p.Color.Range.String()
+		} else if len(o.video.Ranges) > 0 {
+			formats["color_ranges"] = joined(o.video.Ranges)
+		}
 		set("alpha_modes", p.Color.Alpha != avutil.AlphaUnspecified, p.Color.Alpha)
-		set("chroma_locations", p.Color.Location != avutil.ChromaUnspecified, p.Color.Location)
+		location := p.Color.Location
+		if location == avutil.ChromaUnspecified {
+			location = o.video.Location
+			if other := o.video.Location422; o.pixelFormat == avutil.PixelFormatYUV422P && other != avutil.ChromaUnspecified {
+				location = other
+			}
+		}
+		set("chroma_locations", location != avutil.ChromaUnspecified, location)
 	} else {
 		filter = "aformat"
 		if p.SampleFormat != avutil.SampleNone {

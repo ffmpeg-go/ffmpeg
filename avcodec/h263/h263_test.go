@@ -15,6 +15,7 @@
 package h263
 
 import (
+	"bytes"
 	"testing"
 
 	"github.com/ffmpeg-go/ffmpeg/avutil"
@@ -34,6 +35,10 @@ func TestAspect(t *testing.T) {
 		r := bitio.NewReader(c.data)
 		if got := ReadAspect(&r); got != c.want {
 			t.Errorf("%x: got %v, want %v", c.data, got, c.want)
+		}
+		w := bitio.NewWriter(nil)
+		if WriteAspect(&w, c.want); !bytes.Equal(w.Bytes(), bytes.TrimRight(c.data, "\x00")) {
+			t.Errorf("%v: wrote %x, want %x", c.want, w.Bytes(), c.data)
 		}
 	}
 }
