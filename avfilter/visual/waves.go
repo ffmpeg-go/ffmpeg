@@ -22,7 +22,6 @@ import (
 	"errors"
 	"io"
 	"math"
-	"strings"
 
 	"github.com/ffmpeg-go/ffmpeg/avfilter"
 	"github.com/ffmpeg-go/ffmpeg/avutil"
@@ -119,7 +118,7 @@ type channelPen struct {
 func newWavePen(o *avutil.Options, shape waveShape) *wavePen {
 	return &wavePen{
 		shape: shape, split: o.Bool("split_channels", false),
-		colors: o.String("colors", "red|green|blue|yellow|orange|lime|pink|magenta|brown"),
+		colors: o.String("colors", defaultColors),
 		curve:  o.NamedInt("scale", 0, 0, 3, map[string]int{"lin": 0, "log": 1, "sqrt": 2, "cbrt": 3}),
 		full:   o.NamedInt("draw", 0, 0, 1, map[string]int{"scale": 0, "full": 1}) == 1,
 	}
@@ -143,9 +142,7 @@ func (p *wavePen) prepare(channels, height int, gray bool, samples avutil.Ration
 		strength = uint8(samples.Den * 255 / (overlap * samples.Num))
 	}
 	p.channelPens = make([]channelPen, channels)
-	names := strings.FieldsFunc(p.colors, func(r rune) bool { return r == ' ' || r == '|' })
-	color := [4]uint8{255, 255, 255, 255}
-	for c := range p.channelPens {
+	for c, color := range channelColors(p.colors, channels) {
 		pen := &p.channelPens[c]
 		if p.split {
 			pen.top = c * p.part
@@ -153,11 +150,6 @@ func (p *wavePen) prepare(channels, height int, gray bool, samples avutil.Ration
 		if gray {
 			pen.color, pen.sum = uint32(strength), uint64(strength)
 			continue
-		}
-		if c < len(names) {
-			if parsed, err := avutil.ParseColor(names[c]); err == nil {
-				color = parsed
-			}
 		}
 		for i, v := range color {
 			v = uint8(float64(v) * float64(strength) / 255)

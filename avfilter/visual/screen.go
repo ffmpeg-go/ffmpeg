@@ -18,6 +18,8 @@
 package visual
 
 import (
+	"strings"
+
 	"github.com/ffmpeg-go/ffmpeg/avfilter"
 	"github.com/ffmpeg-go/ffmpeg/avutil"
 )
@@ -27,7 +29,8 @@ type painter interface {
 	// configure prepares the painter for the properties of the input. It can change the size of the pictures and
 	// the number of samples for each picture.
 	configure(s *screen, in *avfilter.Link) error
-	// paint returns the picture for a part of the sound. The time of the picture is in the time base of the input.
+	// paint returns the picture for a part of the sound. The time of the picture is in the time base of the input. If
+	// the result is nil, there is no picture for this part.
 	paint(s *screen, sound *avutil.Frame) (*avutil.Frame, error)
 }
 
@@ -45,6 +48,14 @@ type screen struct {
 	kind    *kind
 	samples int // The number of samples for the next picture.
 	painter
+}
+
+// Close implements [avfilter.Closer].
+func (s *screen) Close() {
+	if closer, ok := s.painter.(avfilter.Closer); ok {
+		closer.Close()
+	}
+	s.pictureOutput.Close()
 }
 
 // kind describes a filter with the type [screen].
@@ -143,7 +154,7 @@ func (s *screen) Activate() error {
 	if sound := in.NextSamples(s.samples, s.samples); sound != nil {
 		defer sound.Release()
 		picture, err := s.paint(s, sound)
-		if err != nil {
+		if err != nil || picture == nil {
 			return err
 		}
 		return s.send(picture)
@@ -203,7 +214,9 @@ func (p *pictureOutput) newPicture(pts int64) (*avutil.Frame, error) {
 	if err != nil {
 		return nil, err
 	}
-	clear(picture.Data[0])
+	for _, plane := range picture.Data {
+		clear(plane)
+	}
 	picture.PTS = pts
 	return picture, nil
 }
@@ -239,3 +252,27 @@ func (p *pictureOutput) Close() {
 func row(picture *avutil.Frame, y int) []byte {
 	return picture.Data[0][y*picture.Linesize[0]:][:picture.Width*4]
 }
+
+// channelColors returns the red, green, blue and alpha values for each channel.
+//
+// Parameters:
+//   - text: the names of the colors with spaces or "|" between them. The last color is also the color of the remaining
+//     channels.
+//   - channels: the number of channels.
+func channelColors(text string, channels int) [][4]uint8 {
+	names := strings.FieldsFunc(text, func(r rune) bool { return r == ' ' || r == '|' })
+	colors := make([][4]uint8, channels)
+	color := [4]uint8{255, 255, 255, 255}
+	for c := range colors {
+		if c < len(names) {
+			if parsed, err := avutil.ParseColor(names[c]); err == nil {
+				color = parsed
+			}
+		}
+		colors[c] = color
+	}
+	return colors
+}
+
+// defaultColors has the default colors of the channels.
+const defaultColors = "red|green|blue|yellow|orange|lime|pink|magenta|brown"

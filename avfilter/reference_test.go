@@ -2002,6 +2002,7 @@ func TestColorStandardReference(t *testing.T) {
 func TestVisualReference(t *testing.T) {
 	const pair = "aevalsrc='sin(n/9)*(0.6+0.4*sin(t*9))|0.8*sin(n/7.3+t)*random(0)':d=0.5:s=44100,"
 	const four = "aevalsrc='sin(n/9)*0.5|sin(n/7)*0.9|random(0)-0.5|sin(n*n/5000)':c=quad:d=0.5:s=8000,"
+	const noise = "anoisesrc=d=0.5:s=1:a=0.3,"
 	for _, graph := range []string{
 		pair + "showwaves", pair + "showwaves=s=130x99:mode=line", pair + "showwaves=s=130x99:mode=p2p:split_channels=1",
 		pair + "showwaves=s=130x98:mode=cline:draw=full", pair + "showwaves=s=64x64:mode=p2p:draw=full:scale=log", pair + "showwaves=s=64x64:mode=line:draw=full:scale=sqrt",
@@ -2017,10 +2018,30 @@ func TestVisualReference(t *testing.T) {
 		pair + "avectorscope", pair + "avectorscope=draw=line:zoom=2:mode=lissajous_xy:s=200x133", pair + "avectorscope=draw=aaline:zoom=0.5:mode=polar:s=200x133",
 		pair + "aformat=s16,avectorscope=scale=sqrt:mirror=x:swap=0:rf=255:gf=255:bf=255", pair + "aformat=flt,avectorscope=scale=cbrt:mirror=y:rf=0:gf=0:bf=0:m=polar",
 		pair + "aformat=flt,avectorscope=scale=log:mirror=xy:zoom=0:s=99x98:draw=line:rc=3:gc=5:bc=7:ac=100", pair + "aformat=s16,avectorscope=scale=log:draw=aaline:zoom=1.7:rate=50",
+		pair + "aformat=s16p,abitscope", pair + "aformat=u8p,abitscope=s=200x100:colors=white", noise + "aformat=dblp,abitscope=s=300x200", pair + "aformat=s32p,abitscope=m=trace:s=330x8",
+		four + "aformat=fltp,abitscope=m=trace:s=600x20:r=30", noise + "aformat=s64p,abitscope",
+		pair + "a3dscope", four + "a3dscope=fov=60:roll=30:pitch=-20:yaw=70:xzoom=1.5:yzoom=0.7:zzoom=2:xpos=0.3:ypos=-1:zpos=2:length=3:s=300x200", pair + "aformat=cl=mono,a3dscope=yaw=20:s=300x200",
+		pair + "ahistogram", pair + "ahistogram=dmode=separate:s=300x200:slide=scroll:acount=3", pair + "ahistogram=scale=sqrt:ascale=lin:acount=-1:s=301x200:rheight=0.5",
+		four + "ahistogram=scale=cbrt:hmode=sign:s=300x200:dmode=separate:rheight=1", four + "ahistogram=scale=lin:hmode=sign:ascale=lin:slide=scroll:acount=0:s=300x200", pair + "ahistogram=scale=rlog:s=300x60",
 		pair + "aphasemeter=s=600x100[a][v];[a]showwaves[w];[v][w]vstack",
 		pair + "aphasemeter=s=99x33:mpc=yellow:rc=50:gc=30:bc=1:r=50[a][v];[a]showvolume=w=99:h=8:t=0:r=50[w];[v][w]vstack",
 	} {
 		filtertest.Compare(t, graph, avfilter.Formats{})
+	}
+}
+
+// TestFrequencyReference compares the filters that show the spectrum of sound with FFmpeg.
+func TestFrequencyReference(t *testing.T) {
+	const pair = "aevalsrc='sin(n/9)*(0.6+0.4*sin(t*9))|0.8*sin(n/7.3+t)*random(0)':d=0.5:s=44100,"
+	const four = "aevalsrc='sin(n/9)*0.5|sin(n/7)*0.9|random(0)-0.5|sin(n*n/5000)':c=quad:d=0.5:s=8000,"
+	for _, graph := range []string{
+		pair + "showfreqs", pair + "showfreqs=mode=line:s=333x200:win_size=512:overlap=0.3", pair + "showfreqs=mode=dot:s=333x200:ascale=sqrt:win_func=blackman",
+		pair + "showfreqs=s=500x100:ascale=cbrt:cmode=separate:fscale=log:colors=white|gray", pair + "showfreqs=s=501x100:ascale=lin:fscale=rlog:averaging=4",
+		four + "showfreqs=s=501x100:mode=line:averaging=0", four + "showfreqs=s=501x100:channels=FL+FR:cmode=separate:minamp=1e-9", pair + "showfreqs=data=phase:mode=line:s=400x200:averaging=3",
+		pair + "showfreqs=data=delay:mode=dot:s=400x200:win_size=256,crop=380:200:20:0", pair + "showfreqs=win_size=64:mode=line:s=777x99:fscale=log",
+		pair + "showspatial", pair + "asetnsamples=5000,showspatial=s=300x200:win_size=1500:r=10:win_func=kaiser", pair + "volume=0,showspatial=s=99x99",
+	} {
+		filtertest.Compare(t, graph, avfilter.Formats{}, "-cpuflags", "0")
 	}
 }
 
