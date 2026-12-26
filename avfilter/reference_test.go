@@ -1852,3 +1852,44 @@ func TestSpectrumReference(t *testing.T) {
 		filtertest.Compare(t, text, avfilter.Formats{}, "-cpuflags", "0")
 	}
 }
+
+// TestShapeReference compares the filter morpho.
+func TestShapeReference(t *testing.T) {
+	var graphs []string
+	for _, format := range []string{"yuv420p", "gbrap10", "yuva422p16", "gray"} {
+		for mode := range 7 {
+			for _, shape := range []string{"s=9x7,format=%s,drawbox=x=2:y=1:w=5:h=1:c=black", "s=20x3,format=%s,negate,hue=b=n", "s=5x90,format=%s", "s=99x6,format=%s,noise=alls=99:all_seed=3:allf=t"} {
+				graphs = append(graphs, "testsrc2=d=0.4:s=68x52:r=10,format="+format+"[a];color=white:d=0.4:r=10:"+fmt.Sprintf(shape, format)+"[b];[a][b]morpho="+fmt.Sprint(mode))
+			}
+		}
+	}
+	const video, second = "testsrc2=d=0.4:s=68x52:r=10[a];", "=d=0.4:s=12x9:r=10,format=yuv420p[b];[a][b]morpho="
+	graphs = append(graphs, video+"testsrc"+second+"mode=close:planes=5:structure=first", video+"color=c=black:"+second[1:]+"open",
+		video+"testsrc"+second+"enable='between(n,1,2)'", video+"testsrc"+strings.Replace(second, "0.4", "0.2", 1)+"dilate:repeatlast=0")
+	for _, text := range graphs {
+		filtertest.Compare(t, text, avfilter.Formats{})
+	}
+}
+
+// TestFieldMatchReference compares the filter fieldmatch.
+func TestFieldMatchReference(t *testing.T) {
+	const video = "testsrc2=d=1.2:s=168x96:r=24,noise=alls=12:all_seed=5:allf=t,telecine="
+	var graphs []string
+	for _, format := range []string{"yuv420p", "yuv422p", "yuv411p", "yuv410p", "yuv444p"} {
+		for _, options := range []string{"", "=mode=pc", "=mode=pc_u:combmatch=full:chroma=1:combpel=20", "=mode=pc_n_ub:scthresh=0:cthresh=4", "=mode=pcn:combmatch=full:blockx=32:blocky=8:mchroma=0",
+			"=mode=pcn_ub:combmatch=full:field=bottom:order=tff:y0=20:y1=50:chroma=1", "=combmatch=none:order=bff"} {
+			graphs = append(graphs, video+"top,format="+format+",fieldmatch"+options)
+		}
+		graphs = append(graphs, video+"bottom,format="+format+",fieldmatch=order=bff", video+"top,format="+format+",fieldmatch=cthresh=-1:combmatch=full")
+	}
+	graphs = append(graphs, "testsrc2=d=0.1:r=10,fieldmatch", video+"top,fieldmatch,decimate", video+"top,crop=167:93,format=yuv420p,fieldmatch=combmatch=full:chroma=1")
+	for _, text := range graphs {
+		filtertest.Compare(t, text, avfilter.Formats{})
+	}
+	ignored := regexp.MustCompile(`(?s)^.*?Stream mapping|\[Parsed_telecine_\d+\][^\n]*\n`)
+	filtertest.CompareMessages(t, video+"top,fieldmatch=combmatch=full:combpel=2,showinfo", ignored)
+	filtertest.CompareMessages(t, video+"top,fieldmatch=combdbg=pcn", ignored)
+	filtertest.CompareMessages(t, video+"top,fieldmatch=combdbg=pcnub", ignored)
+	// FFmpeg does not send the last frame if there are two inputs.
+	filtertest.Compare(t, video+"top,split[a][b];[b]format=yuv444p12[c];[a]gblur=1[d];[d][c]fieldmatch=ppsrc=1,trim=end_frame=30", avfilter.Formats{})
+}

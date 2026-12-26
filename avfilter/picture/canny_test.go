@@ -88,3 +88,19 @@ func TestMeasurementKernels(t *testing.T) {
 		return []uint16{low, high}
 	})
 }
+
+// TestFieldMatchKernels compares the versions with vectors of the functions of the filter fieldmatch with the plain versions.
+func TestFieldMatchKernels(t *testing.T) {
+	sameRows(t, absoluteDifferences, func(f func(dst, a, b []uint8), rows [][]uint16, _ int) []uint8 {
+		in, dst := rowBytes(rows), make([]uint8, len(rows[0]))
+		f(dst, in[0], in[1])
+		return dst
+	})
+	for _, threshold := range []int{0, 9, 60, 255} {
+		sameRows(t, findCombs, func(f func([]uint8, *[5][]uint8, int), rows [][]uint16, _ int) []uint8 {
+			in, dst := rowBytes(rows), make([]uint8, len(rows[0]))
+			f(dst, (*[5][]uint8)(in[:5]), threshold)
+			return dst
+		})
+	}
+}
