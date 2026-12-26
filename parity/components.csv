@@ -1643,7 +1643,7 @@ filter,arealtime,core,yes,done,avfilter/picture,libavfilter/f_realtime.c,
 filter,aresample,core,yes,done,avfilter/sound,libavfilter/af_aresample.c,swresample
 filter,areverse,core,yes,done,avfilter/flow,libavfilter/f_reverse.c,
 filter,arls,core,yes,done,avfilter/sound,libavfilter/af_arls.c,
-filter,arnndn,core,yes,todo,,libavfilter/af_arnndn.c,
+filter,arnndn,core,yes,done,avfilter/sound,libavfilter/af_arnndn.c,
 filter,asdr,core,yes,done,avfilter/sound,libavfilter/af_asdr.c,
 filter,asegment,core,yes,done,avfilter/picture,libavfilter/f_segment.c,
 filter,aselect,core,yes,done,avfilter/flow,libavfilter/f_select.c,
@@ -1995,7 +1995,7 @@ filter,remap_opencl,gpu,no,todo,,libavfilter/vf_remap_opencl.c libavfilter/frame
 filter,removegrain,core,yes,done,avfilter/picture,libavfilter/vf_removegrain.c,
 filter,removelogo,core,yes,done,avfilter/picture,libavfilter/bbox.c libavfilter/lswsutils.c libavfilter/lavfutils.c libavfilter/vf_removelogo.c,avcodec avformat swscale
 filter,repeatfields,gpl,yes,done,gpl/picture,libavfilter/vf_repeatfields.c,gpl
-filter,replaygain,core,yes,todo,,libavfilter/af_replaygain.c,
+filter,replaygain,core,yes,done,avfilter/sound,libavfilter/af_replaygain.c,
 filter,reverse,core,yes,done,avfilter/flow,libavfilter/f_reverse.c,
 filter,rgbashift,core,yes,done,avfilter/picture,libavfilter/vf_chromashift.c,
 filter,rgbtestsrc,core,yes,done,avfilter/source,libavfilter/vsrc_testsrc.c,

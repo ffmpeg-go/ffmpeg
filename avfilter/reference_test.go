@@ -701,7 +701,7 @@ func TestPairReference(t *testing.T) {
 	for _, text := range []string{
 		"anlms", "anlms=50:0.3:0.5:0.001:n", "anlms=16:out_mode=e:enable='gt(t,0.1)'", "anlms=5:out_mode=i", "anlms=5:out_mode=d",
 		"anlmf=100:0.1", "anlmf=40:0.5:out_mode=n:precision=float", "arls", "arls=32:0.999:1:e", "arls=16:precision=float:out_mode=n",
-		"axcorrelate", "axcorrelate=100:slow", "axcorrelate=50:fast", "axcorrelate=20000", "axcorrelate=2:best",
+		"axcorrelate", "axcorrelate=100:slow", "axcorrelate=50:fast", "axcorrelate=9000", "axcorrelate=2:best",
 		"aap", "aap=5:1:.1:.01", "aap=20:4:0.02:out_mode=n:precision=float", "aap=9:3:.05:out_mode=e:precision=double", "aap=33:9:.5:enable='gt(t,0.1)'",
 	} {
 		codec := "pcm_f64le"
@@ -901,6 +901,65 @@ func TestMultibandReference(t *testing.T) {
 	} {
 		filtertest.Compare(t, text+",aformat=fltp", avfilter.Formats{}, "-c", "pcm_f32le")
 	}
+}
+
+// writeNetwork writes a file with a small neural network for the filter arnndn. The weights are random.
+//
+// Parameters:
+//   - t: the test.
+//   - name: the name of the file.
+//   - voice, noise, gains: the number of neurons in the layers with a state.
+//   - activations: the function of each layer.
+func writeNetwork(t *testing.T, name string, voice, noise, gains int, activations [6]int) {
+	const features, first = 42, 24
+	random := rand.New(rand.NewPCG(1, 2))
+	text := []byte("rnnoise-nu model file version 1\n")
+	for i, l := range [6]struct{ inputs, neurons, sums int }{
+		{features, first, 1}, {first, voice, 3}, {first + voice + features, noise, 3}, {voice + noise + features, gains, 3}, {gains, 22, 1}, {voice, 1, 1},
+	} {
+		text = fmt.Appendf(text, "%d %d %d\n", l.inputs, l.neurons, activations[i])
+		sizes := []int{l.inputs * l.neurons * l.sums, l.neurons * l.neurons * l.sums, l.neurons * l.sums}
+		if l.sums == 1 {
+			sizes[1] = 0 // This layer has no state.
+		}
+		for _, size := range sizes {
+			for range size {
+				text = fmt.Appendf(text, "%d ", int(limit(random.NormFloat64()*40, 127)))
+			}
+			if size > 0 {
+				text = append(text, '\n')
+			}
+		}
+	}
+	if err := os.WriteFile(name, text, 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// limit returns the nearest number between two limits.
+//
+// Parameters:
+//   - x: the number.
+//   - most: the upper limit. The lower limit is the negative of it.
+func limit(x, most float64) float64 { return max(-most, min(most, x)) }
+
+// TestNetworkReference compares the filter arnndn with FFmpeg.
+func TestNetworkReference(t *testing.T) {
+	const sound = "aevalsrc='0.3*mod(n/370,1)-0.15+0.1*random(0)|0.4*(mod(n/(200+n/300),1)-0.5)*lt(mod(n,30000),20000)':s=48000:d=1,aformat=fltp,arnndn="
+	one, two := filepath.Join(t.TempDir(), "one"), filepath.Join(t.TempDir(), "two")
+	writeNetwork(t, one, 24, 48, 96, [6]int{0, 2, 2, 2, 1, 1})
+	writeNetwork(t, two, 17, 31, 70, [6]int{2, 0, 1, 0, 1, 1})
+	for _, options := range []string{"m=" + one, "m=" + two, "m=" + one + ":mix=0.4", "m=" + two + ":mix=-1", "m=" + one + ":enable=gt(t\\,0.4)"} {
+		filtertest.Compare(t, sound+options, avfilter.Formats{}, "-c", "pcm_f32le", "-cpuflags", "0")
+	}
+}
+
+// TestGainReference compares the messages of the filter replaygain with FFmpeg.
+func TestGainReference(t *testing.T) {
+	for _, rate := range []int{8000, 11025, 44100, 48000, 96000, 192000} {
+		filtertest.CompareMessages(t, fmt.Sprintf("aevalsrc='0.3*mod(n/370,1)-0.15+0.1*random(0)|0.4*mod(n/200,1)*lt(mod(n,30000),20000)':s=%d:d=1.23,replaygain", rate), nil)
+	}
+	filtertest.CompareMessages(t, "anullsrc,atrim=end=1,replaygain", nil)
 }
 
 // TestCoefficientReference compares the sources hilbert, afdelaysrc, afirsrc and afireqsrc with FFmpeg.
