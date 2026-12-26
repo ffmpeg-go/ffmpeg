@@ -174,3 +174,47 @@ func TestBlockDifferenceKernels(t *testing.T) {
 		}
 	}
 }
+
+// TestBlockMixerKernels compares the versions with vectors of the functions for the filter minterpolate with the plain versions.
+func TestBlockMixerKernels(t *testing.T) {
+	// widen returns numbers with 32 bits that are not larger than a limit.
+	widen := func(row []uint16, limit uint32) []uint32 {
+		wide := make([]uint32, len(row))
+		for i, v := range row {
+			wide[i] = uint32(v) * 60001 % (limit + 1)
+		}
+		return wide
+	}
+	sameRows(t, addWeights, func(f func(dst, src []uint32), rows [][]uint16, _ int) []uint32 {
+		dst := widen(rows[0], 4080)
+		f(dst, widen(rows[1], 255))
+		return dst
+	})
+	for _, part := range []int{1, 300, wholeTime - 1} {
+		sameRows(t, addMixedRow, func(f func(sums, weights []uint32, a, b []uint8, part int), rows [][]uint16, _ int) []uint32 {
+			bytes, sums := rowBytes(rows), widen(rows[0], 1<<30)
+			f(sums, widen(rows[1], 255), bytes[2], bytes[3], part)
+			return sums
+		})
+		sameRows(t, mixTimeRows, func(f func(dst, a, b []uint8, part int), rows [][]uint16, _ int) []uint8 {
+			bytes := rowBytes(rows)
+			f(bytes[0], bytes[1], bytes[2], part)
+			return bytes[0]
+		})
+	}
+	sameRows(t, divideRow, func(f func(dst []uint8, sums, totals []uint32), rows [][]uint16, _ int) []uint8 {
+		// The sums contain exact multiples and the numbers near them, because the rounding is different there.
+		sums, totals := make([]uint32, len(rows[0])), widen(rows[1], 16*255)
+		for i := range sums {
+			sums[i] = max(uint32(rows[0][i]%255)*totals[i]*wholeTime+totals[i]*wholeTime/2+uint32(i%3), 1) - 1
+		}
+		dst := make([]uint8, len(sums))
+		f(dst, sums, totals)
+		for i, total := range totals {
+			if total == 0 {
+				dst[i] = 0
+			}
+		}
+		return dst
+	})
+}
