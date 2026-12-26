@@ -181,3 +181,17 @@ func TestPullupReference(t *testing.T) {
 		filtertest.Compare(t, text, avfilter.Formats{}, "-cpuflags", "0")
 	}
 }
+
+// TestPostProcessReference compares the filters that remove the noise of a video codec. The filter qp supplies the quantizers.
+func TestPostProcessReference(t *testing.T) {
+	const noise = ",noise=alls=9:allf=t,"
+	const blocks = noise + "qp=9+mod(x*3+y*5\\,40),"
+	for _, text := range []string{
+		"yuv420p" + blocks + "spp", "yuv422p" + blocks + "spp=6:mode=soft", "yuv410p" + noise + "spp=1:20", "yuv440p" + noise + "spp=2:63:soft",
+		"yuv444p10" + blocks + "spp=4", "yuv420p9" + noise + "spp=5:12:soft", "gbrp10" + noise + "spp=3:33", "gray" + noise + "spp=0:33", "yuv420p,spp",
+		"yuv420p" + blocks + "pp7", "yuv411p" + noise + "pp7=7:hard", "gbrp" + blocks + "pp7=mode=soft", "gray" + noise + "pp7=64", "yuv420p,crop=17:9,qp=20,pp7",
+		"yuv420p,pad=354:290:20:30" + blocks + "fspp", "yuv444p,pad=352:270" + noise + "fspp=5:30:12",
+	} {
+		filtertest.Compare(t, source+text, avfilter.Formats{}, "-cpuflags", "0")
+	}
+}
