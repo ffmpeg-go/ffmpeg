@@ -474,7 +474,7 @@ func (l *lightCurve) light(v [3]float32) [3]float32 {
 		return v
 	}
 	for i := range v {
-		position := min(max(v[i], 0), 1) * float32(len(l.table)-2)
+		position := float32(min(max(v[i], 0), 1) * float32(len(l.table)-2))
 		index := int(position)
 		first, second := l.table[index], l.table[index+1]
 		rest := position - float32(index)
