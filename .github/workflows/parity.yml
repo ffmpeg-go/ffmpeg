@@ -41,8 +41,8 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           # The branch has one commit with one file, and no history in common with main.
-          git switch --orphan parity-report
-          cp "$RUNNER_TEMP/README.md" README.md
-          git add README.md
-          git commit -m "Report the parity at $source"
-          git push --force origin parity-report
+          # These commands do not change the working tree, because the last steps of the job need its files.
+          blob=$(git hash-object -w "$RUNNER_TEMP/README.md")
+          tree=$(printf '100644 blob %s\tREADME.md\n' "$blob" | git mktree)
+          commit=$(git commit-tree "$tree" -m "Report the parity at $source")
+          git push --force origin "$commit:refs/heads/parity-report"
