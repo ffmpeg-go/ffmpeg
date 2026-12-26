@@ -21,6 +21,7 @@
 //	packages=<import paths, with a space between them>
 //	reference=<true if a test compares the port with the C version of FFmpeg>
 //	sox_reference=<true if a test compares the port with the C version of SoX>
+//	x264_reference=<true if a test compares the port with the C version of x264>
 package main
 
 import (
@@ -39,6 +40,7 @@ import (
 var references = []struct{ output, path string }{
 	{"reference", "github.com/avsuite-go/ffmpeg/internal/reftest"},
 	{"sox_reference", "github.com/avsuite-go/ffmpeg/sox/internal/soxtest"},
+	{"x264_reference", "github.com/avsuite-go/ffmpeg/x264/internal/x264test"},
 }
 
 // goPackage is the part of the "go list" output that this program uses.

@@ -17,6 +17,8 @@ The project is at an early stage. The `ffmpeg` command converts WAV, FLAC, MP3, 
 
 The program also sends and receives live streams over TCP, UDP and encrypted (TLS) connections.
 
+The project also includes a port of [x264](https://www.videolan.org/developers/x264.html), the H.264 encoder. The [x264 page](x264/README.md) tells you how to write H.264 video.
+
 The project also includes a port of [SoX](https://codeberg.org/sox_ng/sox_ng), the audio tool. Almost all of its effects are ready for Go programs. The [SoX page](sox/README.md) tells you more.
 
 ## Try it
@@ -47,6 +49,13 @@ Read a video, make its pictures smaller, and save them without compression:
 
 ```
 ./ffmpeg -i in.mp4 -vf scale=640:360 out.yuv
+```
+
+Write H.264 video, which almost all devices can play. This needs the command with the GPL parts:
+
+```
+GOEXPERIMENT=simd go build -o ffmpeg-gpl ./gpl/cmd/ffmpeg
+./ffmpeg-gpl -i in.mov -crf 20 out.mp4
 ```
 
 Send a video over the network as it plays, and receive it on a different computer:

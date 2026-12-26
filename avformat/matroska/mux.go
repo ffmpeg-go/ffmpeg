@@ -48,10 +48,10 @@ func init() {
 		m.GlobalHeader, m.EqualTimes, m.New = true, true, newMuxer
 		avformat.RegisterMuxer(&m)
 	}
-	// FFmpeg uses Vorbis, H.264 and Opus only if it has external libraries.
+	// FFmpeg uses Vorbis and Opus only if it has external libraries.
 	register(avformat.MuxerDescriptor{
 		Descriptor: avformat.Descriptor{Name: docTypeMatroska, LongName: "Matroska", Extensions: []string{"mkv"}},
-		AudioCodec: "ac3", VideoCodec: "mpeg4", SubtitleCodec: "ass", VariableRate: true,
+		AudioCodec: "ac3", VideoCodec: "mpeg4", PreferredVideoCodec: avcodec.H264, SubtitleCodec: "ass", VariableRate: true,
 		Tags: avformat.TagTables{riff.VideoTags, riff.AudioTags, noAudioTag, noSubtitleTag},
 	})
 	register(avformat.MuxerDescriptor{

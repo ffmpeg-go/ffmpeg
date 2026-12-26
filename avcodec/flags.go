@@ -61,4 +61,13 @@ func (f Flags) Has(flag Flags) bool { return f&flag != 0 }
 //
 // Parameters:
 //   - o: the options of the codec.
-func ReadFlags(o *avutil.Options) Flags { return avutil.Flags(o, "flags", 0, flagNames) }
+func ReadFlags(o *avutil.Options) Flags { return ReadFlagsFrom(o, 0) }
+
+// ReadFlagsFrom reads the option "flags" for a codec that has other default flags.
+//
+// Parameters:
+//   - o: the options of the codec.
+//   - value: the default flags.
+func ReadFlagsFrom(o *avutil.Options, value Flags) Flags {
+	return avutil.Flags(o, "flags", value, flagNames)
+}
