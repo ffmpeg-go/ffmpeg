@@ -49,7 +49,10 @@ func syncADTS(state uint64) (size int, needHeader, isStart bool) {
 	var data [8]byte
 	binary.BigEndian.PutUint64(data[:], state)
 	h, err := ParseADTSHeader(data[8-ADTSHeaderSize:])
-	return h.FrameSize, false, err == nil
+	if err != nil {
+		return 0, false, false
+	}
+	return h.FrameSize, false, true
 }
 
 // Parse implements [avcodec.FrameParser].

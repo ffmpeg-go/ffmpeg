@@ -30,6 +30,22 @@ import (
 
 // The products in this file have an explicit conversion. It prevents a fused operation, which gives a different result.
 
+// SineWindow calculates the first half of a sine window. An int32 window has 31 bits after the point.
+//
+// Parameters:
+//   - window: the output. Its length is the half of the length of the full window.
+func SineWindow[T float32 | int32](window []T) {
+	step := math.Pi / (2 * float64(len(window)))
+	for i := range window {
+		v := libm.Sin32(float32((float64(i) + 0.5) * step))
+		if T(1)/2 == 0 {
+			window[i] = T(int32(math.Floor(float64(float64(v)*(1<<31)) + 0.5)))
+		} else {
+			window[i] = T(v)
+		}
+	}
+}
+
 // KBDWindow calculates the first half of a Kaiser-Bessel derived window. An int32 window has 31 bits after the point.
 //
 // Parameters:
@@ -81,6 +97,9 @@ var (
 
 	// MulAdd multiplies the samples in src by a factor and adds them to dst. The slices have the same length.
 	MulAdd = kernel.New(mulAdd)
+
+	// Butterfly replaces two blocks with their sum and their difference. The slices have the same length.
+	Butterfly = kernel.New(butterfly)
 )
 
 // overlap is the plain version of [Overlap].
@@ -101,6 +120,21 @@ func overlapFrom(first int, dst, last, next, window []float32) {
 		s0, s1, w0, w1 := last[i], next[j], rising[i], falling[j]
 		low[i] = float32(s0*w1) - float32(s1*w0)
 		high[j] = float32(s0*w0) + float32(s1*w1)
+	}
+}
+
+// OverlapInt32 is [Overlap] for integers. The window has 31 bits after the point.
+//
+// Parameters: refer to Overlap.
+func OverlapInt32(dst, last, next, window []int32) {
+	n := len(dst) / 2
+	low, high := dst[:n], dst[n:2*n]
+	last, next, rising, falling := last[:n], next[:n], window[:n], window[n:2*n]
+	for i := range low {
+		j := n - 1 - i
+		s0, s1, w0, w1 := int64(last[i]), int64(next[j]), int64(rising[i]), int64(falling[j])
+		low[i] = int32((s0*w1 - s1*w0 + 1<<30) >> 31)
+		high[j] = int32((s0*w0 + s1*w1 + 1<<30) >> 31)
 	}
 }
 
@@ -171,5 +205,13 @@ func mulAdd(dst, src []float32, factor float32) {
 	dst = dst[:len(src)]
 	for i, v := range src {
 		dst[i] += float32(v * factor)
+	}
+}
+
+// butterfly is the plain version of [Butterfly].
+func butterfly(a, b []float32) {
+	b = b[:len(a)]
+	for i, v := range a {
+		a[i], b[i] = v+b[i], v-b[i]
 	}
 }

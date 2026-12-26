@@ -162,3 +162,32 @@ func TestAC3EncodersAgainstFFmpeg(t *testing.T) {
 	all = append(all, comparison{args: "-i sound.wav -c:a eac3 -b:a 3000k OUT/short.eac3", out: "short.eac3", plain: true})
 	compareAll(t, input, all)
 }
+
+// TestAACAgainstFFmpeg compares the decoders for AAC, and the files with this audio. The encoder of FFmpeg makes the streams.
+func TestAACAgainstFFmpeg(t *testing.T) {
+	input := t.TempDir()
+	writeAudio(t, input)
+	var all []comparison
+	for i, options := range []string{
+		"-i sound.wav -metadata title=text -write_id3v2 1", "-i many.wav", "-i sound.wav -ac 1 -b:a 48k -metadata title=text -write_apetag 1",
+		"-i many.wav -ac 8 -aac_pce 1", "-i sound.wav -c:a aac -strict experimental -f latm",
+	} {
+		format, decoder := "adts", "aac_fixed"
+		if strings.HasSuffix(options, "latm") {
+			format, decoder = "latm", "aac_latm"
+		}
+		name := fmt.Sprintf("%d.%s", i, format)
+		encode := reftest.Command(t, append(strings.Fields(options), name)...)
+		encode.Dir = input
+		if message, err := encode.CombinedOutput(); err != nil {
+			t.Fatalf("%s: %v: %s", options, err, message)
+		}
+		all = append(all, decodeAll(name, format)...)
+		all = append(all,
+			comparison{args: "-c:a " + decoder + " -i " + name + " -bitexact -f framecrc -", plain: true},
+			comparison{args: "-i " + name + " -c copy -bitexact -smc-interval 3 -f latm OUT/a.latm", out: "a.latm"},
+		)
+	}
+	all = append(all, comparison{args: "-i 0.adts -c copy -bsf:a aac_adtstoasc -metadata b=c -write_apetag 1 -write_mpeg2 1 OUT/a.aac", out: "a.aac"})
+	compareAll(t, input, all)
+}

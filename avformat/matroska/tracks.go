@@ -587,7 +587,7 @@ func (d *demuxer) readMappings(t *track) error {
 // Parameters:
 //   - message: the description of the problem.
 func (d *demuxer) deviation(message string) error {
-	if d.in.Strict >= avformat.ComplianceStrict {
+	if d.in.Strict >= avutil.ComplianceStrict {
 		return fmt.Errorf("%s: %w", message, avutil.ErrInvalidData)
 	}
 	d.in.Warn(message)

@@ -85,7 +85,7 @@ func (f *configFilter) convert(p *avcodec.Packet) error {
 	config.Bits(3, 0) // Frames with 1024 samples, no core codec and no extension.
 	if h.ChannelConfig == 0 {
 		r := bitio.NewReader(p.Data)
-		if r.Bits(3) != programElement {
+		if elementType(r.Bits(3)) != programElement {
 			return fmt.Errorf("the layout of the channels is not at the start of the frame: %w", avutil.ErrUnsupported)
 		}
 		mpeg4audio.CopyProgramConfig(&config, &r)
@@ -95,6 +95,3 @@ func (f *configFilter) convert(p *avcodec.Packet) error {
 	f.isStarted = true
 	return nil
 }
-
-// programElement is the number of the element that contains a program configuration.
-const programElement = 5

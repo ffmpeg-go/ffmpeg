@@ -47,7 +47,7 @@ func (d *demuxer) checkVideo(t *track) error {
 	if v.Width == 0 && v.Height == 0 {
 		extra = 1
 	}
-	strict := d.in.Strict >= avformat.ComplianceStrict
+	strict := d.in.Strict >= avutil.ComplianceStrict
 	if strict && (v.Width == 0 || v.Height == 0) ||
 		v.CropLeft >= math.MaxInt32-v.CropRight || v.CropTop >= math.MaxInt32-v.CropBottom ||
 		v.CropLeft+v.CropRight >= v.Width+extra || v.CropTop+v.CropBottom >= v.Height+extra {

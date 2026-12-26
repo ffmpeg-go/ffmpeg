@@ -106,7 +106,10 @@ func (r *readState) absorb(found *avcodec.Parameters) {
 	old := r.codec
 	r.codec = *found
 	r.codec.ID, r.codec.Type, r.codec.Tag = old.ID, old.Type, old.Tag
-	r.codec.Extradata, r.codec.SideData = old.Extradata, old.SideData
+	r.codec.SideData = old.SideData
+	if len(old.Extradata) > 0 {
+		r.codec.Extradata = old.Extradata // The decoders for LATM find the extradata in the packets.
+	}
 	r.codec.Device, r.codec.Pool = nil, nil
 	if c := &r.codec; c.Type == avcodec.Audio && c.BitRate == 0 {
 		c.BitRate = int64(c.SampleRate) * int64(c.Layout.Channels) * int64(c.ID.BitsPerSample())

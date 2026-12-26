@@ -49,18 +49,6 @@ var formatFlagNames = map[string]FormatFlags{
 	"bitexact": FlagBitExact, "sortdts": FlagSortDTS, "fastseek": FlagFastSeek, "autobsf": FlagAutoFilters,
 }
 
-// Compliance tells how strictly the program must follow the standards. A larger value is stricter.
-type Compliance int
-
-// These are the values of [Compliance].
-const (
-	ComplianceExperimental Compliance = -2
-	ComplianceUnofficial   Compliance = -1
-	ComplianceNormal       Compliance = 0
-	ComplianceStrict       Compliance = 1
-	ComplianceVeryStrict   Compliance = 2
-)
-
 // Detection tells which errors in a file the program must find.
 type Detection int
 
@@ -79,7 +67,7 @@ const (
 // GeneralOptions contains the options that demuxers and muxers have in common.
 type GeneralOptions struct {
 	Flags     FormatFlags
-	Strict    Compliance
+	Strict    avutil.Compliance
 	Detection Detection
 	MaxDelay  int64 // In microseconds. It is negative if the user did not give it.
 }
@@ -90,10 +78,7 @@ type GeneralOptions struct {
 //   - o: the options that the user gave.
 func (g *GeneralOptions) read(o *avutil.Options) {
 	g.Flags = avutil.Flags(o, "fflags", FlagAutoFilters, formatFlagNames)
-	g.Strict = avutil.Choice(o, "strict", ComplianceNormal, map[string]Compliance{
-		"very": ComplianceVeryStrict, "strict": ComplianceStrict, "normal": ComplianceNormal,
-		"unofficial": ComplianceUnofficial, "experimental": ComplianceExperimental,
-	})
+	g.Strict = o.Compliance()
 	g.Detection = avutil.Flags(o, "err_detect", DetectChecksums, map[string]Detection{
 		"crccheck": DetectChecksums, "bitstream": DetectBitstream, "buffer": DetectBuffer, "explode": DetectExplode,
 		"ignore_err": DetectIgnore, "careful": DetectCareful, "compliant": DetectCompliant, "aggressive": DetectAggressive,

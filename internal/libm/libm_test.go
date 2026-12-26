@@ -85,3 +85,21 @@ func BenchmarkSin(b *testing.B) {
 		Sin(float64(i&1023) * 0.1)
 	}
 }
+
+// TestSinglePrecision compares the results with those of the GNU C Library, which gave the checksums.
+func TestSinglePrecision(t *testing.T) {
+	for _, tt := range []struct {
+		name string
+		f    func(float32) float32
+		end  float64
+		want uint32
+	}{{"Sin32", Sin32, 120, 0x80936a80}, {"Cbrt32", Cbrt32, math.Inf(1), 0x050dd0c4}} {
+		sum := uint32(0)
+		for bits := uint32(0); bits < math.Float32bits(float32(tt.end)); bits += 10007 {
+			sum = sum*31 + math.Float32bits(tt.f(math.Float32frombits(bits)))
+		}
+		if sum != tt.want {
+			t.Errorf("%s: got the checksum %08x", tt.name, sum)
+		}
+	}
+}

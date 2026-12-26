@@ -21,6 +21,7 @@ package mpeg4audio
 
 import (
 	"fmt"
+	"slices"
 
 	"github.com/ffmpeg-go/ffmpeg/avutil"
 	"github.com/ffmpeg-go/ffmpeg/internal/bitio"
@@ -86,6 +87,12 @@ var SampleRates = [16]int{96000, 88200, 64000, 48000, 44100, 32000, 24000, 22050
 
 // channelCounts lists the numbers of channels for the layouts in the configuration.
 var channelCounts = [15]int{0, 1, 2, 3, 4, 5, 6, 8, 0, 0, 0, 7, 8, 24, 8}
+
+// ChannelConfig returns the number of the first layout with a number of channels. The result is zero if there is none.
+//
+// Parameters:
+//   - channels: the number of channels.
+func ChannelConfig(channels int) int { return max(slices.Index(channelCounts[:], channels), 0) }
 
 // Parse reads the configuration.
 //

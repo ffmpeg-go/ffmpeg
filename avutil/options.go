@@ -245,3 +245,23 @@ func (o *Options) Err() error {
 	}
 	return errors.Join(errs...)
 }
+
+// Compliance tells how strictly the program must follow the standards. A larger value is stricter.
+type Compliance int
+
+// These are the values of [Compliance].
+const (
+	ComplianceExperimental Compliance = -2
+	ComplianceUnofficial   Compliance = -1
+	ComplianceNormal       Compliance = 0
+	ComplianceStrict       Compliance = 1
+	ComplianceVeryStrict   Compliance = 2
+)
+
+// Compliance returns the value of the option "strict".
+func (o *Options) Compliance() Compliance {
+	return Choice(o, "strict", ComplianceNormal, map[string]Compliance{
+		"very": ComplianceVeryStrict, "strict": ComplianceStrict, "normal": ComplianceNormal,
+		"unofficial": ComplianceUnofficial, "experimental": ComplianceExperimental,
+	})
+}
