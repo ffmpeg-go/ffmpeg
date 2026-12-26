@@ -71,7 +71,7 @@ func (g *Generator) Messages(tb testing.TB, kind int, header []byte, prepare fun
 		// Remove the extra bits from some messages.
 		for i := range list {
 			if g.Random.IntN(2) == 0 {
-				list[i].Extension, list[i].ExtensionBits = nil, 0
+				list[i].Extension = h2645.Extension{}
 			}
 		}
 		return len(list) > 0 && prepare(u)

@@ -155,14 +155,14 @@ func (f *Form) Join(units []cbs.Unit) ([]byte, error) {
 //
 // Parameters:
 //   - c: the coder.
-func TrailingBits(c *cbs.Coder) { endMarker(c, "rbsp_stop_one_bit", "rbsp_alignment_zero_bit") }
+func TrailingBits(c *cbs.Coder) { EndMarker(c, "rbsp_stop_one_bit", "rbsp_alignment_zero_bit") }
 
-// endMarker codes a one, and zeros until the start of a byte.
+// EndMarker codes a one, and zeros until the start of a byte.
 //
 // Parameters:
 //   - c: the coder.
 //   - one, zero: the names of the elements.
-func endMarker(c *cbs.Coder, one, zero string) {
+func EndMarker(c *cbs.Coder, one, zero string) {
 	c.Fixed(1, one, 1)
 	for !c.Aligned() {
 		c.Fixed(1, zero, 0)

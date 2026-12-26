@@ -26,6 +26,7 @@ import (
 
 	"github.com/ffmpeg-go/ffmpeg/avcodec"
 	"github.com/ffmpeg-go/ffmpeg/avcodec/cbs"
+	"github.com/ffmpeg-go/ffmpeg/avcodec/h2645"
 	"github.com/ffmpeg-go/ffmpeg/internal/formattest"
 	"github.com/ffmpeg-go/ffmpeg/internal/reftest"
 )
@@ -109,6 +110,22 @@ func (g *Generator) AnyUnit(tb testing.TB, kind int, begin func() (start []byte,
 	return cbs.Unit{}
 }
 
+// start makes the first bits of a unit. The generator cannot make them, because random bits are rarely correct. The bits after
+// them are random up to the end of a byte.
+//
+// Parameters:
+//   - header: the header of the unit.
+//   - write: writes the bits after the header.
+func (g *Generator) start(header []byte, write func(w *cbs.Coder)) []byte {
+	w := cbs.NewWriter()
+	w.WriteBytes(header)
+	write(w)
+	for !w.Aligned() {
+		w.WriteBits(1, uint32(g.Random.IntN(2)))
+	}
+	return w.Take()
+}
+
 // convert reads a unit of random bits and writes its elements again. The result ok is false if the elements are not correct.
 //
 // Parameters:
@@ -124,7 +141,11 @@ func (g *Generator) convert(u cbs.Unit, prepare func(u *cbs.Unit) bool) (result 
 	}()
 	// The bits after the last element are usually not correct. The writer replaces them. Thus an error is not important.
 	_ = cbs.Try(func() { g.reader.Read(cbs.NewReader(u.Data), &u) })
-	if u.Content == nil || prepare != nil && !prepare(&u) {
+	if u.Content == nil {
+		return u, false
+	}
+	shortenExtension(u.Content)
+	if prepare != nil && !prepare(&u) {
 		return u, false
 	}
 	restoreWriter = save(g.writer)
@@ -135,6 +156,21 @@ func (g *Generator) convert(u cbs.Unit, prepare func(u *cbs.Unit) bool) (result 
 	result = cbs.Unit{Type: u.Type, Data: u.Data, Padding: u.Padding}
 	err := cbs.Try(func() { g.reader.Read(cbs.NewReader(u.Data), &result) })
 	return result, err == nil
+}
+
+// shortenExtension removes most of the bits after the last known element of a unit. They make the tests slow.
+//
+// Parameters:
+//   - content: the elements of the unit.
+func shortenExtension(content any) {
+	const mostBytes = 5
+	field := reflect.ValueOf(content).Elem().FieldByName("ExtensionData")
+	if !field.IsValid() {
+		return
+	}
+	if e, ok := field.Addr().Interface().(*h2645.ExtensionData); ok && len(e.Data) > mostBytes {
+		e.Data, e.BitLength = e.Data[:mostBytes], mostBytes*8
+	}
 }
 
 // CheckCopy reads units and writes them again. The result must be the same units.
@@ -173,7 +209,7 @@ func CheckCopy(tb testing.TB, id avcodec.ID, units []cbs.Unit) {
 //   - file: the contents of the file.
 func CompareTrace(t *testing.T, format string, file []byte) {
 	t.Helper()
-	output := runFilter(t, format, file, "trace_headers", "-loglevel", "info").stderr.String()
+	output := runFilter(t, format, file, "trace_headers", "-loglevel", "info", "-nostats").stderr.String()
 	var want, got []string
 	// The times of a packet do not come from the headers. Thus keep only its size.
 	add := func(list *[]string, line string) {

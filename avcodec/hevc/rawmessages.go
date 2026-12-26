@@ -135,7 +135,7 @@ func (h *RawBufferingPeriod) code(c *cbs.Coder, s *rawSets, marked bool) bool {
 //   - hasAlternative: true if there are also different times, for a stream without some pictures.
 func codeDelays(c *cbs.Coder, delays *[]RawDelays, names *[4]string, hrd *RawHRD, hasAlternative bool) {
 	size := hrd.InitialCPBRemovalDelayLengthMinus1 + 1
-	for i := range sized(c, delays, hrd.SubLayers[0].CPBCntMinus1+1) {
+	for i := range cbs.Sized(c, delays, hrd.SubLayers[0].CPBCntMinus1+1) {
 		h := &(*delays)[i]
 		c.U(size, names[0], &h.InitialCPBRemovalDelay, i)
 		c.U(size, names[1], &h.InitialCPBRemovalOffset, i)
@@ -223,7 +223,7 @@ func (h *RawPictureTiming) codeUnits(c *cbs.Coder, sps *RawSPS, size int) {
 	if h.DuCommonCPBRemovalDelayFlag {
 		c.U(size, "du_common_cpb_removal_delay_increment_minus1", &h.DuCommonCPBRemovalDelayIncrementMinus1)
 	}
-	for i := range sized(c, &h.DecodingUnits, h.NumDecodingUnitsMinus1+1) {
+	for i := range cbs.Sized(c, &h.DecodingUnits, h.NumDecodingUnitsMinus1+1) {
 		unit := &h.DecodingUnits[i]
 		c.UE("num_nalus_in_du_minus1", &unit.NumNALUsInDuMinus1, 0, mostSegments, i)
 		if !h.DuCommonCPBRemovalDelayFlag && i < h.NumDecodingUnitsMinus1 {

@@ -361,17 +361,16 @@ func (c *Coder) Bytes(name string, data []byte, first int) {
 	}
 }
 
-// Within calls a function that can read only the next bytes. Then the position is after these bytes. The position must be at
-// the start of a byte.
+// Within calls a function that can read only the next bytes. Then the position is after these bytes.
 //
 // Parameters:
-//   - size: the number of bytes.
+//   - size: the number of bytes. If the position is not at the start of a byte, this byte is the first one.
 //   - f: the function.
 func (c *Coder) Within(size int, f func()) {
 	outer := c.reader
 	c.reader = outer.Limit(size)
 	f()
-	outer.Skip(size * 8)
+	outer.SetPosition((outer.Position()/8 + size) * 8)
 	c.reader = outer
 }
 
@@ -433,4 +432,20 @@ func (c *Coder) trace(start bitio.Reader, end int, name string, value int, index
 		pad = digits.Len() + 2
 	}
 	c.log(fmt.Sprintf("%-10d  %s%*s = %d", position, name, pad, digits.String(), value))
+}
+
+// Sized makes a list with a given number of items, if the coder reads. If it writes, the list must have this number of items.
+//
+// Parameters:
+//   - c: the coder.
+//   - list: the list.
+//   - count: the number of items.
+func Sized[T any](c *Coder, list *[]T, count int) []T {
+	if c.Reading() {
+		*list = make([]T, count)
+	}
+	if len(*list) != count {
+		c.Fail("a list has %d items, but the unit needs %d", len(*list), count)
+	}
+	return *list
 }

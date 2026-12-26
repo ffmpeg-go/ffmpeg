@@ -36,6 +36,7 @@ import (
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/vorbis"
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/vp3"
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/vpx"
+	_ "github.com/ffmpeg-go/ffmpeg/avcodec/vvc"
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/wrapped"
 	_ "github.com/ffmpeg-go/ffmpeg/avdevice/lavfi"
 	_ "github.com/ffmpeg-go/ffmpeg/avfilter/flow"

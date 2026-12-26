@@ -332,7 +332,7 @@ func (h *RawHRD) codeCommon(c *cbs.Coder) {
 //   - buffers: the buffers.
 //   - count: the number of buffers.
 func (h *RawHRD) codeBuffers(c *cbs.Coder, buffers *[]RawBuffer, count int) {
-	for i := range sized(c, buffers, count) {
+	for i := range cbs.Sized(c, buffers, count) {
 		b := &(*buffers)[i]
 		c.UE("bit_rate_value_minus1", &b.BitRateValueMinus1, 0, cbs.MaxUE, i)
 		c.UE("cpb_size_value_minus1", &b.CPBSizeValueMinus1, 0, cbs.MaxUE, i)
@@ -342,22 +342,6 @@ func (h *RawHRD) codeBuffers(c *cbs.Coder, buffers *[]RawBuffer, count int) {
 		}
 		c.Flag("cbr_flag", &b.CBRFlag, i)
 	}
-}
-
-// sized makes a list with a given number of items, if the coder reads. If it writes, the list must have this number of items.
-//
-// Parameters:
-//   - c: the coder.
-//   - list: the list.
-//   - count: the number of items.
-func sized[T any](c *cbs.Coder, list *[]T, count int) []T {
-	if c.Reading() {
-		*list = make([]T, count)
-	}
-	if len(*list) != count {
-		c.Fail("a list has %d items, but the unit needs %d", len(*list), count)
-	}
-	return *list
 }
 
 // RawTiming contains the unit of time.
@@ -497,7 +481,7 @@ func (h *RawVPS) code(c *cbs.Coder) {
 
 	c.Range(6, "vps_max_layer_id", &h.MaxLayerID, 0, mostLayerCount-1)
 	c.UE("vps_num_layer_sets_minus1", &h.NumLayerSetsMinus1, 0, mostLayerSets-1)
-	sets := sized(c, &h.LayerIDIncludedFlag, h.NumLayerSetsMinus1+1)
+	sets := cbs.Sized(c, &h.LayerIDIncludedFlag, h.NumLayerSetsMinus1+1)
 	for i := range sets {
 		for j := range h.MaxLayerID + 1 {
 			if i == 0 {
@@ -529,7 +513,7 @@ func (h *RawVPS) codeModels(c *cbs.Coder) {
 	if h.BaseLayerInternalFlag {
 		firstSet = 0
 	}
-	for i := range sized(c, &h.HRDParameters, h.NumHRDParameters) {
+	for i := range cbs.Sized(c, &h.HRDParameters, h.NumHRDParameters) {
 		hrd := &h.HRDParameters[i]
 		c.UE("hrd_layer_set_idx", &hrd.LayerSetIdx, firstSet, h.NumLayerSetsMinus1, i)
 		c.FlagIf(i > 0, "cprms_present_flag", &hrd.CprmsPresentFlag, true, i)
@@ -802,7 +786,7 @@ func (h *RawSPS) code(c *cbs.Coder, s *rawSets) {
 	}
 
 	c.UE("num_short_term_ref_pic_sets", &h.NumShortTermRefPicSets, 0, mostShortReferences)
-	sets := sized(c, &h.ShortTermRefPicSets, h.NumShortTermRefPicSets)
+	sets := cbs.Sized(c, &h.ShortTermRefPicSets, h.NumShortTermRefPicSets)
 	for i := range sets {
 		sets[i].code(c, sets[:i], false)
 	}
@@ -1010,7 +994,7 @@ func (h *RawPalette) code(c *cbs.Coder, name string, count, components, luma, ch
 		if i == 0 {
 			size = luma
 		}
-		for j := range sized(c, &h[i], count) {
+		for j := range cbs.Sized(c, &h[i], count) {
 			c.U(size, name, &h[i][j], i, j)
 		}
 	}

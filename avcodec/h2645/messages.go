@@ -55,8 +55,35 @@ type Message struct {
 	// Payload is a pointer to the elements of the message. It is a [*RawUnknown] if the program does not know the type.
 	Payload any
 
-	Extension     []byte // The bits after the elements that the program knows. The last byte has its bits at the right.
-	ExtensionBits int
+	Extension
+}
+
+// Extension contains the bits after the elements that the program knows.
+type Extension struct {
+	Data []byte // The last byte has its bits at the right.
+	Bits int
+}
+
+// Code codes the bits and the end marker after them.
+//
+// Parameters:
+//   - c: the coder. If it reads, it has only the bytes up to the end marker.
+//   - one, zero: the names of the elements in the end marker.
+func (e *Extension) Code(c *cbs.Coder, one, zero string) {
+	if c.Reading() {
+		if e.Bits = beforeMarker(c); e.Bits < 0 {
+			c.Fail("the message has no end marker")
+		}
+		e.Data = make([]byte, (e.Bits+7)/8)
+	}
+	left := e.Bits
+	for i := range e.Data {
+		value := int(e.Data[i])
+		c.U(min(left, 8), "reserved_payload_extension_data", &value)
+		e.Data[i] = byte(value)
+		left -= 8
+	}
+	EndMarker(c, one, zero)
 }
 
 // RawUnknown contains the bytes of a message with an unknown type.
@@ -201,24 +228,11 @@ func (m *Message) code(c *cbs.Coder, payload Payload) {
 		m.Payload = payload.create()
 	}
 	start := c.Position()
-	marked := payload.code(c, m.Payload, m.ExtensionBits > 0)
+	marked := payload.code(c, m.Payload, m.Extension.Bits > 0)
 	if c.Aligned() && !marked && c.Position()-start >= 8*m.Size {
 		return
 	}
-	if c.Reading() {
-		if m.ExtensionBits = beforeMarker(c); m.ExtensionBits < 0 {
-			c.Fail("the message has no end marker")
-		}
-		m.Extension = make([]byte, (m.ExtensionBits+7)/8)
-	}
-	left := m.ExtensionBits
-	for i := range m.Extension {
-		value := int(m.Extension[i])
-		c.U(min(left, 8), "reserved_payload_extension_data", &value)
-		m.Extension[i] = byte(value)
-		left -= 8
-	}
-	endMarker(c, "bit_equal_to_one", "bit_equal_to_zero")
+	m.Extension.Code(c, "bit_equal_to_one", "bit_equal_to_zero")
 }
 
 // lister is the contents of a unit with messages.

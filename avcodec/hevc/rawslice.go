@@ -162,7 +162,7 @@ func (h *RawSliceHeader) code(c *cbs.Coder, s *rawSets) {
 	}
 	if pps.SliceSegmentHeaderExtensionPresentFlag {
 		c.UE("slice_segment_header_extension_length", &h.ExtensionLength, 0, 256)
-		c.Bytes("slice_segment_header_extension_data_byte", sized(c, &h.ExtensionData, h.ExtensionLength), 0)
+		c.Bytes("slice_segment_header_extension_data_byte", cbs.Sized(c, &h.ExtensionData, h.ExtensionLength), 0)
 	}
 	c.Fixed(1, "alignment_bit_equal_to_one", 1)
 	for !c.Aligned() {
@@ -368,7 +368,7 @@ func (h *RawSliceHeader) codeWeights(c *cbs.Coder, sps *RawSPS, lists []RawRefer
 	luma, chroma := 1<<uint(sps.BitDepthLumaMinus8+7), 4<<uint(sps.BitDepthChromaMinus8+7)
 	for i := range lists {
 		names := &listNames[i]
-		weights := sized(c, &lists[i].Weights, lists[i].NumRefIdxActiveMinus1+1)
+		weights := cbs.Sized(c, &lists[i].Weights, lists[i].NumRefIdxActiveMinus1+1)
 		for j := range weights {
 			c.Flag(names.lumaFlag, &weights[j].LumaFlag, j)
 		}
@@ -460,7 +460,7 @@ func (h *RawSliceHeader) codeEntryPoints(c *cbs.Coder, sps *RawSPS, pps *RawPPS)
 	}
 	if h.NumEntryPointOffsets > 0 {
 		c.UE("offset_len_minus1", &h.OffsetLenMinus1, 0, 31)
-		for i := range sized(c, &h.EntryPointOffsetMinus1, h.NumEntryPointOffsets) {
+		for i := range cbs.Sized(c, &h.EntryPointOffsetMinus1, h.NumEntryPointOffsets) {
 			c.U(h.OffsetLenMinus1+1, "entry_point_offset_minus1", &h.EntryPointOffsetMinus1[i], i)
 		}
 	}

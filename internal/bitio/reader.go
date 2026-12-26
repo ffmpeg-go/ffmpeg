@@ -58,7 +58,7 @@ type Reader struct{ cursor }
 // NewReader returns a reader for data.
 func NewReader(data []byte) Reader { return Reader{cursor{data, 0}} }
 
-// Limit returns a copy of the reader that has only the next bytes. The position must be at the start of a byte.
+// Limit returns a copy of the reader that has only the next bytes. The byte at the position is the first one.
 //
 // Parameters:
 //   - size: the number of bytes. There must be as many bytes.

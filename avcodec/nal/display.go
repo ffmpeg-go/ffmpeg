@@ -31,6 +31,8 @@ type Display struct {
 	Color     avutil.Color
 }
 
+const customAspect = 255 // The code for a shape of the pixels that has its own numbers.
+
 // pixelAspects gives the shape of a pixel for each code.
 var pixelAspects = [...]avutil.Rational{
 	{Num: 0, Den: 1}, {Num: 1, Den: 1}, {Num: 12, Den: 11}, {Num: 10, Den: 11}, {Num: 16, Den: 11}, {Num: 40, Den: 33},
@@ -44,21 +46,32 @@ var pixelAspects = [...]avutil.Rational{
 //   - aspect: the width and the height without a common divisor.
 func AspectCode(aspect avutil.Rational) int { return slices.Index(pixelAspects[:], aspect) }
 
+// Aspect returns the shape of a pixel. The numerator is zero if the shape is not known.
+//
+// Parameters:
+//   - code: the code for the shape.
+//   - width, height: the numbers for the code that has its own numbers.
+func Aspect(code, width, height int) avutil.Rational {
+	if code < len(pixelAspects) {
+		return pixelAspects[code]
+	} else if code == customAspect && width != 0 && height != 0 {
+		return avutil.Rational{Num: width, Den: height}
+	}
+	return pixelAspects[0]
+}
+
 // ReadDisplay reads the first part of the usability information.
 //
 // Parameters:
 //   - r: the parameter set, at the start of the information.
 func ReadDisplay(r *bitio.Reader) (d Display) {
-	const custom = 255
 	d.Aspect.Den = 1
 	if r.Flag() {
-		if code := r.Bits(8); int(code) < len(pixelAspects) {
-			d.Aspect = pixelAspects[code]
-		} else if code == custom {
-			if num, den := int(r.Bits(16)), int(r.Bits(16)); num != 0 && den != 0 {
-				d.Aspect = avutil.Rational{Num: num, Den: den}
-			}
+		code, width, height := int(r.Bits(8)), 0, 0
+		if code == customAspect {
+			width, height = int(r.Bits(16)), int(r.Bits(16))
 		}
+		d.Aspect = Aspect(code, width, height)
 	}
 	if r.Flag() {
 		r.Skip(1) // The edges of the picture can be invisible.
