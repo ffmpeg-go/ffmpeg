@@ -7,12 +7,20 @@ The port follows sox_ng 14.9.0.1. The C version of that release decides if the p
 | Package | Contents |
 | --- | --- |
 | `effect` | The chain, the interfaces of an effect, the conversion of samples, and the syntax of numbers, times and frequencies |
-| `effect/filter` | The recursive filters with one or two poles, such as `bass` and `equalizer` |
+| `effect/filter` | The recursive filters with one or two poles, such as `bass` and `equalizer`, and the filters with many coefficients, such as `sinc` and `loudness` |
 | `effect/level` | Volume, limiters, distortion and compressors |
-| `effect/channel` | Mixing, exchange and delay of channels |
-| `effect/edit` | Effects that remove, add, repeat or move samples |
-| `effect/echo` | `echo` and `echos` |
+| `effect/channel` | Mixing, exchange and delay of channels, and `centercut` |
+| `effect/edit` | Effects that remove, add, repeat or move samples. `silence` and `vad` find the samples to remove |
+| `effect/echo` | `echo`, `echos` and `reverb` |
+| `effect/modulation` | Effects with an oscillator, such as `chorus`, `phaser` and `synth` |
+| `effect/tempo` | Changes of the speed and the pitch |
+| `effect/rate` | Changes of the sample rate |
+| `effect/dither` | Reduction of the precision: `dither`, `sdm` and `dop` |
+| `effect/noise` | `noiseprof` and `noisered` |
+| `effect/analysis` | `stat` and `stats`, which measure a sound and do not change it |
 | `effect/all` | Imports all effects |
+| `internal/dsp` | The Fourier transform, the design of filters, convolution, and queues |
+| `internal/ctext` | Numbers in the format of the function `printf` in C |
 | `internal/spool` | A list of samples in memory. A list with more than 16 million samples goes to a temporary file |
 | `internal/soxtest` | Comparison with the C version |
 
@@ -26,6 +34,8 @@ A sample is an `int32`, as in SoX. `effect.Chain` moves the samples through the 
 - One processor for all channels, if the effect mixes them. It always gets full frames.
 - No processor, if the effect does not change the sound with these arguments.
 
+Some effects write text: `stat`, `stats` and `noiseprof`. The text goes to `Config.Report`. All effects of a chain use the same generator of random numbers, `Context.Random`. It always starts with the same value, as with the option `-R` of SoX.
+
 A processor can also have the method `Drain` to write samples after the end of the input, and the method `Stop` to release its files.
 
 ### Add an effect
@@ -33,7 +43,7 @@ A processor can also have the method `Drain` to write samples after the end of t
 1. Find the group of the effect, and port the C file to a file in that package. Keep the copyright notice.
 2. Call `effect.Register` in an `init` function. Set `Gain` if the C version has the flag `SOX_EFF_GAIN`.
 3. If the C version has the flag `SOX_EFF_MODIFY`, copy the precision from the input to the output.
-4. Add comparisons to `reference_test.go` in the package, with all options of the effect.
+4. Add comparisons to `reference_test.go` in the package, with all options of the effect. Use `soxtest.CompareReports` for an effect that writes text.
 5. Add incorrect arguments and an example to `effect/all/all_test.go`.
 6. Change the row in [PARITY.md](PARITY.md).
 
@@ -41,11 +51,12 @@ A processor can also have the method `Drain` to write samples after the end of t
 
 Run `make test-sox`. The first run downloads the source of sox_ng and builds it in 20 seconds. It needs a C compiler, `autoconf`, `automake`, `libtool` and the development files of `libgsm`. The variable `SOX_REFERENCE` gives the path of the program. If it is not set, the tests are skipped. CI always sets it.
 
-`soxtest.Compare` sends the same sound through the port and the C version. It compares each sample, the number of samples, and the number of samples that were too large. The sound has quiet and loud parts, tones, noise, silence and the largest samples. The samples have 32 bits, and must be equal. Some effects have a tolerance of one step because the functions of the C library round differently:
+`soxtest.Compare` sends the same sound through the port and the C version. It compares each sample, the number of samples, and the number of samples that were too large. The sound has quiet and loud parts, tones, noise, silence and the largest samples. The samples have 32 bits, and must be equal. `soxtest.CompareReports` compares the text of an effect. Some effects have a tolerance of one step because the functions of the C library round differently:
 
 | Effect | Tolerance in steps of 2^-31 |
 | --- | ---: |
-| `compand`, `riaa` at 96 kHz, `fade l` | 1 |
+| `compand`, `riaa` at 96 kHz, `fade l`, some cases of `synth`, `fir` and `sinc` | 1 |
+| `rate` with a phase that is not linear | 32 |
 | `saturation tanh` | 512, because the last bits of `tanhf` in the C library are different |
 
 ## Speed
@@ -70,6 +81,33 @@ This table shows the time for 10 seconds of 44.1 kHz stereo audio on one core of
 | `upsample 4` | 71 | 38 |
 | `echo` with 2 delays | 24 | 12 |
 | `echos` with 2 delays | 21 | 14 |
+| `reverb` | 35 | 49 |
+| `chorus` with 2 delays | 22 | 33 |
+| `flanger` | 19 | 40 |
+| `phaser` | 16 | 40 |
+| `tremolo 6` | 27 | 22 |
+| `synth sine 440` | 23 | 17 |
+| `sinc 300-3k` | 16 | 15 |
+| `firfit` with 3 points | 85 | 85 |
+| `hilbert` | 22 | 18 |
+| `loudness` | 18 | 47 |
+| `centercut -w 256` | 19 | 35 |
+| `rate 48k` | 38 | 41 |
+| `rate -v 96k` | 66 | 74 |
+| `rate -l 22050` | 16 | 16 |
+| `rate 48001` | 168 | 177 |
+| `tempo 1.2` | 51 | 22 |
+| `stretch 1.3` | 6 | 11 |
+| `bend` for 0.3 s | 544 | 856 |
+| `dither -s -p 16` | 27 | 28 |
+| `silence` | 8 | 7 |
+| `vad` | 12 | 10 |
+| `stat` | 6 | 8 |
+| `stats` | 7 | 8 |
+| `noiseprof` | 11 | 17 |
+| `noisered` | 84 | 73 |
+
+The effects with an oscillator, `loudness` and `centercut` need up to 25 ms at the start for tables. The accurate functions `libm.Sin` and `libm.Cos` make these tables. They use a series with less precision first, and calculate again only if the last bit is not sure.
 
 The compressors calculate an exponential for each frame. `libm.FastExp` does this with a table of 128 powers of two. It is 3 times as fast as `math.Exp`, and a loop that Go preempts does not make it slower.
 
@@ -82,3 +120,10 @@ The compressors calculate an exponential for each frame. `libm.FastExp` does thi
 - If the last part of `fade` is longer than the sound, SoX ignores it. The port gives an error.
 - `pad %length` also operates if the length of the sound is not known.
 - The length that `echo`, `echos` and `downsample` announce to the subsequent effects is correct for all numbers of channels.
+- The filters `shibata-A0` and `shibata-A1` of `dither` stop SoX at the rates for which they have 6, 7 or 8 coefficients. The port has these filters.
+- `centercut` loses samples in SoX if the window is short and the sound is long. The port writes all samples.
+- `rate` does not stop in SoX for some short sounds. If the two rates have only a small common divisor, such as 44100 Hz and 48001 Hz, SoX can also give an incorrect number of samples at the end.
+- `vad` cuts frames in SoX if the size of the buffer is not a multiple of the number of channels.
+- `silence` gives an error for arguments after the last one that it uses. SoX ignores them.
+- `stat -d` writes 6 samples in each line. SoX also starts a new count of the samples for each buffer.
+- `stat -e` and `stat -h`, which measure the loudness, are not available. SoX has them only if it is built with the library libebur128.

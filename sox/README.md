@@ -1,12 +1,12 @@
 # SoX for Go
 
-This module is a port of [SoX](https://codeberg.org/sox_ng/sox_ng), the audio tool, to the Go language. It adds effects to a sound: filters, echoes, volume changes, compressors, cuts, fades and more. It needs no C compiler and no separate programs.
+This module is a port of [SoX](https://codeberg.org/sox_ng/sox_ng), the audio tool, to the Go language. It adds effects to a sound: filters, echoes, reverb, volume changes, speed and pitch changes, noise reduction, cuts, fades and more. It also changes the sample rate and measures sounds. It needs no C compiler and no separate programs.
 
 **This is not the official SoX project.** The SoX project does not make or endorse it.
 
 ## Status
 
-The port has 37 of the 69 effects. They give the same sound as the C version. The [list of effects](PARITY.md) shows which ones are ready. The effects for speed, pitch, reverb and noise come next, and the `sox` command and the file formats after that.
+The port has 65 of the 69 effects. They give the same sound as the C version. The [list of effects](PARITY.md) shows which ones are ready. The `sox` command and the file formats come next.
 
 ## Use it in a program
 

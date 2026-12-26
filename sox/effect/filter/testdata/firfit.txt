@@ -1,0 +1,5 @@
+# Frequency and gain
+50 -10
+
+400 0 1k 3
+3k -20

@@ -103,6 +103,44 @@ func series(first, x double, n, step int) double {
 	return sum
 }
 
+// taylor has the coefficients of a Taylor series after the first term. The first two have more accuracy.
+type taylor struct {
+	exact [2]double
+	rest  [8]float64
+}
+
+// The variable of these series is the negative square of the angle.
+var (
+	sineSeries = taylor{
+		[2]double{{0x1.5555555555555p-3, 0x1.5555555555555p-57}, {0x1.1111111111111p-7, 0x1.1111111111111p-63}},
+		[8]float64{1. / 5040, 1. / 362880, 1. / 39916800, 1. / 6227020800, 1. / 1307674368000, 1. / 355687428096000, 1. / 121645100408832000, 1. / 51090942171709440000},
+	}
+	cosineSeries = taylor{
+		[2]double{{0x1.0000000000000p-1, 0x0.0p+0}, {0x1.5555555555555p-5, 0x1.5555555555555p-59}},
+		[8]float64{1. / 720, 1. / 40320, 1. / 3628800, 1. / 479001600, 1. / 87178291200, 1. / 20922789888000, 1. / 6402373705728000, 1. / 2432902008176640000},
+	}
+)
+
+// quick returns first * (1 + x*p(x)). It is much faster than [series]. The result ok is false if the error can change the
+// last bit.
+//
+// Parameters:
+//   - first: the first term.
+//   - x: the variable, from -0.62 to 0.
+//   - p: the coefficients.
+func quick(first, x double, p *taylor) (result float64, ok bool) {
+	rest := 0.
+	for i := len(p.rest) - 1; i >= 0; i-- {
+		rest = float64(rest*x.high) + p.rest[i]
+	}
+	// The rest changes the result by less than 2^-11, thus its rounding errors are less than 2^-61 of the result.
+	sum := p.exact[1].add(twoProduct(rest, x.high))
+	sum = p.exact[0].add(sum.mul(x))
+	sum = double{1, 0}.add(sum.mul(x)).mul(first)
+	limit := float64(math.Abs(sum.high) * 0x1p-60)
+	return sum.high, sum.high+(sum.low+limit) == sum.high && sum.high+(sum.low-limit) == sum.high
+}
+
 // quadrant returns the sine of x + turns*pi/2.
 //
 // Parameters:
@@ -116,17 +154,19 @@ func quadrant(x float64, turns int) float64 {
 	r := reduce(x, n, halfPi)
 	square := r.mul(r)
 	square = double{-square.high, -square.low}
-	var result double
 	turns += int(int64(n) & 3)
-	if turns&1 == 0 {
-		result = series(r, square, 2, 2)
-	} else {
-		result = series(double{1, 0}, square, 1, 2)
+	first, p, divisor := r, &sineSeries, 2
+	if turns&1 != 0 {
+		first, p, divisor = double{1, 0}, &cosineSeries, 1
+	}
+	result, ok := quick(first, square, p)
+	if !ok {
+		result = series(first, square, divisor, 2).high
 	}
 	if turns&2 != 0 {
-		return -result.high
+		return -result
 	}
-	return result.high
+	return result
 }
 
 // Sin returns the sine of x.

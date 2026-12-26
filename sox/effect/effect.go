@@ -24,6 +24,7 @@ package effect
 import (
 	"errors"
 	"fmt"
+	"io"
 	"iter"
 
 	"github.com/ffmpeg-go/ffmpeg/internal/registry"
@@ -68,12 +69,22 @@ type Context struct {
 	// Wanted is the signal that the user of the chain wants at the end. Its fields are zero if they are not known.
 	Wanted Signal
 
+	// Report gets the text that is the result of an effect. It is never nil.
+	Report io.Writer
+
 	// Clips is the number of samples that were too large for the output.
 	Clips int64
 
-	name string
-	warn func(string)
+	// Random is the generator for all effects of the chain.
+	Random *Random
+
+	name       string
+	warn       func(string)
+	keepLength bool
 }
+
+// KeepLength tells the chain that the effect sets the length of the output, also if it is the same as for the input.
+func (c *Context) KeepLength() { c.keepLength = true }
 
 // Warn sends a message about the use of the effect to the user.
 //
