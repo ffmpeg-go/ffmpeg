@@ -1893,3 +1893,12 @@ func TestFieldMatchReference(t *testing.T) {
 	// FFmpeg does not send the last frame if there are two inputs.
 	filtertest.Compare(t, video+"top,split[a][b];[b]format=yuv444p12[c];[a]gblur=1[d];[d][c]fieldmatch=ppsrc=1,trim=end_frame=30", avfilter.Formats{})
 }
+
+// TestCosineReference compares the filter dctdnoiz.
+func TestCosineReference(t *testing.T) {
+	for _, format := range []string{"rgb24", "bgr24", "gbrp"} {
+		for _, options := range []string{"10", "20:n=4", "9:overlap=3", "30:n=4:overlap=9", "e=c/(20+c)", "n=4:e='gte(c,30)'"} {
+			filtertest.Compare(t, "testsrc2=d=0.3:s=70x51:r=10,format="+format+",noise=alls=30:all_seed=3,dctdnoiz="+options, avfilter.Formats{})
+		}
+	}
+}
