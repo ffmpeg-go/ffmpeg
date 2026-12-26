@@ -712,6 +712,13 @@ These are the times of some picture filters for one second of 1280x720 video in 
 | `pseudocolor=p=magma` | 75 | 37 |
 | `histogram` | 56 | 58 |
 | `thistogram` | 42 | 56 |
+| `vectorscope` | 24 | 21 |
+| `waveform` | 39 | 45 |
+| `waveform=row:c=7` | 77 | 152 |
+| `waveform=f=aflat` | 90 | 205 |
+| `datascope` | 108 | 189 |
+| `pixscope` | 18 | 28 |
+| `oscilloscope` | 6 | 39 |
 | `gradfun` | 9 | 18 |
 | `dedot` | 54 | 110 |
 | `tonemap=hable` | 242 | 454 |
@@ -884,6 +891,9 @@ These parts have a different behaviour:
 - The filter `chorus` does not accept negative delays or depths.
 - The filter `framerate` mixes all chroma rows. If the height of the video is odd, FFmpeg does not write the last chroma row of a mixed frame.
 - The filter `thistogram` makes a copy of its picture before it draws again. FFmpeg draws in frames that are already at the output, thus these frames can show later values.
+- The filter `waveform` uses the depth and the color model of its input for the output. If the filter before it accepts many formats, as `crop` does, FFmpeg can choose an output with a different depth, and then it writes outside the rows of the picture.
+- The filters `datascope`, `pixscope` and `oscilloscope` show the correct Cr value of formats with two planes, such as `nv12`. FFmpeg shows zero.
+- The filter `oscilloscope` draws correct lines in packed formats with 16 bits. FFmpeg writes them at incorrect positions.
 - The filter `gradfun` gives the result of the C code of FFmpeg. If the option `strength` is larger than approximately 32, the assembly code of FFmpeg has an overflow, and it makes black dots.
 - The filter `tonemap` gets the peak from the option `peak` or from the transfer function. It does not use the light levels in the frame.
 - The filter `framepack` does not add the information that the video is stereoscopic. For formats with alpha, it moves the full alpha plane. FFmpeg copies a part of the plane, or stops with a crash.

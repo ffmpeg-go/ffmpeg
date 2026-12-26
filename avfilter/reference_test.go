@@ -1408,3 +1408,52 @@ func TestDetectionReference(t *testing.T) {
 		filtertest.CompareMessages(t, source+text+",metadata=print", ignored)
 	}
 }
+
+// TestProbeReference compares the filters that show the values of single pixels.
+func TestProbeReference(t *testing.T) {
+	for _, graph := range []string{
+		"yuv420p,datascope=s=320x240", "yuv420p,datascope=320x240:3:5:color2:1:0.3:dec:5", "rgb24,datascope=s=321x243:mode=color:axis=1:y=90",
+		"rgba,datascope=s=320x240:mode=color2", "gbrp10,datascope=s=320x240:x=125:axis=1:mode=color2", "yuva444p12,datascope=s=400x200:format=dec:mode=color:axis=1:x=9",
+		"gray,datascope=s=100x90:axis=1", "rgba64,datascope=s=400x200:mode=color2:components=9", "yuv411p,datascope=s=320x240:mode=color2:components=8",
+	} {
+		filtertest.Compare(t, "testsrc2=s=130x98:d=0.2,format="+graph, avfilter.Formats{})
+	}
+	for _, graph := range []string{
+		"yuv420p,pixscope", "yuv420p,pixscope=x=1:y=0:w=80:h=33:o=0.9", "rgb24,pixscope=x=0.2:y=0.2:w=3:wx=0.1:wy=0.3", "bgra,pixscope=x=0.9:y=0.9:wx=-0.8",
+		"gbrp10,pixscope=0.1:0.4:12:12", "yuva444p12,pixscope=wx=-0.4", "gray,pixscope", "bgr48,pixscope=x=0.7",
+		"yuv420p,oscilloscope", "yuv422p10,oscilloscope=x=0.2:y=0.7:s=1:t=0.8:o=0.4:c=15", "rgb24,oscilloscope=t=0.1:tx=0:ty=0:tw=1:th=1", "bgra,oscilloscope=c=1:g=0:st=0",
+		"gbrp,oscilloscope=sc=0:c=5", "gbrp12,oscilloscope=t=1:s=0.5", "gray,oscilloscope=c=1:tw=0.3", "yuv410p,oscilloscope=c=2:th=0.1",
+	} {
+		filtertest.Compare(t, "testsrc2=s=900x620:d=0.2,format="+graph, avfilter.Formats{})
+	}
+}
+
+// TestScopeReference compares the graphs of colors and of brightness.
+func TestScopeReference(t *testing.T) {
+	source := "testsrc2=s=130x98:d=0.2,"
+	for _, graph := range []string{
+		"yuv420p,vectorscope", "yuva420p,vectorscope=m=color:g=green:f=white+black+name", "yuv444p,vectorscope=m=color2:g=color:f=7:e=instant",
+		"yuva444p,vectorscope=color3:g=invert:o=0.4:f=7:e=peak:i=0.1", "yuv411p,vectorscope=color4:e=peak+instant:b=0.9", "yuv410p,vectorscope=color5:g=color:c=601",
+		"yuv422p10,vectorscope=color2:g=color:f=7", "yuva444p12,vectorscope=color5:g=invert:f=7:e=1", "yuv444p9,vectorscope=color:g=green:f=7:c=601:e=3",
+		"yuv440p12,vectorscope=color3:g=color:e=2:l=0.2:h=0.7", "yuva422p10,vectorscope=color4:g=color:t0=0.5", "yuv420p,vectorscope=t0=0.5:t1=-0.3:g=color:i=0.02",
+		"gbrp,vectorscope", "gbrap,vectorscope=t0=0.5:t1=-0.3:i=0.05:e=3", "gbrp10,vectorscope=color2:x=0:y=1", "gbrap12,vectorscope=color:x=2:y=0", "gbrap10,vectorscope=color3",
+		"yuv444p,vectorscope=x=0:y=2:g=color:f=7", "yuv444p,vectorscope=x=1:y=0:m=color:g=invert", "yuv444p10,vectorscope=x=2:y=1:m=color5:g=green",
+		"yuv444p,vectorscope=x=1:y=1:m=color3", "gbrp12,vectorscope=x=2:y=2:t0=0.2", "gbrp,vectorscope=color4:l=0.3",
+		"yuv420p,waveform", "yuv420p,waveform=c=7:g=green:fl=numbers+dots", "yuv422p,waveform=row:c=7:g=orange:d=parade:s=ire:t0=0.4:t1=-0.2", "yuva444p,waveform=c=15:d=overlay:g=invert:e=3",
+		"yuv420p10,waveform=m=row:r=0:c=7:g=invert:s=millivolts:e=instant", "gray,waveform=e=peak:g=green", "gray12,waveform=row:0.2:g=green", "gbrp,waveform=c=7:e=peak:d=parade:g=green",
+		"gbrap,waveform=c=5:d=overlay:r=0", "gbrp10,waveform=row:c=6:g=orange:fl=dots:o=0.3", "yuv410p,waveform=c=3:d=parade", "yuv410p,waveform=row:c=7", "yuv440p12,waveform=c=7:r=0:s=ire:g=green",
+		"yuv420p,waveform=f=flat:g=green:s=ire:c=7:e=peak+instant", "yuv444p9,waveform=row:f=flat:g=green:s=millivolts", "yuva420p,waveform=f=flat:c=15:r=0:g=orange",
+		"yuv422p,waveform=f=aflat:g=green:s=millivolts:e=3", "yuv444p12,waveform=row:f=aflat:g=invert:s=ire:r=0", "yuv420p,waveform=f=xflat:c=3:i=0.1", "yuv420p10,waveform=row:f=yflat:i=0.2:e=1",
+		"yuv420p,waveform=f=chroma:g=green", "yuv420p10,waveform=row:f=chroma:g=green:s=ire:r=0", "yuv444p,waveform=f=chroma:s=millivolts:g=orange:c=7:d=parade",
+		"yuv420p,waveform=f=color:g=invert:e=2", "yuv422p12,waveform=row:f=color:c=7", "gbrp12,waveform=f=color:c=7:r=0", "yuva422p,waveform=f=acolor:fm=size:b=0.2", "gbrap,waveform=row:f=acolor:d=parade:c=7:fm=size",
+		"yuvj420p,waveform=input=all:c=7", "yuv411p,waveform=f=acolor:i=0.5:d=overlay:c=3:e=1",
+	} {
+		filtertest.Compare(t, source+"format="+graph, avfilter.Formats{})
+	}
+	for _, graph := range []string{
+		"yuv420p,crop=127:95,waveform=c=7:d=parade", "yuv420p10,crop=126:94,format=yuv420p10,waveform=row:c=7:g=green", "yuv410p,crop=125:93,waveform=row:c=6:d=overlay",
+		"yuv411p,crop=125:93,waveform=c=2", "yuv420p,crop=127:95,waveform=f=chroma:i=1", "yuv420p,crop=127:95,vectorscope=color3", "yuv420p|yuv444p,waveform",
+	} {
+		filtertest.Compare(t, source+"format="+graph, avfilter.Formats{})
+	}
+}
