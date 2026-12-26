@@ -1532,7 +1532,7 @@ bsf,h264_metadata,core,yes,done,avcodec/h264,libavcodec/bsf/h264_metadata.c liba
 bsf,h264_mp4toannexb,core,yes,done,avcodec/bsf,libavcodec/bsf/h264_mp4toannexb.c,
 bsf,h264_redundant_pps,core,yes,todo,,libavcodec/bsf/h264_redundant_pps.c,cbs_h264
 bsf,hapqa_extract,core,yes,todo,,libavcodec/bsf/hapqa_extract.c libavcodec/hap.c,
-bsf,hevc_metadata,core,yes,todo,,libavcodec/bsf/h265_metadata.c libavcodec/h265_profile_level.c libavcodec/h2645data.c,cbs_h265
+bsf,hevc_metadata,core,yes,done,avcodec/hevc,libavcodec/bsf/h265_metadata.c libavcodec/h265_profile_level.c libavcodec/h2645data.c,cbs_h265
 bsf,hevc_mp4toannexb,core,yes,done,avcodec/bsf,libavcodec/bsf/hevc_mp4toannexb.c,
 bsf,imx_dump_header,core,yes,todo,,libavcodec/bsf/imx_dump_header.c,
 bsf,jpegapp,core,yes,todo,,libavcodec/bsf/jpegapp.c,

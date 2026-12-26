@@ -48,9 +48,12 @@ const (
 	unitVPS              = 32
 	unitSPS              = 33
 	unitPPS              = 34
+	unitDelimiter        = 35
 	unitEndOfBitstream   = 37
+	unitFiller           = 38
 	unitMessages         = 39
-	headerSize           = 2 // The number of bytes in the header of a unit.
+	unitMessagesAfter    = 40 // The messages are after the picture.
+	headerSize           = 2  // The number of bytes in the header of a unit.
 )
 
 // These are the largest numbers of parameter sets.

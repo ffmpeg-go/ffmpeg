@@ -43,8 +43,29 @@ func (g *Generator) Messages(tb testing.TB, kind int, header []byte, prepare fun
 	tb.Helper()
 	return g.AnyUnit(tb, kind, func() (start []byte, size int) {
 		size = 1 + g.Random.IntN(200)
-		// There is one more byte for the end marker of the unit.
-		return append(header, messageTypes[g.Random.IntN(len(messageTypes))], byte(size)), size + 1
+		message := messageTypes[g.Random.IntN(len(messageTypes))]
+		if message == h2645.MessageFilmGrain {
+			size *= 1 + g.Random.IntN(20) // This message can have many elements.
+		}
+		start = append(header, message)
+		for left := size; ; left -= 255 {
+			if start = append(start, byte(min(left, 255))); left < 255 {
+				break
+			}
+		}
+		// Random bits rarely give a correct first byte for these messages.
+		most := 0
+		switch message {
+		case h2645.MessagePictureHash:
+			most = 3
+		case h2645.MessageActiveParameterSets:
+			most = 16
+		}
+		if most > 0 {
+			start = append(start, byte(g.Random.IntN(most)))
+			size--
+		}
+		return start, size + 1 // There is one more byte for the end marker of the unit.
 	}, func(u *cbs.Unit) bool {
 		list := u.Content.(interface{ List() *h2645.MessageList }).List().Messages
 		// Remove the extra bits from some messages.

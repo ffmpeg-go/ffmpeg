@@ -187,6 +187,20 @@ func MoreData(c *cbs.Coder, more *bool) bool {
 //   - c: the coder.
 func hasMore(c *cbs.Coder) bool { return c.Left() > 8 || beforeMarker(c) > 0 }
 
+// HasExtension tells if a message has more bits after the elements that the program read.
+//
+// Parameters:
+//   - c: a coder that reads the message.
+func HasExtension(c *cbs.Coder) bool {
+	left := c.Left()
+	if left <= 0 || left > 7 {
+		return left > 7
+	}
+	// The first bit is the end marker if all other bits are zeros.
+	r := c.Peek()
+	return r.Peek(left)&(1<<uint(left-1)-1) != 0
+}
+
 // beforeMarker returns the number of bits before the end marker, which is the last one in the data. If the last byte has no
 // marker, the result is negative.
 //

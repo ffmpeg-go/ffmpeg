@@ -235,6 +235,20 @@ func (c *Coder) Flag(name string, v *bool, index ...int) {
 	*v = number != 0
 }
 
+// FlagIf codes one bit if the data have it. If not, it is the same as [Coder.Infer].
+//
+// Parameters:
+//   - present: true if the data have the bit.
+//   - name, v, index: refer to [Coder.Range].
+//   - usual: the value of a bit that is not in the data.
+func (c *Coder) FlagIf(present bool, name string, v *bool, usual bool, index ...int) {
+	if present {
+		c.Flag(name, v, index...)
+	} else {
+		c.Infer(name, v, usual)
+	}
+}
+
 // Fixed codes an element that always has the same value.
 //
 // Parameters:
