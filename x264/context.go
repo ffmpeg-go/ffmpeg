@@ -160,6 +160,7 @@ type frameState[P sample] struct {
 // sharedState has the data that all threads share.
 type sharedState[P sample] struct {
 	current        frameList[P] // The pictures that have a type.
+	mutex          sync.Mutex   // It locks the lists of the free pictures and the number of users of each picture.
 	unused         [2]frameList[P]
 	blankUnused    frameList[P]
 	lookahead      *lookahead[P]

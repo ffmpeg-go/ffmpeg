@@ -67,11 +67,11 @@ type motion[P sample] struct {
 	weights       *[3]weight
 	references    *[3]reference[P]
 	whole         wholeReference[P] // The reference with the weight.
-	x, y          int                // The position of the block in the macroblock.
-	sourceAt      [3]int             // The position of the block in the copies of the source.
-	sums          []uint16           // The sums of blocks in the reference picture.
-	sumsAt        int                // The position of the sums of the blocks with 8x8 pixels.
-	sumsSmall     int                // The distance to the sums of the blocks with 4x4 pixels.
+	x, y          int               // The position of the block in the macroblock.
+	sourceAt      [3]int            // The position of the block in the copies of the source.
+	sums          []uint16          // The sums of blocks in the reference picture.
+	sumsAt        int               // The position of the sums of the blocks with 8x8 pixels.
+	sumsSmall     int               // The distance to the sums of the blocks with 4x4 pixels.
 
 	predicted  vector
 	vectorCost int

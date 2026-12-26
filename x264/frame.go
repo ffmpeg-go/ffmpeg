@@ -176,6 +176,7 @@ type frame[P sample] struct {
 	integral      []uint16 // Sums of blocks for the exhaustive search. The positions are the positions of the luma.
 	integralSmall int      // The position of the sums of the 4x4 blocks.
 	weights       [maxReferences][3]weight
+	weightsReady  bool // The buffer has the prediction of the two chroma planes.
 	weighted      [maxReferences][]P
 	duplicate     bool
 	origin        *frame[P]
@@ -779,11 +780,23 @@ func (h *coder[P]) newSlice(f *frame[P]) bool {
 	return f.progress.slices <= h.param.SlicesMax
 }
 
+// retain tells that one more thread uses a picture.
+//
+// Parameters:
+//   - f: the picture.
+func (h *coder[P]) retain(f *frame[P]) {
+	h.shared.mutex.Lock()
+	f.referenceCount++
+	h.shared.mutex.Unlock()
+}
+
 // release tells that a thread does not use a picture any more. The encoder uses the memory again.
 //
 // Parameters:
 //   - f: the picture.
 func (h *coder[P]) release(f *frame[P]) {
+	h.shared.mutex.Lock()
+	defer h.shared.mutex.Unlock()
 	f.referenceCount--
 	if f.referenceCount != 0 {
 		return
@@ -800,6 +813,8 @@ func (h *coder[P]) release(f *frame[P]) {
 // Parameters:
 //   - decoded: refer to [frame].
 func (h *coder[P]) takeFrame(decoded bool) *frame[P] {
+	h.shared.mutex.Lock()
+	defer h.shared.mutex.Unlock()
 	var f *frame[P]
 	if list := &h.shared.unused[toInt(decoded)]; len(*list) > 0 {
 		f = list.pop()
@@ -816,6 +831,8 @@ func (h *coder[P]) takeFrame(decoded bool) *frame[P] {
 
 // takeBlank returns a picture without samples for a copy of a reference picture.
 func (h *coder[P]) takeBlank() *frame[P] {
+	h.shared.mutex.Lock()
+	defer h.shared.mutex.Unlock()
 	var f *frame[P]
 	if list := &h.shared.blankUnused; len(*list) > 0 {
 		f = list.pop()

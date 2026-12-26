@@ -657,6 +657,9 @@ func setPartitions(p *Parameters, value string) error {
 	return nil
 }
 
+// String returns the name of the mode.
+func (m PyramidMode) String() string { return pyramidNames[m] }
+
 // optionText collects a text with options.
 type optionText struct{ strings.Builder }
 
@@ -665,12 +668,14 @@ type optionText struct{ strings.Builder }
 // Parameters:
 //   - format, args: refer to [fmt.Fprintf].
 func (t *optionText) add(format string, args ...any) {
+	values := make([]any, len(args))
 	for i, arg := range args {
+		values[i] = arg
 		if condition, ok := arg.(bool); ok {
-			args[i] = toInt(condition)
+			values[i] = toInt(condition)
 		}
 	}
-	fmt.Fprintf(t, format, args...)
+	fmt.Fprintf(t, format, values...)
 }
 
 // text returns the settings as a text. The text is the same as the text of the C version, because the encoder writes it to the
