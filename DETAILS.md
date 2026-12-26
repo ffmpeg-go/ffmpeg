@@ -47,6 +47,7 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avcodec/pcm`, `avcodec/flac`, `avcodec/mpegaudio`, `avcodec/rawvideo` | The codecs. `mpegaudio` has the decoders for MP1, MP2, MP3 and MP3 in MPEG-4 (up to 8 channels), and the MP2 encoders |
 | `avcodec/lame` | The MP3 encoder `libmp3lame`. It is a port of LAME 3.100, and does not need the C library |
 | `avcodec/ac3` | The decoders and the encoders for AC-3 and E-AC-3, with floating-point and fixed-point numbers, the parser, and the bitstream filter `eac3_core` |
+| `avcodec/dca` | The decoder for DTS, DTS-HD and DTS Express, the encoder for DTS, the parser, and the bitstream filter `dca_core`. Each part of a stream has its own files: the core (`core*.go`), the lossless extension (`lossless*.go`) and DTS Express (`express*.go`) |
 | `avcodec/aac` | The decoders for AAC, HE-AAC and USAC (xHE-AAC) with floating-point numbers, the decoders for AAC and HE-AAC with fixed-point numbers, the decoder for LATM, the encoder for AAC, the parsers, and the bitstream filter `aac_adtstoasc` |
 | `avcodec/adpcm` | The ADPCM decoders and encoders, for WAV and QuickTime files and for many games. `internal/adpcm` has the parts that all of them use. A codec is an entry in a table, and it gives only the functions that are different |
 | `avcodec/adx`, `avcodec/g722`, `avcodec/g726` | The decoders and the encoders for ADX, G.722 and G.726, and the parser for ADX |
@@ -72,7 +73,7 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avcodec/xiph` | The three headers of Vorbis and Theora in the global header of a stream |
 | `avcodec/wrapped` | A codec that sends a frame through the packet functions without a copy |
 | `avformat` | The interfaces for demuxers, muxers and protocols, the work that all formats have in common, and buffered input and output |
-| `avformat/wav`, `avformat/flac`, `avformat/mp3`, `avformat/ac3`, `avformat/aac`, `avformat/pcm`, `avformat/rawvideo` | The file formats |
+| `avformat/wav`, `avformat/flac`, `avformat/mp3`, `avformat/ac3`, `avformat/dts`, `avformat/aac`, `avformat/pcm`, `avformat/rawvideo` | The file formats |
 | `avformat/rawaudio` | Files that contain only ADX, G.722 or G.726 packets |
 | `avformat/apetag` | The APE tags at the end of audio files |
 | `avformat/ogg` | Ogg files with Vorbis, Opus, FLAC, Speex, Theora, VP8, Dirac and OGM streams |
@@ -411,6 +412,13 @@ This table compares the decoders for an AC-3 file of 9.4 minutes and an E-AC-3 f
 | `ac3_fixed` | 1682 | 1859 | 2341 |
 | `eac3` | 893 | 1372 | 1731 |
 
+This table compares the DTS decoder. The core and the lossless file contain audio with 5.1 and 7.1 channels. The lossless extension uses most of its time to read the bits of the residuals. Each result depends on the one before it, so vector code does not help there.
+
+| File | C version | Port, vector code | Port, plain Go |
+| --- | ---: | ---: | ---: |
+| Core, 2.1 minutes | 540 | 1182 | 1375 |
+| DTS-HD Master Audio (lossless), 12.5 seconds | 185 | 303 | 300 |
+
 This table compares the decoders for an AAC file of 9 minutes at 48 kHz, with 2 channels.
 
 | Decoder | C version | Port, vector code | Port, plain Go |
@@ -483,6 +491,13 @@ This table compares the MP3 encoder `libmp3lame` for 1 minute of audio at 48 kHz
 | `-abr 1 -b:a 128k` | 735 | 857 | 1134 |
 | `-q:a 2` | 637 | 792 | 1306 |
 | `-q:a 2 -compression_level 7` | 333 | 464 | 492 |
+
+This table compares the DTS encoder for 15 seconds of audio at 48 kHz, with 5.1 channels. As in FFmpeg, the encoder is experimental. Thus it needs the option `-strict experimental`. With `-dca_adpcm 1`, it calculates the errors of 4096 predictors for each subband.
+
+| Options | C version | Port, vector code | Port, plain Go |
+| --- | ---: | ---: | ---: |
+| None | 690 | 624 | 1032 |
+| `-dca_adpcm 1` | 5414 | 5145 | 15638 |
 
 This table compares the methods of the AAC encoder (`-aac_coder`) for 1 minute of audio at 48 kHz, with 2 channels. The usual method is `nmr`.
 
@@ -698,6 +713,7 @@ These parts have a different behaviour:
 - If a frame of MPEG audio or AC-3 is too short for its contents, the decoder reads zeros. FFmpeg reads the bytes that are in the memory after the frame.
 - FFmpeg does not calculate the windows for USAC frames of 768 samples, and thus its output has gaps. This program calculates them.
 - If the samples are much too loud (for example 6 times the full scale), the AC-3 encoders limit some mantissas. FFmpeg writes numbers with too many bits, which damage the data before them.
+- If the data of a DTS Express stream ends too early, FFmpeg reads some bits after the end. The port reads zeros.
 - The MP3 encoder makes the same files as LAME, if the C compiler does not change the order of floating-point operations. With `-ffast-math`, which LAME selects for some compilers, the C library makes files that are a little different.
 - If the bit rate for AAC is too low for a frame and the option `-bt 0` is set, the encoder writes a larger frame. FFmpeg does not stop its search in this case.
 - In an expression, a minus sign before `while`, `taylor` or `root` changes the sign of the result. FFmpeg ignores it.
@@ -726,7 +742,6 @@ These parts of the containers have a different behaviour:
 
 - If a VVC picture has several subpictures, FFmpeg writes an incorrect bit depth in the configuration record. The port writes the correct one.
 - If the HEVC parameter sets contain the timing of a decoder, FFmpeg can read the values after it from an incorrect position. The port reads them from the correct position.
-- The demuxer for MPEG-TS does not find the sample rate of Opus and DTS streams yet, because it needs their parsers.
 - For HEIF and AVIF files, the MP4 demuxer finds the pictures, the tiles, the gain maps and the EXIF metadata. The decoders for these pictures are not in the port yet.
 - If an IAMF parameter corrects the gain of more than seven channels, FFmpeg writes an incorrect bit, and its demuxer cannot read the values. The port writes the bit that the demuxer expects.
 - If a part of a mix in `-stream_group` does not start with `submix=`, FFmpeg shows an error but writes the file. The port stops. With the property `map`, the other properties that you give have priority over the properties of the source.

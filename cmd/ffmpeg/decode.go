@@ -100,11 +100,7 @@ func (d *decoder) open() (err error) {
 
 // options returns the options for a decoder.
 func (d *decoder) options(descriptor *avcodec.DecoderDescriptor) *avutil.Options {
-	options := d.stream.options.forCodec(&descriptor.Descriptor, d.stream.file.options)
-	if slices.Contains(descriptor.Options, "apply_cropping") {
-		options.Set("apply_cropping", "0") // The program removes the invisible parts.
-	}
-	return options
+	return d.stream.options.forDecoder(&descriptor.Descriptor, d.stream.file.options)
 }
 
 // close releases the resources of the decoder.

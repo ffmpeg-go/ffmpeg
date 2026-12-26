@@ -123,6 +123,23 @@ func defineForCodec(scope optionScope, d *avcodec.Descriptor) {
 //   - d: the codec.
 //   - file: the options of the file.
 func (s optionSet) forCodec(d *avcodec.Descriptor, file *fileOptions) *avutil.Options {
+	return avutil.NewOptions(s.codecValues(d, file))
+}
+
+// forDecoder selects the options that a decoder reads. The parameters are those of forCodec.
+func (s optionSet) forDecoder(d *avcodec.Descriptor, file *fileOptions) *avutil.Options {
+	values := s.codecValues(d, file)
+	if flags, _ := s.text("flags2"); d.Type == avcodec.Audio && strings.Trim(flags, "+") == "skip_manual" {
+		values["skip_manual"] = "1"
+	}
+	if slices.Contains(d.Options, "apply_cropping") {
+		values["apply_cropping"] = "0" // The program removes the invisible parts.
+	}
+	return avutil.NewOptions(values)
+}
+
+// codecValues returns the values of the options that a codec reads. The parameters are those of forCodec.
+func (s optionSet) codecValues(d *avcodec.Descriptor, file *fileOptions) map[string]string {
 	values := map[string]string{}
 	for _, name := range d.Options {
 		if value, given := s.text(name); given {
@@ -132,7 +149,7 @@ func (s optionSet) forCodec(d *avcodec.Descriptor, file *fileOptions) *avutil.Op
 	if _, given := s.text("flags"); (given || file.flag("bitexact", false)) && slices.Contains(d.Options, "bitexact") {
 		values["bitexact"] = "1" // The output must not depend on the version of the program.
 	}
-	return avutil.NewOptions(values)
+	return values
 }
 
 func init() {

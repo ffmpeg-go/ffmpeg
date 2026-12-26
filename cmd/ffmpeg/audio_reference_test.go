@@ -323,6 +323,36 @@ func TestAACAgainstFFmpeg(t *testing.T) {
 	compareAll(t, input, all)
 }
 
+// TestDTSAgainstFFmpeg compares the DTS encoder, and the decoder with the files that the C version makes. The tests of
+// [github.com/ffmpeg-go/ffmpeg/avcodec/dca] contain the checksums for the formats that no encoder can make.
+func TestDTSAgainstFFmpeg(t *testing.T) {
+	input := t.TempDir()
+	writeAudio(t, input)
+	var all []comparison
+	for i, options := range []string{
+		"-i sound.wav", "-i many.wav", "-i sound.wav -ac 1 -b:a 320k", "-i many.wav -ar 32000 -b:a 1024k", "-i sound.wav -t 2 -dca_adpcm 1",
+		"-i many.wav -af pan=quad(side)|c0=c0|c1=c1|c2=c4|c3=c5 -b:a 640k",
+	} {
+		name := fmt.Sprintf("%d.dts", i)
+		arguments := options + " -c:a dca -strict -2 "
+		encode := reftest.Command(t, append(strings.Fields(arguments), name)...)
+		encode.Dir = input
+		if message, err := encode.CombinedOutput(); err != nil {
+			t.Fatalf("%s: %v: %s", options, err, message)
+		}
+		all = append(all, comparison{args: arguments + "OUT/a.dts", out: "a.dts"})
+		all = append(all, decodeAll(name, "dts")...)
+		for _, decode := range []string{"-flags bitexact -i %s", "-downmix stereo -i %s", "-i %s -ac 2", "-ss 1 -i %s"} {
+			all = append(all, comparison{args: fmt.Sprintf(decode, name) + " -bitexact -f framecrc -", plain: true})
+		}
+	}
+	all = append(all,
+		comparison{args: "-i sound.wav -c:a dca -f null -", failure: true}, // The encoder is experimental.
+		comparison{args: "-i sound.wav -c:a dca -strict -2 -ar 96000 -f null -", failure: true},
+	)
+	compareAll(t, input, all)
+}
+
 // TestADPCMAgainstFFmpeg compares the files that the ADPCM encoders make, and the samples of the decoders.
 func TestADPCMAgainstFFmpeg(t *testing.T) {
 	input := t.TempDir()

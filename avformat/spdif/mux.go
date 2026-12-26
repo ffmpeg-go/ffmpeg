@@ -26,6 +26,7 @@ import (
 
 	"github.com/ffmpeg-go/ffmpeg/avcodec"
 	"github.com/ffmpeg-go/ffmpeg/avcodec/aac"
+	"github.com/ffmpeg-go/ffmpeg/avcodec/dca"
 	"github.com/ffmpeg-go/ffmpeg/avformat"
 	"github.com/ffmpeg-go/ffmpeg/avutil"
 )
@@ -233,9 +234,6 @@ type dtsMaker struct {
 	warn     func(string)
 }
 
-// dtsRates contains the sample rates for the numbers in the header of a DTS frame.
-var dtsRates = [16]int{0, 8000, 16000, 32000, 0, 0, 11025, 22050, 44100, 0, 0, 12000, 24000, 48000, 96000, 192000}
-
 // make implements burstMaker.
 func (m *dtsMaker) make(b *burst) error {
 	data := b.data
@@ -247,7 +245,7 @@ func (m *dtsMaker) make(b *burst) error {
 	case 0x7FFE8001:
 		blocks = int(binary.BigEndian.Uint16(data[4:])) >> 2 & 0x7F
 		coreSize = int(binary.BigEndian.Uint32(data[4:])&0xFFFFFF)>>4&0x3FFF + 1
-		rate = dtsRates[data[8]>>2&15]
+		rate = dca.SampleRates[data[8]>>2&15]
 	case 0xFE7F0180: // The little-endian order.
 		blocks = int(binary.LittleEndian.Uint16(data[4:])) >> 2 & 0x7F
 		b.swapped = true

@@ -148,7 +148,7 @@ decoder,cpia,core,yes,todo,,libavcodec/cpia.c,
 decoder,cri,core,yes,todo,,libavcodec/cri.c,mjpeg_decoder
 decoder,cscd,core,yes,todo,,libavcodec/cscd.c,
 decoder,cyuv,core,yes,todo,,libavcodec/cyuv.c,
-decoder,dca,core,yes,todo,,libavcodec/dcadec.c libavcodec/dca.c libavcodec/dcadata.c libavcodec/dcahuff.c libavcodec/dca_core.c libavcodec/dca_exss.c libavcodec/dca_xll.c libavcodec/dca_lbr.c libavcodec/dcadsp.c libavcodec/dcadct.c libavcodec/dca_sample_rate_tab.c libavcodec/synth_filter.c,
+decoder,dca,core,yes,done,avcodec/dca,libavcodec/dcadec.c libavcodec/dca.c libavcodec/dcadata.c libavcodec/dcahuff.c libavcodec/dca_core.c libavcodec/dca_exss.c libavcodec/dca_xll.c libavcodec/dca_lbr.c libavcodec/dcadsp.c libavcodec/dcadct.c libavcodec/dca_sample_rate_tab.c libavcodec/synth_filter.c,
 decoder,dds,core,yes,todo,,libavcodec/dds.c,texturedsp
 decoder,derf_dpcm,core,yes,todo,,libavcodec/dpcm.c,
 decoder,dfa,core,yes,todo,,libavcodec/dfa.c,
@@ -659,7 +659,7 @@ encoder,cfhd,core,yes,todo,,libavcodec/cfhdenc.c libavcodec/cfhddata.c libavcode
 encoder,cinepak,core,yes,todo,,libavcodec/cinepakenc.c libavcodec/elbg.c,
 encoder,cljr,core,yes,todo,,libavcodec/cljrenc.c,
 encoder,comfortnoise,core,yes,todo,,libavcodec/cngenc.c,lpc
-encoder,dca,core,yes,todo,,libavcodec/dcaenc.c libavcodec/dcadata.c libavcodec/dcahuff.c libavcodec/dcaadpcm.c,
+encoder,dca,core,yes,done,avcodec/dca,libavcodec/dcaenc.c libavcodec/dcadata.c libavcodec/dcahuff.c libavcodec/dcaadpcm.c,
 encoder,dfpwm,core,yes,todo,,libavcodec/dfpwmenc.c,
 encoder,dnxhd,core,yes,todo,,libavcodec/dnxhdenc.c libavcodec/dnxhddata.c,blockdsp fdctdsp idctdsp mpegvideoenc pixblockdsp videodsp
 encoder,dpx,core,yes,todo,,libavcodec/dpxenc.c,
@@ -960,8 +960,8 @@ demuxer,dnxhd,core,yes,todo,,libavformat/dnxhddec.c libavformat/rawdec.c,
 demuxer,dsf,core,yes,todo,,libavformat/dsfdec.c,
 demuxer,dsicin,core,yes,todo,,libavformat/dsicin.c,
 demuxer,dss,core,yes,todo,,libavformat/dss.c,
-demuxer,dts,core,yes,todo,,libavformat/dtsdec.c libavformat/rawdec.c,dca_parser
-demuxer,dtshd,core,yes,todo,,libavformat/dtshddec.c,dca_parser
+demuxer,dts,core,yes,done,avformat/dts,libavformat/dtsdec.c libavformat/rawdec.c,dca_parser
+demuxer,dtshd,core,yes,done,avformat/dts,libavformat/dtshddec.c,dca_parser
 demuxer,dv,core,yes,todo,,,dvprofile
 demuxer,dvbsub,core,yes,done,avformat/elementary,libavformat/dvbsub.c libavformat/rawdec.c,
 demuxer,dvbtxt,core,yes,done,avformat/elementary,libavformat/dvbtxt.c libavformat/rawdec.c,
@@ -1293,7 +1293,7 @@ muxer,daud,core,yes,todo,,libavformat/daudenc.c,pcm_rechunk_bsf
 muxer,dfpwm,core,yes,todo,,libavformat/rawenc.c,
 muxer,dirac,core,yes,in_progress,avformat/elementary,libavformat/rawenc.c,
 muxer,dnxhd,core,yes,in_progress,avformat/elementary,libavformat/rawenc.c,
-muxer,dts,core,yes,todo,,libavformat/rawenc.c,
+muxer,dts,core,yes,done,avformat/dts,libavformat/rawenc.c,
 muxer,dv,core,yes,todo,,libavformat/dvenc.c,dvprofile
 muxer,eac3,core,yes,done,avformat/ac3,libavformat/rawenc.c,
 muxer,evc,core,yes,done,avformat/elementary,libavformat/rawenc.c,
@@ -1455,7 +1455,7 @@ parser,bmp,core,yes,todo,,libavcodec/bmp_parser.c,
 parser,cavsvideo,core,yes,todo,,libavcodec/cavs_parser.c,
 parser,cook,core,yes,todo,,libavcodec/cook_parser.c,
 parser,cri,core,yes,todo,,libavcodec/cri_parser.c,
-parser,dca,core,yes,todo,,libavcodec/dca_parser.c libavcodec/dca_exss.c libavcodec/dca.c libavcodec/dca_sample_rate_tab.c,
+parser,dca,core,yes,done,avcodec/dca,libavcodec/dca_parser.c libavcodec/dca_exss.c libavcodec/dca.c libavcodec/dca_sample_rate_tab.c,
 parser,dirac,core,yes,todo,,libavcodec/dirac_parser.c,
 parser,dnxhd,core,yes,todo,,libavcodec/dnxhd_parser.c libavcodec/dnxhddata.c,
 parser,dnxuc,core,yes,todo,,libavcodec/dnxuc_parser.c,
@@ -1517,7 +1517,7 @@ bsf,av1_frame_merge,core,yes,done,avcodec/av1,libavcodec/bsf/av1_frame_merge.c,c
 bsf,av1_frame_split,core,yes,done,avcodec/av1,libavcodec/bsf/av1_frame_split.c,cbs_av1
 bsf,av1_metadata,core,yes,done,avcodec/av1,libavcodec/bsf/av1_metadata.c,cbs_av1
 bsf,chomp,core,yes,done,avcodec/bsf,libavcodec/bsf/chomp.c,
-bsf,dca_core,core,yes,todo,,libavcodec/bsf/dca_core.c,
+bsf,dca_core,core,yes,done,avcodec/dca,libavcodec/bsf/dca_core.c,
 bsf,dovi_rpu,core,yes,done,avcodec/bsf,libavcodec/bsf/dovi_rpu.c,cbs_h265 cbs_av1 dovi_rpudec dovi_rpuenc
 bsf,dovi_split,core,yes,done,avcodec/bsf,libavcodec/bsf/dovi_split.c,hevcparse
 bsf,dts2pts,core,yes,done,avcodec/reorder,libavcodec/bsf/dts2pts.c,cbs_h264 h264parse cbs_h265 hevc_parser

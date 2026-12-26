@@ -641,11 +641,14 @@ func (in *graphInput) changed(frame *avutil.Frame) bool {
 //
 // Parameters:
 //   - frame: the frame.
-func graphData(frame *avutil.Frame) avutil.FrameDataList {
-	if info, found := avutil.FindFrameData[avutil.DownmixInfo](frame.SideData); found {
-		return avutil.FrameDataList{info}
+func graphData(frame *avutil.Frame) (list avutil.FrameDataList) {
+	for _, d := range frame.SideData {
+		switch d.(type) {
+		case avutil.DownmixInfo, avutil.DownmixMatrix:
+			list = append(list, d)
+		}
 	}
-	return nil
+	return list
 }
 
 // graphColor returns the part of the color properties that a filter graph uses.
