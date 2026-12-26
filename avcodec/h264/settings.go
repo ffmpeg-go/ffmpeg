@@ -54,22 +54,14 @@ const (
 func readSettings(o *avutil.Options) settings {
 	flags := avcodec.ReadFlags(o)
 	bugs := avutil.Flags(o, "bug", bugAuto, map[string]int{"autodetect": bugAuto, "h264_dp_nnz": bugZeroCounts})
-	levels := map[string]int{
-		"none": int(avcodec.DiscardNone), "default": int(avcodec.DiscardDefault),
-		"noref": int(avcodec.DiscardUnreferenced), "bidir": int(avcodec.DiscardBidirectional),
-		"nointra": int(avcodec.DiscardNonIntra), "nokey": int(avcodec.DiscardNonKey), "all": int(avcodec.DiscardAll),
-	}
-	level := func(name string) avcodec.Discard {
-		return avcodec.Discard(o.NamedInt(name, 0, math.MinInt32, math.MaxInt32, levels))
-	}
-	noPrediction, noTransform := level("skip_pred") >= avcodec.DiscardAll, level("skip_idct") >= avcodec.DiscardAll
+	noPrediction, noTransform := avcodec.ReadDiscard(o, "skip_pred") >= avcodec.DiscardAll, avcodec.ReadDiscard(o, "skip_idct") >= avcodec.DiscardAll
 	return settings{
 		sized:       o.Bool("is_avc", false),
 		sizeBytes:   o.Int("nal_length_size", 0, 0, 4),
 		x264Build:   o.Int("x264_build", -1, -1, math.MaxInt32),
 		skipGray:    o.Bool("skip_gray", false),
 		avoidGray:   o.Bool("noref_gray", true),
-		skip:        level("skip_frame"),
+		skip:        avcodec.ReadDiscard(o, "skip_frame"),
 		skipPixels:  noPrediction && noTransform,
 		showDamaged: flags&avcodec.FlagOutputCorrupt != 0,
 		crop:        o.Bool("apply_cropping", true),

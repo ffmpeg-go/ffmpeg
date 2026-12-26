@@ -38,6 +38,9 @@ type rawSets struct {
 	pps       [mostPPS]*RawPPS
 	activeVPS *RawVPS // The sets of the current picture, or nil.
 	activeSPS *RawSPS
+
+	// forDecoder permits some incorrect elements that do not have an effect on the pictures, as the decoder of FFmpeg does.
+	forDecoder bool
 }
 
 // findVPS returns a video parameter set and makes it active.
@@ -105,7 +108,7 @@ func newSyntax() *syntax {
 }
 
 // Reset implements [cbs.Codec].
-func (s *syntax) Reset() { s.sets = rawSets{} }
+func (s *syntax) Reset() { s.sets = rawSets{forDecoder: s.sets.forDecoder} }
 
 // Split implements [cbs.Codec].
 func (s *syntax) Split(data []byte, header bool) ([]cbs.Unit, error) {
