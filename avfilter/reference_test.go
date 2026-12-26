@@ -836,6 +836,44 @@ func TestBinauralReference(t *testing.T) {
 	filtertest.CompareMessages(t, sound+response(6, 512)+separate+":gain=9", nil)
 }
 
+// TestOverlappedReference compares the filters that change the spectrum of overlapped blocks with FFmpeg.
+func TestOverlappedReference(t *testing.T) {
+	const (
+		stereo = "aevalsrc='random(0)-0.5|mod(n,70)/199+random(1)*0.1':d=0.5:n=777,aformat=fltp,"
+		loud   = "aevalsrc='2*random(0)-1+sin(n/9)|1.4*sin(n/20)+random(1)*0.1':d=0.5:n=777,aformat=fltp,"
+	)
+	// surround returns a graph with a different sound for each channel.
+	surround := func(layout string, channels int, options string) string {
+		var parts []string
+		for i := range channels {
+			parts = append(parts, fmt.Sprintf("(random(%d)-0.5)*(%g+sin(n/%d))", i, float64(i)*0.3, i*7+20))
+		}
+		return "aevalsrc='" + strings.Join(parts, "|") + "':c=" + layout + ":d=0.4,aformat=fltp,surround=chl_in=" + layout + ":" + options
+	}
+	for _, text := range []string{
+		stereo + "surround", stereo + "surround=chl_out=7.1:angle=60:focus=0.3", stereo + "surround=mono:angle=200:focus=-0.4",
+		stereo + "surround=octagonal:smooth=0.7:lfe_mode=sub", stereo + "surround=6.1:lfe_mode=sub:allx=2:ally=0.3:lfe_low=50:lfe_high=300",
+		stereo + "surround=3.1:win_size=1024:overlap=0.75:win_func=hamming:fl_out=0.3:fr_in=2", stereo + "surround=quad(side):overlap=1",
+		surround("2.1", 3, "chl_out=7.1"), surround("3.0", 3, "chl_out=6.1"), surround("5.0(side)", 5, "chl_out=7.1:slx=2:bly=3"),
+		surround("5.1(side)", 6, "chl_out=7.1"), surround("5.1", 6, "chl_out=7.1:lfe_in=2"),
+		stereo + "afftfilt", stereo + "afftfilt=re*(1-clip(b/nb\\,0\\,1)):hypot(re\\,im)/(1+ch)|im*sin(pts/9999):win_size=512:overlap=0.5:win_func=hamming",
+		stereo + "afftfilt=real(b-3\\,ch):imag=real(b+3\\,ch)-imag(9\\,ch)*(sr/4e6)*chs:win_size=600:overlap=1", stereo + "afftfilt=1:enable='gt(t,0.2)'",
+		stereo + "adrc", stereo + "adrc=p/2-20+sin(t)*ch+f/9999+sn/99999", stereo + "adrc=min(p\\,-30):attack=5:release=9:channels=FR:enable='gt(t,0.1)'",
+		"aevalsrc='random(0)-0.5':s=96000:d=0.3,aformat=fltp,adrc=min(p\\,-30)",
+		loud + "apsyclip", loud + "apsyclip=level_in=3:clip=0.5:level=1:iterations=20:adaptive=0.8:level_out=0.7",
+		loud + "apsyclip=clip=0.3:diff=1:enable='gt(t,0.2)'", "aevalsrc='2*random(0)-1':s=96000:d=0.3,aformat=fltp,apsyclip=clip=0.3:adaptive=0:iterations=1",
+		"aevalsrc='2*random(0)-1':s=192000:d=0.1,aformat=fltp,apsyclip=clip=0.3",
+	} {
+		filtertest.Compare(t, text, avfilter.Formats{}, "-cpuflags", "0", "-c", "pcm_f32le")
+	}
+	for _, text := range []string{
+		stereo + "aspectralstats", stereo + "aspectralstats=win_size=1000:measure=flux+mean+spread:overlap=0.8:win_func=blackman",
+		"aevalsrc=0:d=0.1,aformat=fltp,aspectralstats=win_size=99",
+	} {
+		filtertest.CompareMessages(t, text+",ametadata=print", nil)
+	}
+}
+
 // TestCoefficientReference compares the sources hilbert, afdelaysrc, afirsrc and afireqsrc with FFmpeg.
 func TestCoefficientReference(t *testing.T) {
 	graphs := []string{"hilbert=48000:99:10", "hilbert", "afdelaysrc", "afdelaysrc=3.7", "afdelaysrc=99.3:8000:77:500:mono", "afdelaysrc=8:t=20"}

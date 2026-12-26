@@ -247,7 +247,7 @@ func (b *binaural) filterFrame(frame *avutil.Frame) error {
 			continue
 		}
 		for j, v := range b.channels[i] {
-			v *= b.bassFactor
+			v = float32(v * b.bassFactor)
 			b.ears[0][j] += v
 			b.ears[1][j] += v
 		}
