@@ -17,12 +17,14 @@
 package main
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os"
 	"os/signal"
 	"strings"
-	"sync/atomic"
+	"syscall"
 
 	"github.com/ffmpeg-go/ffmpeg/avformat"
 	"github.com/ffmpeg-go/ffmpeg/internal/cmdutil"
@@ -64,23 +66,19 @@ func run(arguments []string, stdout, stderr io.Writer) int {
 	}
 
 	// The first interrupt completes the output file. The second interrupt stops the program immediately.
-	var stop atomic.Bool
-	interrupts := make(chan os.Signal, 1)
-	signal.Notify(interrupts, os.Interrupt)
-	defer signal.Stop(interrupts)
-	go func() {
-		<-interrupts
-		stop.Store(true)
-		signal.Stop(interrupts)
-	}()
+	ctx, release := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer release()
+	context.AfterFunc(ctx, release)
 
-	conversion := &conversion{command: c, log: log, stop: &stop}
-	if err := conversion.run(); err != nil {
+	conversion := &conversion{command: c, log: log, context: ctx}
+	err = conversion.run()
+	interrupted := ctx.Err() != nil
+	if err != nil && !(interrupted && errors.Is(err, context.Canceled)) {
 		log.Print(cmdutil.LogError, "Error: %v", err)
 		return exitError
 	}
 	switch {
-	case stop.Load():
+	case interrupted:
 		log.Print(cmdutil.LogInfo, "Exiting normally, received signal")
 		return exitInterrupted
 	case conversion.tooManyErrors():
@@ -117,6 +115,7 @@ Options for an output file:
 Options for an input file:
   -itsoffset TIME     add this time to all times of the file
   -stream_loop COUNT  read the file again this number of times; -1 has no limit
+  -re                 read the file at its usual speed, for a live output; -readrate SPEED sets a different speed
 
 Options for an input file that has no header:
   -ar RATE, -ac CHANNELS, -ch_layout LAYOUT   the format of the audio
