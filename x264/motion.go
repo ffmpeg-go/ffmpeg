@@ -71,7 +71,6 @@ type motion[P sample] struct {
 	sourceAt      [3]int            // The position of the block in the copies of the source.
 	sums          []uint16          // The sums of blocks in the reference picture.
 	sumsAt        int               // The position of the sums of the blocks with 8x8 pixels.
-	sumsSmall     int               // The distance to the sums of the blocks with 4x4 pixels.
 
 	predicted  vector
 	vectorCost int
@@ -330,7 +329,7 @@ func (h *coder[P]) newExhaustiveSearch(s *wholeSearch[P], size int, buffer *[4]i
 	part := size8x8
 	if s.size > size8x8 {
 		part = size4x4
-		e.sumsAt += s.sumsSmall
+		e.sumsAt += len(s.sums) / 2 // These sums are in the second half.
 	}
 	distance := blockWidths[part]
 	sum := func(at int) int { total, _ := h.k.sums[size8x8](s.source[at:], sourceStride); return int(total) }
@@ -362,7 +361,7 @@ func (h *coder[P]) newExhaustiveSearch(s *wholeSearch[P], size int, buffer *[4]i
 		add(0, distance)
 	}
 
-	width := (e.right - e.left + 4) &^ 3
+	width := (e.right - e.left + 3) &^ 3
 	h.scratch.found = slices.Grow(h.scratch.found[:0], width)[:width]
 	e.found = h.scratch.found
 	predicted := -int(s.predicted[0])

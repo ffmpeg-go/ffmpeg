@@ -159,8 +159,7 @@ func (r *reference[P]) find(x, y int) (first, second []P) {
 //   - width, height: the size of the block.
 //   - w: the weight.
 func (k *kernels[P]) moveLuma(dst []P, strideD int, r *reference[P], x, y, width, height int, w *weight) {
-	// The rows of a reference picture always have more samples than the rows of the output.
-	if block, stride := k.getLuma(dst, strideD, r, x, y, width, height, w); stride != strideD {
+	if block, stride := k.getLuma(dst, strideD, r, x, y, width, height, w); &block[0] != &dst[0] {
 		k.copy(dst, strideD, block, stride, width, height)
 	}
 }

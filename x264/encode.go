@@ -108,7 +108,10 @@ func (h *coder[P]) quantizeBlock4(d *block4, g *transformGroup, i int) bool {
 func (h *coder[P]) quantizeGroup(d []block4, g *transformGroup, score *int, limit int) (mask uint) {
 	if h.mb.trellis != 0 {
 		for i := range d[:4] {
-			mask |= uint(toInt(h.quantizeBlock4(&d[i], g, i))) << i
+			if h.quantizeBlock4(&d[i], g, i) {
+				mask |= 1 << i
+				h.mb.cache.nonzero[cacheIndex[g.first+i]] = 1 // The search for the next block uses this flag.
+			}
 		}
 	} else {
 		mask = quantizeBlocks(d[:4], &h.matrices.quant4[g.matrix][g.quantizer], &h.matrices.bias4[g.matrix][g.quantizer])

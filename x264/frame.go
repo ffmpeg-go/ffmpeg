@@ -174,7 +174,6 @@ type frame[P sample] struct {
 	lowLines      int
 	lowAt         int
 	integral      []uint16 // Sums of blocks for the exhaustive search. The positions are the positions of the luma.
-	integralSmall int      // The position of the sums of the 4x4 blocks.
 	weights       [maxReferences][3]weight
 	weightsReady  bool // The buffer has the prediction of the two chroma planes.
 	weighted      [maxReferences][]P
@@ -332,7 +331,6 @@ func (h *coder[P]) newFrame(decoded bool) *frame[P] {
 		if p.Analysis.Motion >= MotionExhaustive {
 			size := len(f.planes[0])
 			f.integral = make([]uint16, size<<toInt(h.frames.haveSmallExhaustive))
-			f.integralSmall = f.at[0] + size
 		}
 	} else {
 		f.allocateSource(p, mb.count, h.frames.haveLow)
