@@ -200,6 +200,8 @@ Information that is not in the data of a packet, such as a new color palette, is
 
 Information about a decoded frame, such as the levels to mix 5.1 channels to stereo, is in `Frame.SideData`. Each type of information is a Go type that implements `avutil.FrameData`. A value does not change after it is on a frame, thus frames can share it. The `ffmpeg` command gives the levels to the filter graph, and the filter `aresample` uses them. If the levels change in a stream, the command configures the graph again.
 
+Some information can apply to a full stream or to one frame, for example the display matrix. `avcodec.OpenDecoder` adds such side data of a video stream to each frame, and the information in the coded data has priority. The function returns a decoder that contains the usual decoder. Thus use `avcodec.DecoderAs` to find the other interfaces of a decoder. `SideDataList.AddFrameData` does the conversion in the other direction, for encoded streams.
+
 ### Add the syntax of coded headers
 
 Some filters change the headers of a stream, such as its colors. The package `avcodec/cbs` reads and writes these headers:
@@ -264,6 +266,7 @@ The command sends all frames through a filter graph, also if the user gives no f
 | `options.go`, `specifier.go` | Read the arguments, and find the options that belong to a stream |
 | `input.go`, `decode.go` | Read packets, correct their times and decode them |
 | `graph.go` | Connect decoders, filter graphs and encoders |
+| `rotation.go` | Rotate the frames as the display matrix specifies |
 | `device.go` | Open the devices, and select a device for each decoder |
 | `videosync.go` | Repeat or drop frames for a constant frame rate |
 | `selection.go`, `encode.go` | Select the streams of each output, and encode or copy them |

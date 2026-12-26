@@ -309,6 +309,29 @@ type Exporter interface {
 // ExportedValue is one value of an [Exporter] as text.
 type ExportedValue struct{ Name, Value string }
 
+// wrapper is a decoder that changes the frames of a different decoder.
+type wrapper interface {
+	// Unwrap returns the other decoder.
+	Unwrap() Decoder
+}
+
+// DecoderAs finds an interface of a decoder, such as [Exporter]. The second result is false if the decoder does not have it.
+//
+// Parameters:
+//   - d: the decoder from [OpenDecoder]. It can be nil.
+func DecoderAs[T any](d Decoder) (value T, found bool) {
+	for {
+		if value, found = d.(T); found {
+			return value, true
+		}
+		w, wrapped := d.(wrapper)
+		if !wrapped {
+			return value, false
+		}
+		d = w.Unwrap()
+	}
+}
+
 // Closer is a decoder or an encoder that has resources outside of the program, such as a session of a device.
 type Closer interface{ Close() }
 

@@ -11,6 +11,7 @@ The general rules are in [../DETAILS.md](../DETAILS.md).
 | `typeb` | `dolbyb`, a port of the effect of sox_ng and of its library libdolbyb |
 | `typec` | `dolbyc`, a new implementation |
 | `types` | `dolbys`, a new implementation |
+| `typesr` | `dolbysr`, a new implementation |
 | `internal/compander` | The parts of the new implementations: filters, side paths, stages and the effect |
 | `internal/tapetest` | Tests that compare a new implementation with published values |
 
@@ -83,12 +84,20 @@ The manual also has values for the complete module. The design did not use the l
 | Tone of 850 Hz at the reference level | -0.5 dB | -0.7 dB |
 | Change at other frequencies at the reference level | About 0.5 dB | -0.7 to 0.6 dB |
 
+The manual of the later Model 363 has a second test: a sine wave 24 dB below the reference level. The design did not use these values. The columns for the effect are for a sample rate of 96 kHz. At 44.1 and 48 kHz, the error at 8 kHz is up to 0.7 dB.
+
+| Frequency | Encoder of the device | `dolbya -e` | Decoder of the device | `dolbya` |
+| --- | ---: | ---: | ---: | ---: |
+| 80 Hz | 5.2 dB | 5.3 dB | -8.6 dB | -8.6 dB |
+| 800 Hz | 5.0 dB | 4.9 dB | -8.9 dB | -8.9 dB |
+| 8 kHz | 6.9 dB | 6.7 dB | -11.3 dB | -11.1 dB |
 A sudden sound at full scale becomes less than 2 dB louder, which is the limit in the manual. The manual does not give the level for this limit. At the reference level, a sudden high frequency can become 4 dB louder for approximately 1 ms.
 
 These are the sources:
 
 - Dolby Laboratories, *Model 361 Instruction Manual*, 1972 to 1975. The circuit description in section 10 and the tests in section 12.
 - Dolby Laboratories, drawing AOC 441, *Cat. 22 Noise Reduction Module Circuit*, 1971.
+- Dolby Laboratories, *Model 363 Two-Channel SR/A-Type Processor Users' Manual*, 1998, page 7-2.
 - R. Dolby, US patent 3846719.
 
 ### The effect `dolbyc`
@@ -135,6 +144,47 @@ These are the sources:
 - R. Dolby, US patent 5185806, the preferred embodiment in the figures 17 to 21.
 - S. Cossette, *A New Analog Recording Process for Use with Consumer Recording Formats*, preprint 3004 of the Audio Engineering Society, 1990.
 
+### The effect `dolbysr`
+
+The paper of R. Dolby from 1987 gives the block diagrams with the frequencies of the filters and the time constants. The encoder has five bands:
+
+1. Two bands for a high level, one for high and one for low frequencies. Before them, a filter decreases very low and very high frequencies ("spectral skewing").
+2. Two bands for a middle level, one for high and one for low frequencies.
+3. A band for a low level, only for high frequencies.
+
+Each band has a part with a variable gain and a filter that slides, as in `dolbys`. The last amplifier adds the sound and the bands, and decreases loud sounds at low and high frequencies ("antisaturation"). The modulation control uses the sound before this amplifier. Thus the bands are not separate stages: the complete encoder is one filter (`compander.Linear`), which the decoder reverses.
+
+A drawing in the manual of the Model 363 gives the parts of the two filters. One resistor has a different value in the effect, because the published curves agree better with it. The paper does not give the gains. They come from a calculation that brings the response as near as possible to the figures 12 and 14 to 16, and to the values for the encoder in the manual.
+
+This is the mean error of the encoder, compared with the figures:
+
+| Test | 44.1 kHz | 48 kHz | 96 kHz |
+| --- | ---: | ---: | ---: |
+| One sine wave, 25 Hz to 16 kHz, -70 to 0 dB (figure 12) | 0.6 dB | 0.6 dB | 0.5 dB |
+| A quiet sine wave beside a loud one (figures 14 to 16) | | 0.7 dB | 0.8 dB |
+
+The largest error is less than 2 dB for one sine wave up to 10 kHz, and approximately 3 dB in the other tests. At a sample rate of 96 kHz, the filters are more accurate above 10 kHz.
+
+The manual has a test for the service of the device: a sine wave 24 dB below the reference level. The design used the values for the encoder, but not those for the decoder. The columns for the effect are for a sample rate of 48 kHz.
+
+| Frequency | Encoder of the device | `dolbysr -e` | Decoder of the device | `dolbysr` |
+| --- | ---: | ---: | ---: | ---: |
+| 80 Hz | 5.0 dB | 5.0 dB | -9.9 dB | -9.2 dB |
+| 800 Hz | 9.1 dB | 9.1 dB | -17.1 dB | -16.8 dB |
+| 8 kHz | 5.5 dB | 5.4 dB | -10.1 dB | -10.8 dB |
+
+The manual permits an error of 0.3 dB for the encoder and 0.9 dB for the decoder.
+
+The paper gives the time constants of the integrators, but not the exact speed of the control for sudden changes. The effect uses the time constant of Dolby B for them (0.27 ms). The levels at which this fast control starts are estimates. The effect does not have the slower suppressor for sudden sounds below 200 Hz. A sudden change of the level can thus have a small error on a real tape.
+
+A sudden sound at the reference level can become up to 20 dB louder for some samples. After 1 ms, the difference is less than 7 dB. Keep the level of the input of the encoder low enough, or the effect must clip these samples.
+
+These are the sources:
+
+- R. Dolby, *The Spectral Recording Process*, Journal of the Audio Engineering Society, volume 35, number 3, 1987.
+- Dolby Laboratories, *Model 363 Two-Channel SR/A-Type Processor Users' Manual*, 1998. The page 7-2 and the circuit of the module Cat. No. 300.
+- R. Dolby, US patent 4922535.
+
 ## Speed
 
 This table shows the time for 10 seconds of 44.1 kHz stereo audio on one core of a 2.1 GHz Intel Xeon, in milliseconds. Run `go test ./sox/dolby/... -bench .` to measure it again. SoX does not have the types other than Dolby B.
@@ -149,3 +199,5 @@ This table shows the time for 10 seconds of 44.1 kHz stereo audio on one core of
 | `dolbyc` | | 143 |
 | `dolbys -e` | | 235 |
 | `dolbys` | | 230 |
+| `dolbysr -e` | | 200 |
+| `dolbysr` | | 270 |

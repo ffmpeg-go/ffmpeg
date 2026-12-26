@@ -23,4 +23,5 @@ import (
 	_ "github.com/ffmpeg-go/ffmpeg/sox/dolby/typeb"
 	_ "github.com/ffmpeg-go/ffmpeg/sox/dolby/typec"
 	_ "github.com/ffmpeg-go/ffmpeg/sox/dolby/types"
+	_ "github.com/ffmpeg-go/ffmpeg/sox/dolby/typesr"
 )

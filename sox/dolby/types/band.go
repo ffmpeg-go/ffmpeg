@@ -53,7 +53,7 @@ func (f *fixedBand) Ahead() (gain, rest float64) {
 }
 
 // attenuate calculates the gain from the control value.
-func (f *fixedBand) attenuate() { f.attenuation = 1 / (1 + libm.FastExp(f.value()-f.offset)) }
+func (f *fixedBand) attenuate() { f.attenuation = 1 / (1 + libm.FastExp(f.Value()-f.offset)) }
 
 // highBand is the side path for high frequencies. It has a fixed band and a sliding band. At each frequency, the output is
 // approximately that of the band with the larger output ("action substitution").
@@ -114,9 +114,9 @@ func newHighBand(v highBandValues, skew compander.Linear, m *modulation, unit, r
 
 // move sets the sliding filter for the control value.
 func (h *highBand) move() {
-	c := h.sliding.value()
+	c := h.sliding.Value()
 	c = float64(c * math.Sqrt(c))
-	h.slide.Slide(c, slideStart, h.rate)
+	h.slide.Slide(c, slideStart, .25, h.rate)
 }
 
 // Ahead implements [compander.Linear].
@@ -143,7 +143,7 @@ func (h *highBand) Next(in float64) float64 {
 	h.fixed.attenuate()
 
 	weighted = math.Abs(h.slideWeight.Next(out - float64(portion*fixed)))
-	h.sliding.next(weighted-float64(h.slideControl*m.high), weighted-float64(h.slideControl*m.smooth), h.fixed.sudden)
+	h.sliding.next(weighted-float64(h.slideControl*m.high), weighted-float64(h.slideControl*m.smooth), h.fixed.Sudden)
 	h.move()
 	return h.gain * out
 }

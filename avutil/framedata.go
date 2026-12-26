@@ -66,13 +66,21 @@ func FindFrameData[T FrameData](list FrameDataList) (value T, found bool) {
 //   - list: the list.
 //   - value: the value.
 func SetFrameData[T FrameData](list FrameDataList, value T) FrameDataList {
-	result := make(FrameDataList, 0, len(list)+1)
+	return append(RemoveFrameData[T](list), value)
+}
+
+// RemoveFrameData returns a new list without the value that has the type T.
+//
+// Parameters:
+//   - list: the list.
+func RemoveFrameData[T FrameData](list FrameDataList) FrameDataList {
+	result := make(FrameDataList, 0, len(list)+1) // Usually, one value replaces the other value.
 	for _, d := range list {
 		if _, same := d.(T); !same {
 			result = append(result, d)
 		}
 	}
-	return append(result, value)
+	return result
 }
 
 // WithoutChannels returns a list without the values that depend on the channel layout.
