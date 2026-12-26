@@ -62,10 +62,10 @@ type discFormat interface {
 
 // discDecoder is a decoder for subtitles on a disc.
 type discDecoder struct {
+	format
 	discFormat
-	stream avcodec.Parameters
-	start  int64 // The time of the first packet of the subtitle.
-	last   picture
+	start int64 // The time of the first packet of the subtitle.
+	last  picture
 }
 
 // registerDisc adds a decoder.
@@ -73,18 +73,15 @@ type discDecoder struct {
 // Parameters:
 //   - id: the codec. The decoder has the same name.
 //   - longName: the full name.
-//   - format: makes a new format.
-func registerDisc(id avcodec.ID, longName string, format func() discFormat) {
+//   - create: makes a new format.
+func registerDisc(id avcodec.ID, longName string, create func() discFormat) {
 	avcodec.RegisterDecoder(&avcodec.DecoderDescriptor{
 		Descriptor: avcodec.Descriptor{Name: string(id), LongName: longName, ID: id, Type: avcodec.Subtitle},
 		New: func(stream *avcodec.Parameters, _ *avutil.Options) (avcodec.Decoder, error) {
-			return &discDecoder{discFormat: format(), stream: *stream, start: avutil.NoTimestamp}, nil
+			return &discDecoder{format: format{*stream}, discFormat: create(), start: avutil.NoTimestamp}, nil
 		},
 	})
 }
-
-// Parameters implements [avcodec.Decoder].
-func (d *discDecoder) Parameters() *avcodec.Parameters { return &d.stream }
 
 // Decode implements [avcodec.Decoder].
 func (d *discDecoder) Decode(p *avcodec.Packet, emit func(*avutil.Frame) error) error {

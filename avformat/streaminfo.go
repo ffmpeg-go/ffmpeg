@@ -284,8 +284,7 @@ func (in *Input) tryDecode(s *Stream, p *avcodec.Packet) {
 	} else if info.state == decoderUntried {
 		info.state = decoderFound
 	}
-	if info.state != decoderFound || info.decoder == nil || p != nil && len(p.Data) == 0 && p.Frame == nil ||
-		s.Type != avcodec.Audio && s.Type != avcodec.Video {
+	if info.state != decoderFound || info.decoder == nil || p != nil && len(p.Data) == 0 && p.Frame == nil || s.Type == avcodec.Data {
 		return
 	}
 	d, _ := avcodec.FindDecoder(s.ID)

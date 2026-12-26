@@ -1,0 +1,54 @@
+File Format=MacCaption_MCC V2.0
+
+///////////////////////////////////////////////////////////////////////////////////
+// Computer Prompting and Captioning Company
+// Ancillary Data Packet Transfer File
+//
+// Permission to generate this format is granted provided that
+//   1. This ANC Transfer file format is used on an as-is basis and no warranty is given, and
+//   2. This entire descriptive information text is included in a generated .mcc file.
+//
+// General file format:
+//   HH:MM:SS:FF(tab)[Hexadecimal ANC data in groups of 2 characters]
+//     Hexadecimal data starts with the Ancillary Data Packet DID (Data ID defined in S291M)
+//       and concludes with the Check Sum following the User Data Words.
+//     Each time code line must contain at most one complete ancillary data packet.
+//     To transfer additional ANC Data successive lines may contain identical time code.
+//     Time Code Rate=[24, 25, 30, 30DF, 50, 60, 60DF]
+//
+//   ANC data bytes may be represented by one ASCII character according to the following schema:
+//     G  FAh 00h 00h
+//     H  2 x (FAh 00h 00h)
+//     I  3 x (FAh 00h 00h)
+//     J  4 x (FAh 00h 00h)
+//     K  5 x (FAh 00h 00h)
+//     L  6 x (FAh 00h 00h)
+//     M  7 x (FAh 00h 00h)
+//     N  8 x (FAh 00h 00h)
+//     O  9 x (FAh 00h 00h)
+//     P  FBh 80h 80h
+//     Q  FCh 80h 80h
+//     R  FDh 80h 80h
+//     S  96h 69h
+//     T  61h 01h
+//     U  E1h 00h 00h 00h
+//     Z  00h
+//
+///////////////////////////////////////////////////////////////////////////////////
+
+UUID=0087C4F6-A6B4-5469-8C8E-BBF44950401D
+Creation Program=Lavf
+Creation Date=Monday, February 3, 2020
+Creation Time=10:20:30
+Time Code Rate=30DF
+
+00:00:01:00	T37S374F43ZZ72EEFC9420FC9420FC94AEFC94AEFC9470FC9470FCC8E5FCECECFCEF20FC70EFFC70ADFCEF6EFC9137FC913774ZZAB99
+00:00:02:00	T19S194F43Z0172E4FC942CFC942CFC942FFC942F74Z01947B
+00:00:03:15	T4CS4C4F43Z0272F5FC9420FC9420FC94AEFC94AEFC13CEFC13CEFC52E5FC6420FC2620FCE9F4FC61ECFCE9E3FC9468FC9468FC97A1FC97A1FC52E5FC6420FC62E5FCECEFFCF78074Z0237AE
+00:00:04:10	T13S134F43Z0372E2FC942FFC942F74Z031075
+00:00:06:00	T13S134F43Z0472E2FC942CFC942C74Z041475
+00:00:07:00	T31S314F43Z0572ECFC9425FC9425FC94ADFC94ADFC9470FC9470FC524FFC4C4CFC20D5FCD020FC4FCEFC458074Z059693
+00:00:08:00	T34S344F43Z0672EDFC94ADFC94ADFC9470FC9470FC524FFC4C4CFC20D5FCD020FC5457FCB080FC94A1FC94A1FC4F8074Z06D496
+00:00:09:00	T2ES2E4F43Z0772EBFC94ADFC94ADFC94D0FC94D0FC3E3EFC20DCFC2AFBFC7CFDFCFE80FC92A1FC92A174Z074A90
+00:00:10:00	T37S374F43Z0872EEFC9429FC9429FC9140FC9140FCD061FCE96EFCF480FC91AEFC91AEFCEF6EFC94A4FC94A4FC1C20FC1C2074Z08B199
+00:00:12:00	T16S164F43Z0972E3FC942CFC942CFC152C74Z09C978

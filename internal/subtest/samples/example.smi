@@ -1,0 +1,8 @@
+<SAMI>
+<HEAD><TITLE>Example</TITLE><STYLE TYPE="text/css"><!-- P { color: white; } --></STYLE></HEAD>
+<BODY>
+<SYNC Start=1000><P Class=ENCC>First<br>line &amp; <b>bold</b>
+<SYNC Start=2500><P Class=ENCC>&nbsp;
+<SYNC Start="4000"><P ID=Source>Speaker<P Class=ENCC><font color="#ff0000">red</font> <i>text</i>
+</BODY>
+</SAMI>

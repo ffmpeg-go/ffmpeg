@@ -1,0 +1,6 @@
+<window height="250" width="300" duration="15" bgcolor="yellow">
+Before the first time
+<br/><time begin="3"/><b>bold</b> line
+<br/><time begin="0:00:06.5" end="8"/><font color="red" size="+2">large</font>
+<clear/><time begin="9"/>last
+</window>

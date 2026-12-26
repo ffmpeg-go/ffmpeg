@@ -76,7 +76,7 @@ func (w Wrapping) isValid() bool {
 const (
 	maxData     = 255                      // The largest number of data words in an ancillary packet.
 	maxSamples  = maxData + 4              // The data, the two words of the type, the number of words, and the checksum.
-	maxPayload  = (maxSamples + 2) / 3 * 4 // The largest size of the samples.
+	MaxPayload  = (maxSamples + 2) / 3 * 4 // The largest size of the samples.
 	entryHeader = 2 + 1 + 1 + 2 + 4 + 4    // The size of the fields before the samples.
 	countSize   = 2                        // The size of the number of entries.
 )
@@ -94,6 +94,15 @@ func invalid(format string, args ...any) error {
 type Packet struct {
 	Type, Subtype uint8  // The data identifier (DID), and the secondary data identifier (SDID) or the block number.
 	Data          []byte // At most 255 bytes.
+}
+
+// Checksum returns the checksum of the packet.
+func (p Packet) Checksum() uint8 {
+	sum := p.Type + p.Subtype + uint8(len(p.Data))
+	for _, b := range p.Data {
+		sum += b
+	}
+	return sum
 }
 
 // Entry is an ancillary packet with its position in the picture.
@@ -119,7 +128,7 @@ func NewEntry(line uint16, wrapping Wrapping, coding SampleCoding, p Packet) (En
 	if len(p.Data) > maxData {
 		return Entry{}, invalid("a packet with %d bytes", len(p.Data))
 	}
-	payload := make([]byte, 0, maxPayload)
+	payload := make([]byte, 0, MaxPayload)
 	payload = append(append(payload, p.Type, p.Subtype, byte(len(p.Data))), p.Data...)
 	count := len(payload)
 	return Entry{line, wrapping, coding, uint16(count), payload[:paddedSize(count)]}, nil
@@ -164,7 +173,7 @@ func Append(data []byte, e Entry) ([]byte, error) {
 	if len(data) == 0 {
 		data = make([]byte, countSize, countSize+entryHeader+len(e.Payload))
 	}
-	if len(data) < countSize || len(e.Payload) > maxPayload {
+	if len(data) < countSize || len(e.Payload) > MaxPayload {
 		return nil, invalid("size of a packet or of an entry")
 	}
 	count := binary.BigEndian.Uint16(data) + 1
@@ -220,7 +229,7 @@ func readEntry(data []byte) (e Entry, size int, err error) {
 	}
 	length, element := binary.BigEndian.Uint32(data[6:]), binary.BigEndian.Uint32(data[10:])
 	data = data[entryHeader:]
-	if element != 1 || length > maxPayload || int(length) > len(data) {
+	if element != 1 || length > MaxPayload || int(length) > len(data) {
 		return e, 0, invalid("an entry with %d elements of %d bytes", length, element)
 	}
 	e.Payload = data[:length]

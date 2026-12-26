@@ -1,0 +1,3 @@
+[10][25]First|second line
+[30][] /italic|\bold|\/_all
+[45][60]_underlined|normal

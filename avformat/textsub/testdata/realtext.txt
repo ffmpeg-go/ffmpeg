@@ -1,0 +1,19 @@
+0,0,0,0,28,-1,K__
+0,300,300,1500,39,92,K__
+0,605,605,195,82,131,K__
+0,900,900,1500,32,213,K__
+0,realtext,unknown,-99,,0/0,0/0,1/100,0,N/A,65,,
+
+Before the first time
+<br/>
+--
+<time begin="3"/><b>bold</b> line
+<br/>
+--
+<time begin="0:00:06.5" end="8"/><font color="red" size="+2">large</font>
+<clear/>
+--
+<time begin="9"/>last
+</window>
+
+--

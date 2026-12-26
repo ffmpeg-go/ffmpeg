@@ -110,10 +110,10 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avcodec/smpte436` | Ancillary data in the form of SMPTE 436M, and the bitstream filters `eia608_to_smpte436m` and `smpte436m_to_eia608` for closed captions |
 | `avcodec/dvbsub` | The parser for DVB subtitles |
 | `avcodec/captions` | The decoders for closed captions (CEA-608 and CEA-708), teletext and emergency alerts (SCTE 18) |
-| `avcodec/bitmapsub` | The decoders for subtitle images from Video CD (CVD and SVCD) and from cable television (SCTE 27) |
+| `avcodec/bitmapsub` | The codecs for subtitles that are images: DVD, DVB and XSUB (DivX). It also has the decoders for Blu-ray (PGS), Video CD (CVD and SVCD) and cable television (SCTE 27). The interfaces `packetReader` and `packetWriter` contain the steps that are different for each codec |
 | `avcodec/dvd` | The parsers for the subtitles and the navigation data of DVDs |
 | `avcodec/ass` | The scripts and the events of ASS and SSA. All decoders for text subtitles give such events, and all encoders read them |
-| `avcodec/textsub` | The codecs SubRip, WebVTT and plain text, and the decoders for PJS, SubViewer 1, VPlayer and Spruce STL |
+| `avcodec/textsub` | The codecs SubRip, WebVTT, `mov_text` (MP4) and plain text, the encoder for TTML, and the decoders for JACOsub, MicroDVD, MPL2, PJS, RealText, SAMI, SubViewer, SubViewer 1, VPlayer and Spruce STL |
 | `avcodec/timedtext` | The decoders for text subtitles with a layout: EBU STL, Blu-ray text (HDMV TextST), Kate, TTML and USF |
 | `internal/ttml`, `internal/xmltree` | The times in a TTML document, and XML documents in memory |
 | `avcodec/picture` | The parts that decoders of pictures and of simple video codecs have in common. A decoder gives one function that reads a packet and returns a frame |
@@ -136,7 +136,7 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avcodec/wrapped` | A codec that sends a frame through the packet functions without a copy |
 | `avformat` | The interfaces for demuxers, muxers and protocols, the work that all formats have in common, and buffered input and output |
 | `avformat/wav`, `avformat/flac`, `avformat/mp3`, `avformat/ac3`, `avformat/dts`, `avformat/aac`, `avformat/pcm`, `avformat/rawvideo` | The file formats |
-| `avformat/textsub` | The demuxers and the muxers for ASS, SRT, WebVTT and TTML files, and the demuxers for PJS, SubViewer 1, VPlayer, Spruce STL, EBU STL and USF files |
+| `avformat/textsub` | The demuxers and the muxers for ASS, SRT, WebVTT, TTML, JACOsub, LRC and MicroDVD files, and for files with closed captions (MCC and RCWT). It also has the demuxers for AQTitle, EBU STL, MPL2, MPSub, PJS, RealText, SAMI, Spruce STL, SubViewer, SubViewer 1, TED Talks, USF, VobSub and VPlayer files |
 | `avformat/rawaudio` | Files that contain only the packets of one codec: AC-4, ADX, aptX, aptX HD, Codec 2, DFPWM, G.722, G.723.1, G.726, G.728, G.729 (also BIT files), GSM, iLBC, LC3, MLP, SBC or TrueHD |
 | `avformat/gameaudio` | The audio files of game consoles and computer games: the PlayStation (ADS, MSF, MTAF, SVAG, SVS, VAG, VPK, XVAG), the GameCube, the Wii, the Dreamcast and other consoles (3DO STR, ADP, AFC, AST, DCSTR, FSB, GENH, MCA, RedSpark, RSD, SDNS), computers (ALP, APC, APM, Argonaut ASF, BRP and CVG, BOA, DERF, FWSE, KVAG, WADY, Westwood AUD, XA), and libraries that many games use (ACE, AIX, Bink Audio, HCA, MUSX). There are muxers for ALP, APM, Argonaut ASF and CVG, AST, KVAG and Westwood AUD |
 | `avformat/oma` | The demuxer and the muxer for the files of portable players and MiniDisc recorders of Sony (OMA, AA3). The demuxer also decrypts files if it knows the key |
@@ -154,7 +154,7 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avformat/iamf`, `avutil/iamf` | Immersive audio (IAMF): the demuxer and the muxer, and the description of the audio elements and the mixes. The MP4 demuxer and muxer use the same reader and writer |
 | `avformat/mpegps` | The demuxer for MPEG program streams: MPG files, DVDs, HD DVDs, DVD-Audio, and files of games and cameras. The muxers for MPG, VOB, VCD, SVCD and DVD files |
 | `avformat/mpegts` | MPEG transport streams (`.ts`, `.m2ts`) with their programs and tables |
-| `avformat/elementary` | Files that contain only one video stream, such as `.h264`, `.hevc`, `.m4v`, `.mjpeg`, `.ipu`, `.obu`, `.evc` and `.apv`, and files with DVB subtitles or teletext. It also reads VC-1, Dirac, DNxHD, AVS and JPEG 2000 video, but a packet is a complete picture only if the parser of the codec is in the port. The files `headers.go` and `tests.go` have the formats with a header, such as VC-1 test files |
+| `avformat/elementary` | Files that contain only one video stream, such as `.h264`, `.hevc`, `.m4v`, `.mjpeg`, `.ipu`, `.obu`, `.evc` and `.apv`, and files with DVB subtitles or teletext. The demuxer and the muxer for the subtitles of Blu-ray discs (SUP) are also here. It also reads VC-1, Dirac, DNxHD, AVS and JPEG 2000 video, but a packet is a complete picture only if the parser of the codec is in the port. The files `headers.go` and `tests.go` have the formats with a header, such as VC-1 test files |
 | `avformat/textscreen` | The demuxers for the text screens of old computers: ANSI art (TTY), Artworx (ADF), BIN, iCEDraw (IDF) and XBIN, with their fonts, palettes and SAUCE data. The muxer `iterm2` shows pictures in a terminal |
 | `avformat/sbg` | The demuxer for the scripts of SBaGen, a program that makes binaural beats. The demuxer changes a script into a list of sine waves and noise for the decoder `wavesynth` |
 | `avformat/fits`, `avcodec/fits` | The demuxer and the muxer for FITS files, the pictures of telescopes, and the reader for the header of a picture |
@@ -313,7 +313,7 @@ A demuxer for a format with ID3v2 tags uses `id3.WithTags`. A muxer that writes 
 A decoder for subtitles gives frames with the field `Subtitle`. The field contains regions, and each region is an image or an ASS event. The times of these frames are always in microseconds.
 
 1. For text, call `ass.NewDecoder` with a function that converts one packet to an ASS text. It supplies the header with the styles, the numbers of the events and the frames. Use `ass.Escape` for the characters that have a special function in ASS.
-2. For images, put the pixels and the colors in the region. Set `Start` and `End` in milliseconds.
+2. For images, put the pixels and the colors in the region. Set `Start` and `End` in milliseconds. In `avcodec/bitmapsub`, a decoder needs only the method `read` of `packetReader`, and an encoder needs only the method `write` of `packetWriter`.
 3. If the time of a frame is not the time of its packet, set `PTS`. If not, use `avutil.NoTimestamp`. `avcodec.OpenDecoder` then sets the time, and also the duration if `End` is zero. It also converts the character set.
 4. An encoder for text gets the styles from the field `SubtitleHeader`. Give the text of the event and an `ass.Receiver` to `ass.Read`. The receiver gets the text and the commands. Embed `ass.Ignorer` to ignore the commands that the format does not have.
 5. Embed `ass.Format` for the method `Parameters`.
@@ -1421,6 +1421,8 @@ The video parsers read 320 MB (H.261) to 1450 MB in each second on one core. The
 
 The headers of AV1 have many elements. The benchmark reads the headers of 60 000 temporal units in each second, and writes those of 140 000. For H.264, it reads the headers of 230 000 pictures in each second, and writes those of 340 000. For HEVC, it reads 48 000 and writes 76 000. For VVC, it reads 51 000 and writes 115 000. For MPEG-2, it reads 170 000 and writes 300 000. For VP9, it reads 860 000 frames and writes 3 000 000.
 
+The decoders for subtitle images need 10 to 60 microseconds for each subtitle. The encoders need 15 to 70 microseconds. The encoder for DVD subtitles counts the pixels of each color, and this is the largest part of its time.
+
 The demuxer for TTML reads and divides 9 MB of text in each second. The time for each subtitle does not depend on the size of the file. The decoders for TTML, USF, EBU STL and TextST need 6 to 71 microseconds for each subtitle.
 
 The decoder for line 21 captions reads 17 MB in each second. The decoder for digital captions reads 3 MB in each second, and the decoder for teletext reads 70 MB. One second of video has only 1200 bytes of captions. The filter `readeia608` examines the usual 30 lines of a picture in 1 ms.
@@ -1692,8 +1694,8 @@ The encoder and the decoder process the planes of a picture at the same time. Th
 These parts give an error:
 
 - Options for components that are not in the port yet.
-- Subtitle codecs that are not in the port yet, such as MOV text, and the conversion of images to text. The port can copy these streams.
-- Subtitles in a filter graph.
+- The conversion of images to text, which FFmpeg also does not have.
+- Subtitles in a filter graph, for example to put the images of a DVD on the picture.
 - The types of devices, because their modules are not in the port yet. The options and the filters for devices are ready.
 - The hash functions MurmurHash3 and RIPEMD in the checksum muxers.
 - The options `-stereo3d`, `-dump_attachment` and `-force_key_frames` of `ffmpeg`.
@@ -1755,6 +1757,8 @@ These parts have a different behaviour:
 - FFmpeg decodes teletext only with the library libzvbi. The text of the port has different markup.
 - The command does not ask before it replaces a file. It stops, unless you use `-y`.
 - The messages on the terminal are shorter.
+- In a DVD subtitle that is damaged, FFmpeg can read old bytes after the end of the data. The port reads zeros.
+- If the port has no encoder for the subtitles of a file format, such as SUP, `-c copy` copies them. FFmpeg needs `-c:s copy` or `-map`.
 - In a UTF-16 subtitle file, FFmpeg removes a part of a character that is not ASCII if it comes directly after a line break. The port keeps the character.
 - With `-stream_loop`, FFmpeg cannot go to the start of a text subtitle file, and stops with an error. The port reads the file again.
 - The command does not show the chapters and the ID3 tags of a WAV file.

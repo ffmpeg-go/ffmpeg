@@ -18,6 +18,7 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/avsuite-go/ffmpeg/internal/reftest"
@@ -74,13 +75,53 @@ func TestSubtitlesAgainstFFmpeg(t *testing.T) {
 		add(in+" -c:s text -bitexact -f framecrc -", "")
 		add(in+" -c:s ass -frames:s 2 -bitexact -f framecrc -", "")
 		add(in+" -c:s srt -bitexact OUT/out.mkv", "out.mkv")
+		// An MP4 file cannot have a subtitle whose end is not known.
+		hasNoEnd := format == "sami" || format == "vplayer" || format == "subviewer1"
+		all = append(all, comparison{args: in + " -c:s mov_text -bitexact OUT/out.mp4", out: "out.mp4", failure: hasNoEnd})
+		add(in+" -bitexact OUT/out.ttml", "out.ttml")
 	}
+	const captions = " -map 0 -c copy -creation_time 2020-02-03T10:20:30 -override_time_code_rate 30 -bitexact -f "
+	for _, out := range []struct{ input, format string }{
+		{"example.jss", "jacosub"}, {"example.lrc", "lrc"}, {"example-microdvd.sub", "microdvd"}, {"example.scc", "rcwt"},
+	} {
+		add("-i "+out.input+" -map 0 -c copy -bitexact -f "+out.format+" OUT/out", "out")
+	}
+	add("-i example.scc"+captions+"mcc OUT/out.mcc", "out.mcc")
 	add("-keep_ass_markup 1 -i example.srt -bitexact OUT/out.ass", "out.ass")
 	add("-sub_charenc latin1 -i example.srt -bitexact OUT/out.ass", "out.ass")
 	add("-i example.ass -ignore_readorder 1 -bitexact OUT/out.ass", "out.ass")
 	add("-itsoffset 2 -i example.srt -metadata:s language=eng -bitexact OUT/out.mkv", "out.mkv")
 	add("-i in.wav -i example.srt -map 0 -map 1 -map 1 -c:s:0 copy -c:s:1 webvtt -c:a pcm_s16le -bitexact OUT/out.mkv", "out.mkv")
 	add("-i example.srt -map 0 -map 0 -c:s:0 ass -c:s:1 text -bitexact -f framemd5 -", "")
+	compareAll(t, input, all)
+}
+
+// TestPictureSubtitlesAgainstFFmpeg converts and copies subtitles that are images.
+func TestPictureSubtitlesAgainstFFmpeg(t *testing.T) {
+	const source = "../../avcodec/bitmapsub/testdata/"
+	input := t.TempDir()
+	for _, name := range []string{"pictures.sup", "pictures.idx", "pictures.sub"} {
+		data, err := os.ReadFile(source + name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		write(t, input, name, data)
+	}
+	var all []comparison
+	for _, name := range []string{"pictures.sup", "pictures.idx"} {
+		in := "-i " + name + " -map 0 -c:s "
+		for _, codec := range []string{"copy", "dvdsub", "dvbsub"} {
+			for _, extension := range []string{".mkv", ".ts", ".vob"} {
+				if codec == "dvbsub" && extension == ".vob" || strings.HasSuffix(name, "sup") && codec == "copy" && extension == ".vob" {
+					continue // A program stream can have only the subtitles of a DVD.
+				}
+				all = append(all, comparison{args: in + codec + " -bitexact OUT/out" + extension, out: "out" + extension})
+			}
+		}
+		all = append(all, comparison{args: "-ss 4 " + in + "copy -bitexact -f framecrc -"})
+	}
+	all = append(all, comparison{args: "-i pictures.idx -c:s xsub -bitexact OUT/out.avi", out: "out.avi"},
+		comparison{args: "-i pictures.sup -map 0 -c copy -bitexact OUT/out.sup", out: "out.sup"})
 	compareAll(t, input, all)
 }
 
@@ -95,7 +136,7 @@ func TestDamagedSubtitlesAgainstFFmpeg(t *testing.T) {
 			at := len(file) * (2*i + 3) / 20
 			damaged := string(rune('a'+i)) + name
 			write(t, input, damaged, []byte(string(file[:at])+change+string(file[at+2:])))
-			all = append(all, comparison{args: "-f " + format + " -i " + damaged + " -bitexact OUT/out.ass", out: "out.ass"})
+			all = append(all, comparison{args: "-f " + format + " -i " + damaged + " -bitexact OUT/out.ass", out: "out.ass", damaged: true})
 		}
 	}
 	compareAll(t, input, all)

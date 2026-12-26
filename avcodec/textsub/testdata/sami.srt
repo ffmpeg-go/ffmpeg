@@ -1,0 +1,10 @@
+1
+00:00:01,000 --> 00:00:02,500
+First
+line &amp; <b>bold</b>
+
+2
+00:00:04,000 --> 1193:02:51,295
+<i>Speaker</i>
+<font color="#ff0000">red</font> <i>text</i>
+

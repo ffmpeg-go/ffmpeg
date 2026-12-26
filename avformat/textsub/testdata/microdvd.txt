@@ -1,0 +1,10 @@
+0,25,25,25,33,62,K__
+0,50,50,50,29,104,K__
+0,100,100,25,30,140,K__
+0,microdvd,unknown,-99,,0/0,0/0,1/25,25,N/A,34,,
+{Y:ib}{y:us}bold italic|next line
+--
+{c:$345678}until the next one
+--
+{o:10,20}{C:$abcdef}{P:1}color
+--

@@ -1,0 +1,10 @@
+0,10,10,15,17,0,K__
+0,30,30,15,21,26,K__
+0,45,45,15,18,54,K__
+0,mpl2,unknown,-99,,0/0,0/0,1/10,10,N/A,0,,
+First|second line
+--
+ /italic|\bold|\/_all
+--
+_underlined|normal
+--

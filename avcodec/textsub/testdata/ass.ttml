@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<tt
+  xmlns="http://www.w3.org/ns/ttml"
+  xmlns:ttm="http://www.w3.org/ns/ttml#metadata"
+  xmlns:tts="http://www.w3.org/ns/ttml#styling"
+  xmlns:ttp="http://www.w3.org/ns/ttml#parameter"
+  ttp:cellResolution="640 480"
+  xml:lang="">
+  <head>
+    <layout>
+      <region xml:id="Default"
+        tts:origin="2% 0%"
+        tts:extent="98% 98%"
+        tts:displayAlign="after"
+        tts:textAlign="center"
+        tts:fontSize="16c"
+        tts:fontFamily="Arial"
+        tts:overflow="visible" />
+      <region xml:id="Loud"
+        tts:origin="2% 2%"
+        tts:extent="98% 100%"
+        tts:displayAlign="before"
+        tts:textAlign="center"
+        tts:fontSize="40c"
+        tts:fontFamily="Times New Roman"
+        tts:overflow="visible" />
+    </layout>
+  </head>
+  <body>
+    <div>
+      <p
+        begin="00:00:01.000"
+        end="00:00:02.500"><span region="Default">Bold and italic text<br/>in two lines\hwith a space</span></p>
+      <p
+        begin="00:00:03.000"
+        end="00:00:04.000"><span region="Loud">The second subtitle comes first in the file</span></p>
+      <p
+        begin="00:00:04.000"
+        end="00:00:06.000"><span region="Default">Red normal loudkara</span></p>
+      <p
+        begin="00:00:08.000"
+        end="00:00:09.000"><span region="Default">1 &lt; 2 &amp; 3 &gt; 2, {comment}done</span></p>
+      <p
+        begin="00:00:08.000"
+        end="00:00:09.000"><span region="Default">1 &lt; 2 &amp; 3 &gt; 2, {comment}done</span></p>
+    </div>
+  </body>
+</tt>

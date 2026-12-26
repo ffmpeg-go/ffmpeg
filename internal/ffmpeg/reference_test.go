@@ -36,6 +36,7 @@ type comparison struct {
 	out     string // The name of the output file, or empty to compare the standard output. A period selects all files.
 	stdin   string // The name of the input file for the standard input, or empty.
 	failure bool   // True if the C version must fail.
+	damaged bool   // The two versions can refuse the file.
 	plain   bool   // True to use only the C code of the C version, because its vector code gives different results.
 	ignore  string // The start of the text lines that can be different, or empty.
 }
@@ -127,7 +128,7 @@ func compare(t *testing.T, input string, c comparison) {
 		}
 		return reftest.Command(tb, args...)
 	})
-	if wantFailed != c.failure {
+	if wantFailed != c.failure && !c.damaged {
 		t.Fatalf("the C version of FFmpeg: failure is %v, want %v\n%s", wantFailed, c.failure, wantMessage)
 	}
 	got, failed, message := convert(port)
