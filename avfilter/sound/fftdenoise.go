@@ -445,7 +445,7 @@ func (d *fftDenoiser) findFloor(c *fftDenoiserChannel) {
 	for _, v := range c.magnitudes {
 		largest = max(largest, math.Abs(v-mean))
 	}
-	offset := d.floorOffset * (largest / mean)
+	offset := float64(d.floorOffset * (largest / mean))
 	// Silence also counts as noise.
 	floor := limited(float64(10*libm.Log10(mean))-100+offset, -90, -20)
 	c.noiseFloor = float64(0.1*floor) + float64(c.noiseFloor*0.9)
