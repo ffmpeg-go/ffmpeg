@@ -15,7 +15,7 @@ ffmpeg-go is a port of [FFmpeg](https://ffmpeg.org) to the Go language. Its goal
 
 The project is at an early stage.
 The `ffmpeg` command converts WAV, FLAC, MP3, MP2, AAC, AC-3, E-AC-3 (Dolby Digital), DTS, Vorbis, Opus and ADPCM files, raw PCM audio and raw video.
-It also reads H.264, HEVC and VP9 video, writes MPEG-1, MPEG-2 and MPEG-4 video, and reads HE-AAC and xHE-AAC files, with their tags and cover pictures.
+It also reads H.264, HEVC and VP9 video, writes MPEG-1, MPEG-2, MPEG-4, H.263, WMV, Flash, RealVideo and Motion JPEG video, and reads HE-AAC and xHE-AAC files, with their tags and cover pictures.
 It reads and writes MP4, MOV, 3GP, Matroska, WebM, Ogg, MPEG transport stream, IVF, CAF, NUT and IAMF (immersive audio) files, and copies their streams without a change.
 It reads FLV, AVI and raw DV files.
 It also shows the contents of HEIC and AVIF pictures.
