@@ -1,0 +1,17 @@
+WEBVTT
+
+00:01.000 --> 00:02.500
+<b>Bold <i>and italic</i></b> text
+in two lines\hwith<u> a space</u>
+
+00:03.000 --> 00:04.000
+<b><i><u>The second subtitle comes first in the file</u></i></b>
+
+00:04.000 --> 00:06.000
+Red normal <b><i><u>loudka<00:04.200>ra<00:04.500></u></i></b>
+
+00:08.000 --> 00:09.000
+1 < 2 & 3 > 2, {comment}done
+
+00:08.000 --> 00:09.000
+1 < 2 & 3 > 2, {comment}done

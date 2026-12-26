@@ -20,6 +20,7 @@ import (
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/adpcm"
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/adx"
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/apv"
+	_ "github.com/ffmpeg-go/ffmpeg/avcodec/ass"
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/av1"
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/bsf"
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/dca"
@@ -46,6 +47,7 @@ import (
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/prores"
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/rawvideo"
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/smpte436"
+	_ "github.com/ffmpeg-go/ffmpeg/avcodec/textsub"
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/vorbis"
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/vp3"
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/vp9"
@@ -78,5 +80,6 @@ import (
 	_ "github.com/ffmpeg-go/ffmpeg/avformat/rawaudio"
 	_ "github.com/ffmpeg-go/ffmpeg/avformat/rawvideo"
 	_ "github.com/ffmpeg-go/ffmpeg/avformat/spdif"
+	_ "github.com/ffmpeg-go/ffmpeg/avformat/textsub"
 	_ "github.com/ffmpeg-go/ffmpeg/avformat/wav"
 )

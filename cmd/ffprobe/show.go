@@ -21,6 +21,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -169,6 +170,10 @@ func (p *probe) showPacket(w *textformat.Writer, packet *avcodec.Packet) {
 //   - index: the number of the stream.
 func (p *probe) showFrame(w *textformat.Writer, frame *avutil.Frame, packet *avcodec.Packet, index int) {
 	s := p.in.Streams[index]
+	if frame.Subtitle != nil {
+		showSubtitle(w, frame)
+		return
+	}
 	dts, position, size := int64(avutil.NoTimestamp), int64(-1), 0
 	if packet != nil {
 		dts, position, size = packet.DTS, packet.Position, len(packet.Data)
@@ -231,6 +236,28 @@ func (p *probe) showFrame(w *textformat.Writer, frame *avutil.Frame, packet *avc
 	property(w, "color_transfer", frame.Color.Transfer, "unknown")
 	property(w, "chroma_location", frame.Color.Location, "unspecified")
 	property(w, "alpha_mode", frame.Color.Alpha, "unspecified")
+}
+
+// showSubtitle writes the section for a subtitle.
+//
+// Parameters:
+//   - w: the output.
+//   - frame: the frame with the subtitle.
+func showSubtitle(w *textformat.Writer, frame *avutil.Frame) {
+	s := frame.Subtitle
+	w.Begin("subtitle")
+	defer w.End()
+	w.String("media_type", avcodec.Subtitle.String())
+	w.Timestamp("pts", frame.PTS)
+	w.Time("pts_time", frame.PTS, avutil.Microseconds)
+	format := int64(0)
+	if slices.ContainsFunc(s.Regions, func(r avutil.SubtitleRegion) bool { return r.Pixels == nil }) {
+		format = 1 // Text
+	}
+	w.Integer("format", format)
+	w.Integer("start_display_time", int64(s.Start))
+	w.Integer("end_display_time", int64(s.End))
+	w.Integer("num_rects", int64(len(s.Regions)))
 }
 
 // showAspect writes an aspect ratio, or "N/A" if it is not known.

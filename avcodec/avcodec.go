@@ -69,6 +69,10 @@ type Parameters struct {
 	FieldOrder    FieldOrder
 	VideoDelay    int // The number of frames that a decoder must keep to put the frames in the correct order.
 
+	// SubtitleHeader is the start of the ASS script to which the events of a text subtitle belong. A subtitle decoder sets it,
+	// and a subtitle encoder reads it.
+	SubtitleHeader []byte
+
 	Profile, Level Grade
 	RateLimits     RateLimits
 
@@ -169,7 +173,7 @@ type Packet struct {
 	Stream   int   // The index of the stream in the file.
 
 	// TimeBase is the unit of the times. Demuxers and codecs do not set it, because a stream has one time base. It is
-	// for programs that send packets of different streams to one function.
+	// for programs that send packets of different streams to one function. [OpenDecoder] sets it for subtitle decoders.
 	TimeBase avutil.Rational
 
 	Key     bool // True if a decoder can start with this packet.
@@ -363,15 +367,15 @@ type Descriptor struct {
 	// Options lists the names of the options that the codec reads.
 	Options []string
 
+	// Preferred tells to use this component if there are several for the codec. Without it, the first name has priority.
+	Preferred bool
+
 	Experimental bool // The user must permit this codec with the option "strict experimental".
 }
 
 // DecoderDescriptor describes a decoder.
 type DecoderDescriptor struct {
 	Descriptor
-
-	// Preferred tells to use this decoder if there are several for the codec. Without it, the first name has priority.
-	Preferred bool
 
 	// ChannelsFromData is true if the decoder must decode one packet to find the correct format of the audio.
 	ChannelsFromData bool
@@ -476,26 +480,32 @@ func EncoderByName(name string) (*EncoderDescriptor, error) {
 	return nil, fmt.Errorf("unknown encoder %q", name)
 }
 
-// FindDecoder returns a decoder for a codec.
-func FindDecoder(id ID) (*DecoderDescriptor, error) {
-	var found *DecoderDescriptor
-	for d := range decoders.All() {
-		if d.ID == id && (found == nil || d.Preferred) {
-			found = d
+// find returns the component for a codec. The preferred component has priority, and then the first name.
+//
+// Parameters:
+//   - all: the components in the order of their names.
+//   - id: the codec.
+//   - kind: "decoder" or "encoder", for the error.
+//   - describe: returns the description of a component.
+func find[T any](all iter.Seq[*T], id ID, kind string, describe func(*T) *Descriptor) (*T, error) {
+	var found *T
+	for c := range all {
+		if d := describe(c); d.ID == id && (found == nil || d.Preferred) {
+			found = c
 		}
 	}
-	if found != nil {
-		return found, nil
+	if found == nil {
+		return nil, fmt.Errorf("%s for codec %s: %w", kind, id, avutil.ErrUnsupported)
 	}
-	return nil, fmt.Errorf("decoder for codec %s: %w", id, avutil.ErrUnsupported)
+	return found, nil
+}
+
+// FindDecoder returns a decoder for a codec.
+func FindDecoder(id ID) (*DecoderDescriptor, error) {
+	return find(decoders.All(), id, "decoder", func(d *DecoderDescriptor) *Descriptor { return &d.Descriptor })
 }
 
 // FindEncoder returns an encoder for a codec.
 func FindEncoder(id ID) (*EncoderDescriptor, error) {
-	for e := range encoders.All() {
-		if e.ID == id {
-			return e, nil
-		}
-	}
-	return nil, fmt.Errorf("encoder for codec %s: %w", id, avutil.ErrUnsupported)
+	return find(encoders.All(), id, "encoder", func(d *EncoderDescriptor) *Descriptor { return &d.Descriptor })
 }

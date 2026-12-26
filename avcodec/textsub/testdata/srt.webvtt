@@ -1,0 +1,25 @@
+WEBVTT
+
+00:01.000 --> 00:02.500
+Plain text with <b>bold</b>, <i>italic</i>, <u>underlined</u> and old words
+and a second line
+
+00:02.500 --> 00:04.000
+A red word in a font
+1984
+is a year, and not a number
+
+00:05.000 --> 00:06.000
+The end is before the start
+
+00:06.000 --> 00:07.000
+No number, {b}braces{/b} & tag 
+ <b>not closed</b>
+
+00:06.500 --> 00:08.000
+An overlap
+After empty lines
+
+01:02:03.004 --> 01:02:04.005
+The last one is in 2026
+2027
