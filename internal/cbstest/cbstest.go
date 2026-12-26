@@ -24,11 +24,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec"
-	"github.com/ffmpeg-go/ffmpeg/avcodec/cbs"
-	"github.com/ffmpeg-go/ffmpeg/avcodec/h2645"
-	"github.com/ffmpeg-go/ffmpeg/internal/formattest"
-	"github.com/ffmpeg-go/ffmpeg/internal/reftest"
+	"github.com/avsuite-go/ffmpeg/avcodec"
+	"github.com/avsuite-go/ffmpeg/avcodec/cbs"
+	"github.com/avsuite-go/ffmpeg/avcodec/h2645"
+	"github.com/avsuite-go/ffmpeg/internal/formattest"
+	"github.com/avsuite-go/ffmpeg/internal/reftest"
 )
 
 // Generator makes the units of one stream.

@@ -27,8 +27,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec"
-	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/avcodec"
+	"github.com/avsuite-go/ffmpeg/avutil"
 )
 
 // keySize is the number of bytes in a key, in the name of a key, and in a block of the cipher.

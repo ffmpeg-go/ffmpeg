@@ -20,7 +20,7 @@ package vorbis
 import (
 	"slices"
 
-	"github.com/ffmpeg-go/ffmpeg/internal/bitio"
+	"github.com/avsuite-go/ffmpeg/internal/bitio"
 )
 
 const (

@@ -21,7 +21,7 @@
 // it made before, and the volume from the volumes before. The type predictor does this for both.
 package g728
 
-import "github.com/ffmpeg-go/ffmpeg/internal/celp"
+import "github.com/avsuite-go/ffmpeg/internal/celp"
 
 const (
 	groupSize = 5 // The number of samples in a group.

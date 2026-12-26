@@ -22,8 +22,8 @@ import (
 	"math"
 	"slices"
 
-	"github.com/ffmpeg-go/ffmpeg/avutil"
-	"github.com/ffmpeg-go/ffmpeg/internal/libm"
+	"github.com/avsuite-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/internal/libm"
 )
 
 const longName = "Vorbis"

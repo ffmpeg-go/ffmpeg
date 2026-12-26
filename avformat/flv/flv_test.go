@@ -15,10 +15,10 @@ package flv_test
 import (
 	"testing"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec"
-	"github.com/ffmpeg-go/ffmpeg/internal/formattest"
+	"github.com/avsuite-go/ffmpeg/avcodec"
+	"github.com/avsuite-go/ffmpeg/internal/formattest"
 
-	_ "github.com/ffmpeg-go/ffmpeg/internal/components"
+	_ "github.com/avsuite-go/ffmpeg/internal/components"
 )
 
 // The files in testdata. FFmpeg made the first file, which has a list of the key frames. The second file has tags that the

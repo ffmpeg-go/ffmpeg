@@ -26,7 +26,7 @@ import (
 	"math"
 	"math/bits"
 
-	"github.com/ffmpeg-go/ffmpeg/internal/libm"
+	"github.com/avsuite-go/ffmpeg/internal/libm"
 )
 
 // vectorCounts contains the number of vectors with a number of dimensions and of pulses, of which the first number is not

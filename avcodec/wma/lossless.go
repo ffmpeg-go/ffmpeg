@@ -23,11 +23,11 @@ package wma
 import (
 	"math/bits"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec"
-	"github.com/ffmpeg-go/ffmpeg/avutil"
-	"github.com/ffmpeg-go/ffmpeg/internal/audiodec"
-	"github.com/ffmpeg-go/ffmpeg/internal/audiodsp"
-	"github.com/ffmpeg-go/ffmpeg/internal/bitio"
+	"github.com/avsuite-go/ffmpeg/avcodec"
+	"github.com/avsuite-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/internal/audiodec"
+	"github.com/avsuite-go/ffmpeg/internal/audiodsp"
+	"github.com/avsuite-go/ffmpeg/internal/bitio"
 )
 
 // flagNewFilters is a bit in the flags of WMA Lossless. The adaptive filters then change all steps in use, and a tile can have a

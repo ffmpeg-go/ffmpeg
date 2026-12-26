@@ -33,12 +33,12 @@ import (
 	"math"
 	"math/bits"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec"
-	"github.com/ffmpeg-go/ffmpeg/avutil"
-	"github.com/ffmpeg-go/ffmpeg/avutil/tx"
-	"github.com/ffmpeg-go/ffmpeg/internal/audiodec"
-	"github.com/ffmpeg-go/ffmpeg/internal/bitio"
-	"github.com/ffmpeg-go/ffmpeg/internal/libm"
+	"github.com/avsuite-go/ffmpeg/avcodec"
+	"github.com/avsuite-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/avutil/tx"
+	"github.com/avsuite-go/ffmpeg/internal/audiodec"
+	"github.com/avsuite-go/ffmpeg/internal/bitio"
+	"github.com/avsuite-go/ffmpeg/internal/libm"
 )
 
 const (

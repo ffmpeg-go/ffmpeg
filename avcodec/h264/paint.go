@@ -17,7 +17,7 @@
 
 package h264
 
-import "github.com/ffmpeg-go/ffmpeg/internal/bitio"
+import "github.com/avsuite-go/ffmpeg/internal/bitio"
 
 // painter makes the samples of the macroblocks. There is one type for each size of a sample.
 type painter interface {

@@ -18,7 +18,7 @@ import (
 	"bytes"
 	"testing"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec"
+	"github.com/avsuite-go/ffmpeg/avcodec"
 )
 
 // TestPGS puts segments together.

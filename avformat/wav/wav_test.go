@@ -19,14 +19,14 @@ import (
 	"math"
 	"testing"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec"
-	_ "github.com/ffmpeg-go/ffmpeg/avcodec/ac3"
-	"github.com/ffmpeg-go/ffmpeg/avformat"
-	_ "github.com/ffmpeg-go/ffmpeg/avformat/wav"
-	"github.com/ffmpeg-go/ffmpeg/avutil"
-	"github.com/ffmpeg-go/ffmpeg/internal/codectest"
-	"github.com/ffmpeg-go/ffmpeg/internal/formattest"
-	"github.com/ffmpeg-go/ffmpeg/internal/testmedia"
+	"github.com/avsuite-go/ffmpeg/avcodec"
+	_ "github.com/avsuite-go/ffmpeg/avcodec/ac3"
+	"github.com/avsuite-go/ffmpeg/avformat"
+	_ "github.com/avsuite-go/ffmpeg/avformat/wav"
+	"github.com/avsuite-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/internal/codectest"
+	"github.com/avsuite-go/ffmpeg/internal/formattest"
+	"github.com/avsuite-go/ffmpeg/internal/testmedia"
 )
 
 // newOutput starts a WAVE file with 16-bit stereo samples.

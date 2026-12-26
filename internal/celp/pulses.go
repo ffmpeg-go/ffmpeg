@@ -21,7 +21,7 @@ package celp
 import (
 	"math"
 
-	"github.com/ffmpeg-go/ffmpeg/internal/libm"
+	"github.com/avsuite-go/ffmpeg/internal/libm"
 )
 
 // Pulses is a block that is zero at almost all positions.

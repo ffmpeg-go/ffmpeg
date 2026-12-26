@@ -22,7 +22,7 @@ import (
 	"io"
 	"strings"
 
-	"github.com/ffmpeg-go/ffmpeg/internal/textformat"
+	"github.com/avsuite-go/ffmpeg/internal/textformat"
 )
 
 // sections contains all sections of FFmpeg, so that -sections and -show_entries operate in the same way. The port does

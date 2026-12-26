@@ -52,9 +52,9 @@ package speex
 import (
 	"math"
 
-	"github.com/ffmpeg-go/ffmpeg/internal/bitio"
-	"github.com/ffmpeg-go/ffmpeg/internal/celp"
-	"github.com/ffmpeg-go/ffmpeg/internal/libm"
+	"github.com/avsuite-go/ffmpeg/internal/bitio"
+	"github.com/avsuite-go/ffmpeg/internal/celp"
+	"github.com/avsuite-go/ffmpeg/internal/libm"
 )
 
 // layer decodes a band of the signal, together with the bands below it.

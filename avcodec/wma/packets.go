@@ -21,8 +21,8 @@ package wma
 import (
 	"math/bits"
 
-	"github.com/ffmpeg-go/ffmpeg/internal/audiodec"
-	"github.com/ffmpeg-go/ffmpeg/internal/bitio"
+	"github.com/avsuite-go/ffmpeg/internal/audiodec"
+	"github.com/avsuite-go/ffmpeg/internal/bitio"
 )
 
 // These are bits in the flags of WMA Pro and WMA Lossless.

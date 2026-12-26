@@ -15,10 +15,10 @@ package wma_test
 import (
 	"testing"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec"
-	_ "github.com/ffmpeg-go/ffmpeg/avcodec/wma"
-	"github.com/ffmpeg-go/ffmpeg/avutil"
-	"github.com/ffmpeg-go/ffmpeg/internal/codectest"
+	"github.com/avsuite-go/ffmpeg/avcodec"
+	_ "github.com/avsuite-go/ffmpeg/avcodec/wma"
+	"github.com/avsuite-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/internal/codectest"
 )
 
 // recordings is the directory with the streams from scripts/make-recordings.sh.

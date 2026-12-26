@@ -27,7 +27,7 @@ import (
 	"io"
 	"iter"
 
-	"github.com/ffmpeg-go/ffmpeg/internal/registry"
+	"github.com/avsuite-go/ffmpeg/internal/registry"
 )
 
 // UnknownLength is the length of a signal if the number of samples is not known.

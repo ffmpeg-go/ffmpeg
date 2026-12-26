@@ -19,8 +19,8 @@
 package wmavoice
 
 import (
-	"github.com/ffmpeg-go/ffmpeg/internal/bitio"
-	"github.com/ffmpeg-go/ffmpeg/internal/celp"
+	"github.com/avsuite-go/ffmpeg/internal/bitio"
+	"github.com/avsuite-go/ffmpeg/internal/celp"
 )
 
 const windowBlock = frameSize / 2 // The size of a block with pulses in a window.

@@ -16,7 +16,7 @@ import (
 	"math"
 	"math/bits"
 
-	"github.com/ffmpeg-go/ffmpeg/internal/libm"
+	"github.com/avsuite-go/ffmpeg/internal/libm"
 )
 
 // PowerMeter calculates the power of the frequencies of blocks of any length. If the length is not a power of 2, it uses the

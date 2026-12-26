@@ -16,7 +16,7 @@ package typesr
 import (
 	"math"
 
-	"github.com/ffmpeg-go/ffmpeg/sox/dolby/internal/compander"
+	"github.com/avsuite-go/ffmpeg/sox/dolby/internal/compander"
 )
 
 // band is a side path. It has a part with a variable gain ("fixed band") and a part with a filter that slides ("sliding band"). At

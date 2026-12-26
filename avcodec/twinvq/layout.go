@@ -17,7 +17,7 @@
 
 package twinvq
 
-import "github.com/ffmpeg-go/ffmpeg/internal/audiodec"
+import "github.com/avsuite-go/ffmpeg/internal/audiodec"
 
 // newLayout divides coefficients into vectors.
 //

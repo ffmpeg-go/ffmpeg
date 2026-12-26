@@ -17,7 +17,7 @@
 
 package qcelp
 
-import "github.com/ffmpeg-go/ffmpeg/internal/celp"
+import "github.com/avsuite-go/ffmpeg/internal/celp"
 
 // layouts contains the fields of a frame for each rate. A frame without speech has no fields.
 var layouts = [rateFull + 1][]celp.Field{

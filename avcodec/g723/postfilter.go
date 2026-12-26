@@ -18,7 +18,7 @@
 
 package g723
 
-import "github.com/ffmpeg-go/ffmpeg/internal/celp"
+import "github.com/avsuite-go/ffmpeg/internal/celp"
 
 // pitchFilter describes the filter that makes the pitch of a subframe clearer. It adds the signal of a different time.
 type pitchFilter struct {

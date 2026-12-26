@@ -23,9 +23,9 @@ package ac3
 import (
 	"math"
 
-	"github.com/ffmpeg-go/ffmpeg/avutil"
-	"github.com/ffmpeg-go/ffmpeg/avutil/tx"
-	"github.com/ffmpeg-go/ffmpeg/internal/audiodsp"
+	"github.com/avsuite-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/avutil/tx"
+	"github.com/avsuite-go/ffmpeg/internal/audiodsp"
 )
 
 // energy is the type of a sum of squares: float32, or int64 for the fixed-point encoder.

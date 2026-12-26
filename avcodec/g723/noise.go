@@ -18,7 +18,7 @@
 
 package g723
 
-import "github.com/ffmpeg-go/ffmpeg/internal/celp"
+import "github.com/avsuite-go/ffmpeg/internal/celp"
 
 const (
 	block       = 2 * subframe

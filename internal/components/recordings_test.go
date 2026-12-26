@@ -16,7 +16,7 @@ import (
 	"os"
 	"testing"
 
-	"github.com/ffmpeg-go/ffmpeg/internal/codectest"
+	"github.com/avsuite-go/ffmpeg/internal/codectest"
 )
 
 // TestRecordings compares the audio decoders with the C version. The variable AUDIO_RECORDINGS contains a directory with files

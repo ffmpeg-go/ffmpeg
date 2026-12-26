@@ -19,8 +19,8 @@ import (
 	"math/rand/v2"
 	"testing"
 
-	"github.com/ffmpeg-go/ffmpeg/avfilter"
-	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/avfilter"
+	"github.com/avsuite-go/ffmpeg/avutil"
 )
 
 // captionLine draws a line of an NTSC signal with 720 pixels.

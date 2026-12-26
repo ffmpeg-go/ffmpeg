@@ -20,7 +20,7 @@ package matroska
 import (
 	"reflect"
 
-	"github.com/ffmpeg-go/ffmpeg/avformat"
+	"github.com/avsuite-go/ffmpeg/avformat"
 )
 
 // Refer to newSyntax for the tags in this file. The names of the elements are in the specification of Matroska.

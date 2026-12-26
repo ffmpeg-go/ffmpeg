@@ -21,9 +21,9 @@ package wmavoice
 import (
 	"slices"
 
-	"github.com/ffmpeg-go/ffmpeg/internal/bitio"
-	"github.com/ffmpeg-go/ffmpeg/internal/celp"
-	"github.com/ffmpeg-go/ffmpeg/internal/libm"
+	"github.com/avsuite-go/ffmpeg/internal/bitio"
+	"github.com/avsuite-go/ffmpeg/internal/celp"
+	"github.com/avsuite-go/ffmpeg/internal/libm"
 )
 
 // frequencies contains the line spectral frequencies of a frame.

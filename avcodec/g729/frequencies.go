@@ -21,7 +21,7 @@ package g729
 import (
 	"slices"
 
-	"github.com/ffmpeg-go/ffmpeg/internal/bitio"
+	"github.com/avsuite-go/ffmpeg/internal/bitio"
 )
 
 // predictions is the number of frames before this one from which the codec predicts the frequencies.

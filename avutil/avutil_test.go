@@ -21,7 +21,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/ffmpeg-go/ffmpeg/internal/reftest"
+	"github.com/avsuite-go/ffmpeg/internal/reftest"
 )
 
 // TestRescale checks each rounding mode, and products that do not fit in 64 bits.

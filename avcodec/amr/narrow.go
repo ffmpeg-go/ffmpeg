@@ -21,10 +21,10 @@ package amr
 import (
 	"math"
 
-	"github.com/ffmpeg-go/ffmpeg/internal/audiodec"
-	"github.com/ffmpeg-go/ffmpeg/internal/bitio"
-	"github.com/ffmpeg-go/ffmpeg/internal/celp"
-	"github.com/ffmpeg-go/ffmpeg/internal/libm"
+	"github.com/avsuite-go/ffmpeg/internal/audiodec"
+	"github.com/avsuite-go/ffmpeg/internal/bitio"
+	"github.com/avsuite-go/ffmpeg/internal/celp"
+	"github.com/avsuite-go/ffmpeg/internal/libm"
 )
 
 // These are the modes of a frame. The names of the speech modes contain the bit rate.

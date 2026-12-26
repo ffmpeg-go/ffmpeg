@@ -26,7 +26,7 @@ import (
 	"io/fs"
 	"os"
 
-	"github.com/ffmpeg-go/ffmpeg/tools/internal/ledger"
+	"github.com/avsuite-go/ffmpeg/tools/internal/ledger"
 )
 
 const ledgerPath = "parity/components.csv"

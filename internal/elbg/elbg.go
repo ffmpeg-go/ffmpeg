@@ -20,7 +20,7 @@ package elbg
 import (
 	"math"
 
-	"github.com/ffmpeg-go/ffmpeg/internal/lfg"
+	"github.com/avsuite-go/ffmpeg/internal/lfg"
 )
 
 // Codebook replaces vectors with a small set of vectors, the entries. It uses the enhanced LBG algorithm of Patane and Russo.

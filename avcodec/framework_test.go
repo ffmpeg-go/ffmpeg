@@ -17,7 +17,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/avutil"
 )
 
 // lineParser is a parser for a test codec. Each frame starts with the character "#". The parser finds the end of a frame

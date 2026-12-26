@@ -20,9 +20,9 @@ package adpcm
 import (
 	"encoding/binary"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec"
-	"github.com/ffmpeg-go/ffmpeg/internal/adpcm"
-	"github.com/ffmpeg-go/ffmpeg/internal/bitio"
+	"github.com/avsuite-go/ffmpeg/avcodec"
+	"github.com/avsuite-go/ffmpeg/internal/adpcm"
+	"github.com/avsuite-go/ffmpeg/internal/bitio"
 )
 
 // imaFormats lists the codecs that use the tables of IMA ADPCM. They have different headers and a different order of codes.

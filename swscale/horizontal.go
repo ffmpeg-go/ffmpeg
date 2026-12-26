@@ -20,7 +20,7 @@ package swscale
 import (
 	"math"
 
-	"github.com/ffmpeg-go/ffmpeg/internal/kernel"
+	"github.com/avsuite-go/ffmpeg/internal/kernel"
 )
 
 // line is the type of the samples between the horizontal and the vertical scaling. The samples of int16 have

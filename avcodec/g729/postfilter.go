@@ -17,7 +17,7 @@
 
 package g729
 
-import "github.com/ffmpeg-go/ffmpeg/internal/celp"
+import "github.com/avsuite-go/ffmpeg/internal/celp"
 
 const (
 	pastResidual = longestLag + 9 // The number of samples before the subframe that the pitch filter uses.

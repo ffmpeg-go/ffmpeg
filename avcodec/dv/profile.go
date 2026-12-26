@@ -16,7 +16,7 @@
 
 package dv
 
-import "github.com/ffmpeg-go/ffmpeg/avutil"
+import "github.com/avsuite-go/ffmpeg/avutil"
 
 // ProfileSize is the number of bytes at the start of a frame that are necessary to find its profile.
 const ProfileSize = 6 * blockSize

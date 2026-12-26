@@ -22,8 +22,8 @@ import (
 	"slices"
 	"sync"
 
-	"github.com/ffmpeg-go/ffmpeg/avutil/tx"
-	"github.com/ffmpeg-go/ffmpeg/internal/libm"
+	"github.com/avsuite-go/ffmpeg/avutil/tx"
+	"github.com/avsuite-go/ffmpeg/internal/libm"
 )
 
 // The encoder uses levels in centibels: 100 units are a factor of 10 in power. The level of the largest sample is zero.

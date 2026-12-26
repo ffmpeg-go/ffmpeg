@@ -28,10 +28,10 @@ import (
 	"unicode/utf16"
 	"unicode/utf8"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec"
-	"github.com/ffmpeg-go/ffmpeg/avformat"
-	"github.com/ffmpeg-go/ffmpeg/avformat/language"
-	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/avcodec"
+	"github.com/avsuite-go/ffmpeg/avformat"
+	"github.com/avsuite-go/ffmpeg/avformat/language"
+	"github.com/avsuite-go/ffmpeg/avutil"
 )
 
 // HeaderSize is the number of bytes in the header of a tag, and in the header of a frame of versions 3 and 4.

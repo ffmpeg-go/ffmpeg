@@ -21,9 +21,9 @@ package wmavoice
 import (
 	"math"
 
-	"github.com/ffmpeg-go/ffmpeg/avutil/tx"
-	"github.com/ffmpeg-go/ffmpeg/internal/celp"
-	"github.com/ffmpeg-go/ffmpeg/internal/libm"
+	"github.com/avsuite-go/ffmpeg/avutil/tx"
+	"github.com/avsuite-go/ffmpeg/internal/celp"
+	"github.com/avsuite-go/ffmpeg/internal/libm"
 )
 
 const (

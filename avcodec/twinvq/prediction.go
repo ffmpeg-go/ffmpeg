@@ -17,7 +17,7 @@
 
 package twinvq
 
-import "github.com/ffmpeg-go/ffmpeg/internal/libm"
+import "github.com/avsuite-go/ffmpeg/internal/libm"
 
 // predict calculates the envelope of a spectrum from line spectral frequencies.
 //

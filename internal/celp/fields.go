@@ -12,7 +12,7 @@
 
 package celp
 
-import "github.com/ffmpeg-go/ffmpeg/internal/bitio"
+import "github.com/avsuite-go/ffmpeg/internal/bitio"
 
 // Field is a part of a frame of a speech codec. The bits of a value can be in more than one field, because the bits that are
 // important for the sound are usually together.

@@ -20,8 +20,8 @@ package evrc
 import (
 	"math"
 
-	"github.com/ffmpeg-go/ffmpeg/internal/celp"
-	"github.com/ffmpeg-go/ffmpeg/internal/libm"
+	"github.com/avsuite-go/ffmpeg/internal/celp"
+	"github.com/avsuite-go/ffmpeg/internal/libm"
 )
 
 // sinc contains the filters that read a signal between two samples, for each position.

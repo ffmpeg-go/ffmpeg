@@ -21,9 +21,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/ffmpeg-go/ffmpeg/internal/mpegtest"
-	"github.com/ffmpeg-go/ffmpeg/internal/reftest"
-	"github.com/ffmpeg-go/ffmpeg/internal/testmedia"
+	"github.com/avsuite-go/ffmpeg/internal/mpegtest"
+	"github.com/avsuite-go/ffmpeg/internal/reftest"
+	"github.com/avsuite-go/ffmpeg/internal/testmedia"
 )
 
 // writeAudio makes the input files for the comparisons of audio codecs: sound.wav (stereo) and many.wav (6 channels).
@@ -324,7 +324,7 @@ func TestAACAgainstFFmpeg(t *testing.T) {
 }
 
 // TestDTSAgainstFFmpeg compares the DTS encoder, and the decoder with the files that the C version makes. The tests of
-// [github.com/ffmpeg-go/ffmpeg/avcodec/dca] contain the checksums for the formats that no encoder can make.
+// [github.com/avsuite-go/ffmpeg/avcodec/dca] contain the checksums for the formats that no encoder can make.
 func TestDTSAgainstFFmpeg(t *testing.T) {
 	input := t.TempDir()
 	writeAudio(t, input)

@@ -16,7 +16,7 @@ package compander
 import (
 	"math"
 
-	"github.com/ffmpeg-go/ffmpeg/internal/libm"
+	"github.com/avsuite-go/ffmpeg/internal/libm"
 )
 
 // Linear is a filter for which the next output is "gain*input + rest". The two numbers are known before the input is. This makes

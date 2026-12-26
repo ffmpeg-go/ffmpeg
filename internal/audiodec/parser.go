@@ -12,7 +12,7 @@
 
 package audiodec
 
-import "github.com/ffmpeg-go/ffmpeg/avcodec"
+import "github.com/avsuite-go/ffmpeg/avcodec"
 
 // BlockParser is a parser for streams whose frames all have the same size. It implements [avcodec.FrameParser].
 type BlockParser struct {

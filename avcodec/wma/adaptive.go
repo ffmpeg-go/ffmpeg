@@ -23,7 +23,7 @@ package wma
 import (
 	"math/bits"
 
-	"github.com/ffmpeg-go/ffmpeg/internal/bitio"
+	"github.com/avsuite-go/ffmpeg/internal/bitio"
 )
 
 // sign returns 1 for a positive number, -1 for a negative number, and 0 for zero.
