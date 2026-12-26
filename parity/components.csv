@@ -275,7 +275,7 @@ decoder,libaribb24,wrappers,no,todo,,libavcodec/libaribb24.c libavcodec/ass.c,li
 decoder,libaribcaption,wrappers,no,todo,,libavcodec/libaribcaption.c libavcodec/ass.c,libaribcaption
 decoder,libastcenc,wrappers,no,todo,,libavcodec/libastcdec.c,libastcenc
 decoder,libcodec2,wrappers,no,todo,,libavcodec/libcodec2.c,libcodec2
-decoder,libdav1d,wrappers,no,todo,,libavcodec/libdav1d.c libavcodec/av1_parse.c,libdav1d itut_t35
+decoder,libdav1d,wrappers,no,done,avcodec/dav1d,libavcodec/libdav1d.c libavcodec/av1_parse.c,libdav1d itut_t35
 decoder,libdavs2,wrappers,no,todo,,libavcodec/libdavs2.c,libdavs2 avs2_parser
 decoder,libfdk_aac,wrappers,no,todo,,libavcodec/libfdk-aacdec.c,libfdk_aac
 decoder,libgsm,wrappers,no,todo,,libavcodec/libgsmdec.c,libgsm

@@ -20,7 +20,11 @@
 
 package hevc
 
-import "math"
+import (
+	"math"
+
+	"github.com/avsuite-go/ffmpeg/internal/progress"
+)
 
 // These are the groups of references of a picture.
 const (
@@ -220,7 +224,7 @@ func (d *decoder) findReferences(h *RawSlice, l *layout, isRandomAccess bool) er
 			p = d.newPicture(l)
 			p.fill(l.depth)
 			p.order, p.keep = w.order, keepAbsent
-			p.report(allRows)
+			p.rows.Report(progress.All)
 		}
 		b.sets[w.set] = append(b.sets[w.set], reference{p, p.order, w.far})
 	}

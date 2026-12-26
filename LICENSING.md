@@ -11,7 +11,7 @@ ffmpeg-go is a direct port of FFmpeg, so it has the same licences. Some decoders
 | `x264` module | GPL 2 or later | [x264/LICENSE](x264/LICENSE) |
 | Gopher images in `branding` | CC BY 4.0 | [branding/README.md](branding/README.md#credit) |
 
-Some files have a different, compatible licence, such as the zlib licence. The top of each such file gives its licence.
+Some files have a different, compatible licence, such as the zlib licence. The top of each such file gives its licence. The AV1 decoder is a port of dav1d and has the BSD 2-clause licence, [avcodec/dav1d/COPYING](avcodec/dav1d/COPYING).
 
 ## If you distribute a program
 
@@ -24,14 +24,14 @@ The `sox/dolby` module does not permit a later version of the GPL. If your progr
 
 The core module never imports a GPL module.
 
-Codecs such as H.264 and HEVC can have patents in some countries. This licence does not give you rights to those patents.
+Codecs such as H.264 and HEVC can have patents in some countries. This licence does not give you rights to those patents. For AV1, the members of the Alliance for Open Media give a patent licence with no charge, [avcodec/dav1d/PATENTS](avcodec/dav1d/PATENTS).
 
 This page is a summary and not legal advice. The licence texts have priority.
 
 ## If you contribute
 
 - Keep the original copyright notice in each file that you port.
-- Add a line with the path of the original file and the version of FFmpeg, SoX, VLC or libbluray.
+- Add a line with the path of the original file and the version of FFmpeg, SoX, VLC, libbluray or dav1d.
 - Put a port of a GPL file only in a GPL module.
 
 FFmpeg marks a few files as LGPL but builds them only with `--enable-gpl`. The parity ledger puts these components in the `gpl` module, the same as FFmpeg does.
