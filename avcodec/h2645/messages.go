@@ -20,7 +20,7 @@ import (
 	"iter"
 	"slices"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec/cbs"
+	"github.com/avsuite-go/ffmpeg/avcodec/cbs"
 )
 
 // These are the types of messages.

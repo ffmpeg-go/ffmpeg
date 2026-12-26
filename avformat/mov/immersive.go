@@ -22,10 +22,10 @@ import (
 	"math"
 	"slices"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec"
-	"github.com/ffmpeg-go/ffmpeg/avformat"
-	"github.com/ffmpeg-go/ffmpeg/avformat/iamf"
-	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/avcodec"
+	"github.com/avsuite-go/ffmpeg/avformat"
+	"github.com/avsuite-go/ffmpeg/avformat/iamf"
+	"github.com/avsuite-go/ffmpeg/avutil"
 )
 
 // immersiveTrack is the part of a track with immersive audio. Each sample of such a track contains packets of several streams.

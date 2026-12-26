@@ -13,7 +13,7 @@ package dav1d
 import (
 	"simd/archsimd"
 
-	"github.com/ffmpeg-go/ffmpeg/internal/pixels"
+	"github.com/avsuite-go/ffmpeg/internal/pixels"
 )
 
 // findIndexesAVX2 is [findIndexes] with vectors.

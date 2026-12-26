@@ -21,8 +21,8 @@ import (
 	"fmt"
 	"math/bits"
 
-	"github.com/ffmpeg-go/ffmpeg/avutil"
-	"github.com/ffmpeg-go/ffmpeg/internal/bitio"
+	"github.com/avsuite-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/internal/bitio"
 )
 
 // surroundConfig describes the parameters of MPEG Surround, which can make two channels from one.

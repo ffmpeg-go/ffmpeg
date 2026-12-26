@@ -22,8 +22,8 @@ import (
 	"iter"
 	"math"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec/nal"
-	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/avcodec/nal"
+	"github.com/avsuite-go/ffmpeg/avutil"
 )
 
 // unitHeader is the size of the header of a unit in HEVC and VVC.

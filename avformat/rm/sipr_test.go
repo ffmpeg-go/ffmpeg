@@ -18,7 +18,7 @@ import (
 	"bytes"
 	"testing"
 
-	"github.com/ffmpeg-go/ffmpeg/internal/testmedia"
+	"github.com/avsuite-go/ffmpeg/internal/testmedia"
 )
 
 // TestReorderSipr changes the order of the blocks two times. The second change must cancel the first one.

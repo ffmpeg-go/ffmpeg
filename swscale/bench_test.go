@@ -16,7 +16,7 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/avutil"
 )
 
 // BenchmarkScale measures one worker with frames of 1920x1080 pixels.

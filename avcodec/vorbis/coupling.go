@@ -14,7 +14,7 @@
 
 package vorbis
 
-import "github.com/ffmpeg-go/ffmpeg/internal/kernel"
+import "github.com/avsuite-go/ffmpeg/internal/kernel"
 
 // uncouple converts the magnitudes and the angles of two channels to their values. The slices have the same length.
 var uncouple = kernel.New(uncouplePlain)

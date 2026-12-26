@@ -5,7 +5,7 @@
 
 package dav1d
 
-import "github.com/ffmpeg-go/ffmpeg/internal/kernel"
+import "github.com/avsuite-go/ffmpeg/internal/kernel"
 
 // kernels are the functions for one type of samples that use the most time. The plain functions have the description of each one.
 type kernels[P sample] struct {

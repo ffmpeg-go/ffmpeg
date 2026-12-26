@@ -13,7 +13,7 @@ import (
 	"simd/archsimd"
 	"unsafe"
 
-	"github.com/ffmpeg-go/ffmpeg/internal/pixels"
+	"github.com/avsuite-go/ffmpeg/internal/pixels"
 )
 
 func init() {

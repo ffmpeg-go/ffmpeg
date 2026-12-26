@@ -20,7 +20,7 @@ package swscale
 import (
 	"math"
 
-	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/avutil"
 )
 
 // matrix3 is a matrix for three colors.

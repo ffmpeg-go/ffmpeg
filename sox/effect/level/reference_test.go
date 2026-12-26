@@ -15,7 +15,7 @@ package level
 import (
 	"testing"
 
-	"github.com/ffmpeg-go/ffmpeg/sox/internal/soxtest"
+	"github.com/avsuite-go/ffmpeg/sox/internal/soxtest"
 )
 
 // TestReference compares the effects with the C version.

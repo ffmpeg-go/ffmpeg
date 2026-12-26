@@ -13,8 +13,8 @@ import (
 	"io"
 	"math"
 
-	"github.com/ffmpeg-go/ffmpeg/internal/libm"
-	"github.com/ffmpeg-go/ffmpeg/sox/effect"
+	"github.com/avsuite-go/ffmpeg/internal/libm"
+	"github.com/avsuite-go/ffmpeg/sox/effect"
 )
 
 func init() {

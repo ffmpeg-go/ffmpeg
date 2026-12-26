@@ -21,7 +21,7 @@ package softfloat
 import (
 	"math"
 
-	"github.com/ffmpeg-go/ffmpeg/internal/libm"
+	"github.com/avsuite-go/ffmpeg/internal/libm"
 )
 
 // Number is a floating-point number with the value Mantissa * 2^(Exponent-30). The absolute value of the mantissa of a

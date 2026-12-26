@@ -21,9 +21,9 @@ import (
 	"fmt"
 	"math"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec/cbs"
-	"github.com/ffmpeg-go/ffmpeg/avcodec/nal"
-	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/avcodec/cbs"
+	"github.com/avsuite-go/ffmpeg/avcodec/nal"
+	"github.com/avsuite-go/ffmpeg/avutil"
 )
 
 // RawDisplay contains the first part of the usability information (VUI) of a sequence: the shape of the pixels, the colors,

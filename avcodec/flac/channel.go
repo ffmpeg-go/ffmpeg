@@ -23,8 +23,8 @@ import (
 	"math/bits"
 	"slices"
 
-	"github.com/ffmpeg-go/ffmpeg/internal/bitio"
-	"github.com/ffmpeg-go/ffmpeg/internal/lpc"
+	"github.com/avsuite-go/ffmpeg/internal/bitio"
+	"github.com/avsuite-go/ffmpeg/internal/lpc"
 )
 
 // channelKind is the method to store a channel.

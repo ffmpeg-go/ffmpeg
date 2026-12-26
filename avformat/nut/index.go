@@ -24,8 +24,8 @@ import (
 	"slices"
 	"sort"
 
-	"github.com/ffmpeg-go/ffmpeg/avformat"
-	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/avformat"
+	"github.com/avsuite-go/ffmpeg/avutil"
 )
 
 // addPoint adds a synchronization point to the list, which has the order of the positions.

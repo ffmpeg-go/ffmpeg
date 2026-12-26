@@ -21,9 +21,9 @@ import (
 	"encoding/binary"
 	"math"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec"
-	"github.com/ffmpeg-go/ffmpeg/internal/adpcm"
-	"github.com/ffmpeg-go/ffmpeg/internal/bitio"
+	"github.com/avsuite-go/ffmpeg/avcodec"
+	"github.com/avsuite-go/ffmpeg/internal/adpcm"
+	"github.com/avsuite-go/ffmpeg/internal/bitio"
 )
 
 // encodings contains all encoders.

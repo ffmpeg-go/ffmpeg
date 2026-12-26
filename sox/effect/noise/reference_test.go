@@ -17,8 +17,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	_ "github.com/ffmpeg-go/ffmpeg/sox/effect/noise"
-	"github.com/ffmpeg-go/ffmpeg/sox/internal/soxtest"
+	_ "github.com/avsuite-go/ffmpeg/sox/effect/noise"
+	"github.com/avsuite-go/ffmpeg/sox/internal/soxtest"
 )
 
 // TestReference compares the effects with the C version.

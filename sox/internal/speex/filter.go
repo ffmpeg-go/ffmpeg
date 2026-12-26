@@ -34,7 +34,7 @@ package speex
 import (
 	"math"
 
-	"github.com/ffmpeg-go/ffmpeg/internal/libm"
+	"github.com/avsuite-go/ffmpeg/internal/libm"
 )
 
 // filter calculates the gain for each frequency. The gain is low if the frequency probably has only noise.

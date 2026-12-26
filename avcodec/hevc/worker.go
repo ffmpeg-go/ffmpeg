@@ -20,7 +20,7 @@
 
 package hevc
 
-import "github.com/ffmpeg-go/ffmpeg/internal/progress"
+import "github.com/avsuite-go/ffmpeg/internal/progress"
 
 // job is the decoding of a picture after its headers.
 type job struct {

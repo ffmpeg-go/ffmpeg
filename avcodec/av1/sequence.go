@@ -20,8 +20,8 @@ package av1
 import (
 	"fmt"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec/cbs"
-	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/avcodec/cbs"
+	"github.com/avsuite-go/ffmpeg/avutil"
 )
 
 // These are the profiles.

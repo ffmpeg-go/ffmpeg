@@ -278,7 +278,7 @@ A filter with more than one input embeds `avfilter.Synchronizer`. It collects th
 
 A filter with more than one output uses `Context.Distribute` to send each frame to all outputs, or `Context.Route` to select one output for each frame. A picture filter that changes each value independently of its position uses `pixels.Table`. The filters `lut` and `negate` are examples.
 
-If FFmpeg needs `--enable-gpl` for a filter, put the filter in `gpl/picture`, and put its graphs in `gpl/picture/reference_test.go`. A program gets these filters when it imports `github.com/ffmpeg-go/ffmpeg/gpl/picture`. The command `ffmpeg` of this repository does not have them, because the core module must not import a GPL module.
+If FFmpeg needs `--enable-gpl` for a filter, put the filter in `gpl/picture`, and put its graphs in `gpl/picture/reference_test.go`. A program gets these filters when it imports `github.com/avsuite-go/ffmpeg/gpl/picture`. The command `ffmpeg` of this repository does not have them, because the core module must not import a GPL module.
 
 These common parts are for more picture filters. The parts whose names start with `pixels` are in `internal/pixels`, and the GPL module can also use them:
 
@@ -1389,7 +1389,7 @@ A component is `done` when its output agrees with the C version for its FATE sam
 
 After a change to the ledger, run `make parity`. It checks the ledger and shows the report. CI fails if the ledger is not correct.
 
-The [parity report](https://github.com/ffmpeg-go/ffmpeg/blob/parity-report/README.md) is in the branch `parity-report`, not in `main`. The workflow `.github/workflows/parity.yml` writes it again when the ledger changes on `main`. Thus pull requests do not change the report, and they cannot conflict in it.
+The [parity report](https://github.com/avsuite-go/ffmpeg/blob/parity-report/README.md) is in the branch `parity-report`, not in `main`. The workflow `.github/workflows/parity.yml` writes it again when the ledger changes on `main`. Thus pull requests do not change the report, and they cannot conflict in it.
 
 To move to a new FFmpeg release, build that release and run `go run ./tools/cmd/parity import SOURCE CONFIG`. `CONFIG` is the `config_components.h` file from the build. The command keeps the recorded progress. Then run `go run ./tools/cmd/pixfmt SOURCE > avutil/pixdesc_table.go` to make the table of pixel formats again.
 

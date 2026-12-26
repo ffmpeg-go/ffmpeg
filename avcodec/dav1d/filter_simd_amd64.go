@@ -14,7 +14,7 @@ import (
 	"simd/archsimd"
 	"unsafe"
 
-	"github.com/ffmpeg-go/ffmpeg/internal/pixels"
+	"github.com/avsuite-go/ffmpeg/internal/pixels"
 )
 
 // The size of the memory for the direction search. The samples of a row start at searchMargin, and the other values are zero.

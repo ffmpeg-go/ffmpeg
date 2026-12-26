@@ -19,8 +19,8 @@
 package mpegenc
 
 import (
-	"github.com/ffmpeg-go/ffmpeg/avcodec/blocks"
-	"github.com/ffmpeg-go/ffmpeg/internal/kernel"
+	"github.com/avsuite-go/ffmpeg/avcodec/blocks"
+	"github.com/avsuite-go/ffmpeg/internal/kernel"
 )
 
 // block has the pixels or the coefficients of a square with eight rows.

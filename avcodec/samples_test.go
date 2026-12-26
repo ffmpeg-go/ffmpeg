@@ -17,7 +17,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/avutil"
 )
 
 // recorder is an encoder and a decoder for tests. A packet of the encoder contains the samples of one frame.

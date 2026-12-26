@@ -17,8 +17,8 @@
 package vvc
 
 import (
-	"github.com/ffmpeg-go/ffmpeg/avcodec/cbs"
-	"github.com/ffmpeg-go/ffmpeg/avcodec/h2645"
+	"github.com/avsuite-go/ffmpeg/avcodec/cbs"
+	"github.com/avsuite-go/ffmpeg/avcodec/h2645"
 )
 
 // RawAPS is an adaptation parameter set. It contains tables for the filters or for the quantization.

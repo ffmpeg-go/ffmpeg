@@ -14,7 +14,7 @@ import (
 	"math/bits"
 	"simd/archsimd"
 
-	"github.com/ffmpeg-go/ffmpeg/internal/pixels"
+	"github.com/avsuite-go/ffmpeg/internal/pixels"
 )
 
 // edgeLanes has the samples near four edges. Each edge has four lanes of a vector.

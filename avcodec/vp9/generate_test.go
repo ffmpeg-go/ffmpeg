@@ -16,8 +16,8 @@ import (
 	"encoding/binary"
 	"math/rand/v2"
 
-	"github.com/ffmpeg-go/ffmpeg/internal/bitio"
-	"github.com/ffmpeg-go/ffmpeg/internal/codectest"
+	"github.com/avsuite-go/ffmpeg/internal/bitio"
+	"github.com/avsuite-go/ffmpeg/internal/codectest"
 )
 
 // size is the size of a frame.

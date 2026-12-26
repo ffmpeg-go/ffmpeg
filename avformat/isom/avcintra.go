@@ -17,7 +17,7 @@
 
 package isom
 
-import "github.com/ffmpeg-go/ffmpeg/avcodec"
+import "github.com/avsuite-go/ffmpeg/avcodec"
 
 // These are the parameter sets of AVC-Intra. Cameras do not put them into the stream.
 const (

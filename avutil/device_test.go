@@ -19,8 +19,8 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/ffmpeg-go/ffmpeg/avutil"
-	"github.com/ffmpeg-go/ffmpeg/internal/hardwaretest"
+	"github.com/avsuite-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/internal/hardwaretest"
 )
 
 // openMemory opens a test device. The test fails if a resource of the package hardwaretest is still in use at the end.

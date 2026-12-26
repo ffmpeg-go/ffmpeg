@@ -26,9 +26,9 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/ffmpeg-go/ffmpeg/avformat"
-	"github.com/ffmpeg-go/ffmpeg/avformat/flacpicture"
-	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/avformat"
+	"github.com/avsuite-go/ffmpeg/avformat/flacpicture"
+	"github.com/avsuite-go/ffmpeg/avutil"
 )
 
 // Names gives the general names of some tags.

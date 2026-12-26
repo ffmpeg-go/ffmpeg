@@ -18,9 +18,9 @@ import (
 	"math/rand/v2"
 	"testing"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec/mpeg4audio"
-	"github.com/ffmpeg-go/ffmpeg/internal/bitio"
-	"github.com/ffmpeg-go/ffmpeg/internal/kernel"
+	"github.com/avsuite-go/ffmpeg/avcodec/mpeg4audio"
+	"github.com/avsuite-go/ffmpeg/internal/bitio"
+	"github.com/avsuite-go/ffmpeg/internal/kernel"
 )
 
 // replicationHeaders contains the frequencies and the scales of the synthetic headers: 4 bits for the start, 4 bits for the

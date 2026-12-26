@@ -18,7 +18,7 @@ import (
 	"math/rand/v2"
 	"testing"
 
-	"github.com/ffmpeg-go/ffmpeg/internal/lzw"
+	"github.com/avsuite-go/ffmpeg/internal/lzw"
 )
 
 // blocks divides data into the blocks of a GIF file. The last block is empty.

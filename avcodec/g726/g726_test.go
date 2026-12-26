@@ -16,9 +16,9 @@ import (
 	_ "embed"
 	"testing"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec"
-	_ "github.com/ffmpeg-go/ffmpeg/avcodec/g726"
-	"github.com/ffmpeg-go/ffmpeg/internal/codectest"
+	"github.com/avsuite-go/ffmpeg/avcodec"
+	_ "github.com/avsuite-go/ffmpeg/avcodec/g726"
+	"github.com/avsuite-go/ffmpeg/internal/codectest"
 )
 
 var (

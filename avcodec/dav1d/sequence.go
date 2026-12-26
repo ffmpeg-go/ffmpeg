@@ -13,7 +13,7 @@ import (
 	"errors"
 	"math/bits"
 
-	"github.com/ffmpeg-go/ffmpeg/internal/bitio"
+	"github.com/avsuite-go/ffmpeg/internal/bitio"
 )
 
 var (

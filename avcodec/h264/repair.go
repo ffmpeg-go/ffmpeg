@@ -18,8 +18,8 @@
 package h264
 
 import (
-	"github.com/ffmpeg-go/ffmpeg/avcodec/conceal"
-	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/avcodec/conceal"
+	"github.com/avsuite-go/ffmpeg/avutil"
 )
 
 // repairer gives the data of a picture to the package conceal. It implements [conceal.Codec]. The repair uses the

@@ -22,7 +22,7 @@ package isom
 import (
 	"strings"
 
-	"github.com/ffmpeg-go/ffmpeg/avformat"
+	"github.com/avsuite-go/ffmpeg/avformat"
 )
 
 // SubtitleTags lists the codes of the subtitle sample descriptions. The first code of a codec is the usual one.

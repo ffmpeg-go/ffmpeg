@@ -21,7 +21,7 @@ package sound
 import (
 	"slices"
 
-	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/avutil"
 )
 
 // biquadState keeps the last values of a filter between two frames. Each structure uses them differently.

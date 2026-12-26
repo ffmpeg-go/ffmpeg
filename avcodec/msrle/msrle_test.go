@@ -16,8 +16,8 @@ import (
 	_ "embed"
 	"testing"
 
-	_ "github.com/ffmpeg-go/ffmpeg/avcodec/msrle"
-	"github.com/ffmpeg-go/ffmpeg/internal/picturetest"
+	_ "github.com/avsuite-go/ffmpeg/avcodec/msrle"
+	"github.com/avsuite-go/ffmpeg/internal/picturetest"
 )
 
 // archive has pictures from the encoders of FFmpeg, and pictures with properties that these encoders do not support.

@@ -24,7 +24,7 @@ import (
 	"io"
 	"slices"
 
-	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/avutil"
 )
 
 // errSourceEmpty shows that a source needs a new frame from the program.

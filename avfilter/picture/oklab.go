@@ -22,7 +22,7 @@ import (
 	"math"
 	"sync"
 
-	"github.com/ffmpeg-go/ffmpeg/internal/libm"
+	"github.com/avsuite-go/ffmpeg/internal/libm"
 )
 
 // oklab is a color in the OkLab space: the lightness and two color axes. In this space, equal distances look equal. All

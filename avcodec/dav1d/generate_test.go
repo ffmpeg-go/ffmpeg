@@ -16,9 +16,9 @@ import (
 	"encoding/binary"
 	"math/rand/v2"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec/av1"
-	"github.com/ffmpeg-go/ffmpeg/internal/bitio"
-	"github.com/ffmpeg-go/ffmpeg/internal/codectest"
+	"github.com/avsuite-go/ffmpeg/avcodec/av1"
+	"github.com/avsuite-go/ffmpeg/internal/bitio"
+	"github.com/avsuite-go/ffmpeg/internal/codectest"
 )
 
 // frameWriter writes frames with correct headers and random data. Almost all sequences of bits are correct data for the

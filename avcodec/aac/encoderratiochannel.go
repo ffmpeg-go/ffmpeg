@@ -20,7 +20,7 @@ package aac
 import (
 	"math"
 
-	"github.com/ffmpeg-go/ffmpeg/internal/libm"
+	"github.com/avsuite-go/ffmpeg/internal/libm"
 )
 
 // candidates is the number of scale factors that the search can test for a band.

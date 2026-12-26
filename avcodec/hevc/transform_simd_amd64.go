@@ -25,7 +25,7 @@ package hevc
 import (
 	"simd/archsimd"
 
-	"github.com/ffmpeg-go/ffmpeg/internal/pixels"
+	"github.com/avsuite-go/ffmpeg/internal/pixels"
 )
 
 // pairFactors has the factors for two rows of coefficients. The first index is the logarithm of the size less 2. The second index is

@@ -20,8 +20,8 @@ package mpegaudio
 import (
 	"math"
 
-	"github.com/ffmpeg-go/ffmpeg/avutil"
-	"github.com/ffmpeg-go/ffmpeg/internal/kernel"
+	"github.com/avsuite-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/internal/kernel"
 )
 
 // number is the type of the numbers in the decoder: floating-point numbers, or fixed-point numbers.

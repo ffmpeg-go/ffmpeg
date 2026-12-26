@@ -15,7 +15,7 @@ package swscale
 import (
 	"testing"
 
-	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/avutil"
 )
 
 // alignWords copies each 16-bit value of an image to another image if the difference is very small. The C library and the

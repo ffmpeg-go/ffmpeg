@@ -21,7 +21,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/avutil"
 )
 
 // Flags selects the scaling algorithm and changes how the scaler works.

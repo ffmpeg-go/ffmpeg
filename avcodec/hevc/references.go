@@ -23,7 +23,7 @@ package hevc
 import (
 	"math"
 
-	"github.com/ffmpeg-go/ffmpeg/internal/progress"
+	"github.com/avsuite-go/ffmpeg/internal/progress"
 )
 
 // These are the groups of references of a picture.

@@ -20,7 +20,7 @@ package ass
 import (
 	"strings"
 
-	"github.com/ffmpeg-go/ffmpeg/internal/cscan"
+	"github.com/avsuite-go/ffmpeg/internal/cscan"
 )
 
 // Receiver gets the parts of the text of an event. An encoder can embed [Ignorer] and define only the methods that it needs.
