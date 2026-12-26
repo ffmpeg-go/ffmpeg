@@ -63,6 +63,21 @@ func kernelCases() (cases []kerneltest.Case) {
 				}))
 		}
 	}
+	for qscale := 1; qscale < 32; qscale += 6 {
+		for _, odd := range []bool{false, true} {
+			cases = append(cases, kerneltest.NewCase(fmt.Sprintf("scale by matrix %d odd %t", qscale, odd), scaleLevels,
+				func(f func(b *block, matrix *[64]uint16, scale, bias int32, last int, odd bool) int) kerneltest.Call {
+					return func(_, _, _ []byte, words *block) int {
+						clear(words[qscale*2:])
+						return f(words, &intraMatrix, int32(qscale), int32(qscale&1), qscale*2-1, odd)
+					}
+				}))
+		}
+		cases = append(cases, kerneltest.NewCase(fmt.Sprint("quantizer steps ", qscale), stepLevels,
+			func(f func(b *block, last, qscale, distance int)) kerneltest.Call {
+				return func(_, _, _ []byte, words *block) int { clear(words[40:]); f(words, 39, qscale, qscale%4); return 0 }
+			}))
+	}
 	return cases
 }
 
