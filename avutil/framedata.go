@@ -25,6 +25,24 @@ type FrameData interface {
 	DependsOnChannels() bool
 }
 
+// FrameDescriber is a [FrameData] that has a description for people. The filters showinfo and ashowinfo show it.
+type FrameDescriber interface {
+	FrameData
+	// Describe returns the description, with the words of FFmpeg.
+	//
+	// Parameters:
+	//   - frame: the frame that has the information.
+	//   - o: the options.
+	Describe(frame *Frame, o DescribeOptions) string
+}
+
+// DescribeOptions contains the options for the description of a [FrameDescriber].
+type DescribeOptions struct {
+	Rate Rational // The frame rate, for the calculation of timecodes.
+	// Characters selects characters in place of hexadecimal numbers for data with an unknown syntax.
+	Characters bool
+}
+
 // FrameDataList contains the additional information about a frame or about the frames of a link between filters. It has at
 // most one value of each type. The methods never change the memory of a list, thus frames can share it.
 type FrameDataList []FrameData
@@ -88,6 +106,15 @@ func (MatrixEncoding) FrameDataName() string { return "AVMatrixEncoding" }
 // DependsOnChannels implements [FrameData].
 func (MatrixEncoding) DependsOnChannels() bool { return true }
 
+// Describe implements [FrameDescriber].
+func (e MatrixEncoding) Describe(*Frame, DescribeOptions) string {
+	names := []string{"none", "Dolby Surround", "Dolby Pro Logic II", "Dolby Pro Logic IIx", "Dolby Pro Logic IIz", "Dolby EX", "Dolby Headphone"}
+	if e < 0 || int(e) >= len(names) {
+		return "matrix encoding: unknown"
+	}
+	return "matrix encoding: " + names[e]
+}
+
 // DownmixType is a method to mix many channels to stereo.
 type DownmixType int
 
@@ -112,6 +139,19 @@ func (t DownmixType) String() string {
 	return "unknown"
 }
 
+// title returns the usual name of the method.
+func (t DownmixType) title() string {
+	switch t {
+	case DownmixLoRo:
+		return "Lo/Ro"
+	case DownmixLtRt:
+		return "Lt/Rt"
+	case DownmixDPLII:
+		return "Dolby Pro Logic II"
+	}
+	return "unknown"
+}
+
 // DownmixInfo tells how the maker of a stream wants a program to mix the channels to stereo. The levels are factors.
 type DownmixInfo struct {
 	Preferred                DownmixType
@@ -126,6 +166,12 @@ func (DownmixInfo) FrameDataName() string { return "Metadata relevant to a downm
 // DependsOnChannels implements [FrameData].
 func (DownmixInfo) DependsOnChannels() bool { return true }
 
+// Describe implements [FrameDescriber].
+func (d DownmixInfo) Describe(*Frame, DescribeOptions) string {
+	return Format("downmix: preferred downmix type - %s Mix levels: center %f (%f ltrt) - surround %f (%f ltrt) - lfe %f",
+		d.Preferred.title(), d.Center, d.CenterLtRt, d.Surround, d.SurroundLtRt, d.LowFrequency)
+}
+
 // DownmixMatrix contains the levels with which the maker of a stream wants a program to mix the channels to stereo.
 type DownmixMatrix struct {
 	Type     DownmixType
@@ -139,6 +185,26 @@ func (DownmixMatrix) FrameDataName() string { return "Downmix Matrix" }
 // DependsOnChannels implements [FrameData].
 func (DownmixMatrix) DependsOnChannels() bool { return true }
 
+// Describe implements [FrameDescriber].
+func (m DownmixMatrix) Describe(frame *Frame, _ DescribeOptions) string {
+	const start = "downmix matrix: "
+	if m.Channels != frame.Layout.Channels {
+		return start + "invalid data"
+	}
+	if m.Type == DownmixUnknown {
+		return start + "downmix type - invalid data"
+	}
+	var rows [2]string
+	for i, name := range []string{"FL", "FR"} {
+		rows[i] = "[" + name + "] = { "
+		for j, channel := range frame.Layout.List() {
+			rows[i] += Format(".%s = %f, ", channel, m.Levels[i][j])
+		}
+		rows[i] += "}"
+	}
+	return start + "downmix type - " + m.Type.title() + "\n" + rows[0] + ",\n" + rows[1]
+}
+
 // SkipSamples tells how many samples at the start and at the end of the frame are not a part of the audio. A decoder gives this
 // information only if the program wants to remove these samples itself.
 type SkipSamples struct{ Start, End int }
@@ -148,3 +214,8 @@ func (SkipSamples) FrameDataName() string { return "Skip samples" }
 
 // DependsOnChannels implements [FrameData].
 func (SkipSamples) DependsOnChannels() bool { return false }
+
+// Describe implements [FrameDescriber].
+func (SkipSamples) Describe(*Frame, DescribeOptions) string {
+	return "unknown side data type: 9, size 10 bytes" // FFmpeg shows only the size of this structure.
+}

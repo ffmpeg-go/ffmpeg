@@ -403,10 +403,30 @@ func (d *Drawer) BlendMask(f *avutil.Frame, c *Color, m Mask, x, y int) {
 	})
 }
 
-// fontBits has the characters of the text mode of VGA. Each character has 16 rows with 8 pixels.
-//
+// Font has the shapes of the 256 characters of the IBM PC. Each character is 8 pixels wide.
+type Font struct {
+	bits   []byte // One byte for each row of each character.
+	Height int
+}
+
 //go:embed vga16.bin
-var fontBits []byte
+var vgaBits []byte
+
+//go:embed cga8.bin
+var cgaBits []byte
+
+// These are the fonts for the text modes of VGA and CGA.
+var (
+	VGA = Font{vgaBits, 16}
+	CGA = Font{cgaBits, 8}
+)
+
+// Row returns one row of a character. The most significant bit is the pixel at the left.
+//
+// Parameters:
+//   - character: the character.
+//   - row: the row.
+func (f Font) Row(character byte, row int) byte { return f.bits[int(character)*f.Height+row] }
 
 // Text writes a text with characters of 8 x 16 pixels.
 //
@@ -417,13 +437,14 @@ var fontBits []byte
 //   - text: the text in the character set of the IBM PC. A newline character starts a new row.
 func (d *Drawer) Text(f *avutil.Frame, c *Color, x, y int, text string) {
 	left := x
-	glyph := Mask{make([]uint8, 8*16), 8, 16}
+	glyph := Mask{make([]uint8, 8*VGA.Height), 8, VGA.Height}
 	for _, character := range []byte(text) {
 		if character == '\n' {
-			x, y = left, y+16
+			x, y = left, y+VGA.Height
 			continue
 		}
-		for row, bits := range fontBits[int(character)*16:][:16] {
+		for row := range VGA.Height {
+			bits := VGA.Row(character, row)
 			for column := range 8 {
 				glyph.Pixels[row*8+column] = 255 * (bits >> (7 - column) & 1)
 			}

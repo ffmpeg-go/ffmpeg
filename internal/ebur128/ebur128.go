@@ -168,15 +168,17 @@ func New(channels, rate int, dualMono bool) *Meter {
 		}
 		m.channels[i].ring = make([]float64, m.size)
 	}
-	m.design(float64(rate))
+	shelfA, shelfB, passA, passB := weighting(float64(rate))
+	m.a, m.b = multiply(shelfA, passA), multiply(shelfB, passB)
 	return m
 }
 
-// design calculates the filter. It has a high shelf for the effect of the head, and a high-pass filter.
+// weighting calculates the filters for the measurement: a high shelf for the effect of the head, and a high-pass filter.
+// The results are the coefficients of the recursive part and of the other part.
 //
 // Parameters:
 //   - rate: the sample rate.
-func (m *Meter) design(rate float64) {
+func weighting(rate float64) (shelfA, shelfB, passA, passB [3]float64) {
 	high := libm.Pow(10, 3.999843853973347/20)
 	band := libm.Pow(high, 0.4996667741545416)
 	// denominator returns the coefficients of the recursive part, and the divisor for the other part.
@@ -187,12 +189,12 @@ func (m *Meter) design(rate float64) {
 		divisor = 1 + ratio + square
 		return [3]float64{1, float64(2*(square-1)) / divisor, (1 - ratio + square) / divisor}, k, ratio, divisor
 	}
-	pa, k, _, divisor := denominator(1681.974450955533, 0.7071752369554196)
+	shelfA, k, _, divisor := denominator(1681.974450955533, 0.7071752369554196)
 	square, middle := float64(k*k), float64(band*k)/0.7071752369554196
-	pb := [3]float64{(high + middle + square) / divisor, float64(2*(square-high)) / divisor,
+	shelfB = [3]float64{(high + middle + square) / divisor, float64(2*(square-high)) / divisor,
 		(high - middle + square) / divisor}
-	ra, _, _, _ := denominator(38.13547087602444, 0.5003270373238773)
-	m.a, m.b = multiply(pa, ra), multiply(pb, [3]float64{1, -2, 1})
+	passA, _, _, _ = denominator(38.13547087602444, 0.5003270373238773)
+	return shelfA, shelfB, passA, [3]float64{1, -2, 1}
 }
 
 // multiply returns the product of two polynomials.
