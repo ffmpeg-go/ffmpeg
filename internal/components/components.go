@@ -48,6 +48,7 @@ import (
 	_ "github.com/avsuite-go/ffmpeg/avcodec/mlp"
 	_ "github.com/avsuite-go/ffmpeg/avcodec/mpeg4video"
 	_ "github.com/avsuite-go/ffmpeg/avcodec/mpegaudio"
+	_ "github.com/avsuite-go/ffmpeg/avcodec/mpegdec"
 	_ "github.com/avsuite-go/ffmpeg/avcodec/mpegenc"
 	_ "github.com/avsuite-go/ffmpeg/avcodec/mpegvideo"
 	_ "github.com/avsuite-go/ffmpeg/avcodec/msrle"

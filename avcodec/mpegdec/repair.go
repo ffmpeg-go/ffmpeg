@@ -23,7 +23,7 @@ import (
 	"github.com/avsuite-go/ffmpeg/avutil"
 )
 
-// repairer gives the data of a picture to the package conceal. It implements [conceal.PartCodec].
+// repairer gives the data of a picture to the package conceal. It implements [conceal.PartCodec] and [conceal.TryCodec].
 type repairer struct{ *decoder }
 
 // blockOf returns the index of a luma block in the tables.
@@ -60,6 +60,11 @@ func (r repairer) CopyMotion(mb int) {
 func (r repairer) SetMotion(mb int, v conceal.Vector, _ int) {
 	r.goTo(mb%r.mbWidth, mb/r.mbWidth)
 	r.setVectors(0, point{v.X, v.Y})
+}
+
+// TryMotion implements [conceal.TryCodec].
+func (r repairer) TryMotion(mb int, v conceal.Vector) {
+	r.current.vectors[0][r.blockOf(mb, 0)] = point{v.X, v.Y}.vector()
 }
 
 // Predict implements [conceal.Codec].

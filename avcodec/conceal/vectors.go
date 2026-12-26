@@ -227,7 +227,11 @@ func (r *repairer[P]) selectVector(mb int, known []progress, candidates []motion
 	best, bestScore := candidates[0], int(^uint(0)>>1)
 	luma := &r.picture.Planes[0]
 	at := luma.start(mb%r.width*2, mb/r.width*2)
+	try, isTryCodec := r.codec.(TryCodec)
 	for _, m := range candidates {
+		if isTryCodec {
+			try.TryMotion(mb, m.vector)
+		}
 		if m.reference < 0 {
 			continue
 		}

@@ -131,6 +131,7 @@ func (d *decoder) newPicture(packet *avcodec.Packet) (*shown, error) {
 	if last := len(d.unused) - 1; last >= 0 {
 		p, d.unused = d.unused[last], d.unused[:last]
 		clear(p.kinds)
+		clear(p.quantizers)
 		clear(p.vectors[0])
 		clear(p.vectors[1])
 		clear(p.fields)

@@ -56,6 +56,13 @@ type PartCodec interface {
 	Mean(plane, block int) int32
 }
 
+// TryCodec is a [Codec] in which the prediction of a macroblock also uses the stored vectors.
+type TryCodec interface {
+	Codec
+	// TryMotion stores a vector for the first quarter of a macroblock before a test of the vector.
+	TryMotion(mb int, v Vector)
+}
+
 // Sample is the type of the samples.
 type Sample interface{ ~uint8 | ~uint16 }
 
