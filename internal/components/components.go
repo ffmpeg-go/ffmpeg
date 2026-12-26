@@ -133,5 +133,6 @@ import (
 	_ "github.com/avsuite-go/ffmpeg/avformat/wav"
 	_ "github.com/avsuite-go/ffmpeg/avformat/wavpack"
 	_ "github.com/avsuite-go/ffmpeg/avformat/webp"
+	_ "github.com/avsuite-go/ffmpeg/avformat/wtv"
 	_ "github.com/avsuite-go/ffmpeg/avformat/yuv4mpeg"
 )

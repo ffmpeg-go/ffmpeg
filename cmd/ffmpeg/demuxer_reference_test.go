@@ -170,7 +170,7 @@ var cannotCopy = map[string]bool{".ac4": true, ".s337m": true, "bad.txd": true, 
 // TestSmallFilesAgainstFFmpeg compares the demuxers for old and rare formats with the C version.
 func TestSmallFilesAgainstFFmpeg(t *testing.T) {
 	const reference = ".txt"
-	archives := []string{"gameaudio/files", "gxf/files", "oldvideo/files", "oldvideo/rare", "oma/files", "rareaudio/files", "rawaudio/files", "recorder/files"}
+	archives := []string{"gameaudio/files", "gxf/files", "oldvideo/files", "oldvideo/rare", "oma/files", "rareaudio/files", "rawaudio/files", "recorder/files", "wtv/files"}
 	for _, name := range archives {
 		directory, archive := filepath.Split(name)
 		input := t.TempDir()

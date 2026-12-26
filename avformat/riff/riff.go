@@ -28,6 +28,7 @@ import (
 	"strings"
 
 	"github.com/avsuite-go/ffmpeg/avcodec"
+	"github.com/avsuite-go/ffmpeg/avcodec/nal"
 	"github.com/avsuite-go/ffmpeg/avformat"
 	"github.com/avsuite-go/ffmpeg/avutil"
 )
@@ -88,6 +89,60 @@ var identifiers = []struct {
 	{"mp2", "\x2B\x80\x6D\xE0\x46\xDB\xCF\x11\xB4\xD1\x00\x80\x5F\x6C\xBB\xEA"},
 	{"adpcm_agm", "\x82\xEC\x1F\x6A\xCA\xDB\x19\x45\xBD\xE7\x56\xD3\xB3\xEF\x98\x1D"},
 	{"dfpwm", "\x3A\xC1\xFA\x38\x81\x1D\x43\x61\xA4\x0D\xCE\x53\xCA\x60\x7C\xD1"},
+}
+
+// CodecOfIdentifier returns the codec for an identifier of 16 bytes, or [avcodec.None].
+//
+// Parameters:
+//   - identifier: the identifier.
+//   - bitsPerSample: the size of the samples. The identifier of uncompressed audio does not contain it.
+func CodecOfIdentifier(identifier string, bitsPerSample int) avcodec.ID {
+	if base := extensibleBases[0]; strings.HasSuffix(identifier, base) {
+		return WaveCodec(binary.LittleEndian.Uint32([]byte(identifier)), bitsPerSample)
+	}
+	for _, row := range identifiers {
+		if row.identifier == identifier {
+			return row.codec
+		}
+	}
+	return avcodec.None
+}
+
+// IdentifierOf returns the identifier of 16 bytes for a codec, or an empty text if the codec has no code and no identifier.
+//
+// Parameters:
+//   - id: the codec.
+//   - codes: the codes of the codecs.
+func IdentifierOf(id avcodec.ID, codes avformat.TagTables) string {
+	for _, row := range identifiers {
+		if row.codec == id {
+			return row.identifier
+		}
+	}
+	code, found := codes.Tag(id)
+	if !found || code == 0 {
+		return ""
+	}
+	return string(binary.LittleEndian.AppendUint32(nil, code)) + extensibleBases[0]
+}
+
+// CheckStartCode examines a packet with H.264 video. The packets must start with a start code. If the first packet does not have it,
+// the result is an error. For other packets, there is only a warning.
+//
+// Parameters:
+//   - p: the packet.
+//   - isFirst: true for the first packet of the stream.
+//   - warn: a function that gets messages about problems.
+func CheckStartCode(p *avcodec.Packet, isFirst bool, warn func(string)) error {
+	const message = "the h264 packet has no start code"
+	switch {
+	case len(p.Data) >= 5 && nal.HasStartCode(p.Data):
+	case isFirst:
+		return fmt.Errorf("%s. The bitstream filter h264_mp4toannexb can correct it: %w", message, avutil.ErrInvalidData)
+	default:
+		warn(message)
+	}
+	return nil
 }
 
 // ReadWaveHeader reads a WAVEFORMAT structure, which is the contents of a "fmt " chunk.
@@ -336,13 +391,7 @@ func WriteWaveHeader(w *avformat.Writer, p *avcodec.Parameters, options WaveOpti
 		}
 		w.Uint32(mask)
 		if hasIdentifier {
-			i := slices.IndexFunc(identifiers, func(row struct {
-				codec      avcodec.ID
-				identifier string
-			}) bool {
-				return row.codec == p.ID
-			})
-			w.WriteString(identifiers[i].identifier)
+			w.WriteString(IdentifierOf(p.ID, nil))
 		} else {
 			w.Uint32(p.Tag)
 			w.WriteString(extensibleBases[0])

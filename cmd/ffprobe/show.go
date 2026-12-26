@@ -332,7 +332,7 @@ func (p *probe) showStream(w *textformat.Writer, index int, section string) erro
 			w.String(v.Name, v.Value)
 		}
 	}
-	w.StringOr("id", fmt.Sprintf("0x%x", s.Code), p.in.Format.ShowCodes, "N/A")
+	w.StringOr("id", fmt.Sprintf("0x%x", uint32(s.Code)), p.in.Format.ShowCodes, "N/A")
 	rate, average := s.BaseRate, s.AverageRate
 	rate.Den, average.Den = max(rate.Den, 0), max(average.Den, 0)
 	w.Rational("r_frame_rate", rate, "/")

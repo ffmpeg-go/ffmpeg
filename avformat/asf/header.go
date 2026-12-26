@@ -106,7 +106,8 @@ func (h *headerReader) readObjects() error {
 	r := h.in.Reader
 	for {
 		start := r.Tell()
-		id, size := string(r.Next(16)), int64(r.Uint64(little))
+		id := string(r.Next(16)) // It must be a different statement, because the next operation changes the buffer.
+		size := int64(r.Uint64(little))
 		if id == guidData {
 			h.dataObject, h.dataSize = r.Tell(), -1
 			if !h.notSeekable && size >= 100 {

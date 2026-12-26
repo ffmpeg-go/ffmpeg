@@ -25,7 +25,6 @@ import (
 	"math"
 
 	"github.com/avsuite-go/ffmpeg/avcodec"
-	"github.com/avsuite-go/ffmpeg/avcodec/nal"
 	"github.com/avsuite-go/ffmpeg/avcodec/rawvideo"
 	"github.com/avsuite-go/ffmpeg/avformat"
 	"github.com/avsuite-go/ffmpeg/avformat/language"
@@ -489,12 +488,10 @@ func writeShape(w *avformat.Writer, s *writtenStream) {
 // WritePacket implements [avformat.Muxer].
 func (m *muxer) WritePacket(p *avcodec.Packet) error {
 	s := m.streams[p.Stream]
-	if s.ID == avcodec.H264 && s.Tag == h264Tag && len(p.Data) > 0 && (len(p.Data) < 5 || !nal.HasStartCode(p.Data)) {
-		const message = "the h264 packet has no start code"
-		if s.packets == 0 {
-			return fmt.Errorf("%s. The bitstream filter h264_mp4toannexb can correct it: %w", message, avutil.ErrInvalidData)
+	if s.ID == avcodec.H264 && s.Tag == h264Tag && len(p.Data) > 0 {
+		if err := riff.CheckStartCode(p, s.packets == 0, m.out.Warn); err != nil {
+			return err
 		}
-		m.out.Warn(message)
 	}
 	if err := m.writeSkipped(s, p.DTS); err != nil {
 		return err

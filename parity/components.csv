@@ -1241,7 +1241,7 @@ demuxer,webvtt,core,yes,done,avformat/textsub,libavformat/webvttdec.c libavforma
 demuxer,wsaud,core,yes,done,avformat/gameaudio,libavformat/westwood_aud.c,
 demuxer,wsd,core,yes,done,avformat/rareaudio,libavformat/wsddec.c libavformat/rawdec.c,
 demuxer,wsvqa,core,yes,done,avformat/oldvideo,libavformat/westwood_vqa.c,
-demuxer,wtv,core,yes,todo,,libavformat/wtvdec.c libavformat/wtv_common.c libavformat/asf.c,mpegts_demuxer riffdec
+demuxer,wtv,core,yes,done,avformat/wtv,libavformat/wtvdec.c libavformat/wtv_common.c libavformat/asf.c,mpegts_demuxer riffdec
 demuxer,wv,core,yes,done,avformat/wavpack,libavformat/wvdec.c libavformat/wv.c libavformat/apetag.c libavformat/img2.c,
 demuxer,wve,core,yes,done,avformat/recorder,libavformat/wvedec.c libavformat/pcm.c,
 demuxer,xa,core,yes,done,avformat/gameaudio,libavformat/xa.c,
@@ -1438,7 +1438,7 @@ muxer,webp,core,yes,done,avformat/webp,libavformat/webpenc.c,
 muxer,webvtt,core,yes,done,avformat/textsub,libavformat/webvttenc.c,
 muxer,whip,core,no,todo,,libavformat/whip.c libavformat/avc.c libavformat/http.c libavformat/httpcookie.c libavformat/srtp.c,dtls_protocol rtp_muxer http_protocol
 muxer,wsaud,core,yes,done,avformat/gameaudio,libavformat/westwood_audenc.c,
-muxer,wtv,core,yes,todo,,libavformat/wtvenc.c libavformat/wtv_common.c libavformat/asf.c,mpegts_muxer riffenc
+muxer,wtv,core,yes,done,avformat/wtv,libavformat/wtvenc.c libavformat/wtv_common.c libavformat/asf.c,mpegts_muxer riffenc
 muxer,wv,core,yes,done,avformat/wavpack,libavformat/wvenc.c libavformat/wv.c libavformat/apetag.c libavformat/img2.c,
 muxer,yuv4mpegpipe,core,yes,done,avformat/yuv4mpeg,libavformat/yuv4mpegenc.c,
 parser,aac,core,yes,done,avcodec/aac,libavcodec/aac_parser.c libavcodec/aac_ac3_parser.c,adts_header mpeg4audio
