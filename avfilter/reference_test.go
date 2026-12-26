@@ -700,6 +700,7 @@ func TestPairReference(t *testing.T) {
 	for _, text := range []string{
 		"anlms", "anlms=50:0.3:0.5:0.001:n", "anlms=16:out_mode=e:enable='gt(t,0.1)'", "anlms=5:out_mode=i", "anlms=5:out_mode=d",
 		"anlmf=100:0.1", "anlmf=40:0.5:out_mode=n:precision=float", "arls", "arls=32:0.999:1:e", "arls=16:precision=float:out_mode=n",
+		"aap", "aap=5:1:.1:.01", "aap=20:4:0.02:out_mode=n:precision=float", "aap=9:3:.05:out_mode=e:precision=double", "aap=33:9:.5:enable='gt(t,0.1)'",
 	} {
 		codec := "pcm_f64le"
 		if strings.HasPrefix(text, "anlms") || strings.Contains(text, "float") {

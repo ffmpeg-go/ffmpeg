@@ -1566,7 +1566,7 @@ bsf,vp9_superframe_split,core,yes,done,avcodec/vpx,libavcodec/bsf/vp9_superframe
 bsf,vvc_metadata,core,yes,done,avcodec/vvc,libavcodec/bsf/h266_metadata.c,cbs_h266
 bsf,vvc_mp4toannexb,core,yes,done,avcodec/bsf,libavcodec/bsf/vvc_mp4toannexb.c,
 filter,a3dscope,core,yes,done,avfilter/visual,libavfilter/avf_a3dscope.c,
-filter,aap,core,yes,todo,,libavfilter/af_aap.c,
+filter,aap,core,yes,done,avfilter/sound,libavfilter/af_aap.c,
 filter,abench,core,yes,done,avfilter/picture,libavfilter/f_bench.c,
 filter,abitscope,core,yes,done,avfilter/visual,libavfilter/avf_abitscope.c,
 filter,acompressor,core,yes,done,avfilter/sound,libavfilter/af_sidechaincompress.c,
