@@ -332,6 +332,7 @@ func (a *analysis[P]) initVectorLimits() {
 			}
 			threadLimit >>= pairs
 			h.weighReferences(row + threadLimit)
+			h.knownRows = (row + h.param.Analysis.VectorRangeThread) / 16
 		}
 		// The first two entries are for the frame macroblocks of a pair, and the last one is for field macroblocks.
 		for i := range 3 {

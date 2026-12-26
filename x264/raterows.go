@@ -29,6 +29,10 @@ func (h *coder[P]) rowSize(y int, scale float32) float32 {
 		return size
 	}
 	previous := h.references[0][0]
+	if h.frameThreads > 1 && y >= h.knownRows {
+		// A different thread can encode this row of the reference picture at the same time.
+		return size
+	}
 	if scale < previous.rowScales[y] {
 		// The quality is better than the quality of the reference. It is better to estimate too much than too little.
 		return r.row[1].size(scale, float32(out.rowCosts[0][0][y])) + size
@@ -169,10 +173,12 @@ func (h *coder[P]) countMacroblock(bits int) bool {
 		r.quantizer += step
 		size = estimate()
 	}
+	// The first row of the slice is the limit. The reference encoder uses the first row of the picture, but with slices in
+	// different threads the result is then different each time.
 	low := float32(float64(size) + float64((float64((r.fill-r.size+r.fillRate)*float64(float32(0.9)))-float64(size))*float64(trust)))
 	r.quantizer -= step
 	next := estimate()
-	for r.quantizer > least && r.quantizer < previous && (r.quantizer > out.rowQuantizers[0] || r.singlePicture) &&
+	for r.quantizer > least && r.quantizer < previous && (r.quantizer > out.rowQuantizers[h.sliceStart] || r.singlePicture) &&
 		next < mostSize && (float64(next) < r.planned*float64(float32(0.8)) || next < low) {
 		size = next
 		r.quantizer -= step

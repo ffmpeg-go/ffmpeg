@@ -491,6 +491,8 @@ func (h *coder[P]) loadDeblockNeighbors(x, y int) {
 	mb.topRow = y - 1<<interlaced
 	mb.top = x + mb.stride*mb.topRow
 	mb.left = [2]int{mb.at - 1, mb.at - 1}
+	// A different thread can encode the row above the first row of the slice at the same time.
+	topKnown := acrossSlices || mb.topRow >= h.sliceStart
 	if h.header.mbaff {
 		mixed := x > 0 && mb.fields[mb.at-1] != mb.interlaced
 		if y&1 != 0 {
@@ -498,7 +500,7 @@ func (h *coder[P]) loadDeblockNeighbors(x, y int) {
 				mb.left[0] -= mb.stride
 			}
 		} else {
-			if mb.top >= 0 && mb.interlaced && !mb.fields[mb.top] {
+			if mb.top >= 0 && topKnown && mb.interlaced && !mb.fields[mb.top] {
 				mb.top += mb.stride
 				mb.topRow++
 			}
@@ -510,7 +512,7 @@ func (h *coder[P]) loadDeblockNeighbors(x, y int) {
 	if x > 0 && (acrossSlices || mb.slices[mb.left[0]] == mb.slices[mb.at]) {
 		mb.neighbors |= hasLeft
 	}
-	if y > interlaced && (acrossSlices || mb.slices[mb.top] == mb.slices[mb.at]) {
+	if y > interlaced && topKnown && (acrossSlices || mb.slices[mb.top] == mb.slices[mb.at]) {
 		mb.neighbors |= hasTop
 	}
 }

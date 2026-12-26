@@ -191,6 +191,7 @@ type coder[P sample] struct {
 	active     bool
 	index      int
 	sliceStart int // The first row of macroblocks of the thread.
+	knownRows  int // The number of complete rows of macroblocks in the reference pictures, if the program uses threads for pictures.
 	sliceEnd   int
 	slicePass  int
 	mutex      sync.Mutex
