@@ -22,6 +22,7 @@ func init() {
 	Window.Add("avx2", applyWindowAVX2, supported)
 	Scale.Add("avx2", scaleAVX2, supported)
 	MulAdd.Add("avx2", mulAddAVX2, supported)
+	Multiply.Add("avx2", multiplyAVX2, supported)
 	Butterfly.Add("avx2", butterflyAVX2, supported)
 }
 
@@ -86,6 +87,18 @@ func mulAddAVX2(dst, src []float32, factor float32) {
 	}
 	archsimd.ClearAVXUpperBits()
 	mulAdd(dst[i:], src[i:], factor)
+}
+
+// multiplyAVX2 is the AVX2 version of [Multiply].
+//
+// Parameters: refer to Multiply.
+func multiplyAVX2(dst, src []float32) {
+	i := 0
+	for ; i+8 <= len(src); i += 8 {
+		archsimd.LoadFloat32x8(dst[i:]).Mul(archsimd.LoadFloat32x8(src[i:])).Store(dst[i:])
+	}
+	archsimd.ClearAVXUpperBits()
+	multiply(dst[i:], src[i:])
 }
 
 // butterflyAVX2 is the AVX2 version of [Butterfly].

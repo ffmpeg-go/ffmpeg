@@ -98,6 +98,9 @@ var (
 	// MulAdd multiplies the samples in src by a factor and adds them to dst. The slices have the same length.
 	MulAdd = kernel.New(mulAdd)
 
+	// Multiply multiplies the samples in dst by the samples in src. The slices have the same length.
+	Multiply = kernel.New(multiply)
+
 	// Butterfly replaces two blocks with their sum and their difference. The slices have the same length.
 	Butterfly = kernel.New(butterfly)
 )
@@ -205,6 +208,14 @@ func mulAdd(dst, src []float32, factor float32) {
 	dst = dst[:len(src)]
 	for i, v := range src {
 		dst[i] += float32(v * factor)
+	}
+}
+
+// multiply is the plain version of [Multiply].
+func multiply(dst, src []float32) {
+	dst = dst[:len(src)]
+	for i, v := range src {
+		dst[i] *= v
 	}
 }
 

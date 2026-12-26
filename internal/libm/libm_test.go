@@ -61,6 +61,22 @@ func TestNearest(t *testing.T) {
 	}
 }
 
+// TestNarrow compares the fast functions with the accurate ones.
+func TestNarrow(t *testing.T) {
+	for i := range 200000 {
+		x := float64(i-100000) * 0.0008567891234
+		if got, want := Cos64To32(x), float32(Cos(x)); got != want {
+			t.Fatalf("Cos64To32(%v) = %x, want %x", x, got, want)
+		}
+		if got, want := Exp64To32(x), float32(Exp(x)); got != want {
+			t.Fatalf("Exp64To32(%v) = %x, want %x", x, got, want)
+		}
+	}
+	if v := Exp64To32(math.Inf(-1)); v != 0 {
+		t.Errorf("Exp64To32(-Inf) = %v", v)
+	}
+}
+
 // TestSpecial checks numbers that are not usual.
 func TestSpecial(t *testing.T) {
 	if v := Sin(math.Copysign(0, -1)); v != 0 || !math.Signbit(v) {
