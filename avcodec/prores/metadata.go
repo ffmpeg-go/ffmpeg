@@ -14,7 +14,7 @@
 
 // Ported to Go from libavcodec/bsf/prores_metadata.c in FFmpeg 9.1.
 
-// Package prores contains the filter that changes the colors in the headers of Apple ProRes.
+// Package prores contains the decoders for Apple ProRes and ProRes RAW, and the filter that changes the colors in the headers.
 package prores
 
 import (

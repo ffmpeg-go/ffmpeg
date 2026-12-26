@@ -30,6 +30,12 @@ var pixelAspects = [16]avutil.Rational{
 	{Den: 1}, {Den: 1}, {Den: 1}, {Den: 1}, {Den: 1}, {Den: 1}, {Den: 1}, {Den: 1}, {Den: 1}, {Den: 1},
 }
 
+// Aspect returns the aspect ratio of a pixel for a code. The width is zero if the code is not known.
+//
+// Parameters:
+//   - code: the code, less than 16.
+func Aspect(code int) avutil.Rational { return pixelAspects[code] }
+
 // customAspect is the code for an aspect ratio that comes after the code.
 const customAspect = 15
 
@@ -73,6 +79,12 @@ func readAspect(r *bitio.Reader, code uint32) avutil.Rational {
 
 // sizes gives the width and the height of a picture for each code.
 var sizes = [8][2]int{1: {128, 96}, 2: {176, 144}, 3: {352, 288}, 4: {704, 576}, 5: {1408, 1152}}
+
+// Size returns the size of a picture for a code. It is zero if the code has no size.
+//
+// Parameters:
+//   - code: the code, less than 8.
+func Size(code int) (width, height int) { return sizes[code][0], sizes[code][1] }
 
 // SizeCode returns the code for the size of a picture. The result is zero if the size does not have a code.
 //

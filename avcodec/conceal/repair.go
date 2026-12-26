@@ -42,7 +42,25 @@ type Codec interface {
 	// SetMotion stores the vector and the reference of a macroblock.
 	SetMotion(mb int, v Vector, reference int)
 	// Predict makes the samples of a macroblock from a reference.
+	// In a bidirectional picture, the codec can use better vectors.
 	Predict(mb int, v Vector, reference int)
+}
+
+// PartCodec is a [Codec] in which a part of a macroblock can be damaged.
+type PartCodec interface {
+	Codec
+	// PredictCorrect makes the samples of a macroblock from the previous picture with the vectors in the stream.
+	PredictCorrect(mb int)
+	// Mean returns the mean value of a block in the stream, with three more bits. The number of the block is its position in the
+	// plane from the top left.
+	Mean(plane, block int) int32
+}
+
+// TryCodec is a [Codec] in which the prediction of a macroblock also uses the stored vectors.
+type TryCodec interface {
+	Codec
+	// TryMotion stores a vector for the first quarter of a macroblock before a test of the vector.
+	TryMotion(mb int, v Vector)
 }
 
 // Sample is the type of the samples.
@@ -89,17 +107,23 @@ func Repair[P Sample](status *Status, codec Codec, picture *Picture[P]) {
 	r := &repairer[P]{status, codec, picture}
 	status.spread()
 	r.selectTypes()
+	r.repeatMotion()
 	if picture.Bidirectional {
 		r.repeatPrevious()
 	} else {
 		r.guessVectors()
 	}
 	for i := range picture.Planes {
-		r.guessMeans(&picture.Planes[i], i == 0)
+		r.guessMeans(i)
 	}
 	for i := range picture.Planes {
 		r.smooth(&picture.Planes[i], false)
 		r.smooth(&picture.Planes[i], true)
+	}
+	if status.Skipped != nil && !picture.Bidirectional {
+		for mb := range status.states {
+			status.Skipped[mb] = status.Skipped[mb] && !status.isDamaged(mb, Everything)
+		}
 	}
 }
 
@@ -108,7 +132,7 @@ func (r *repairer[P]) selectTypes() {
 	intra := r.prefersIntra()
 	noReference := r.picture.Previous == nil && !r.picture.HasNext
 	for mb := range r.states {
-		if r.isDamaged(mb) {
+		if r.isLost(mb) {
 			r.codec.SetType(mb, intra)
 		}
 		if noReference && !r.codec.IsIntra(mb) {
@@ -130,7 +154,7 @@ func (r *repairer[P]) prefersIntra() bool {
 	}
 	correct := 0
 	for mb := range r.states {
-		if !r.isDamaged(mb) {
+		if !r.isLost(mb) {
 			correct++
 		}
 	}
@@ -140,7 +164,7 @@ func (r *repairer[P]) prefersIntra() bool {
 	step := max(correct/mostChecked, 1)
 	score, seen := 0, 0
 	for mb := range r.width * (r.height - 1) {
-		if r.isDamaged(mb) {
+		if r.isLost(mb) {
 			continue
 		}
 		if seen++; seen%step != 0 {

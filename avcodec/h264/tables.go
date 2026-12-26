@@ -17,6 +17,8 @@
 
 package h264
 
+import "github.com/avsuite-go/ffmpeg/avcodec/intra"
+
 // blockType tells how the decoder makes a macroblock or one of its quarters. Each bit is one property.
 type blockType uint32
 
@@ -78,7 +80,7 @@ var intraKinds = func() (kinds [26]intraKind) {
 	kinds[0] = intraKind{block: typeIntra4x4}
 	kinds[25] = intraKind{block: typeRaw}
 	for i := range 24 {
-		k := intraKind{typeIntra16x16, [4]int8{wholeVertical, wholeHorizontal, wholeMean, wholePlane}[i%4], uint8(i/4%3) << 4}
+		k := intraKind{typeIntra16x16, [4]int8{intra.WholeVertical, intra.WholeHorizontal, intra.WholeMean, intra.WholePlane}[i%4], uint8(i/4%3) << 4}
 		if i >= 12 {
 			k.coded |= 15
 		}

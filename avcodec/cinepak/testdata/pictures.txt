@@ -1,0 +1,2 @@
+cinepak/pal8.avi pal8 45x34 4 37e9c0be 0
+cinepak/rgb24.avi rgb24 45x34 4 cbb697f3 0

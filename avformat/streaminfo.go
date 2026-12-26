@@ -138,6 +138,9 @@ func keepVideo(c, old *avcodec.Parameters) {
 	if c.Width == 0 && c.Height == 0 {
 		c.Width, c.Height = old.Width, old.Height
 	}
+	if c.PixelFormat == avutil.PixelNone {
+		c.VideoDelay = old.VideoDelay // The decoder had no header.
+	}
 	if c.SampleAspect.Num == 0 {
 		c.SampleAspect = old.SampleAspect
 	}

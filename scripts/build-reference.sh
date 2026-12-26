@@ -31,6 +31,23 @@ echo "$SHA256  $work/ffmpeg.tar.xz" | sha256sum --check
 tar --extract --file "$work/ffmpeg.tar.xz" --directory "$work"
 cd "$work/ffmpeg-$VERSION"
 
+# replace changes a text in a source file, and stops if the file does not contain the text.
+#
+# Parameters: FILE OLD NEW
+replace() {
+    grep --quiet --fixed-strings -- "$2" "$1" || { echo "$1 does not contain: $2" >&2; exit 1; }
+    sed --in-place "s/$2/$3/" "$1"
+}
+
+# FFmpeg gives different pictures on x86 and on ARM in two places. These changes make the result of ARM the same as that of x86.
+#
+# For a DC scale of 8, the C code of MS-MPEG-4 and WMV divides negative values with a different rounding from the x86 assembly
+# code. Only incorrect streams have negative values.
+replace libavcodec/msmpeg4.c "if (scale == 8) {" "if (0) {"
+# In VC-1, the blocks of the two chroma planes use the same temporary rows, 16 bytes apart. ARM can have rows of 16 bytes for a
+# small picture. Then the second block replaces a part of the first one. Here, the second block has its own rows.
+replace libavcodec/vc1_mc.c "edge_emu_buffer + 16" "edge_emu_buffer + 19 * s->uvlinesize"
+
 # --disable-autodetect keeps the component list the same on each machine.
 # This list is the "builtin" column of the parity ledger.
 ./configure --prefix="$output" --enable-gpl --disable-autodetect --enable-zlib --enable-bzlib \

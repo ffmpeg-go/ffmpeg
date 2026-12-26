@@ -17,6 +17,8 @@
 
 package h264
 
+import "github.com/avsuite-go/ffmpeg/avcodec/intra"
+
 // coefficientKind is the use of a block of coefficients.
 type coefficientKind uint8
 
@@ -112,7 +114,7 @@ func (s *slice) readIntra(t blockType, mode, coded int) error {
 		s.raw = raw
 		// The deblocking filter uses a quantizer of zero, and all blocks contain coefficients.
 		s.coded[s.mb], s.chromaModes[s.mb], s.motion.qp[s.mb], s.lastChange = 0xF7EF, 0, 0, 0
-		fillBlock(s.counts[s.mb][:], 0, 48, 48, 1, 16)
+		intra.Fill(s.counts[s.mb][:], 0, 48, 48, 1, 16)
 		s.motion.types[s.mb] = t
 		return nil
 	}
@@ -176,9 +178,9 @@ func (s *slice) readModes(t blockType) (blockType, error) {
 		for i := range 4 {
 			mode := &modes[cacheFirst+i]
 			switch *mode {
-			case predictMean:
-				*mode = predictMeanLeft
-			case predictHorizontal, predictHorizontalUp:
+			case intra.Mean:
+				*mode = intra.MeanLeft
+			case intra.Horizontal, intra.HorizontalUp:
 			default:
 				return t, invalid("prediction mode of a block at the top")
 			}
@@ -190,11 +192,11 @@ func (s *slice) readModes(t blockType) (blockType, error) {
 		}
 		mode := &modes[cacheFirst+i*cacheWidth]
 		switch *mode {
-		case predictMean:
-			*mode = predictMeanTop
-		case predictMeanLeft:
-			*mode = predictMiddle
-		case predictVertical, predictDownLeft, predictVerticalLeft:
+		case intra.Mean:
+			*mode = intra.MeanTop
+		case intra.MeanLeft:
+			*mode = intra.Middle
+		case intra.Vertical, intra.DownLeft, intra.VerticalLeft:
 		default:
 			return t, invalid("prediction mode of a block at the left side")
 		}
@@ -209,25 +211,25 @@ func (s *slice) readModes(t blockType) (blockType, error) {
 //   - mode: the mode for a block of 16x16 samples or for the chroma.
 //   - chroma: the mode is for the chroma.
 func (s *slice) usableMode(mode int, chroma bool) (int, bool) {
-	if mode < 0 || mode > wholePlane {
+	if mode < 0 || mode > intra.WholePlane {
 		return 0, false
 	}
 	if s.hasTop&0x8000 == 0 {
 		switch mode {
-		case wholeMean:
-			mode = wholeMeanLeft
-		case wholeHorizontal:
+		case intra.WholeMean:
+			mode = intra.WholeMeanLeft
+		case intra.WholeHorizontal:
 		default:
 			return 0, false
 		}
 	}
 	if s.hasLeft&0x8080 != 0x8080 {
 		switch mode {
-		case wholeMean:
-			mode = wholeMeanTop
-		case wholeVertical:
-		case wholeMeanLeft:
-			mode = wholeMiddle
+		case intra.WholeMean:
+			mode = intra.WholeMeanTop
+		case intra.WholeVertical:
+		case intra.WholeMeanLeft:
+			mode = intra.WholeMiddle
 		default:
 			return 0, false
 		}
@@ -237,10 +239,10 @@ func (s *slice) usableMode(mode int, chroma bool) (int, bool) {
 			if s.hasLeft&0x8000 == 0 {
 				index = 1
 			}
-			if mode == wholeMiddle {
+			if mode == intra.WholeMiddle {
 				index += 2
 			}
-			mode = wholeMeanL0T + index
+			mode = intra.WholeMeanL0T + index
 		}
 	}
 	return mode, true

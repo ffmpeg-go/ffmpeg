@@ -357,6 +357,11 @@ func OpenDecoder(d *DecoderDescriptor, stream *Parameters, base avutil.Rational,
 	if d.Type == Subtitle {
 		recoding = readRecoding(options)
 	}
+	if d.Type == Video {
+		parameters := *stream
+		parameters.TimeBase = base
+		stream = &parameters
+	}
 	decoder, err := d.New(stream, options)
 	if optionErr := options.Err(); optionErr != nil {
 		return nil, optionErr

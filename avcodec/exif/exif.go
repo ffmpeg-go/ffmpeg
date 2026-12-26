@@ -298,16 +298,34 @@ func Attach(f *avutil.Frame, metadata *avutil.Dict, data []byte, format Format) 
 	if err != nil {
 		return err
 	}
+	d.attach(f, metadata, data)
+	return nil
+}
+
+// AttachTo adds the properties to a frame. Refer to [Attach].
+//
+// Parameters:
+//   - f: the frame.
+func (d *Directory) AttachTo(f *avutil.Frame) { d.attach(f, &f.Metadata, nil) }
+
+// attach is [Attach] for a directory.
+//
+// Parameters:
+//   - f, metadata: refer to Attach.
+//   - data: the contents of the directory, or nil.
+func (d *Directory) attach(f *avutil.Frame, metadata *avutil.Dict, data []byte) {
 	if e := d.Get(Orientation); e != nil && e.Type == Short && len(e.Integers()) > 0 {
 		if m, correct := Matrix(int(e.Integers()[0])); correct {
 			f.SideData = append(f.SideData, avcodec.FrameDisplayMatrix{DisplayMatrix: m})
 			d.Remove(Orientation)
-			data = d.Append(nil, TIFF)
+			data = nil
 		}
 	}
 	d.AddTo(metadata)
+	if data == nil {
+		data = d.Append(nil, TIFF)
+	}
 	f.SideData = append(f.SideData, avcodec.FrameEXIF{Data: string(data)})
-	return nil
 }
 
 // floats returns the values of an entry that contains floating-point numbers.

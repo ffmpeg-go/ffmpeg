@@ -64,7 +64,7 @@ type Parameters struct {
 	Width, Height int
 	SampleAspect  avutil.Rational // The width of a pixel divided by its height. Zero if it is not known.
 	FrameRate     avutil.Rational // Zero if it is not known.
-	TimeBase      avutil.Rational // The time base of the frames for an encoder. Zero in all other cases.
+	TimeBase      avutil.Rational // The time base of the frames for an encoder, or of the packets for a video decoder.
 	Color         avutil.Color
 	FieldOrder    FieldOrder
 	VideoDelay    int // The number of frames that a decoder must keep to put the frames in the correct order.

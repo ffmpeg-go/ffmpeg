@@ -149,6 +149,50 @@ func (d *Decoder) All(src []byte, limit int) ([]byte, error) {
 	}
 }
 
+// Whole decompresses a complete stream in the format [Zlib] to memory with a known size, as the function uncompress of zlib does.
+//
+// Parameters:
+//   - dst: the output.
+//   - src: the compressed data.
+//
+// The result is the number of bytes that the function wrote, also if there is an error. The error is [ErrData], or
+// [io.ErrUnexpectedEOF] if the output is too small or the data ends too early.
+func (d *Decoder) Whole(dst, src []byte) (written int, err error) {
+	d.Reset(Zlib)
+	switch written, _, err = d.Decode(dst, src); err {
+	case io.EOF:
+		err = nil
+	case nil:
+		err = io.ErrUnexpectedEOF
+	}
+	return written, err
+}
+
+// Continue is [Decoder.Decode] with the errors of zlib for the option Z_SYNC_FLUSH. The end of the stream is not an error, but it
+// is an error if the function can do nothing.
+//
+// Parameters:
+//   - dst, src: refer to Decode.
+func (d *Decoder) Continue(dst, src []byte) (written, read int, err error) {
+	switch written, read, err = d.Decode(dst, src); {
+	case err == io.EOF:
+		err = nil
+	case err == nil && written == 0 && read == 0:
+		err = io.ErrNoProgress
+	}
+	return written, read, err
+}
+
+// Prime puts the decoder in the state after the header of a [Zlib] stream and after some data without compression.
+//
+// Parameters:
+//   - data: the data.
+func (d *Decoder) Prime(data []byte) {
+	d.Reset(Zlib)
+	d.state, d.sum = atBlock, 1
+	d.keep(data)
+}
+
 // keep puts the last bytes of the output in the window.
 //
 // Parameters:

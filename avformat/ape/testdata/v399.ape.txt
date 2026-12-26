@@ -6,4 +6,4 @@
 0,294912,294912,73728,304,-1,K__
 0,368640,368640,555,460,-1,K__
 0,ape,unknown,-99,,48000,2,stereo,0/0,0/0,1/48000,0,369195,6,,
-1,mjpeg,unknown,-99,,0,0,0,N/A,none,unknown,unspecified,unknown,90000/1,0/0,1/90000,0,692241,0,attached_pic,Cover Art (Front)=cover.jpg
+1,mjpeg,unknown,-99,,0,0,0,1:1,none,unknown,center,unknown,90000/1,0/0,1/90000,0,692241,0,attached_pic,Cover Art (Front)=cover.jpg

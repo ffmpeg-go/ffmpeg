@@ -37,7 +37,7 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `make bench` | Run the benchmarks |
 | `make parity` | Check the parity ledger and show the report |
 
-`make test-reference` builds the C version on the first run. This took 4 minutes on 4 processor cores. It needs a C compiler, `nasm`, and the zlib and bzip2 development files.
+`make test-reference` builds the C version on the first run. This took 4 minutes on 4 processor cores. It needs a C compiler, `nasm`, and the zlib and bzip2 development files. The script makes two small corrections in the C source. They make the results on ARM the same as those on x86 for incorrect or very small video. The comments in `scripts/build-reference.sh` explain them.
 
 ## Packages
 
@@ -72,7 +72,7 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avcodec/wavesynth` | The decoder `ffwavesynth`, which makes sounds from a description. FFmpeg uses it for its tests |
 | `avcodec/vorbis` | The encoder, the decoder and the parser for Vorbis |
 | `avcodec/opus` | The encoder, the decoder and the parser for Opus, and the filter that changes the gain. The encoder uses only CELT. The files with `silk` contain the method for voices, and the files with `celt` the method for music. The type `celtFrame` contains the parts of CELT that a decoder and an encoder have in common |
-| `avcodec/vp3`, `avcodec/vpx`, `avcodec/dirac` | The parsers and the headers of these codecs, which the containers need. `avcodec/vpx` also has the syntax of all headers for `avcodec/cbs`, and the bitstream filters for VP9 |
+| `avcodec/vpx`, `avcodec/dirac` | The parsers and the headers of these codecs, which the containers need. `avcodec/vpx` also has the arithmetic decoder of VP5 to VP9, the syntax of all headers for `avcodec/cbs`, and the bitstream filters for VP9 |
 | `avcodec/cbs` | The reader and the writer for coded headers, and the bitstream filters `trace_headers` and `filter_units`, which use them |
 | `avcodec/av1` | The syntax of all AV1 headers for `avcodec/cbs`, the parser, and the bitstream filters `av1_metadata`, `av1_frame_merge` and `av1_frame_split` |
 | `avcodec/reorder` | The bitstream filter `dts2pts`, which calculates the presentation times from the order of the pictures. `avcodec/h264` and `avcodec/hevc` find this order |
@@ -82,17 +82,28 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avcodec/h264` | The decoder for H.264 also has the profiles with 10 bits, 4:2:2 and 4:4:4, and fields. [The H.264 decoder](#the-h264-decoder) describes its parts. The parser, the syntax of the headers and the filters are in the same package |
 | `avcodec/hevc` | The decoder for HEVC with 8, 10 and 12 bits, and the formats 4:0:0, 4:2:0, 4:2:2 and 4:4:4. [The HEVC decoder](#the-hevc-decoder) describes its parts. The parser, the syntax of the headers and the filters are in the same package |
 | `avcodec/cabac` | The arithmetic decoder of HEVC |
+| `avcodec/vp3` | The decoders for VP3, VP4 and Theora, and the parser for these codecs and VP6 |
+| `avcodec/vp6` | The decoders for VP5 and VP6, also with an alpha channel. The interface `version` contains the steps that are different for each format |
+| `avcodec/vp8` | The decoders for VP7 and VP8. The interface `version` contains the steps that are different for each format |
 | `avcodec/vp9` | The decoder for VP9 with all profiles: 8, 10 and 12 bits, and the formats 4:2:0, 4:2:2, 4:4:0, 4:4:4 and RGB. [The VP9 decoder](#the-vp9-decoder) describes its parts |
 | `avcodec/dav1d` | The decoder `libdav1d` for AV1 with all profiles: 8, 10 and 12 bits, and the formats 4:0:0, 4:2:0, 4:2:2, 4:4:4 and RGB. It is a port of dav1d, the library that FFmpeg uses for AV1. [The AV1 decoder](#the-av1-decoder) describes its parts |
-| `avcodec/blocks` | The operations on blocks of pixels that many video codecs have in common: the transform with 8x8 coefficients, and the movement of blocks by half and quarter pixels |
+| `avcodec/blocks` | The operations on blocks of pixels that many video codecs have in common: the transform with 8x8 coefficients, the inverse transforms for 10 and 12 bits, the movement of blocks by half and quarter pixels, and the interpolation with six pixels. It also has the transforms and the filters of WMV 8, the transforms of ProRes, and the transform for two fields of DV |
 | `avcodec/mpegenc` | The encoders for MPEG-1, MPEG-2 and MPEG-4 video, and for the formats with the same structure: H.261, H.263, Flash video, RealVideo 1 and 2, the MPEG-4 versions of Microsoft, WMV 1 and 2, motion JPEG, AMV and SpeedHQ. [The MPEG video encoders](#the-mpeg-video-encoders) describes their parts |
+| `avcodec/mpegdec` | The decoders for MPEG-4 part 2 and for the formats with the same structure: H.261, H.263, Flash video, RealVideo 1 and 2, the MPEG-4 versions of Microsoft, and WMV 7 and 8. The interface `format` has the steps that are different for each format |
+| `avcodec/intrax8` | The decoder for the J-pictures of WMV 8 and 9. These are intra pictures with a prediction from the adjacent pixels |
+| `avcodec/vc1` | The decoders for VC-1 and WMV 9, and for the two versions of Windows Media Image, which move and mix pictures. It also has the parser for VC-1. The type `header` has the properties of a picture, and the type `decoder` embeds it. If a picture is damaged, `avcodec/conceal` makes the macroblocks that are absent |
+| `avcodec/mpegtables` | The tables that the encoders and the decoders of the MPEG video family have in common: the variable-length codes, the matrices and the orders of the coefficients |
 | `avcodec/conceal` | The repair of pictures that have damaged or lost macroblocks. A decoder gives its data through the interface `conceal.Codec` |
 | `avcodec/sei` | The messages in a video stream that become side data of frames, such as captions, HDR data and stereo 3D |
 | `avcodec/h264`, `avcodec/hevc`, `avcodec/vvc`, `avcodec/mpegvideo`, `avcodec/mpeg4video`, `avcodec/h263`, `avcodec/h261`, `avcodec/mjpeg` | The parsers of these video codecs. If the port has no decoder for a codec, the parser also finds the properties of a stream (size, pixel format, colors, frame rate). `avcodec/h264`, `avcodec/hevc`, `avcodec/vvc` and `avcodec/mpegvideo` also have the syntax of all headers for `avcodec/cbs`, and the bitstream filters `h264_metadata`, `hevc_metadata`, `vvc_metadata` and `mpeg2_metadata`. Other bitstream filters in these packages are `h264_redundant_pps`, `imxdump`, `mpeg4_unpack_bframes`, `mjpeg2jpeg`, `mjpegadump`, `jpegapp` and `media100_to_mjpegb` |
-| `avcodec/mjpeg` | Also has the encoder for lossless JPEG, and the headers and the Huffman codes that all JPEG encoders use |
+| `avcodec/mjpeg` | Also has the decoders for JPEG, JPEG-LS, Motion JPEG B, Media 100, AMV, SP5X, THP, SMV and MxPEG. They have one decoder in common, and each format only adds the parts that are different. The encoder for lossless JPEG, and the headers and the Huffman codes that all JPEG encoders use, are also here |
 | `avcodec/apv`, `avcodec/lcevc` | The syntax of all headers of APV and of the LCEVC enhancement for `avcodec/cbs`, the parsers, and the bitstream filters `apv_metadata` and `lcevc_metadata`. `avcodec/lcevc` also has the merger that adds the LCEVC data to the packets of the base stream |
 | `avcodec/evc` | The headers of EVC, the parser, and the bitstream filter `evc_frame_merge` |
-| `avcodec/prores`, `avcodec/hap`, `avcodec/dv` | The bitstream filters `prores_metadata`, `hapqa_extract` and `dv_error_marker`. The package `avcodec/dv` also has the properties of all DV formats, and the decoder and the parser for the sound. The decoders for the pictures are not in the port yet |
+| `avcodec/prores`, `avcodec/hap`, `avcodec/dv` | The bitstream filters `prores_metadata`, `hapqa_extract` and `dv_error_marker`. The package `avcodec/dv` also has the properties of all DV formats and the decoder for DV and DVCPRO video, and the decoder and the parser for the sound. The package `avcodec/prores` also has the decoders for ProRes and ProRes RAW. The decoder for Hap is not in the port yet |
+| `avcodec/dnxhd` | The decoder for DNxHD and DNxHR |
+| `avcodec/ffv1` | The decoder for FFV1. The slices of a frame decode at the same time |
+| `avcodec/huffyuv`, `avcodec/utvideo`, `avcodec/magicyuv` | The decoders for these lossless codecs. `avcodec/huffyuv` also has the FFmpeg variant and HuffYUV MT |
+| `avcodec/losslessvideo` | The parts that these three packages have in common: the predictions of a row, and tables that find some Huffman codes with one access to memory |
 | `avcodec/rangecoder` | The range coder of FFV1 |
 | `avcodec/smpte436` | Ancillary data in the form of SMPTE 436M, and the bitstream filters `eia608_to_smpte436m` and `smpte436m_to_eia608` for closed captions |
 | `avcodec/dvbsub` | The parser for DVB subtitles |
@@ -107,7 +118,16 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avcodec/still` | The decoders for BMP, PCX, QOI, SGI, Sun Raster, Targa, WBMP, XBM and XWD pictures |
 | `avcodec/pnm` | The decoders for PBM, PGM, PGMYUV, PPM, PAM, PFM and PHM pictures |
 | `avcodec/png`, `avcodec/gif` | The decoders for PNG and APNG, and for GIF |
+| `avcodec/jpegls` | The prediction and the codes of JPEG-LS. `avcodec/mjpeg` reads the pictures |
 | `avcodec/msrle` | The decoders for Microsoft RLE and Autodesk RLE. BMP pictures also use it |
+| `avcodec/cinepak`, `avcodec/msvideo1` | The decoders for Cinepak and Microsoft Video 1 |
+| `avcodec/quicktime` | The decoders for the simple QuickTime codecs: Animation, Graphics, Video (RPZA) and Planar RGB (8BPS) |
+| `avcodec/screen` | The decoders for the simple codecs of programs that record a screen: DOSBox (ZMBV), Camtasia (TSCC), CamStudio, Flash Screen Video 1 and 2, Rsupport, Screenpresso, Mandsoft, Screen Recorder Gold and WinCAM |
+| `avcodec/capture` | The decoders for simple lossless codecs of programs that record games or edit video: Fraps, Dxtory, LCL (MSZH and ZLIB), ZeroCodec, VBLE, LOCO, YLC, MidiVid Archive and SheerVideo |
+| `avcodec/canopus` | The codecs of Canopus and Grass Valley: HQ and HQA (8 bits), HQX (12 bits, with parallel slices), and the lossless codec. The lists of codes are short texts, and the decoder calculates the quantizers. |
+| `avcodec/indeo` | The codecs of Intel: Indeo 2, 3, 4 and 5. Indeo 4 and 5 have the same structure, and thus one part decodes the bands, tiles and macroblocks of the two. Each codec adds its headers and the sequence of its buffers. |
+| `avcodec/svq1` | The decoder for Sorenson Video 1, the codec of early QuickTime films. It decodes vectors from the codebooks of the codec and adds them to the prediction |
+| `avcodec/svq3` | The decoder for Sorenson Video 3, the codec of later QuickTime films. It is almost the same as an early draft of H.264, and thus it uses the predictions of `avcodec/intra` |
 | `avcodec/exif` | The EXIF metadata of pictures: it reads and writes the directories, and finds the rotation of a picture |
 | `avcodec/pictureparse` | The parsers that find the pictures in a stream of BMP, DPX, CRI, GIF, HDR, JPEG 2000, JPEG XL, PNG, PNM, QOI, RW2, WebP, XBM or XWD files, one after the other |
 | `avcodec/xiph` | The three headers of Vorbis and Theora in the global header of a stream |
@@ -480,7 +500,7 @@ The type `decoder` divides a packet into frames, reads the headers and keeps the
 | --- | --- |
 | `decoder.go`, `header.go` | Read the headers, select the probabilities and give the frames to the user |
 | `work.go` | Divides the frame into columns of tiles, and starts the loop filter when a row is complete |
-| `rangecoder.go`, `probability.go` | The arithmetic decoder, and the changes to the probabilities after a frame |
+| `probability.go` | The changes to the probabilities after a frame |
 | `block.go`, `motion.go`, `coefficients.go` | Read the modes, the vectors and the coefficients of a block |
 | `picture.go`, `intra.go`, `inter.go`, `transform.go` | Make the samples. The type `samplePainter` is generic, with one version for 8 bits and one for more bits |
 | `loopfilter.go` | Finds the edges of the transform blocks and filters them |
@@ -1322,7 +1342,7 @@ This table shows the same times for the related formats, on one core of a 2.8 GH
 | `ljpeg` | 976 | 976 | 817 | 818 |
 | `speedhq -q:v 4` | 253 | 488 | 484 | 766 |
 
-The inverse transform of `wmv2` has no vector code. With more than one core, `mjpeg` is approximately 2 times faster.
+The value for `wmv2` is from before its inverse transform had vector code. With more than one core, `mjpeg` is approximately 2 times faster.
 
 The benchmark `BenchmarkKernels` measures each function that has vector code.
 
@@ -1685,6 +1705,13 @@ These parts have a different behaviour:
 - FFmpeg uses incorrect sizes when it repairs a damaged H.264 picture with more than 8 bits, or with the formats 4:2:2 and 4:4:4. The port repairs all formats correctly.
 - If an H.264 slice is damaged, the assembly code and the C code of FFmpeg can give different samples, because coefficients stay in the memory. The port agrees with the assembly code or with the C code, but not always with the two. If a damaged slice overlaps the next one, FFmpeg filters some edges two times. The port filters them one time.
 - If a damaged H.264 slice is too short, FFmpeg can read the bytes after it. The port reads zeros.
+- If a VP5 or VP6 frame ends too early, the port shows the macroblock at the end without its coefficients. FFmpeg shows noise there. If there is no frame to repair the damage, FFmpeg also ignores the next frame, and the port does not.
+- If a VP6 stream with an alpha channel has fields, FFmpeg puts the fields of the alpha channel in incorrect rows.
+- If a VP3, VP4 or Theora frame has an error, the next frame uses the last correct frame. FFmpeg uses the memory of the damaged frame.
+- If more than 8191 blocks end together in a VP3 or Theora frame, a counter of FFmpeg can overflow, and the picture has errors. The port does not have this problem.
+- If a VP3, VP4, VP5, VP6, VP8 or Theora stream has coefficients that are too large for the format, the vector code of the port, the assembly code of FFmpeg and the C code of FFmpeg can give different samples.
+- If a VP8 or VP7 packet ends too early, the missing part of the frame is green in the port. FFmpeg shows the contents of an older frame there.
+- In some VP7 streams, a frame changes the brightness of the previous frame. FFmpeg can also change the previous frame after the user gets it. The port does not.
 - If a VP9 stream has coefficients that are too large for the format, the assembly code and the C code of FFmpeg give different samples. The port agrees with the C code (`-cpuflags 0`).
 - If a VP9 block uses a reference with a size that is not permitted, FFmpeg adds its coefficients to a subsequent block. The port removes them.
 - The VP9 decoder does not export the quantizers (`-export_side_data venc_params`).

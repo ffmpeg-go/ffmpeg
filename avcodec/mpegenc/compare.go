@@ -234,15 +234,12 @@ func newMedianSAD(width int) compareFunc {
 			sum += absolute(at(0, y) - at(0, y-1))
 			for x := 1; x < width; x++ {
 				up, left := at(x, y-1), at(x-1, y)
-				sum += absolute(at(x, y) - median(up, left, up+left-at(x-1, y-1)))
+				sum += absolute(at(x, y) - blocks.Median(up, left, up+left-at(x-1, y-1)))
 			}
 		}
 		return sum
 	}
 }
-
-// median returns the middle one of three values.
-func median[T int | int16](a, b, c T) T { return max(min(a, b), min(max(a, b), c)) }
 
 // newNoiseSSE makes the function that adds the squared differences and the change of the noise.
 //

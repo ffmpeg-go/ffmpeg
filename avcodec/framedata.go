@@ -90,17 +90,32 @@ type (
 		Name string // It is empty if it is not known.
 		Data string
 	}
+	// FrameGainMap tells how to change a picture for a display that is brighter or darker.
+	FrameGainMap struct {
+		frameProperty
+		GainMap
+	}
+	// FrameRawColor tells how to make colors from the samples of a camera sensor.
+	FrameRawColor struct {
+		frameProperty
+		Black, White avutil.Rational // The smallest and the largest sample. The range of the numbers is from 0 to 1.
+		Temperature  int             // The color temperature of the white balance, in kelvins.
+		// Red and Blue are the factors for these samples before the calculation of the missing colors.
+		Red, Blue avutil.Rational
+		// Matrix makes linear CIE XYZ values from the colors of the camera, and Gain is the factor for the result. They are zero if
+		// the file does not have them.
+		Matrix [3][3]avutil.Rational
+		Gain   avutil.Rational
+	}
 	// FrameEXIF contains the properties that a camera adds to a picture, with the header of a TIFF file.
 	FrameEXIF struct {
 		frameProperty
 		Data string
 	}
-	// FrameGainMap has the parameters of a gain map.
-	FrameGainMap struct {
-		frameProperty
-		GainMap
-	}
 )
+
+// FrameDataName implements [avutil.FrameData].
+func (FrameRawColor) FrameDataName() string { return "RAW camera color parameters" }
 
 // FrameDataName implements [avutil.FrameData].
 func (FrameStereo3D) FrameDataName() string { return "Stereo 3D" }
@@ -136,7 +151,7 @@ func (FrameTimecodes) FrameDataName() string { return "SMPTE 12-1 timecode" }
 func (FrameICCProfile) FrameDataName() string { return "ICC profile" }
 
 // FrameDataName implements [avutil.FrameData].
-func (FrameEXIF) FrameDataName() string { return "EXIF metadata" }
+func (FrameGainMap) FrameDataName() string { return "Gain map parameters" }
 
 // FrameDataName implements [avutil.FrameData].
-func (FrameGainMap) FrameDataName() string { return "Gain map parameters" }
+func (FrameEXIF) FrameDataName() string { return "EXIF metadata" }

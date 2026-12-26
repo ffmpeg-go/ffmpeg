@@ -17,8 +17,10 @@
 
 package h264
 
+import "github.com/avsuite-go/ffmpeg/avcodec/intra"
+
 // block is a rectangle of samples in a plane or in a temporary buffer.
-type block[P sample] struct {
+type block[P intra.Sample] struct {
 	pix    []P // The samples, from the first one of the block.
 	stride int // The distance between two rows.
 }
@@ -37,7 +39,7 @@ func (b block[P]) next(x, y int) block[P] { return block[P]{b.pix[y*b.stride+x:]
 //   - most: the largest value of a sample.
 
 // copyBlock copies samples.
-func copyBlock[P sample](dst, src block[P], width, height int) {
+func copyBlock[P intra.Sample](dst, src block[P], width, height int) {
 	for y := range height {
 		copy(dst.pix[y*dst.stride:y*dst.stride+width], src.pix[y*src.stride:])
 	}
@@ -50,7 +52,7 @@ func copyBlock[P sample](dst, src block[P], width, height int) {
 func tap6(a, b, c, d, e, f int32) int32 { return (c+d)*20 - (b+e)*5 + a + f }
 
 // halfHorizontal calculates the samples between two columns.
-func halfHorizontal[P sample](dst, src block[P], width, height int, most int32) {
+func halfHorizontal[P intra.Sample](dst, src block[P], width, height int, most int32) {
 	for y := range height {
 		in := src.pix[y*src.stride : y*src.stride+width+5]
 		out := dst.pix[y*dst.stride : y*dst.stride+width]
@@ -58,14 +60,14 @@ func halfHorizontal[P sample](dst, src block[P], width, height int, most int32) 
 		in = in[5:]
 		for x := range out {
 			f := int32(in[x])
-			out[x] = P(clip((tap6(a, b, c, d, e, f)+16)>>5, most))
+			out[x] = P(intra.Clip((tap6(a, b, c, d, e, f)+16)>>5, most))
 			a, b, c, d, e = b, c, d, e, f
 		}
 	}
 }
 
 // halfVertical calculates the samples between two rows.
-func halfVertical[P sample](dst, src block[P], width, height int, most int32) {
+func halfVertical[P intra.Sample](dst, src block[P], width, height int, most int32) {
 	row := func(y int) []P { return src.pix[y*src.stride : y*src.stride+width] }
 	a, b, c, d, e := row(0), row(1), row(2), row(3), row(4)
 	for y := range height {
@@ -73,7 +75,7 @@ func halfVertical[P sample](dst, src block[P], width, height int, most int32) {
 		out := dst.pix[y*dst.stride : y*dst.stride+width]
 		for x := range out {
 			v := tap6(int32(a[x]), int32(b[x]), int32(c[x]), int32(d[x]), int32(e[x]), int32(f[x]))
-			out[x] = P(clip((v+16)>>5, most))
+			out[x] = P(intra.Clip((v+16)>>5, most))
 		}
 		a, b, c, d, e = b, c, d, e, f
 	}
@@ -81,7 +83,7 @@ func halfVertical[P sample](dst, src block[P], width, height int, most int32) {
 
 // halfBoth calculates the samples between two columns and two rows. The input starts two samples before the block in
 // the two directions.
-func halfBoth[P sample](dst, src block[P], width, height int, most int32) {
+func halfBoth[P intra.Sample](dst, src block[P], width, height int, most int32) {
 	var middle [21 * 16]int32
 	for y := range height + 5 {
 		in := src.pix[y*src.stride : y*src.stride+width+5]
@@ -99,18 +101,18 @@ func halfBoth[P sample](dst, src block[P], width, height int, most int32) {
 		out := dst.pix[y*dst.stride : y*dst.stride+width]
 		for x := range out {
 			v := tap6(in[x], in[x+16], in[x+32], in[x+48], in[x+64], in[x+80])
-			out[x] = P(clip((v+512)>>10, most))
+			out[x] = P(intra.Clip((v+512)>>10, most))
 		}
 	}
 }
 
 // meanBlock writes the mean of the output and one more block.
-func meanBlock[P sample](dst, src block[P], width, height int) {
+func meanBlock[P intra.Sample](dst, src block[P], width, height int) {
 	for y := range height {
 		in := src.pix[y*src.stride : y*src.stride+width]
 		out := dst.pix[y*dst.stride : y*dst.stride+width]
 		for x := range out {
-			out[x] = smooth2(out[x], in[x])
+			out[x] = intra.Smooth2(out[x], in[x])
 		}
 	}
 }
@@ -119,7 +121,7 @@ func meanBlock[P sample](dst, src block[P], width, height int) {
 //
 // Parameters:
 //   - x, y: the position between the samples, in eighths.
-func moveChroma[P sample](dst, src block[P], width, height, x, y int) {
+func moveChroma[P intra.Sample](dst, src block[P], width, height, x, y int) {
 	a, b, c, d := uint32((8-x)*(8-y)), uint32(x*(8-y)), uint32((8-x)*y), uint32(x*y)
 	switch {
 	case d != 0:
@@ -186,12 +188,12 @@ func scaleTwo(shift uint, scales [2]int32, offset int32) weighting {
 // Parameters:
 //   - w: the weights.
 //   - most: the largest sample.
-func weighBlock[P sample](dst, src block[P], width, height int, w weighting, most int32) {
+func weighBlock[P intra.Sample](dst, src block[P], width, height int, w weighting, most int32) {
 	for y := range height {
 		in := src.pix[y*src.stride : y*src.stride+width]
 		out := dst.pix[y*dst.stride : y*dst.stride+width]
 		for x := range out {
-			out[x] = P(clip((int32(out[x])*w.scales[0]+int32(in[x])*w.scales[1]+w.offset)>>w.shift, most))
+			out[x] = P(intra.Clip((int32(out[x])*w.scales[0]+int32(in[x])*w.scales[1]+w.offset)>>w.shift, most))
 		}
 	}
 }
@@ -205,7 +207,7 @@ func weighBlock[P sample](dst, src block[P], width, height int, w weighting, mos
 //   - x, y: the position of the block in the plane.
 //   - width, height: the size of the block.
 //   - planeWidth, planeHeight: the size of the plane.
-func extend[P sample](dst, plane block[P], x, y, width, height, planeWidth, planeHeight int) {
+func extend[P intra.Sample](dst, plane block[P], x, y, width, height, planeWidth, planeHeight int) {
 	left := min(max(-x, 0), width)                    // The number of samples before the plane.
 	inside := min(max(planeWidth-x, 0), width) - left // The number of samples in the plane.
 	for i := range height {
@@ -213,11 +215,11 @@ func extend[P sample](dst, plane block[P], x, y, width, height, planeWidth, plan
 		in := plane.pix[line : line+planeWidth]
 		out := dst.pix[i*dst.stride : i*dst.stride+width]
 		if inside <= 0 {
-			fillBlock(out, 0, 0, width, 1, in[min(max(x, 0), planeWidth-1)])
+			intra.Fill(out, 0, 0, width, 1, in[min(max(x, 0), planeWidth-1)])
 			continue
 		}
-		fillBlock(out, 0, 0, left, 1, in[0])
+		intra.Fill(out, 0, 0, left, 1, in[0])
 		copy(out[left:left+inside], in[x+left:])
-		fillBlock(out, left+inside, 0, width-left-inside, 1, in[planeWidth-1])
+		intra.Fill(out, left+inside, 0, width-left-inside, 1, in[planeWidth-1])
 	}
 }

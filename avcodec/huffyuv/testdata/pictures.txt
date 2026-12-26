@@ -1,0 +1,14 @@
+ffvhuff/gbrap_left_1_i.nut gbrap 98x74 3 0bd3ee69 0
+ffvhuff/gray_median_0_i.nut gray 98x74 3 644d3221 0
+ffvhuff/yuv411p_plane_0_i.nut yuv411p 98x74 3 a8d46bf9 0
+ffvhuff/yuv420p12le_median_0_i.nut yuv420p12le 98x74 3 719645af 0
+ffvhuff/yuv420p_median_0_i.nut yuv420p 100x76 3 67b38bb7 0
+ffvhuff/yuv422p10le_plane_1.nut yuv422p10le 98x74 3 424f1e3d 0
+ffvhuff/yuv444p16le_left_0.nut yuv444p16le 98x74 3 c097d0a3 0
+huffyuv/bgra_left.avi bgra 100x76 3 892da54e 0
+huffyuv/classic_12_4_292.avi yuv422p 40x292 2 e597007d 0
+huffyuv/classic_24_2_24.avi bgr0 40x24 2 03a1efd2 0
+huffyuv/rgb24_plane.avi bgr0 100x76 3 661d4bba 0
+huffyuv/yuv422p_median_i.avi yuv422p 100x76 3 abafd95b 0
+hymt/hymt_bgra_left.avi bgra 40x50 3 d6fc8cca 0
+hymt/hymt_yuv422p_plane.avi yuv422p 40x50 3 632a5418 0

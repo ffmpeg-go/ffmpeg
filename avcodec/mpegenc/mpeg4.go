@@ -28,6 +28,7 @@ import (
 
 	"github.com/avsuite-go/ffmpeg/avcodec"
 	"github.com/avsuite-go/ffmpeg/avcodec/h263"
+	"github.com/avsuite-go/ffmpeg/avcodec/mpegtables"
 	"github.com/avsuite-go/ffmpeg/avutil"
 	"github.com/avsuite-go/ffmpeg/internal/bitio"
 )
@@ -120,11 +121,11 @@ var (
 // makeMPEG4Tables calculates the tables of the format.
 var makeMPEG4Tables = sync.OnceFunc(func() {
 	makeH263Tables()
-	mpeg4Intra.fill(&intraRunCodes, &intraRuns, &intraLevels, 67)
-	mpeg4Inter.fill(&interRunCodes, &interRuns, &interLevels, 58)
+	mpeg4Intra.fill(&mpegtables.IntraRunCodes, &mpegtables.IntraRuns, &mpegtables.IntraLevels, 67)
+	mpeg4Inter.fill(&mpegtables.InterRunCodes, &mpegtables.InterRuns, &mpegtables.InterLevels, 58)
 	for i := range lumaMeanLengths {
 		size := bits.Len(uint(absolute(i - 256)))
-		length := int(lumaMeanCodes[size].length) + size
+		length := int(mpegtables.LumaMeanCodes[size].Length) + size
 		if size > 8 {
 			length++ // There is an additional bit after a large difference.
 		}
@@ -140,7 +141,7 @@ var makeMPEG4Tables = sync.OnceFunc(func() {
 // Parameters:
 //   - codes, runs, levels: the codes with their numbers of zeros and their coefficients.
 //   - firstLast: the index of the first code for the last coefficient of a block.
-func (t *runCodes) fill(codes *[h263CodeCount]code, runs, levels *[h263CodeCount]uint8, firstLast int) {
+func (t *runCodes) fill(codes *[mpegtables.H263CodeCount]mpegtables.Code, runs, levels *[mpegtables.H263CodeCount]uint8, firstLast int) {
 	// set writes the code of a coefficient and of its negative value. The last bit of a code is the sign.
 	set := func(last, run, level int, code uint32, length int) {
 		index := run*2*maxLevel + maxLevel
@@ -153,12 +154,12 @@ func (t *runCodes) fill(codes *[h263CodeCount]code, runs, levels *[h263CodeCount
 	var longest [2][maxLevel]int // For each level.
 	largest, current := 0, 0     // The largest level for the current run.
 	// The codes with the same run have increasing levels, and the codes with the same level have increasing runs.
-	for i := h263CodeCount - 1; i >= 0; i-- {
+	for i := mpegtables.H263CodeCount - 1; i >= 0; i-- {
 		last, run, level := 0, int(runs[i]), int(levels[i])
 		if i >= firstLast {
 			last = 1
 		}
-		code, length := uint32(codes[i].bits)<<1, int(codes[i].length)+1
+		code, length := uint32(codes[i].Bits)<<1, int(codes[i].Length)+1
 		set(last, run, level, code, length)
 		if longest[last][level] == 0 {
 			longest[last][level] = run + 1
@@ -217,8 +218,8 @@ func newMPEG4(frames *avcodec.Parameters, o *avutil.Options) (avcodec.Encoder, e
 		mpegMatrix: m.usesMatrix, unrestricted: true, alternatesRounding: true, hasDirect: true,
 		lowDelay:       e.options.bPictures == 0,
 		progressive:    !flags.Has(avcodec.FlagFieldTransform) && !flags.Has(avcodec.FlagFieldMotion),
-		lumaMeanScales: &mpeg4LumaScales, chromaMeanScales: &mpeg4ChromaScales,
-		vectorCosts: &h263VectorCosts, smallestRange: 16, scan: newScan(zigzagOrder), unquantize: unquantizeH263,
+		lumaMeanScales: &mpegtables.MPEG4LumaScales, chromaMeanScales: &mpegtables.MPEG4ChromaScales,
+		vectorCosts: &h263VectorCosts, smallestRange: 16, scan: newScan(mpegtables.ZigzagOrder), unquantize: unquantizeH263,
 		lengths: codeLengths{
 			intra: mpeg4Intra.runLengths(), inter: mpeg4Inter.runLengths(),
 			lumaDC: &lumaMeanLengths, escape: escapeLength,
@@ -228,13 +229,13 @@ func newMPEG4(frames *avcodec.Parameters, o *avutil.Options) (avcodec.Encoder, e
 	t.minLevel, t.maxLevel = -2048, 2047
 	t.setFlatMatrices()
 	if m.usesMatrix {
-		t.intraMatrix, t.interMatrix = mpeg4IntraMatrix, mpeg4InterMatrix
+		t.intraMatrix, t.interMatrix = mpegtables.MPEG4IntraMatrix, mpegtables.MPEG4InterMatrix
 		if e.unquantize = unquantizeMPEG2; flags.Has(avcodec.FlagBitExact) {
 			e.unquantize = unquantizeExact
 		}
 	}
 	if o.Bool("alternate_scan", false) {
-		e.alternateScan, e.progressive, e.scan = true, false, newScan(alternateOrder)
+		e.alternateScan, e.progressive, e.scan = true, false, newScan(mpegtables.AlternateOrder)
 	}
 	m.setGrade(e, o)
 	e.parameters.ID = avcodec.MPEG4
@@ -751,8 +752,8 @@ func (m *mpeg4) writeInter(s *slice, v point) {
 	case s.change != 0:
 		kind += typeChange
 	}
-	interTypeCodes[kind].write(w)
-	lumaPatternCodes[pattern>>2^15].write(others)
+	mpegtables.InterTypeCodes[kind].Write(w)
+	mpegtables.LumaPatternCodes[pattern>>2^15].Write(others)
 	if kind&typeChange != 0 {
 		others.Bits(2, changeCodes[s.change+2])
 	}
@@ -887,19 +888,19 @@ func (m *mpeg4) writeIntra(s *slice) {
 		}
 	}
 	pattern := s.codedBlocks(1)
-	kind, codes := pattern&3, intraTypeCodes[:]
+	kind, codes := pattern&3, mpegtables.IntraTypeCodes[:]
 	if s.kind != avutil.PictureI {
 		w.Flag(false)
-		codes = interTypeCodes[typeIntra:]
+		codes = mpegtables.InterTypeCodes[typeIntra:]
 		if s.change != 0 {
 			kind += typeChange
 		}
 	} else if s.change != 0 {
 		kind += 4
 	}
-	codes[kind].write(w)
+	codes[kind].Write(w)
 	others.Flag(s.acPrediction)
-	lumaPatternCodes[pattern>>2].write(others)
+	mpegtables.LumaPatternCodes[pattern>>2].Write(others)
 	if s.change != 0 {
 		means.Bits(2, changeCodes[s.change+2])
 	}
@@ -909,9 +910,9 @@ func (m *mpeg4) writeIntra(s *slice) {
 	m.count(s, &s.otherBits)
 
 	for i, difference := range differences {
-		sizes := lumaMeanCodes[:]
+		sizes := mpegtables.LumaMeanCodes[:]
 		if i > 3 {
-			sizes = chromaMeanCodes[:]
+			sizes = mpegtables.ChromaMeanCodes[:]
 		}
 		if size := writeMean(means, sizes, difference); size > 8 {
 			means.Flag(true)
@@ -1003,11 +1004,11 @@ func (m *mpeg4) predictEdges(s *slice, isFromAbove *[6]bool, orders *[6]*[64]uin
 		if isFromAbove[i] {
 			other, qscale = &s.predictedEdges[at-s.predictionStride(i)], s.qscales[s.xy-s.mbStride]
 			isSame = s.firstLine || i == 2 || i == 3
-			step, base, orders[i] = 1, 8, &horizontalOrder
+			step, base, orders[i] = 1, 8, &mpegtables.HorizontalOrder
 		} else {
 			other, qscale = &s.predictedEdges[at-1], s.qscales[s.xy-1]
 			isSame = s.mbX == 0 || i == 1 || i == 3
-			step, base, orders[i] = 8, 0, &alternateOrder
+			step, base, orders[i] = 8, 0, &mpegtables.AlternateOrder
 		}
 		for j := 1; j < 8; j++ {
 			edge[j], edge[j+8] = b[8*j], b[j]

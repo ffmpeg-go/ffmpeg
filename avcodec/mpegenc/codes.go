@@ -21,20 +21,9 @@ package mpegenc
 import (
 	"math/bits"
 
+	"github.com/avsuite-go/ffmpeg/avcodec/mpegtables"
 	"github.com/avsuite-go/ffmpeg/internal/bitio"
 )
-
-// code is a code with a variable length.
-type code struct {
-	bits   uint16
-	length uint8
-}
-
-// write writes the code.
-//
-// Parameters:
-//   - w: the output.
-func (c *code) write(w *bitio.Writer) { w.Bits(int(c.length), uint32(c.bits)) }
 
 // writeMean writes the difference of two mean values.
 //
@@ -44,12 +33,12 @@ func (c *code) write(w *bitio.Writer) { w.Bits(int(c.length), uint32(c.bits)) }
 //   - difference: the difference.
 //
 // It returns the size of the difference in bits.
-func writeMean(w *bitio.Writer, codes []code, difference int) (size int) {
+func writeMean(w *bitio.Writer, codes []mpegtables.Code, difference int) (size int) {
 	size = bits.Len(uint(absolute(difference)))
 	if difference < 0 {
 		difference--
 	}
-	codes[size].write(w)
+	codes[size].Write(w)
 	w.Bits(size, uint32(difference))
 	return size
 }
@@ -68,11 +57,11 @@ func writeVector(w *bitio.Writer, v point, code, size int) {
 		// Large differences continue at the other end of the range.
 		value = value << unused >> unused
 		if value == 0 {
-			vectorCodes[0].write(w)
+			mpegtables.VectorCodes[0].Write(w)
 			continue
 		}
 		rest := absolute(value) - 1
-		vectorCodes[rest>>extra+1].write(w)
+		mpegtables.VectorCodes[rest>>extra+1].Write(w)
 		w.Flag(value < 0)
 		w.Bits(extra, uint32(rest))
 	}
@@ -92,7 +81,7 @@ func setVectorCosts(table *vectorCostTable, size int, estimate func(index int) i
 		for distance := 1; distance <= maxDistance; distance++ {
 			index, cost := (distance-1)>>extra+1, 0
 			if index < count {
-				cost = int(vectorCodes[index].length) + 1 + extra
+				cost = int(mpegtables.VectorCodes[index].Length) + 1 + extra
 			} else {
 				cost = estimate(index) + extra
 			}
