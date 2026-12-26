@@ -114,7 +114,7 @@ func (r *feed) deleteOld() error {
 					continue
 				}
 				if err := r.m.Delete(address); err != nil {
-					return r.tolerate(err)
+					return r.m.Tolerate(err)
 				}
 			}
 		}

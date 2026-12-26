@@ -137,9 +137,6 @@ func (r *feed) open() error {
 func (r *feed) openInner() error {
 	m := r.m
 	name, options := "mpegts", maps.Clone(m.format)
-	if options == nil {
-		options = map[string]string{}
-	}
 	if m.mp4 {
 		name = "mp4"
 		options["fflags"] = "-autobsf"
@@ -156,6 +153,7 @@ func (r *feed) openInner() error {
 		return err
 	}
 	r.inner = m.out.Nested(format)
+	r.inner.Metadata.Merge(&m.out.Metadata)
 	for _, s := range r.streams {
 		if s.Type == avcodec.Subtitle {
 			s.SetTimeBase(64, 1, 1000)
@@ -249,6 +247,7 @@ func (r *feed) openSubtitle() error {
 		return err
 	}
 	subtitle := r.m.out.Nested(format)
+	subtitle.Metadata.Merge(&r.m.out.Metadata)
 	subtitle.Writer = avformat.NewWriter(file)
 	for _, s := range r.streams {
 		if s.Type == avcodec.Subtitle {
@@ -394,7 +393,7 @@ func (r *feed) measure(p *avcodec.Packet, s *avformat.Stream) {
 func (r *feed) cut(duration float64) error {
 	m := r.m
 	if err := r.flushHeader(); err != nil {
-		return r.tolerate(err)
+		return r.m.Tolerate(err)
 	}
 	size := r.inner.Writer.Tell() - r.position
 	full := m.limit == 0 || size+r.position >= m.limit
@@ -406,7 +405,7 @@ func (r *feed) cut(duration float64) error {
 		}
 		var err error
 		if size, err = r.store(duration); err != nil {
-			return r.tolerate(err)
+			return r.m.Tolerate(err)
 		}
 	}
 	r.duration = 0
@@ -415,12 +414,12 @@ func (r *feed) cut(duration float64) error {
 	}
 	if m.kind != m3u8.Fixed { // A fixed playlist appears only when it is complete.
 		if err := r.publish(false); err != nil {
-			return r.tolerate(err)
+			return r.m.Tolerate(err)
 		}
 	}
 	if m.repeatInit && m.mp4 && !m.has(singleFile) {
 		if err := m.Write(r.initAddress, false, r.init); err != nil {
-			return r.tolerate(err)
+			return r.m.Tolerate(err)
 		}
 	}
 	r.number++
@@ -437,18 +436,6 @@ func (r *feed) cut(duration float64) error {
 		}
 	}
 	return r.next()
-}
-
-// tolerate returns nil instead of an error if the user wants to ignore the problems of the network.
-//
-// Parameters:
-//   - err: the error.
-func (r *feed) tolerate(err error) error {
-	if !r.m.IgnoreErrors {
-		return err
-	}
-	r.m.out.Warn(err.Error())
-	return nil
 }
 
 // flushHeader completes the data in memory. If the segments have a common header, the function writes it.
@@ -549,7 +536,7 @@ func (r *feed) finish() error {
 		err = publishErr
 	}
 	if err != nil {
-		return r.tolerate(err)
+		return r.m.Tolerate(err)
 	}
 	return nil
 }

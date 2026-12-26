@@ -1287,7 +1287,7 @@ muxer,chromaprint,wrappers,no,todo,,libavformat/chromaprint.c,chromaprint
 muxer,codec2,core,yes,todo,,libavformat/codec2.c libavformat/rawenc.c,
 muxer,codec2raw,core,yes,todo,,libavformat/rawenc.c,
 muxer,crc,core,yes,done,avformat/checksum,libavformat/crcenc.c,
-muxer,dash,core,yes,todo,,libavformat/dash.c libavformat/dashenc.c libavformat/hlsplaylist.c,mp4_muxer
+muxer,dash,core,yes,done,avformat/dash,libavformat/dash.c libavformat/dashenc.c libavformat/hlsplaylist.c,mp4_muxer
 muxer,data,core,yes,done,avformat/elementary,libavformat/rawenc.c,
 muxer,daud,core,yes,todo,,libavformat/daudenc.c,pcm_rechunk_bsf
 muxer,dfpwm,core,yes,todo,,libavformat/rawenc.c,

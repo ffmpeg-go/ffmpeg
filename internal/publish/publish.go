@@ -42,15 +42,18 @@ import (
 // permissions are the rights of a new directory. The system removes the rights that the user does not want.
 const permissions = 0o777
 
+// temporary is the end of the name of a file that is not complete.
+const temporary = ".tmp"
+
 // Site is the place for the files.
 type Site struct {
 	access *avformat.Access
 	warn   func(message string)
 
-	method, userAgent, headers string
-	timeout                    int64 // In microseconds. It is negative if the user did not give it.
-	persistent                 bool
-	shared                     *protocol.Shared
+	web        bool              // The files go to a web server.
+	options    map[string]string // The options for each connection.
+	persistent bool
+	shared     *protocol.Shared
 
 	// IgnoreErrors tells that a problem with the network must not stop the program.
 	IgnoreErrors bool
@@ -62,10 +65,26 @@ type Site struct {
 //   - o: the options of the muxer.
 //   - agent: the name of the option for the name of the program in a request.
 func (s *Site) Read(o *avutil.Options, agent string) {
-	s.method, s.userAgent, s.headers = o.String("method", ""), o.String(agent, ""), o.String("headers", "")
+	s.options = map[string]string{}
+	s.Set("method", o.String("method", ""))
+	s.Set("user_agent", o.String(agent, ""))
 	s.persistent, s.IgnoreErrors = o.Bool("http_persistent", false), o.Bool("ignore_io_errors", false)
-	if s.timeout = o.Duration("timeout", -1); s.timeout > math.MaxInt32 {
-		s.timeout = math.MaxInt32
+	if s.persistent {
+		s.Set("multiple_requests", "1")
+	}
+	if timeout := o.Duration("timeout", -1); timeout >= 0 {
+		s.Set("timeout", strconv.FormatInt(min(timeout, math.MaxInt32), 10))
+	}
+}
+
+// Set adds an option for the connections. The options of the method Read have priority. Call it after Read.
+//
+// Parameters:
+//   - name: the name of the option.
+//   - value: the value. If it is empty, the function does nothing.
+func (s *Site) Set(name, value string) {
+	if value != "" && s.options[name] == "" {
+		s.options[name] = value
 	}
 }
 
@@ -74,31 +93,37 @@ func (s *Site) Read(o *avutil.Options, agent string) {
 // Parameters:
 //   - out: the output. Its address selects the usual method.
 func (s *Site) Start(out *avformat.Output) {
-	s.warn = out.Warn
-	options := map[string]string{}
-	set := func(name, value string) {
-		if value != "" {
-			options[name] = value
-		}
-	}
-	if s.method == "" && IsWeb(out.Address) {
-		s.method = http.MethodPut
-		s.warn("No HTTP method set, the muxer uses the method PUT.")
-	}
-	set("method", s.method)
-	set("user_agent", s.userAgent)
-	set("headers", s.headers)
-	if s.timeout >= 0 {
-		set("timeout", strconv.FormatInt(s.timeout, 10))
-	}
-	if s.persistent {
-		set("multiple_requests", "1")
-	}
-	s.access = out.Access.With(avformat.ForWriting, options)
+	s.warn, s.web = out.Warn, IsWeb(out.Address)
+	s.access = out.Access.With(avformat.ForWriting, s.options)
 	if s.access.Shared == nil && s.persistent {
 		s.shared = protocol.NewShared(nil)
 		s.access.Shared = s.shared
 	}
+}
+
+// UseMethod selects the HTTP method if the user did not select one. The result is false if the function did nothing. Call it
+// after Start.
+//
+// Parameters:
+//   - method: the method.
+func (s *Site) UseMethod(method string) bool {
+	if !s.web || s.access.Options["method"] != "" {
+		return false
+	}
+	s.access.Options["method"] = method
+	return true
+}
+
+// Tolerate makes a warning from an error and returns nil, if the user wants to ignore the problems of the network.
+//
+// Parameters:
+//   - err: the error, or nil.
+func (s *Site) Tolerate(err error) error {
+	if err == nil || !s.IgnoreErrors {
+		return err
+	}
+	s.warn(err.Error())
+	return nil
 }
 
 // Close closes the connections that stay open between the files.
@@ -186,11 +211,10 @@ func (s *Site) Write(address string, safe bool, parts ...[]byte) error {
 	if !safe {
 		return s.write(address, parts)
 	}
-	temporary := address + ".tmp"
-	if err := s.write(temporary, parts); err != nil {
+	if err := s.write(address+temporary, parts); err != nil {
 		return err
 	}
-	return os.Rename(path(temporary), path(address))
+	return os.Rename(path(address+temporary), path(address))
 }
 
 // write opens a file, writes to it and closes it.
@@ -209,6 +233,53 @@ func (s *Site) write(address string, parts [][]byte) error {
 		}
 	}
 	return file.Close()
+}
+
+// Growing is a file that players can get before it is complete.
+type Growing struct {
+	avformat.Resource
+	address string
+}
+
+// Grow starts a file for output. On this computer, the file has a temporary name until Finish.
+//
+// Parameters:
+//   - address: the address.
+func (s *Site) Grow(address string) (*Growing, error) {
+	name := address
+	if IsFile(address) {
+		name += temporary
+	}
+	file, err := s.Create(name)
+	if err != nil {
+		return nil, err
+	}
+	return &Growing{file, address}, nil
+}
+
+// Finish completes the file and gives it the correct name.
+func (g *Growing) Finish() error {
+	if err := g.Close(); err != nil || !IsFile(g.address) {
+		return err
+	}
+	return os.Rename(path(g.address+temporary), path(g.address))
+}
+
+// Peek reads some bytes from a file that the program writes at this time.
+//
+// Parameters:
+//   - address: the address.
+//   - position: the position of the first byte.
+//   - data: gets the bytes.
+func (s *Site) Peek(address string, position int64, data []byte) error {
+	file, err := s.access.With(avformat.ForReading, map[string]string{"method": http.MethodGet}).Open(address)
+	if err != nil {
+		return err
+	}
+	if _, err = file.Seek(position, io.SeekStart); err == nil {
+		_, err = io.ReadFull(file, data)
+	}
+	return errors.Join(err, file.Close())
 }
 
 // Delete removes a file. If the file does not exist, there is only a message.

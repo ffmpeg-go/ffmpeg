@@ -269,5 +269,11 @@ func Date(seconds float64) *time.Time {
 	return &date
 }
 
+// Prefetch writes the address of a segment that is not complete yet. A player can start to read it.
+//
+// Parameters:
+//   - address: the address.
+func (w *Writer) Prefetch(address string) { w.print("#EXT-X-PREFETCH:%s\n", address) }
+
 // End writes that no more segments follow.
 func (w *Writer) End() { w.print("#EXT-X-ENDLIST\n") }

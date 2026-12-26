@@ -22,6 +22,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"net/http"
 	"strconv"
 	"strings"
 	"time"
@@ -126,6 +127,7 @@ type muxOptions struct {
 //   - o: the options.
 func (h *muxOptions) read(o *avutil.Options) {
 	h.Site.Read(o, "http_user_agent")
+	h.Set("headers", o.String("headers", ""))
 	h.start = int64(o.Int("start_number", 0, 0, math.MaxInt64))
 	h.source = avutil.Choice(o, "hls_start_number_source", fromOption, map[string]numberSource{
 		"generic": fromOption, "epoch": fromSeconds, "datetime": fromDate, "epoch_us": fromMicroseconds,
@@ -137,7 +139,7 @@ func (h *muxOptions) read(o *avutil.Options) {
 	h.cache = o.Int("hls_allow_cache", -1, math.MinInt32, math.MaxInt32)
 	h.base, h.names = o.String("hls_base_url", ""), o.String("hls_segment_filename", "")
 	h.subtitleName = o.String("hls_subtitle_path", "")
-	h.format = avutil.Option(o, "hls_segment_options", nil, parseOptions)
+	h.format = o.Pairs("hls_segment_options")
 	h.limit = int64(o.Int("hls_segment_size", 0, 0, math.MaxInt32))
 	h.mp4 = avutil.Choice(o, "hls_segment_type", 0, map[string]int{"mpegts": 0, "fmp4": 1}) == 1
 	h.initName, h.repeatInit = o.String("hls_fmp4_init_filename", usualInit), o.Bool("hls_fmp4_init_resend", false)
@@ -191,7 +193,9 @@ func newMuxer(out *avformat.Output, options *avutil.Options) (avformat.Muxer, er
 	if err := options.Err(); err != nil {
 		return nil, err
 	}
-	m.Site.Start(out)
+	if m.Site.Start(out); m.UseMethod(http.MethodPut) {
+		out.Warn("No HTTP method set, the muxer uses the method PUT.")
+	}
 	if err := m.parseMaps(); err != nil {
 		return nil, err
 	}

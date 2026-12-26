@@ -227,6 +227,19 @@ func (o *Options) Duration(name string, value int64) int64 {
 	return Option(o, name, value, ParseDuration)
 }
 
+// Pairs reads an option that contains other options, such as "movflags=dash:brand=mp42". The result is never nil.
+//
+// Parameters:
+//   - name: the name of the option.
+func (o *Options) Pairs(name string) map[string]string {
+	values := map[string]string{}
+	pairs := Option(o, name, nil, func(text string) ([][2]string, error) { return ParsePairs(text, "=", ":") })
+	for _, p := range pairs {
+		values[p[0]] = p[1]
+	}
+	return values
+}
+
 // List reads an option that has several values.
 //
 // Parameters:

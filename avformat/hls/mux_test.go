@@ -18,17 +18,10 @@ package hls
 import (
 	"bytes"
 	"fmt"
-	"io"
 	"maps"
-	"net"
-	"net/http"
-	"net/http/httptest"
 	"os"
-	"path"
 	"path/filepath"
-	"slices"
 	"strings"
-	"sync"
 	"testing"
 
 	"github.com/ffmpeg-go/ffmpeg/avcodec"
@@ -37,57 +30,6 @@ import (
 	"github.com/ffmpeg-go/ffmpeg/avutil"
 	"github.com/ffmpeg-go/ffmpeg/internal/formattest"
 )
-
-// receiver is a web server that keeps the files of a muxer.
-type receiver struct {
-	*httptest.Server
-	lock        sync.Mutex
-	files       map[string][]byte
-	deleted     []string
-	connections int
-	failures    int // The number of the next uploads that the server rejects.
-}
-
-// receive starts the web server.
-//
-// Parameters:
-//   - tb: the test.
-func receive(tb testing.TB) *receiver {
-	r := &receiver{files: map[string][]byte{}}
-	r.Server = httptest.NewUnstartedServer(r)
-	r.Config.ConnState = func(_ net.Conn, state http.ConnState) {
-		if state == http.StateNew {
-			r.lock.Lock()
-			defer r.lock.Unlock()
-			r.connections++
-		}
-	}
-	r.Start()
-	tb.Cleanup(r.Close)
-	return r
-}
-
-// ServeHTTP implements [http.Handler].
-func (r *receiver) ServeHTTP(w http.ResponseWriter, q *http.Request) {
-	data, _ := io.ReadAll(q.Body)
-	name := path.Base(q.URL.Path)
-	r.lock.Lock()
-	defer r.lock.Unlock()
-	switch q.Method {
-	case http.MethodPut:
-		if r.failures > 0 {
-			r.failures--
-			http.Error(w, "try again", http.StatusServiceUnavailable)
-			return
-		}
-		r.files[name] = data
-	case http.MethodDelete:
-		delete(r.files, name)
-		r.deleted = append(r.deleted, name)
-	default:
-		w.Write(r.files[name])
-	}
-}
 
 // writeData writes a stream with data packets that last 12.5 ms.
 //
@@ -121,23 +63,22 @@ func writeData(tb testing.TB, address string, count int, options map[string]stri
 // TestUpload sends a stream to a web server and reads it again. The server deletes the old segments and uses one connection.
 func TestUpload(t *testing.T) {
 	for _, persistent := range []string{"0", "1"} {
-		r := receive(t)
-		r.failures = 1
+		r := formattest.Receive(t)
+		r.Fail(1)
 		err := writeData(t, r.URL+"/live.m3u8", 80, map[string]string{
 			"hls_time": "0.1", "hls_list_size": "3", "hls_flags": "delete_segments", "http_persistent": persistent,
 		})
 		if err != nil {
 			t.Fatal(err)
 		}
-		names := slices.Sorted(maps.Keys(r.files))
-		if got, want := strings.Join(names, " "), "live.m3u8 live6.ts live7.ts live8.ts live9.ts"; got != want {
+		if got, want := r.Names(), "live.m3u8 live6.ts live7.ts live8.ts live9.ts"; got != want {
 			t.Errorf("persistent %s: the files are %s, want %s", persistent, got, want)
 		}
-		if got, want := strings.Join(r.deleted, " "), "live0.ts live1.ts live2.ts live3.ts live4.ts live5.ts"; got != want {
+		if got, want := r.Deleted(), "live0.ts live1.ts live2.ts live3.ts live4.ts live5.ts"; got != want {
 			t.Errorf("persistent %s: the server deleted %s, want %s", persistent, got, want)
 		}
-		if many := r.connections > 3; many == (persistent == "1") {
-			t.Errorf("persistent %s: the program used %d connections", persistent, r.connections)
+		if many := r.Connections() > 3; many == (persistent == "1") {
+			t.Errorf("persistent %s: the program used %d connections", persistent, r.Connections())
 		}
 		in := openAddress(t, r.URL+"/live.m3u8", map[string]string{"live_start_index": "0"}, nil)
 		checkPackets(t, in, 7*perSegment, 10*perSegment)
@@ -146,8 +87,8 @@ func TestUpload(t *testing.T) {
 
 // TestUploadErrors examines the operation with a server that rejects all files.
 func TestUploadErrors(t *testing.T) {
-	r := receive(t)
-	r.failures = 1 << 30
+	r := formattest.Receive(t)
+	r.Fail(1 << 30)
 	if err := writeData(t, r.URL+"/live.m3u8", 80, map[string]string{"hls_time": "0.1"}); err == nil {
 		t.Error("there is no error")
 	}

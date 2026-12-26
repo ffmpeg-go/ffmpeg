@@ -102,21 +102,8 @@ func (h *options) read(o *avutil.Options) {
 	h.holds = o.Int("m3u8_hold_counters", 1000, 0, math.MaxInt32)
 	h.persistent, h.ahead = o.Bool("http_persistent", true), o.AutoBool("http_multiple") != 0
 	h.seekable = o.AutoBool("http_seekable")
-	h.format = avutil.Option(o, "seg_format_options", nil, parseOptions)
+	h.format = o.Pairs("seg_format_options")
 	h.retries = o.Int("seg_max_retry", 0, 0, math.MaxInt32)
-}
-
-// parseOptions reads the options for the format of the segments.
-//
-// Parameters:
-//   - text: the options, such as "mpegts_flags=latm:muxrate=1000000".
-func parseOptions(text string) (map[string]string, error) {
-	values := map[string]string{}
-	pairs, err := avutil.ParsePairs(text, "=", ":")
-	for _, p := range pairs {
-		values[p[0]] = p[1]
-	}
-	return values, err
 }
 
 // quality is a variant with its playlists. The first playlist is the main one.

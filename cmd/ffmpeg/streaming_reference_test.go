@@ -87,3 +87,33 @@ func TestHLSMuxerAgainstFFmpeg(t *testing.T) {
 	}
 	compareAll(t, input, all)
 }
+
+// TestDASHMuxerAgainstFFmpeg compares all files that the DASH muxer writes.
+func TestDASHMuxerAgainstFFmpeg(t *testing.T) {
+	var all []comparison
+	add := func(streams, options string, failure bool) {
+		all = append(all, comparison{args: "-i in.mp4 " + streams + " -c copy -bitexact " + options + " OUT/o.mpd", out: ".", failure: failure})
+	}
+	for _, options := range []string{
+		"", "-seg_duration 2 -use_template 0", "-seg_duration 2 -use_timeline 0 -index_correction 1", "-seg_duration 2 -single_file 1",
+		"-seg_duration 2 -single_file 1 -global_sidx 1 -hls_playlist 1", "-single_file_name x-$RepresentationID$-$Bandwidth$.$ext$",
+		"-seg_duration 1 -window_size 3 -extra_window_size 2", "-seg_duration 1 -window_size 3 -extra_window_size 2 -use_template 0",
+		"-seg_duration 2 -streaming 1", "-seg_duration 2 -streaming 1 -frag_type duration -frag_duration 0.5 -use_timeline 0",
+		"-seg_duration 2 -frag_type pframes", "-seg_duration 2 -frag_type pframes -streaming 1 -use_timeline 0 -ldash 1",
+		"-seg_duration 2 -init_seg_name i$RepresentationID$.$ext$ -media_seg_name $Time%09d$-$Number$-$RepresentationID$$$$Foo$.$ext$",
+		"-mpd_profile dash+dvb_dash -metadata title=a<b>&'c", "-mpd_profile dvb_dash -seg_duration 3",
+		"-min_playback_rate 0.96 -max_playback_rate 1.04 -utc_timing_url http://x/y -format_options movflags=cmaf",
+		"-avoid_negative_ts make_zero -seg_duration 2",
+	} {
+		add("-map 0", options, false)
+	}
+	add("-map 0:a", "-seg_duration 2", false)
+	add("-map 0:v -map 0:v -map 0:a", "-adaptation_sets id=0,seg_duration=3,streams=0␠"+
+		"id=1,trick_id=0,frag_type=none,streams=1␠id=2,descriptor=<x/>,streams=a", false)
+	for _, options := range []string{
+		"-adaptation_sets id=0,streams=0", "-frag_type duration -frag_duration 9", "-lhls 1", "-mpd_profile dvb_dash -seg_duration 0.5",
+	} {
+		add("-map 0", options, true)
+	}
+	compareAll(t, streamingInput(t), all)
+}

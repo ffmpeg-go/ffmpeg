@@ -32,7 +32,6 @@ func (out *Output) Nested(format *MuxerDescriptor) *Output {
 	inner := NewOutput(nil, format)
 	inner.Writer, inner.InOrder = NewMemoryWriter(), true
 	inner.Access, inner.BitExact, inner.Warn = out.Access, out.BitExact, out.Warn
-	inner.Metadata.Merge(&out.Metadata)
 	return inner
 }
 
@@ -77,6 +76,16 @@ func (out *Output) StartNested(inner *Output, options map[string]string) error {
 		usual("max_delay", out.MaxDelay)
 	}
 	return inner.WriteHeader(options)
+}
+
+// TakeFilter moves the bitstream filter of a nested stream to this stream. A muxer then gets the packets in the form that the
+// nested output needs.
+//
+// Parameters:
+//   - nested: the stream that has the filter, or no filter.
+func (s *Stream) TakeFilter(nested *Stream) {
+	s.write.filter, s.write.filterBase = nested.write.filter, nested.write.filterBase
+	nested.write.filter = nil
 }
 
 // unknownOption is the error for an option that a format does not have.

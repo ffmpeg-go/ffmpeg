@@ -68,6 +68,7 @@ import (
 	_ "github.com/ffmpeg-go/ffmpeg/avformat/caf"
 	_ "github.com/ffmpeg-go/ffmpeg/avformat/checksum"
 	_ "github.com/ffmpeg-go/ffmpeg/avformat/crypto"
+	_ "github.com/ffmpeg-go/ffmpeg/avformat/dash"
 	_ "github.com/ffmpeg-go/ffmpeg/avformat/dts"
 	_ "github.com/ffmpeg-go/ffmpeg/avformat/dv"
 	_ "github.com/ffmpeg-go/ffmpeg/avformat/elementary"
