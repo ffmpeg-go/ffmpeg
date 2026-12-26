@@ -144,7 +144,7 @@ func shortenStream(version, format, channels int, file []byte, blocks int) []byt
 			if command == shortenLPC {
 				order := int(s.random.Bits(2))
 				s.w.Golomb(uint32(order), 2)
-				s.residual(order, shortenCoefficent+1)
+				s.residual(order, shortenCoefficient+1)
 			}
 			s.residual(block, k+1)
 		}
@@ -399,6 +399,37 @@ func TestOSQ(t *testing.T) {
 	}
 }
 
+// rkaParameters returns the format of an RKA stream. The sample rate is so high that a frame has only one segment.
+//
+// Parameters:
+//   - channels, depth: the format of the samples.
+//   - quality, flags: refer to [newRKA].
+func rkaParameters(channels, depth, quality, flags int) *avcodec.Parameters {
+	header := []byte("RKA7\x00\x00\x20\x00\x00\x00\x00\x00")
+	return &avcodec.Parameters{
+		Type: avcodec.Audio, SampleRate: 44100 * 16 / (channels * depth / 8), Layout: avutil.Stereo,
+		Extradata: append(header, byte(channels), byte(depth), byte(quality), byte(flags)),
+	}
+}
+
+// TestRKA decodes random data. There is sufficient data for full frames.
+func TestRKA(t *testing.T) {
+	for _, test := range []struct {
+		channels, depth, quality, flags int
+		want                            string
+	}{
+		{1, 8, 0, 0, "u8p 5 655360 1 77a47584391fa6bc"},
+		{2, 8, 0, 1, "u8p 6 393216 0 ccc7a10b5aa38d26"}, {2, 16, 3, 1, "s16p 4 131072 2 c212beee8aaf0a4b"}, {2, 16, 8, 5, "s16p 4 131072 2 e01c11889ee1eb5a"}, {1, 16, 1, 4, "s16p 5 327680 1 1f0b04d9a322f26d"}, {2, 8, 12, 5, "u8p 4 262144 2 3a6f45f14ea92ef5"},
+	} {
+		t.Run(fmt.Sprint(test.channels, test.depth, test.quality), func(t *testing.T) {
+			t.Parallel()
+			packets := slices.Collect(slices.Chunk(testmedia.Noise(1200000), 200000))
+			parameters := rkaParameters(test.channels, test.depth, test.quality, test.flags)
+			codectest.CheckSummary(t, test.want, "rka", parameters, packets, map[string]string{})
+		})
+	}
+}
+
 // example is a stream for the fuzz test and for the benchmark.
 type example struct {
 	name, decoder string
@@ -424,6 +455,7 @@ func examples(t testing.TB, blocks int) []example {
 		{"wavarc_2SLP", "wavarc", wavarcParameters("2SLP", 2, 16), wavarcStream("2SLP", 2, 16, blocks)},
 		{"wavarc_5ELP", "wavarc", wavarcParameters("5ELP", 2, 8), wavarcStream("5ELP", 2, 8, blocks)},
 		{"osq", "osq", &withHeader, osqStream(t, header, blocks)},
+		{"rka", "rka", rkaParameters(2, 16, 0, 1), testmedia.Noise(2000 * blocks)},
 		{"bonk", "bonk", &bonk, testmedia.Noise(16000)},
 	}
 }

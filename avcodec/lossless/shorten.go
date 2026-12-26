@@ -31,18 +31,18 @@ import (
 
 // The sample formats of Shorten that have a decoder.
 const (
-	shortenU8         = 2
-	shortenS16Big     = 3
-	shortenS16Little  = 5
-	shortenChannels   = 8
-	shortenBlock      = 65535
-	shortenPacket     = 8192 // The maximum size of the data for the header.
-	shortenHeader     = 16384
-	shortenShortest   = 44 // The size of the shortest header of a WAVE file.
-	shortenNumber     = 2  // The parameter of the code for the parameter of a number.
-	shortenTaps       = 1024
-	shortenMeans      = 32768
-	shortenCoefficent = 5 // The number of fraction bits of a prediction coefficient.
+	shortenU8          = 2
+	shortenS16Big      = 3
+	shortenS16Little   = 5
+	shortenChannels    = 8
+	shortenBlock       = 65535
+	shortenPacket      = 8192 // The maximum size of the data for the header.
+	shortenHeader      = 16384
+	shortenShortest    = 44 // The size of the shortest header of a WAVE file.
+	shortenNumber      = 2  // The parameter of the code for the parameter of a number.
+	shortenTaps        = 1024
+	shortenMeans       = 32768
+	shortenCoefficient = 5 // The number of fraction bits of a prediction coefficient.
 )
 
 // The commands of Shorten. The first four are the fixed predictors. The number of the command is the order of the predictor.
@@ -384,7 +384,7 @@ func (d *shorten) readBlock(r *bitio.Reader, command int, c *shortenChannel) err
 		}
 		taps := d.taps[:order]
 		for i := range taps {
-			taps[order-1-i] = shortenSigned(r, shortenCoefficent)
+			taps[order-1-i] = shortenSigned(r, shortenCoefficient)
 		}
 		shortenResidual(r, block, k)
 		d.predict(samples, taps, mean)
@@ -485,23 +485,18 @@ func (d *shorten) updateMeans(c *shortenChannel, block []int32) {
 //   - taps: the coefficients. The last one is for the previous sample.
 //   - mean: the predictor uses the samples without this mean value.
 func (d *shorten) predict(samples, taps []int32, mean int32) {
-	round := int32(0)
-	if d.version > 1 {
-		round = 1 << shortenCoefficent
+	offset := int32(0)
+	switch {
+	case len(taps) == 0:
+		offset = mean
+	case d.version > 1:
+		offset = 1 << shortenCoefficient
 	}
 	for i := d.history - len(taps); i < d.history; i++ {
 		samples[i] -= mean
 	}
 	for i := d.history; i < len(samples); i++ {
-		sum := round
-		if len(taps) == 0 {
-			sum = mean
-		}
-		window := samples[i-len(taps):][:len(taps)]
-		for j, tap := range taps {
-			sum += tap * window[j]
-		}
-		samples[i] += sum >> shortenCoefficent
+		samples[i] += (offset + product(taps, samples[i-len(taps):])) >> shortenCoefficient
 	}
 	if mean != 0 {
 		block := samples[d.history:]

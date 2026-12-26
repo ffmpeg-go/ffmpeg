@@ -387,12 +387,7 @@ func (d *wavarc) readSamples(r *bitio.Reader, kind *wavarcType, channel int) err
 //   - taps: the coefficients. The last one is for the previous sample.
 func addLinear(samples []int32, start int, taps []int32) {
 	for i := start; i < len(samples); i++ {
-		sum := int32(15)
-		window := samples[i-len(taps):][:len(taps)]
-		for j, tap := range taps {
-			sum += tap * window[j]
-		}
-		samples[i] += sum >> 4
+		samples[i] += (15 + product(taps, samples[i-len(taps):])) >> 4
 	}
 }
 

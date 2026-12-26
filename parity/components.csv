@@ -456,7 +456,7 @@ decoder,ralf,core,yes,todo,,libavcodec/ralf.c,golomb
 decoder,rasc,core,yes,todo,,libavcodec/rasc.c,inflate_wrapper
 decoder,rawvideo,core,yes,in_progress,avcodec/rawvideo,libavcodec/rawdec.c,bswapdsp
 decoder,realtext,core,yes,todo,,libavcodec/realtextdec.c libavcodec/ass.c,
-decoder,rka,core,yes,todo,,libavcodec/rka.c,
+decoder,rka,core,yes,done,avcodec/lossless,libavcodec/rka.c,
 decoder,rl2,core,yes,todo,,libavcodec/rl2.c,
 decoder,roq,core,yes,todo,,libavcodec/roqvideodec.c libavcodec/roqvideo.c,
 decoder,roq_dpcm,core,yes,done,avcodec/dpcm,libavcodec/dpcm.c,
