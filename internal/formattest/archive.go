@@ -85,6 +85,30 @@ func CheckArchive(t *testing.T, name string) {
 	}
 }
 
+// Rewrite describes a copy of a file from an archive to a different file.
+type Rewrite struct {
+	File    string            // The name in the archive.
+	Format  string            // The new format.
+	Options map[string]string // The options of the muxer. The map can be nil.
+	Sum     string            // The MD5 checksum of the file that FFmpeg makes.
+}
+
+// CheckArchiveRemux does the same as [CheckRemux] for files of an archive.
+//
+// Parameters:
+//   - t: the test.
+//   - name: the name of the archive in the directory testdata.
+//   - rewrites: the copies.
+func CheckArchiveRemux(t *testing.T, name string, rewrites []Rewrite) {
+	t.Helper()
+	files := Archive(t, name)
+	for _, r := range rewrites {
+		if got := remux(t, r.Format, r.Options, formatOf(r.File), files[r.File]); got != r.Sum {
+			t.Errorf("%s to %s %v: incorrect file with the checksum %s", r.File, r.Format, r.Options, got)
+		}
+	}
+}
+
 // FuzzArchive reads files that the fuzzer makes from the files of an archive.
 //
 // Parameters:

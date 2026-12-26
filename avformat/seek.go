@@ -458,12 +458,12 @@ func (in *Input) seekGeneric(s *Stream, time int64, flags SeekFlags) error {
 		return errNoPosition
 	}
 	if i < 0 || i == len(s.Entries)-1 {
-		start := in.dataStart
 		if n := len(s.Entries); n > 0 {
-			start = s.Entries[n-1].Position
+			if err := in.reposition(s.Entries[n-1].Position); err != nil {
+				return err
+			}
 			in.SetNextTimes(s, s.Entries[n-1].Time)
-		}
-		if err := in.reposition(start); err != nil {
+		} else if err := in.reposition(in.dataStart); err != nil {
 			return err
 		}
 		for others := 0; ; {

@@ -1,4 +1,4 @@
-// The common parts of the demuxers for simple audio files
+// The common parts of the demuxers and the muxers for simple audio files
 //
 // This file is part of ffmpeg-go.
 //
@@ -12,7 +12,7 @@
 // MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
 // Lesser General Public License for more details.
 
-// Package audiofile contains the common parts of the demuxers for files that have a header, one audio stream, and then packets
+// Package audiofile contains the common parts of the demuxers and the muxers for files that have a header, one audio stream, and then packets
 // of equal size.
 //
 // A format gives a function that examines the start of a file, and a function that reads the header and fills a [File].
@@ -74,10 +74,12 @@ type File struct {
 	Order   binary.ByteOrder // The order of the bytes in the header. It is little at the start.
 	Format  avcodec.Parameters
 
-	Duration       int64 // The number of samples, or avutil.NoTimestamp if the header does not give it.
-	AtZero         bool  // The first sample has the time zero.
-	NoRate         bool  // The times of the packets have the usual time base of 90 kHz.
-	TimesPerSecond int64 // The time base, or zero if the times are in samples.
+	Duration       int64       // The number of samples, or avutil.NoTimestamp if the header does not give it.
+	Frames         int64       // The number of frames or blocks, or zero.
+	Metadata       avutil.Dict // The metadata of the stream.
+	AtZero         bool        // The first sample has the time zero.
+	NoRate         bool        // The times of the packets have the usual time base of 90 kHz.
+	TimesPerSecond int64       // The time base, or zero if the times are in samples.
 	Parsing        avformat.ParseMode
 
 	PCM        PCMMode
@@ -199,6 +201,8 @@ func Register(d avformat.DemuxerDescriptor, probe func(start Head) int, open fun
 		if s.WrapBits = 33; !f.NoRate {
 			s.SetTimeBase(64, 1, cmp.Or(f.TimesPerSecond, int64(f.Format.SampleRate)))
 		}
+		s.Metadata.Merge(&f.Metadata)
+		s.Frames = f.Frames
 		if s.Duration, s.Parsing = f.Duration, f.Parsing; f.AtZero {
 			s.Start = 0
 		}

@@ -98,9 +98,10 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avformat` | The interfaces for demuxers, muxers and protocols, the work that all formats have in common, and buffered input and output |
 | `avformat/wav`, `avformat/flac`, `avformat/mp3`, `avformat/ac3`, `avformat/dts`, `avformat/aac`, `avformat/pcm`, `avformat/rawvideo` | The file formats |
 | `avformat/textsub` | The demuxers and the muxers for ASS, SRT and WebVTT files, and the demuxers for PJS, SubViewer 1, VPlayer, Spruce STL, EBU STL, TTML and USF files |
-| `avformat/rawaudio` | Files that contain only ADX, G.722, G.726, MLP or TrueHD packets |
-| `avformat/gameaudio` | The demuxers for the audio files of game consoles and computer games: the PlayStation (ADS, MSF, MTAF, SVAG, SVS, VAG, VPK, XVAG), the GameCube, the Wii, the Dreamcast and other consoles (3DO STR, ADP, AFC, AST, DCSTR, FSB, GENH, MCA, RedSpark, RSD, SDNS), computers (APC, BOA, DERF, FWSE, KVAG, WADY, Westwood AUD, XA), and libraries that many games use (ACE, AIX, Bink Audio, HCA, MUSX) |
-| `avformat/recorder` | The demuxers for the files of recorders, telephones, samplers and studio programs: ACT, D-Cinema audio, Ensoniq PARIS, Macintosh HCOM, NIST SPHERE, PVF, Psion WVE, QCP, Lego RSO, MIDI sample dumps (SDS, SDX) and SoX |
+| `avformat/rawaudio` | Files that contain only the packets of one codec: AC-4, ADX, aptX, aptX HD, Codec 2, DFPWM, G.722, G.723.1, G.726, G.728, G.729 (also BIT files), GSM, iLBC, LC3, MLP, SBC or TrueHD |
+| `avformat/gameaudio` | The audio files of game consoles and computer games: the PlayStation (ADS, MSF, MTAF, SVAG, SVS, VAG, VPK, XVAG), the GameCube, the Wii, the Dreamcast and other consoles (3DO STR, ADP, AFC, AST, DCSTR, FSB, GENH, MCA, RedSpark, RSD, SDNS), computers (ALP, APC, APM, Argonaut ASF, BRP and CVG, BOA, DERF, FWSE, KVAG, WADY, Westwood AUD, XA), and libraries that many games use (ACE, AIX, Bink Audio, HCA, MUSX). There are muxers for ALP, APM, Argonaut ASF and CVG, AST, KVAG and Westwood AUD |
+| `avformat/oma` | The demuxer and the muxer for the files of portable players and MiniDisc recorders of Sony (OMA, AA3). The demuxer also decrypts files if it knows the key |
+| `avformat/recorder` | The files of recorders, telephones, samplers and studio programs: ACT, D-Cinema audio, Ensoniq PARIS, Macintosh HCOM, NIST SPHERE, PVF, Psion WVE, QCP, Lego RSO, MIDI sample dumps (SDS, SDX), SoX and Yamaha SMAF ring tones. There are muxers for D-Cinema audio, RSO, SMAF and SoX |
 | `avformat/aiff`, `avformat/au`, `avformat/voc`, `avformat/ircam` | Files with PCM and simple compressed audio. The package `avformat/wav` also has the Wave64 format |
 | `avformat/amr`, `avformat/aea` | Speech from mobile telephones, and ATRAC1 audio from MiniDisc |
 | `avformat/ape`, `avformat/wavpack`, `avformat/tta`, `avformat/dsf` | Files of the lossless formats Monkey's Audio, WavPack and True Audio, and DSD audio |
@@ -158,7 +159,7 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `internal/audiodec` | The base of the audio decoders: it makes the frames, divides the packets and registers the codecs |
 | `internal/dsd` | Conversion of DSD to PCM |
 | `internal/audiodsp` | The windows and the functions for groups of samples that several audio codecs use |
-| `internal/audiofile` | The base of the demuxers for audio files with one stream: a demuxer gives a function that reads the header, and the base makes the stream, the packets and the times |
+| `internal/audiofile` | The base of the demuxers and the muxers for audio files with one stream. A demuxer gives a function that reads the header, and the base makes the stream, the packets and the times. A muxer gives functions that write the header and the end |
 | `internal/lfg` | The random numbers of FFmpeg, which the decoders use as noise |
 | `internal/elbg` | The search for the best small set of vectors, for a list of colors or for the codebook of an encoder |
 | `internal/lpc` | Linear prediction: the search for the coefficients that predict the next sample |

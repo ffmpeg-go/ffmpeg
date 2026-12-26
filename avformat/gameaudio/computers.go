@@ -40,6 +40,8 @@ func init() {
 		Descriptor: avformat.Descriptor{Name: "wady", LongName: "Marble WADY", Extensions: []string{"way"}}, GenericIndex: true,
 	}, probeWADY, openWADY)
 	register(avformat.DemuxerDescriptor{Descriptor: avformat.Descriptor{Name: "kvag", LongName: "Simon & Schuster Interactive VAG"}}, probeKVAG, openKVAG)
+	register(avformat.DemuxerDescriptor{Descriptor: avformat.Descriptor{Name: "alp", LongName: "LEGO Racers ALP"}}, probeALP, openALP)
+	register(avformat.DemuxerDescriptor{Descriptor: avformat.Descriptor{Name: "apm", LongName: "Ubisoft Rayman 2 APM"}}, probeAPM, openAPM)
 	register(avformat.DemuxerDescriptor{
 		Descriptor: avformat.Descriptor{Name: "derf", LongName: "Xilam DERF", Extensions: []string{"adp"}},
 	}, probeDERF, openDERF)
@@ -300,10 +302,7 @@ func probeKVAG(start head) int {
 }
 
 func openKVAG(f *file) error {
-	const (
-		header = 14
-		most   = 4096
-	)
+	const header = 14
 	data, err := f.Bytes(header)
 	if err != nil {
 		return fmt.Errorf("the header is too short: %w", avutil.ErrInvalidData)
@@ -312,21 +311,10 @@ func openKVAG(f *file) error {
 	if p.SampleRate = int(int32(little.Uint32(data[8:]))); p.SampleRate <= 0 {
 		return fmt.Errorf("the sample rate is %d: %w", p.SampleRate, avutil.ErrInvalidData)
 	}
-	p.ID, p.SampleFormat, p.Layout = "adpcm_ima_ssi", avutil.SampleS16, oneOrTwo(little.Uint16(data[12:]) != 0)
-	p.BitsPerCodedSample, p.BlockAlign, p.BitRate = 4, 1, 4*int64(p.Layout.Channels)*int64(p.SampleRate)
-	channels := p.Layout.Channels
-	f.AtZero, f.Duration = true, int64(little.Uint32(data[4:])*2/uint32(channels))
-	f.ReadBlock = func(p *avcodec.Packet) error {
-		err := f.ReadPacket(p, most)
-		p.Corrupt, p.Duration = false, int64(2*len(p.Data)/channels)
-		return err
-	}
-	f.SeekBlock = func(_ *avformat.Stream, time int64, _ avformat.SeekFlags) error {
-		if time != 0 {
-			return errors.New("the demuxer can only go to the start of the file")
-		}
-		return f.SeekTo(header)
-	}
+	p.ID = "adpcm_ima_ssi"
+	f.setIMA(oneOrTwo(little.Uint16(data[12:]) != 0))
+	f.AtZero, f.Duration = true, int64(little.Uint32(data[4:])*2/uint32(p.Layout.Channels))
+	f.onlyStart(header)
 	return nil
 }
 
@@ -346,5 +334,97 @@ func openDERF(f *file) error {
 	f.Format.ID, f.Format.SampleFormat, f.Format.Layout = "derf_dpcm", avutil.SampleS16, avutil.DefaultLayout(channels)
 	f.Format.SampleRate, f.Format.BlockAlign = 22050, 1
 	f.Duration, f.PCM = int64(f.Unsigned()/uint32(channels)), audiofile.PCM
+	return nil
+}
+
+// setIMA sets the format of samples with 4 bits and the function that reads them.
+//
+// Parameters:
+//   - layout: the channels.
+func (f *file) setIMA(layout avutil.ChannelLayout) {
+	const most = 4096 // The number of bytes of a packet.
+	p := &f.Format
+	p.SampleFormat, p.Layout, p.BitsPerCodedSample, p.BlockAlign = avutil.SampleS16, layout, 4, 1
+	p.BitRate = 4 * int64(layout.Channels) * int64(p.SampleRate)
+	f.ReadBlock = func(p *avcodec.Packet) error {
+		err := f.ReadPacket(p, most)
+		p.Corrupt, p.Duration = false, int64(2*len(p.Data)/layout.Channels)
+		return err
+	}
+}
+
+// onlyStart sets the function that finds a time. It accepts only the time zero.
+//
+// Parameters:
+//   - start: the position of the first packet.
+func (f *file) onlyStart(start int64) {
+	f.SeekBlock = func(_ *avformat.Stream, time int64, _ avformat.SeekFlags) error {
+		if time != 0 {
+			return errors.New("the demuxer can only go to the start of the file")
+		}
+		return f.SeekTo(start)
+	}
+}
+
+func probeALP(start head) int {
+	if size := start.Number(little, 4); !start.Has(0, "ALP ") || size != 8 && size != 12 || !start.Has(8, "ADPCM\x00") {
+		return 0
+	}
+	return avformat.ProbeScoreMax - 1
+}
+
+func openALP(f *file) error {
+	data, err := f.Bytes(16)
+	if err != nil || probeALP(data) == 0 {
+		return fmt.Errorf("the header is not correct: %w", avutil.ErrInvalidData)
+	}
+	p := &f.Format
+	p.ID, p.SampleRate = "adpcm_ima_alp", 22050
+	if little.Uint32(data[4:]) == 12 { // It is a sound, not music.
+		p.SampleRate = f.Int()
+	}
+	if p.SampleRate < 0 || p.SampleRate > 44100 {
+		return fmt.Errorf("the sample rate %d is not supported", p.SampleRate)
+	}
+	channels := int(data[15])
+	if channels == 0 || channels > 2 {
+		return fmt.Errorf("%d channels: %w", channels, avutil.ErrInvalidData)
+	}
+	f.setIMA(avutil.DefaultLayout(channels))
+	f.onlyStart(f.Tell())
+	return nil
+}
+
+const (
+	apmCodec  = 0x2000
+	apmHeader = 80 // The number of bytes between the format and the samples.
+	apmState  = 28 // The number of bytes of the state of the decoder.
+)
+
+func probeAPM(start head) int {
+	if start.Half(little, 0) != apmCodec || !start.Has(20, "vs12") || !start.Has(96, "DATA") {
+		return 0
+	}
+	return avformat.ProbeScoreMax - 1
+}
+
+func openAPM(f *file) error {
+	data, err := f.Bytes(100)
+	if err != nil || probeAPM(data) == 0 || little.Uint32(data[16:]) != apmHeader || little.Uint16(data[14:]) != 4 {
+		return fmt.Errorf("the header is not correct: %w", avutil.ErrInvalidData)
+	}
+	p := &f.Format
+	p.ID, p.SampleRate = "adpcm_ima_apm", int(int32(little.Uint32(data[4:])))
+	channels, block := int(little.Uint16(data[2:])), int(little.Uint16(data[12:]))
+	if p.SampleRate > math.MaxInt32/8 || channels == 0 || channels > 2 {
+		return fmt.Errorf("%d channels with the sample rate %d: %w", channels, p.SampleRate, avutil.ErrInvalidData)
+	}
+	header := data[20:]
+	if little.Uint32(header[20:]) != 0 {
+		return errors.New("a file with samples in its header is not supported")
+	}
+	f.setIMA(avutil.DefaultLayout(channels))
+	p.BlockAlign, p.Extradata = block, header[20:][:apmState]
+	f.AtZero, f.Duration = true, int64(little.Uint32(header[8:])*2/uint32(channels))
 	return nil
 }

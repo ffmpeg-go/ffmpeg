@@ -12,11 +12,11 @@
 // MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
 // Lesser General Public License for more details.
 
-// Package gameaudio reads the audio files of game consoles and computer games. Most of these files have a short header and then
+// Package gameaudio reads and writes the audio files of game consoles and computer games. Most of these files have a short header and then
 // blocks of compressed samples. All blocks have the same size.
 //
 // For each format, there is a function that examines the start of a file and a function that reads the header. The package
-// internal/audiofile contains the demuxer that all formats have in common.
+// internal/audiofile contains the demuxer and the muxer that all formats have in common.
 package gameaudio
 
 import (

@@ -158,7 +158,7 @@ func TestMXFAgainstFFmpeg(t *testing.T) {
 // TestSmallAudioFilesAgainstFFmpeg compares the demuxers for the audio files of games and recorders with the C version.
 func TestSmallAudioFilesAgainstFFmpeg(t *testing.T) {
 	const reference = ".txt"
-	for _, name := range []string{"gameaudio", "recorder"} {
+	for _, name := range []string{"gameaudio", "oma", "rawaudio", "recorder"} {
 		input := t.TempDir()
 		var all []comparison
 		files := formattest.Archive(t, "../../../avformat/"+name+"/testdata/files.zip")
@@ -171,13 +171,55 @@ func TestSmallAudioFilesAgainstFFmpeg(t *testing.T) {
 			if err := os.WriteFile(filepath.Join(input, base), files[file], 0o600); err != nil {
 				t.Fatal(err)
 			}
-			all = append(all, comparison{args: "-i " + base + " -c copy -f framecrc -"})
-			if base != "two.derf" { // The seek operation uses the bit rate, which the decoder gives, and there is no DERF decoder yet.
-				all = append(all, comparison{args: "-ss 0.1 -i " + base + " -c copy -f framecrc -"})
+			from := "-i "
+			if format := filepath.Dir(file); format != "." {
+				from = "-f " + format + " -i " // The program cannot find the format from the data.
+			}
+			from += base + " -c copy -copyinkf -f framecrc -"
+			failure := strings.HasSuffix(base, ".ac4") // The program cannot copy AC-4, because the file does not contain the sample rate.
+			all = append(all, comparison{args: from, failure: failure})
+			// The seek operation uses the bit rate, which the decoder gives, and there are no decoders for DERF and DFPWM yet.
+			if base != "two.derf" && base != "a.dfpwm" {
+				all = append(all, comparison{args: "-ss 0.1 " + from, failure: failure})
 			}
 		}
 		compareAll(t, input, all)
 	}
+}
+
+// TestSmallAudioMuxersAgainstFFmpeg compares the muxers for the audio files of games, telephones and portable players with the C
+// version.
+func TestSmallAudioMuxersAgainstFFmpeg(t *testing.T) {
+	const sound = "-f lavfi -i sine=440:d=2:r="
+	input := t.TempDir()
+	var all []comparison
+	for _, file := range []struct {
+		format, encoding string
+		options          []string // Each text makes one more copy.
+		noPipe           bool     // The muxer must go back in the file.
+	}{
+		{"alp", "22050", []string{"", "-type pcm"}, false},
+		{"apm", "22050 -ac 2", []string{""}, true},
+		{"aptx", "48000 -ac 2", []string{""}, false},
+		{"aptx_hd", "48000 -ac 2", []string{""}, false},
+		{"argo_asf", "22050 -c:a adpcm_argo", []string{"", "-version_major 1 -version_minor 1 -name abc", "-metadata title=averylongtitle"}, true},
+		{"ast", "32000 -ac 2", []string{"", "-loopstart 500 -loopend 1500"}, false},
+		{"daud", "96000 -ac 6", []string{""}, false},
+		{"dfpwm", "48000", []string{"-copyinkf"}, false},
+		{"g723_1", "8000 -b:a 6300", []string{""}, false},
+		{"kvag", "22050 -ac 2", []string{""}, true},
+		{"mmf", "8000", []string{"", "-bitexact"}, false},
+		{"rso", "22050", []string{""}, true},
+		{"sox", "44100", []string{"", "-metadata comment=odd"}, false},
+		{"wsaud", "22050 -ac 2", []string{""}, true},
+	} {
+		reftest.FFmpeg(t, append(strings.Fields(sound+strings.Replace(file.encoding, " ", " -bitexact ", 1)+" -f "+file.format), filepath.Join(input, file.format))...)
+		for _, options := range file.options {
+			args := "-f " + file.format + " -i " + file.format + " -c copy " + options + " -f " + file.format
+			all = append(all, comparison{args: args + " OUT/x", out: "x"}, comparison{args: args + " -", failure: file.noPipe})
+		}
+	}
+	compareAll(t, input, all)
 }
 
 // TestScriptsAgainstFFmpeg compares the concat demuxer and the files with metadata with the C version.

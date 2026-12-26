@@ -215,7 +215,22 @@ func CheckCopy(t *testing.T, format string, options map[string]string, names ...
 //   - want: the MD5 checksum of the file that FFmpeg makes.
 func CheckRemux(t *testing.T, format string, options map[string]string, name, want string) {
 	t.Helper()
-	in, packets := Read(t, "", Load(t, name), nil)
+	if got := remux(t, format, options, "", Load(t, name)); got != want {
+		t.Errorf("%s: incorrect file with the checksum %s", name, got)
+	}
+}
+
+// remux copies a file to a different format. It returns the MD5 checksum of the result.
+//
+// Parameters:
+//   - t: the test.
+//   - format: the name of the new format.
+//   - options: the options of the muxer. The map can be nil.
+//   - from: the name of the format of the file, or empty to find it from the data.
+//   - data: the file.
+func remux(t *testing.T, format string, options map[string]string, from string, data []byte) string {
+	t.Helper()
+	in, packets := Read(t, from, data, nil)
 	f := Copy(in, packets, options)
 	addStreams := f.Setup
 	f.Setup = func(out *avformat.Output) {
@@ -226,6 +241,9 @@ func CheckRemux(t *testing.T, format string, options map[string]string, name, wa
 		out.Chapters = in.Chapters
 		out.Duration = in.Duration()
 		for i, s := range in.Streams {
+			if s.Duration > 0 {
+				out.Streams[i].Duration = s.Duration
+			}
 			out.Streams[i].SampleAspect = s.SampleAspect
 			if s.Aspect.Num != 0 {
 				out.Streams[i].SampleAspect = s.Aspect
@@ -233,9 +251,7 @@ func CheckRemux(t *testing.T, format string, options map[string]string, name, wa
 		}
 	}
 	sum := md5.Sum(Write(t, format, f))
-	if got := hex.EncodeToString(sum[:]); got != want {
-		t.Errorf("%s: incorrect file with the checksum %s", name, got)
-	}
+	return hex.EncodeToString(sum[:])
 }
 
 // open opens a file.

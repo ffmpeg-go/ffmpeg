@@ -885,7 +885,7 @@ demuxer,aa,core,yes,todo,,libavformat/aadec.c,
 demuxer,aac,core,yes,done,avformat/aac,libavformat/aacdec.c libavformat/apetag.c libavformat/img2.c libavformat/rawdec.c,
 demuxer,aax,core,yes,todo,,libavformat/aaxdec.c,
 demuxer,ac3,core,yes,done,avformat/ac3,libavformat/ac3dec.c libavformat/rawdec.c,ac3_parser
-demuxer,ac4,core,yes,todo,,libavformat/ac4dec.c,
+demuxer,ac4,core,yes,done,avformat/rawaudio,libavformat/ac4dec.c,
 demuxer,ace,core,yes,done,avformat/gameaudio,libavformat/acedec.c,
 demuxer,acm,core,yes,todo,,libavformat/acm.c libavformat/rawdec.c,
 demuxer,act,core,yes,done,avformat/recorder,libavformat/act.c,riffdec
@@ -897,7 +897,7 @@ demuxer,aea,core,yes,done,avformat/aea,libavformat/aeadec.c libavformat/pcm.c,
 demuxer,afc,core,yes,done,avformat/gameaudio,libavformat/afc.c,
 demuxer,aiff,core,yes,done,avformat/aiff,libavformat/aiffdec.c libavformat/aiff.c libavformat/pcm.c libavformat/mov_chan.c libavformat/replaygain.c,
 demuxer,aix,core,yes,done,avformat/gameaudio,libavformat/aixdec.c,
-demuxer,alp,core,yes,todo,,libavformat/alp.c,
+demuxer,alp,core,yes,done,avformat/gameaudio,libavformat/alp.c,
 demuxer,amr,core,yes,done,avformat/amr,libavformat/amr.c libavformat/rawdec.c,
 demuxer,amrnb,core,yes,done,avformat/amr,libavformat/amr.c libavformat/rawdec.c,
 demuxer,amrwb,core,yes,done,avformat/amr,libavformat/amr.c libavformat/rawdec.c,
@@ -905,15 +905,15 @@ demuxer,anm,core,yes,todo,,libavformat/anm.c,
 demuxer,apac,core,yes,todo,,libavformat/apac.c libavformat/rawdec.c,
 demuxer,apc,core,yes,done,avformat/gameaudio,libavformat/apc.c,
 demuxer,ape,core,yes,done,avformat/ape,libavformat/ape.c libavformat/apetag.c libavformat/img2.c,
-demuxer,apm,core,yes,todo,,libavformat/apm.c,
+demuxer,apm,core,yes,done,avformat/gameaudio,libavformat/apm.c,
 demuxer,apng,core,yes,done,avformat/apng,libavformat/apngdec.c,
-demuxer,aptx,core,yes,todo,,libavformat/aptxdec.c,
-demuxer,aptx_hd,core,yes,todo,,libavformat/aptxdec.c,
+demuxer,aptx,core,yes,done,avformat/rawaudio,libavformat/aptxdec.c,
+demuxer,aptx_hd,core,yes,done,avformat/rawaudio,libavformat/aptxdec.c,
 demuxer,apv,core,yes,done,avformat/elementary,libavformat/apvdec.c,apv_parser
 demuxer,aqtitle,core,yes,todo,,libavformat/aqtitledec.c libavformat/subtitles.c,
-demuxer,argo_asf,core,yes,todo,,libavformat/argo_asf.c,
-demuxer,argo_brp,core,yes,todo,,libavformat/argo_brp.c libavformat/argo_asf.c,
-demuxer,argo_cvg,core,yes,todo,,libavformat/argo_cvg.c,
+demuxer,argo_asf,core,yes,done,avformat/gameaudio,libavformat/argo_asf.c,
+demuxer,argo_brp,core,yes,done,avformat/gameaudio,libavformat/argo_brp.c libavformat/argo_asf.c,
+demuxer,argo_cvg,core,yes,done,avformat/gameaudio,libavformat/argo_cvg.c,
 demuxer,asf,core,yes,done,avformat/asf,libavformat/asfdec_f.c libavformat/asf.c libavformat/asfcrypt.c libavformat/asf_tags.c,riffdec
 demuxer,ass,core,yes,done,avformat/textsub,libavformat/assdec.c libavformat/subtitles.c,
 demuxer,ast,core,yes,done,avformat/gameaudio,libavformat/ast.c libavformat/astdec.c,
@@ -932,7 +932,7 @@ demuxer,bfstm,core,yes,todo,,libavformat/brstm.c,
 demuxer,bink,core,yes,todo,,libavformat/bink.c,
 demuxer,binka,core,yes,done,avformat/gameaudio,libavformat/binka.c,
 demuxer,bintext,core,yes,todo,,libavformat/bintext.c libavformat/sauce.c,
-demuxer,bit,core,yes,todo,,libavformat/bit.c,
+demuxer,bit,core,yes,done,avformat/rawaudio,libavformat/bit.c,
 demuxer,bitpacked,core,yes,done,avformat/rawvideo,libavformat/rawvideodec.c,
 demuxer,bmv,core,yes,todo,,libavformat/bmv.c,
 demuxer,boa,core,yes,done,avformat/gameaudio,libavformat/boadec.c,
@@ -944,8 +944,8 @@ demuxer,cavsvideo,core,yes,done,avformat/elementary,libavformat/cavsvideodec.c l
 demuxer,cdg,core,yes,todo,,libavformat/cdg.c,
 demuxer,cdxl,core,yes,todo,,libavformat/cdxl.c,
 demuxer,cine,core,yes,todo,,libavformat/cinedec.c,
-demuxer,codec2,core,yes,todo,,libavformat/codec2.c libavformat/pcm.c,
-demuxer,codec2raw,core,yes,todo,,libavformat/codec2.c libavformat/pcm.c,
+demuxer,codec2,core,yes,done,avformat/rawaudio,libavformat/codec2.c libavformat/pcm.c,
+demuxer,codec2raw,core,yes,done,avformat/rawaudio,libavformat/codec2.c libavformat/pcm.c,
 demuxer,concat,core,yes,done,avformat/concat,libavformat/concatdec.c,
 demuxer,dash,wrappers,no,todo,,libavformat/dash.c libavformat/dashdec.c,libxml2
 demuxer,data,core,yes,done,avformat/elementary,libavformat/rawdec.c,
@@ -953,7 +953,7 @@ demuxer,daud,core,yes,done,avformat/recorder,libavformat/dauddec.c,
 demuxer,dcstr,core,yes,done,avformat/gameaudio,libavformat/dcstr.c,
 demuxer,derf,core,yes,done,avformat/gameaudio,libavformat/derf.c libavformat/pcm.c,
 demuxer,dfa,core,yes,todo,,libavformat/dfa.c,
-demuxer,dfpwm,core,yes,todo,,libavformat/dfpwmdec.c libavformat/pcm.c,
+demuxer,dfpwm,core,yes,done,avformat/rawaudio,libavformat/dfpwmdec.c libavformat/pcm.c,
 demuxer,dhav,core,yes,todo,,libavformat/dhav.c,
 demuxer,dirac,core,yes,done,avformat/elementary,libavformat/diracdec.c libavformat/rawdec.c,dirac_parser
 demuxer,dnxhd,core,yes,done,avformat/elementary,libavformat/dnxhddec.c libavformat/rawdec.c,
@@ -983,15 +983,15 @@ demuxer,frm,core,yes,todo,,libavformat/frmdec.c,
 demuxer,fsb,core,yes,done,avformat/gameaudio,libavformat/fsb.c,
 demuxer,fwse,core,yes,done,avformat/gameaudio,libavformat/fwse.c libavformat/pcm.c,
 demuxer,g722,core,yes,done,avformat/rawaudio,libavformat/g722.c libavformat/rawdec.c,
-demuxer,g723_1,core,yes,todo,,libavformat/g723_1.c,
+demuxer,g723_1,core,yes,done,avformat/rawaudio,libavformat/g723_1.c,
 demuxer,g726,core,yes,done,avformat/rawaudio,libavformat/g726.c,
 demuxer,g726le,core,yes,done,avformat/rawaudio,libavformat/g726.c,
-demuxer,g728,core,yes,todo,,libavformat/g728dec.c,
-demuxer,g729,core,yes,todo,,libavformat/g729dec.c,
+demuxer,g728,core,yes,done,avformat/rawaudio,libavformat/g728dec.c,
+demuxer,g729,core,yes,done,avformat/rawaudio,libavformat/g729dec.c,
 demuxer,gdv,core,yes,todo,,libavformat/gdv.c,
 demuxer,genh,core,yes,done,avformat/gameaudio,libavformat/genh.c,
 demuxer,gif,core,yes,done,avformat/gif,libavformat/gifdec.c,
-demuxer,gsm,core,yes,todo,,libavformat/gsmdec.c,
+demuxer,gsm,core,yes,done,avformat/rawaudio,libavformat/gsmdec.c,
 demuxer,gxf,core,yes,todo,,libavformat/gxf.c,
 demuxer,h261,core,yes,done,avformat/elementary,libavformat/h261dec.c libavformat/rawdec.c,
 demuxer,h263,core,yes,done,avformat/elementary,libavformat/h263dec.c libavformat/rawdec.c,
@@ -1008,7 +1008,7 @@ demuxer,idcin,core,yes,todo,,libavformat/idcin.c,
 demuxer,idf,core,yes,todo,,libavformat/bintext.c libavformat/sauce.c,
 demuxer,iff,core,yes,todo,,libavformat/iff.c,
 demuxer,ifv,core,yes,todo,,libavformat/ifv.c,
-demuxer,ilbc,core,yes,todo,,libavformat/ilbc.c,
+demuxer,ilbc,core,yes,done,avformat/rawaudio,libavformat/ilbc.c,
 demuxer,image2,core,yes,done,avformat/image2,libavformat/img2dec.c libavformat/img2.c,
 demuxer,image2_alias_pix,core,yes,done,avformat/image2,libavformat/img2_alias_pix.c,image2_demuxer
 demuxer,image2_brender_pix,core,yes,done,avformat/image2,libavformat/img2_brender_pix.c,image2_demuxer
@@ -1068,7 +1068,7 @@ demuxer,ktx,core,yes,todo,,libavformat/ktxdec.c,
 demuxer,kux,core,yes,done,avformat/flv,libavformat/flvdec.c,
 demuxer,kvag,core,yes,done,avformat/gameaudio,libavformat/kvag.c,
 demuxer,laf,core,yes,todo,,libavformat/lafdec.c,
-demuxer,lc3,core,yes,todo,,libavformat/lc3.c,
+demuxer,lc3,core,yes,done,avformat/rawaudio,libavformat/lc3.c,
 demuxer,libgme,wrappers,no,todo,,libavformat/libgme.c,libgme
 demuxer,libmodplug,wrappers,no,todo,,libavformat/libmodplug.c,libmodplug
 demuxer,libopenmpt,wrappers,no,todo,,libavformat/libopenmpt.c,libopenmpt
@@ -1090,7 +1090,7 @@ demuxer,mjpeg_2000,core,yes,done,avformat/elementary,libavformat/rawdec.c libavf
 demuxer,mlp,core,yes,done,avformat/rawaudio,libavformat/rawdec.c libavformat/mlpdec.c,mlp_parser
 demuxer,mlv,core,yes,todo,,libavformat/mlvdec.c libavformat/riffdec.c,
 demuxer,mm,core,yes,todo,,libavformat/mm.c,
-demuxer,mmf,core,yes,todo,,libavformat/mmf.c,
+demuxer,mmf,core,yes,done,avformat/recorder,libavformat/mmf.c,
 demuxer,mods,core,yes,todo,,libavformat/mods.c,
 demuxer,moflex,core,yes,todo,,libavformat/moflex.c,
 demuxer,mov,core,yes,in_progress,avformat/mov,libavformat/mov.c libavformat/mov_chan.c libavformat/mov_esds.c libavformat/qtpalette.c libavformat/replaygain.c libavformat/dovi_isom.c libavformat/dvdclut.c libavformat/ac3_channel_layout_tab.c,iso_media riffdec
@@ -1123,7 +1123,7 @@ demuxer,nut,core,yes,done,avformat/nut,libavformat/nutdec.c libavformat/nut.c,
 demuxer,nuv,core,yes,todo,,libavformat/nuv.c,riffdec
 demuxer,obu,core,yes,done,avformat/elementary,libavformat/av1dec.c,av1_frame_merge_bsf av1_parser
 demuxer,ogg,core,yes,done,avformat/ogg,libavformat/oggdec.c libavformat/oggparsedirac.c libavformat/oggparseflac.c libavformat/oggparseogm.c libavformat/oggparseopus.c libavformat/oggparseskeleton.c libavformat/oggparsespeex.c libavformat/oggparsetheora.c libavformat/oggparsevorbis.c libavformat/oggparsevp8.c libavformat/replaygain.c libavformat/vorbiscomment.c libavformat/flac_picture.c,dirac_parse
-demuxer,oma,core,yes,todo,,libavformat/omadec.c libavformat/pcm.c libavformat/oma.c,
+demuxer,oma,core,yes,done,avformat/oma,libavformat/omadec.c libavformat/pcm.c libavformat/oma.c,
 demuxer,osq,core,yes,todo,,libavformat/osq.c libavformat/rawdec.c,
 demuxer,paf,core,yes,todo,,libavformat/paf.c,
 demuxer,pcm_alaw,core,yes,done,avformat/pcm,libavformat/pcmdec.c libavformat/pcm.c,
@@ -1172,7 +1172,7 @@ demuxer,rtsp,core,yes,todo,,libavformat/rtsp.c libavformat/rtspdec.c libavformat
 demuxer,s337m,core,yes,todo,,libavformat/s337m.c libavformat/spdif.c,
 demuxer,sami,core,yes,todo,,libavformat/samidec.c libavformat/subtitles.c,
 demuxer,sap,core,yes,todo,,libavformat/sapdec.c,sdp_demuxer
-demuxer,sbc,core,yes,todo,,libavformat/sbcdec.c libavformat/rawdec.c,
+demuxer,sbc,core,yes,done,avformat/rawaudio,libavformat/sbcdec.c libavformat/rawdec.c,
 demuxer,sbg,core,yes,todo,,libavformat/sbgdec.c,
 demuxer,scc,core,yes,done,avformat/textsub,libavformat/sccdec.c libavformat/subtitles.c,
 demuxer,scd,core,yes,todo,,libavformat/scd.c,
@@ -1254,25 +1254,25 @@ demuxer,yop,core,yes,todo,,libavformat/yop.c,
 demuxer,yuv4mpegpipe,core,yes,done,avformat/yuv4mpeg,libavformat/yuv4mpegdec.c,
 muxer,a64,core,yes,todo,,libavformat/a64.c libavformat/rawenc.c,
 muxer,ac3,core,yes,done,avformat/ac3,libavformat/rawenc.c,
-muxer,ac4,core,yes,todo,,libavformat/ac4enc.c,
+muxer,ac4,core,yes,done,avformat/rawaudio,libavformat/ac4enc.c,
 muxer,adts,core,yes,done,avformat/aac,libavformat/adtsenc.c libavformat/apetag.c libavformat/img2.c libavformat/id3v2enc.c,mpeg4audio
 muxer,adx,core,yes,done,avformat/rawaudio,libavformat/rawenc.c,
 muxer,aea,core,yes,done,avformat/aea,libavformat/aeaenc.c libavformat/rawenc.c,
 muxer,aiff,core,yes,done,avformat/aiff,libavformat/aiffenc.c libavformat/aiff.c libavformat/id3v2enc.c,iso_media
-muxer,alp,core,yes,todo,,libavformat/alp.c libavformat/rawenc.c,
+muxer,alp,core,yes,done,avformat/gameaudio,libavformat/alp.c libavformat/rawenc.c,
 muxer,amr,core,yes,done,avformat/amr,libavformat/amr.c libavformat/rawenc.c,
 muxer,amv,core,yes,todo,,libavformat/amvenc.c,riffenc
-muxer,apm,core,yes,todo,,libavformat/apm.c libavformat/rawenc.c,
+muxer,apm,core,yes,done,avformat/gameaudio,libavformat/apm.c libavformat/rawenc.c,
 muxer,apng,core,yes,done,avformat/apng,libavformat/apngenc.c,
-muxer,aptx,core,yes,todo,,libavformat/rawenc.c,
-muxer,aptx_hd,core,yes,todo,,libavformat/rawenc.c,
+muxer,aptx,core,yes,done,avformat/rawaudio,libavformat/rawenc.c,
+muxer,aptx_hd,core,yes,done,avformat/rawaudio,libavformat/rawenc.c,
 muxer,apv,core,yes,done,avformat/elementary,libavformat/apvenc.c,
-muxer,argo_asf,core,yes,todo,,libavformat/argo_asf.c,
-muxer,argo_cvg,core,yes,todo,,libavformat/argo_cvg.c,
+muxer,argo_asf,core,yes,done,avformat/gameaudio,libavformat/argo_asf.c,
+muxer,argo_cvg,core,yes,done,avformat/gameaudio,libavformat/argo_cvg.c,
 muxer,asf,core,yes,done,avformat/asf,libavformat/asfenc.c libavformat/asf.c libavformat/asf_tags.c,riffenc
 muxer,asf_stream,core,yes,done,avformat/asf,,asf_muxer
 muxer,ass,core,yes,done,avformat/textsub,libavformat/assenc.c,
-muxer,ast,core,yes,todo,,libavformat/ast.c libavformat/astenc.c,
+muxer,ast,core,yes,done,avformat/gameaudio,libavformat/ast.c libavformat/astenc.c,
 muxer,astc,core,yes,todo,,libavformat/astcenc.c,
 muxer,au,core,yes,done,avformat/au,libavformat/au.c libavformat/rawenc.c,
 muxer,avi,core,yes,done,avformat/avi,libavformat/avienc.c libavformat/mpegtsenc.c libavformat/rawutils.c,riffenc
@@ -1280,17 +1280,17 @@ muxer,avif,core,yes,in_progress,avformat/mov,,mov_muxer
 muxer,avm2,core,yes,todo,,libavformat/swfenc.c libavformat/swf.c,
 muxer,avs2,core,yes,in_progress,avformat/elementary,libavformat/rawenc.c,
 muxer,avs3,core,yes,in_progress,avformat/elementary,libavformat/rawenc.c,
-muxer,bit,core,yes,todo,,libavformat/bit.c,
+muxer,bit,core,yes,done,avformat/rawaudio,libavformat/bit.c,
 muxer,caf,core,yes,done,avformat/caf,libavformat/cafenc.c libavformat/caf.c libavformat/riff.c,iso_media
 muxer,cavsvideo,core,yes,in_progress,avformat/elementary,libavformat/rawenc.c,
 muxer,chromaprint,wrappers,no,todo,,libavformat/chromaprint.c,chromaprint
-muxer,codec2,core,yes,todo,,libavformat/codec2.c libavformat/rawenc.c,
-muxer,codec2raw,core,yes,todo,,libavformat/rawenc.c,
+muxer,codec2,core,yes,done,avformat/rawaudio,libavformat/codec2.c libavformat/rawenc.c,
+muxer,codec2raw,core,yes,done,avformat/rawaudio,libavformat/rawenc.c,
 muxer,crc,core,yes,done,avformat/checksum,libavformat/crcenc.c,
 muxer,dash,core,yes,todo,,libavformat/dash.c libavformat/dashenc.c libavformat/hlsplaylist.c,mp4_muxer
 muxer,data,core,yes,done,avformat/elementary,libavformat/rawenc.c,
-muxer,daud,core,yes,todo,,libavformat/daudenc.c,pcm_rechunk_bsf
-muxer,dfpwm,core,yes,todo,,libavformat/rawenc.c,
+muxer,daud,core,yes,done,avformat/recorder,libavformat/daudenc.c,pcm_rechunk_bsf
+muxer,dfpwm,core,yes,done,avformat/rawaudio,libavformat/rawenc.c,
 muxer,dirac,core,yes,in_progress,avformat/elementary,libavformat/rawenc.c,
 muxer,dnxhd,core,yes,in_progress,avformat/elementary,libavformat/rawenc.c,
 muxer,dts,core,yes,done,avformat/dts,libavformat/rawenc.c,
@@ -1308,11 +1308,11 @@ muxer,framecrc,core,yes,done,avformat/checksum,libavformat/framecrcenc.c libavfo
 muxer,framehash,core,yes,done,avformat/checksum,libavformat/hashenc.c libavformat/framehash.c,
 muxer,framemd5,core,yes,done,avformat/checksum,libavformat/hashenc.c libavformat/framehash.c,
 muxer,g722,core,yes,done,avformat/rawaudio,libavformat/rawenc.c,
-muxer,g723_1,core,yes,todo,,libavformat/rawenc.c,
+muxer,g723_1,core,yes,done,avformat/rawaudio,libavformat/rawenc.c,
 muxer,g726,core,yes,done,avformat/rawaudio,libavformat/rawenc.c,
 muxer,g726le,core,yes,done,avformat/rawaudio,libavformat/rawenc.c,
 muxer,gif,core,yes,done,avformat/gif,libavformat/gif.c,
-muxer,gsm,core,yes,todo,,libavformat/rawenc.c,
+muxer,gsm,core,yes,done,avformat/rawaudio,libavformat/rawenc.c,
 muxer,gxf,core,yes,todo,,libavformat/gxfenc.c,pcm_rechunk_bsf
 muxer,h261,core,yes,done,avformat/elementary,libavformat/rawenc.c,
 muxer,h263,core,yes,done,avformat/elementary,libavformat/rawenc.c,
@@ -1323,7 +1323,7 @@ muxer,hevc,core,yes,done,avformat/elementary,libavformat/rawenc.c,
 muxer,hls,core,yes,todo,,libavformat/hlsenc.c libavformat/hlsplaylist.c,mov_muxer mpegts_muxer webvtt_muxer
 muxer,iamf,core,yes,done,avformat/iamf,libavformat/iamfenc.c,iamfenc
 muxer,ico,core,yes,done,avformat/ico,libavformat/icoenc.c,
-muxer,ilbc,core,yes,todo,,libavformat/ilbc.c libavformat/rawenc.c,
+muxer,ilbc,core,yes,done,avformat/rawaudio,libavformat/ilbc.c libavformat/rawenc.c,
 muxer,image2,core,yes,done,avformat/image2,libavformat/img2enc.c libavformat/img2.c,
 muxer,image2pipe,core,yes,done,avformat/image2,libavformat/img2enc.c libavformat/img2.c,
 muxer,ipod,core,yes,done,avformat/mov,,mov_muxer
@@ -1334,9 +1334,9 @@ muxer,ivf,core,yes,done,avformat/ivf,libavformat/ivfenc.c,av1_metadata_bsf vp9_s
 muxer,jacosub,core,yes,todo,,libavformat/jacosubenc.c libavformat/rawenc.c,
 muxer,jpeg_mpf,core,yes,todo,,libavformat/jpegmpfenc.c,
 muxer,ktx,core,yes,todo,,libavformat/ktxenc.c,
-muxer,kvag,core,yes,todo,,libavformat/kvag.c libavformat/rawenc.c,
+muxer,kvag,core,yes,done,avformat/gameaudio,libavformat/kvag.c libavformat/rawenc.c,
 muxer,latm,core,yes,done,avformat/aac,libavformat/latmenc.c libavformat/rawenc.c,aac_adtstoasc_bsf mpeg4audio
-muxer,lc3,core,yes,todo,,libavformat/lc3.c,
+muxer,lc3,core,yes,done,avformat/rawaudio,libavformat/lc3.c,
 muxer,lrc,core,yes,todo,,libavformat/lrcenc.c libavformat/lrc.c,
 muxer,m4v,core,yes,done,avformat/elementary,libavformat/rawenc.c,
 muxer,matroska,core,yes,in_progress,avformat/matroska,libavformat/matroskaenc.c libavformat/matroska.c libavformat/flacenc_header.c libavformat/vorbiscomment.c libavformat/wv.c libavformat/dovi_isom.c libavformat/opus_frame_duration_tab.c,iso_writer mpeg4audio riffenc aac_adtstoasc_bsf pgs_frame_merge_bsf vp9_superframe_bsf
@@ -1347,7 +1347,7 @@ muxer,microdvd,core,yes,todo,,libavformat/microdvdenc.c,
 muxer,mjpeg,core,yes,done,avformat/elementary,libavformat/rawenc.c,
 muxer,mkvtimestamp_v2,core,yes,todo,,libavformat/mkvtimestamp_v2.c,
 muxer,mlp,core,yes,done,avformat/rawaudio,libavformat/rawenc.c,
-muxer,mmf,core,yes,todo,,libavformat/mmf.c libavformat/rawenc.c,riffenc
+muxer,mmf,core,yes,done,avformat/recorder,libavformat/mmf.c libavformat/rawenc.c,riffenc
 muxer,mov,core,yes,in_progress,avformat/mov,libavformat/movenc.c libavformat/movenchint.c libavformat/mov_chan.c libavformat/rtp.c libavformat/movenccenc.c libavformat/movenc_ttml.c libavformat/rawutils.c libavformat/apv.c libavformat/dovi_isom.c libavformat/evc.c libavformat/mpegaudiotabs.c,cbs_apv_lavf cbs_av1_lavf iso_media iso_writer riffenc rtpenc_chain vp9_superframe_bsf aac_adtstoasc_bsf ac3_parser
 muxer,mp2,core,yes,done,avformat/mp3,libavformat/rawenc.c,
 muxer,mp3,core,yes,done,avformat/mp3,libavformat/mp3enc.c libavformat/rawenc.c libavformat/id3v2enc.c libavformat/mpegaudiotabs.c,mpegaudioheader
@@ -1370,7 +1370,7 @@ muxer,obu,core,yes,done,avformat/elementary,libavformat/rawenc.c,av1_metadata_bs
 muxer,oga,core,yes,done,avformat/ogg,libavformat/oggenc.c libavformat/vorbiscomment.c,ogg_muxer
 muxer,ogg,core,yes,done,avformat/ogg,libavformat/oggenc.c libavformat/vorbiscomment.c,
 muxer,ogv,core,yes,done,avformat/ogg,libavformat/oggenc.c libavformat/vorbiscomment.c,ogg_muxer
-muxer,oma,core,yes,todo,,libavformat/omaenc.c libavformat/rawenc.c libavformat/oma.c libavformat/id3v2enc.c,
+muxer,oma,core,yes,done,avformat/oma,libavformat/omaenc.c libavformat/rawenc.c libavformat/oma.c libavformat/id3v2enc.c,
 muxer,opus,core,yes,done,avformat/ogg,libavformat/oggenc.c libavformat/vorbiscomment.c,ogg_muxer
 muxer,pcm_alaw,core,yes,done,avformat/pcm,libavformat/pcmenc.c libavformat/rawenc.c,
 muxer,pcm_f32be,core,yes,done,avformat/pcm,libavformat/pcmenc.c libavformat/rawenc.c,
@@ -1399,18 +1399,18 @@ muxer,rawvideo,core,yes,done,avformat/rawvideo,libavformat/rawenc.c,
 muxer,rcwt,core,yes,todo,,libavformat/rcwtenc.c libavformat/subtitles.c,
 muxer,rm,core,yes,done,avformat/rm,libavformat/rmenc.c libavformat/rm.c,
 muxer,roq,core,yes,todo,,libavformat/idroqenc.c libavformat/rawenc.c,
-muxer,rso,core,yes,todo,,libavformat/rsoenc.c libavformat/rso.c libavformat/rawenc.c,
+muxer,rso,core,yes,done,avformat/recorder,libavformat/rsoenc.c libavformat/rso.c libavformat/rawenc.c,
 muxer,rtp,core,yes,todo,,libavformat/rtp.c libavformat/rtpenc_aac.c libavformat/rtpenc_latm.c libavformat/rtpenc_amr.c libavformat/rtpenc_av1.c libavformat/rtpenc_h261.c libavformat/rtpenc_h263.c libavformat/rtpenc_h263_rfc2190.c libavformat/rtpenc_h264_hevc.c libavformat/rtpenc_jpeg.c libavformat/rtpenc_mpv.c libavformat/rtpenc.c libavformat/rtpenc_rfc4175.c libavformat/rtpenc_vc2hq.c libavformat/rtpenc_vp8.c libavformat/rtpenc_vp9.c libavformat/rtpenc_xiph.c libavformat/golomb_tab.c libavformat/jpegtables.c libavformat/mpeg4audio_sample_rates.c,iso_writer
 muxer,rtp_mpegts,core,yes,todo,,libavformat/rtpenc_mpegts.c,mpegts_muxer rtp_muxer
 muxer,rtsp,core,yes,todo,,libavformat/rtsp.c libavformat/rtspenc.c libavformat/httpauth.c,rtp_muxer http_protocol rtp_protocol rtpenc_chain
 muxer,sap,core,yes,todo,,libavformat/sapenc.c,rtp_muxer rtp_protocol rtpenc_chain
-muxer,sbc,core,yes,todo,,libavformat/rawenc.c,
+muxer,sbc,core,yes,done,avformat/rawaudio,libavformat/rawenc.c,
 muxer,scc,core,yes,done,avformat/textsub,libavformat/sccenc.c,
 muxer,segafilm,core,yes,todo,,libavformat/segafilmenc.c,
 muxer,segment,core,yes,todo,,libavformat/segment.c,
 muxer,smjpeg,core,yes,todo,,libavformat/smjpegenc.c libavformat/smjpeg.c,
 muxer,smoothstreaming,core,yes,todo,,libavformat/smoothstreamingenc.c,ismv_muxer
-muxer,sox,core,yes,todo,,libavformat/soxenc.c libavformat/rawenc.c,
+muxer,sox,core,yes,done,avformat/recorder,libavformat/soxenc.c libavformat/rawenc.c,
 muxer,spdif,core,yes,done,avformat/spdif,libavformat/spdif.c libavformat/spdifenc.c libavformat/dca_sample_rate_tab.c,adts_header
 muxer,spx,core,yes,done,avformat/ogg,,ogg_muxer
 muxer,srt,core,yes,done,avformat/textsub,libavformat/srtenc.c,
@@ -1437,7 +1437,7 @@ muxer,webm_dash_manifest,core,yes,done,avformat/matroska,libavformat/webmdashenc
 muxer,webp,core,yes,done,avformat/webp,libavformat/webpenc.c,
 muxer,webvtt,core,yes,done,avformat/textsub,libavformat/webvttenc.c,
 muxer,whip,core,no,todo,,libavformat/whip.c libavformat/avc.c libavformat/http.c libavformat/httpcookie.c libavformat/srtp.c,dtls_protocol rtp_muxer http_protocol
-muxer,wsaud,core,yes,todo,,libavformat/westwood_audenc.c,
+muxer,wsaud,core,yes,done,avformat/gameaudio,libavformat/westwood_audenc.c,
 muxer,wtv,core,yes,todo,,libavformat/wtvenc.c libavformat/wtv_common.c libavformat/asf.c,mpegts_muxer riffenc
 muxer,wv,core,yes,done,avformat/wavpack,libavformat/wvenc.c libavformat/wv.c libavformat/apetag.c libavformat/img2.c,
 muxer,yuv4mpegpipe,core,yes,done,avformat/yuv4mpeg,libavformat/yuv4mpegenc.c,

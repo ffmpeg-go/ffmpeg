@@ -14,7 +14,7 @@
 
 // Ported to Go from libavformat/epafdec.c, libavformat/pvfdec.c, libavformat/nistspheredec.c, libavformat/soxdec.c, libavformat/hcom.c, libavformat/sdsdec.c, libavformat/sdxdec.c and libavformat/dauddec.c in FFmpeg 9.1.
 
-// Package recorder reads the audio files of sound recorders, telephones, samplers and other devices and programs that make sound.
+// Package recorder reads and writes the audio files of sound recorders, telephones, samplers and other devices and programs that make sound.
 // Most of these files contain uncompressed audio after a header.
 package recorder
 
@@ -463,7 +463,7 @@ func openDAUD(f *audiofile.File) error {
 			return io.EOF
 		}
 		size := int(f.Big16())
-		f.Skip(2)
+		f.Big16() // Do not use Skip, because it changes the result of EOF at the end of the file.
 		return f.ReadPacket(p, size)
 	}
 	return nil

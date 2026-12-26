@@ -31,6 +31,20 @@ const files = "files.zip"
 func TestRead(t *testing.T) { formattest.CheckArchive(t, files) }
 
 // FuzzDemuxer reads files that the fuzzer makes.
+// TestWrite compares the files that the muxers make with the files of FFmpeg.
+func TestWrite(t *testing.T) {
+	formattest.CheckArchiveRemux(t, files, []formattest.Rewrite{
+		{File: "pcm.ast", Format: "ast", Sum: "7464c94f9d5b6f2988a1770a21f83c7c"},
+		{File: "a.tun", Format: "alp", Sum: "4db5f79b5c8b72426bbf28644a174fc7"},
+		{File: "b.alp", Format: "alp", Options: map[string]string{"type": "pcm"}, Sum: "5a39230c855947580149d7c851800606"},
+		{File: "a.apm", Format: "apm", Sum: "9ccf5717320911c59f48f427708b95fc"},
+		{File: "argo.asf", Format: "argo_asf", Sum: "e9ab6c2b8b27849db6598b403f8484b6"},
+		{File: "argo.asf", Format: "argo_asf", Options: map[string]string{"version_major": "1", "version_minor": "1", "name": "abc"}, Sum: "f80794af00df9b90ce3e5f51dbb1d9f1"},
+		{File: "argo_cvg/b.cvg", Format: "argo_cvg", Options: map[string]string{"skip_rate_check": "1", "loop": "1"}, Sum: "93ba17579ee34a05798b2b070defd1c9"},
+		{File: "argo_cvg/b.cvg", Format: "argo_cvg", Sum: "b7c451dc55d9f4d0cf180a7c1e95a22d"},
+	})
+}
+
 func FuzzDemuxer(f *testing.F) { formattest.FuzzArchive(f, files) }
 
 // BenchmarkRead measures the speed of a demuxer for uncompressed audio and for ADPCM audio.
