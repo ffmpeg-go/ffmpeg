@@ -213,42 +213,43 @@ func (b *gaussianBlur) FilterFrame(in *avfilter.Link, frame *avutil.Frame) error
 func blurGaussian[T uint8 | uint16](b *gaussianBlur, frame *avutil.Frame, plane int) {
 	width, height := pixels.PlaneSize(frame, plane)
 	columns, rows := b.columns[:width*height], b.rows[:width*height]
-	exchange(width, height, func(y, left, right int) {
-		for x, v := range pixels.PlaneRow[T](frame, plane, y, width)[left:right] {
-			columns[(left+x)*height+y] = float32(v)
-		}
-	})
+	limit := float32(int(1)<<frame.PixelFormat.Descriptor().Component[0].Depth - 1)
+	for y := range height {
+		toFloats(rows[y*width:][:width], pixels.PlaneRow[T](frame, plane, y, width), 1)
+	}
+	across, down := splitRows(rows, width), splitRows(columns, height)
+	transposeRows(down, across, transposeLongs.Best)
 	b.horizontal.apply(columns, height, b.steps)
-	exchange(width, height, func(y, left, right int) {
-		row := rows[y*width+left : y*width+right]
-		for x := range row {
-			row[x] = columns[(left+x)*height+y]
-		}
-	})
+	transposeRows(across, down, transposeLongs.Best)
 	b.vertical.apply(rows, width, b.steps)
 
-	scale, limit := b.horizontal.scale*b.vertical.scale, float32(int(1)<<frame.PixelFormat.Descriptor().Component[0].Depth-1)
+	roundFloats.Best(rows, b.horizontal.scale*b.vertical.scale, limit)
 	for y := range height {
-		row := pixels.PlaneRow[T](frame, plane, y, width)
-		for x, v := range rows[y*width:][:width] {
-			row[x] = T(math.RoundToEven(float64(min(max(v*scale, 0), limit))))
-		}
+		toIntegers(pixels.PlaneRow[T](frame, plane, y, width), rows[y*width:][:width], limit, 1)
 	}
 }
 
-// exchange calls a function for parts of the rows of a plane. The order keeps the columns that the function uses in the
-// cache of the processor.
+// splitRows returns the rows of a plane as groups of 32 bits.
 //
 // Parameters:
-//   - width, height: the size of the plane.
-//   - f: the function. Its parameters are a row, the first column, and the column after the last one.
-func exchange(width, height int, f func(y, left, right int)) {
-	for top := 0; top < height; top += transposeBlock {
-		for left := 0; left < width; left += transposeBlock {
-			for y := top; y < min(top+transposeBlock, height); y++ {
-				f(y, left, min(left+transposeBlock, width))
-			}
-		}
+//   - values: the plane.
+//   - width: the number of values in a row.
+func splitRows(values []float32, width int) [][]uint32 {
+	return slices.Collect(slices.Chunk(avutil.View[uint32](avutil.Bytes(values)), width))
+}
+
+// roundFloats has the versions of [roundFloatsPlain].
+var roundFloats = kernel.New(roundFloatsPlain)
+
+// roundFloatsPlain multiplies numbers by a factor and rounds the products to integers.
+//
+// Parameters:
+//   - values: the numbers. The function replaces them.
+//   - factor: the factor.
+//   - limit: the largest result. The smallest result is 0.
+func roundFloatsPlain(values []float32, factor, limit float32) {
+	for i, v := range values {
+		values[i] = float32(math.RoundToEven(float64(min(max(v*factor, 0), limit))))
 	}
 }
 
@@ -271,12 +272,57 @@ func (b *averageBlur) FilterFrame(in *avfilter.Link, frame *avutil.Frame) error 
 	return pixels.Replace(b.Context, frame, func(out *avutil.Frame) {
 		b.each(frame, func(plane int) {
 			if in.PixelFormat.Descriptor().Component[0].Depth > 8 {
-				blurAverage[uint16](b, out, frame, plane)
+				blurAverage(b, out, frame, plane, averageWords)
 			} else {
-				blurAverage[uint8](b, out, frame, plane)
+				blurAverage(b, out, frame, plane, averageBytes)
 			}
 		})
 	})
+}
+
+// averageKernels has the functions of the filter for one type of values. They have versions with vectors.
+type averageKernels[T uint8 | uint16] struct {
+	move *kernel.Table[func(sums []uint32, added, removed []T)]
+	mean *kernel.Table[func(dst []T, first, last []uint64, count int)]
+}
+
+var (
+	averageBytes = averageKernels[uint8]{kernel.New(moveSums[uint8]), kernel.New(meanOfSpans[uint8])}
+	averageWords = averageKernels[uint16]{kernel.New(moveSums[uint16]), kernel.New(meanOfSpans[uint16])}
+)
+
+// moveSums moves the sums of the columns down by one row.
+//
+// Parameters:
+//   - sums: the sum for each column.
+//   - added, removed: the row after the last one, and the first row. They have the length of sums.
+func moveSums[T uint8 | uint16](sums []uint32, added, removed []T) {
+	added, removed = added[:len(sums)], removed[:len(sums)]
+	for x := range sums {
+		sums[x] += uint32(added[x]) - uint32(removed[x])
+	}
+}
+
+// meanOfSpans calculates mean values from running totals.
+//
+// Parameters:
+//   - dst: receives the mean values.
+//   - first, last: the totals before and after the values of each span. They have the length of dst.
+//   - count: the number of values for a mean value.
+func meanOfSpans[T uint8 | uint16](dst []T, first, last []uint64, count int) {
+	first, last = first[:len(dst)], last[:len(dst)]
+	if count == 1 {
+		for x := range dst {
+			dst[x] = T(last[x] - first[x])
+		}
+		return
+	}
+	// This multiplication has the same result as a division by the number of values, but it is faster.
+	reciprocal := math.MaxUint64/uint64(count) + 1
+	for x := range dst {
+		mean, _ := bits.Mul64(last[x]-first[x], reciprocal)
+		dst[x] = T(mean)
+	}
 }
 
 // blurAverage blurs one plane. It keeps the sum of each column, and it changes the sums from one row to the next.
@@ -286,38 +332,34 @@ func (b *averageBlur) FilterFrame(in *avfilter.Link, frame *avutil.Frame) error 
 //   - out: receives the values.
 //   - in: the picture.
 //   - plane: the index of the plane.
-func blurAverage[T uint8 | uint16](b *averageBlur, out, in *avutil.Frame, plane int) {
+//   - kernels: the functions for the type of the values.
+func blurAverage[T uint8 | uint16](b *averageBlur, out, in *avutil.Frame, plane int, kernels averageKernels[T]) {
 	width, height := pixels.PlaneSize(in, plane)
 	row := func(y int) []T { return pixels.PlaneRow[T](in, plane, min(max(y, 0), height-1), width) }
-	sums := make([]int, width)
+	sums, none := make([]uint32, width), make([]T, width)
 	for y := -b.height - 1; y < b.height; y++ {
-		for x, v := range row(y) {
-			sums[x] += int(v)
-		}
+		kernels.move.Best(sums, row(y), none)
 	}
-	// This multiplication has the same result as a division by the number of values, but it is faster.
-	reciprocal := math.MaxUint64/uint64((2*b.width+1)*(2*b.height+1)) + 1
-
+	size := 2*b.width + 1
+	totals := make([]uint64, width+size) // The running totals of the sums. The edge columns repeat out of the picture.
 	for y := range height {
-		added, removed := row(y+b.height), row(y-b.height-1)
-		for x := range sums {
-			sums[x] += int(added[x]) - int(removed[x])
-		}
-		sum := (b.width + 1) * sums[0]
+		kernels.move.Best(sums, row(y+b.height), row(y-b.height-1))
+		total, at := uint64(0), totals[1:]
 		for x := range b.width {
-			sum += sums[min(x, width-1)]
+			total += uint64(sums[0])
+			at[x] = total
 		}
-		dst := pixels.PlaneRow[T](out, plane, y, width)
-		for x := range dst {
-			sum += sums[min(x+b.width, width-1)]
-			if x > 0 {
-				sum -= sums[max(x-b.width-1, 0)]
-			} else {
-				sum -= sums[0]
-			}
-			mean, _ := bits.Mul64(uint64(sum), reciprocal)
-			dst[x] = T(mean)
+		at = at[b.width:]
+		for x, v := range sums {
+			total += uint64(v)
+			at[x] = total
 		}
+		at = at[width:]
+		for x := range at {
+			total += uint64(sums[width-1])
+			at[x] = total
+		}
+		kernels.mean.Best(pixels.PlaneRow[T](out, plane, y, width), totals, totals[size:], size*(2*b.height+1))
 	}
 }
 

@@ -39,7 +39,7 @@ func filterColumnsAsm(dst, src *uint8, dstStride, srcStride, width, height int, 
 // addAssembly adds the assembly code to the table of functions.
 func addAssembly() {
 	k := byteKernels.Best
-	k.filter = filterBlockAsm
+	k.filter, k.filterEdge = filterBlockAsm, filterEdgeAsm
 	byteKernels.Add("asm", k, archsimd.X86.AVX2())
 }
 
@@ -55,12 +55,14 @@ func filterBlockAsm(dst, src area[uint8], step, width, height int, f *taps, mix 
 	pixels.PrepareSmallVectors()
 	var pairs tapPairs
 	pairs.set(f)
-	filter := filterRowsAsm
-	if step != 1 {
-		filter = filterColumnsAsm
-	}
+	part := min(width, vectorSize)
 	for x := 0; x < width; x += vectorSize {
-		filter(&dst.pix[x], &src.pix[x], dst.stride, src.stride, min(width, vectorSize), height, &pairs, mix)
+		// A call through a variable is slow, because Go then allocates memory for the pairs.
+		if step == 1 {
+			filterRowsAsm(&dst.pix[x], &src.pix[x], dst.stride, src.stride, part, height, &pairs, mix)
+		} else {
+			filterColumnsAsm(&dst.pix[x], &src.pix[x], dst.stride, src.stride, part, height, &pairs, mix)
+		}
 	}
 	archsimd.ClearAVXUpperBits()
 }

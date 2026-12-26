@@ -83,6 +83,7 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avcodec/cabac` | The arithmetic decoder of HEVC |
 | `avcodec/vp9` | The decoder for VP9 with all profiles: 8, 10 and 12 bits, and the formats 4:2:0, 4:2:2, 4:4:0, 4:4:4 and RGB. [The VP9 decoder](#the-vp9-decoder) describes its parts |
 | `avcodec/mpegvideo` | The decoders for MPEG-1, MPEG-2 and IPU video, and the parsers for these codecs. It also has the syntax of all headers for `avcodec/cbs`, and the bitstream filters `mpeg2_metadata` and `imxdump`. [The MPEG-1 and MPEG-2 decoder](#the-mpeg-1-and-mpeg-2-decoder) describes its parts |
+| `avcodec/dav1d` | The decoder `libdav1d` for AV1 with all profiles: 8, 10 and 12 bits, and the formats 4:0:0, 4:2:0, 4:2:2, 4:4:4 and RGB. It is a port of dav1d, the library that FFmpeg uses for AV1. [The AV1 decoder](#the-av1-decoder) describes its parts |
 | `avcodec/blocks` | The operations on blocks of pixels that many video codecs have in common: the transform with 8x8 coefficients, and the movement of blocks by half and quarter pixels |
 | `avcodec/mpegenc` | The encoders for MPEG-1, MPEG-2 and MPEG-4 video, and for the formats with the same structure: H.261, H.263, Flash video, RealVideo 1 and 2, the MPEG-4 versions of Microsoft, WMV 1 and 2, motion JPEG, AMV and SpeedHQ. [The MPEG video encoders](#the-mpeg-video-encoders) describes their parts |
 | `avcodec/conceal` | The repair of pictures that have damaged or lost macroblocks. A decoder gives its data through the interface `conceal.Codec` |
@@ -416,6 +417,29 @@ The type `decoder` reads the headers and controls the pictures. The type `slice`
 
 The option `threads` sets the number of slices that the decoder decodes at the same time. It does not change the output.
 
+### The AV1 decoder
+
+FFmpeg decodes AV1 with a separate library or with the graphics processor. Thus this decoder is a port of [dav1d](https://code.videolan.org/videolan/dav1d) 1.6.0, which has the BSD 2-clause licence. The files keep the notices of dav1d, and the directory contains its licence and its patent licence.
+
+The type `decoder` divides a packet into units and keeps the reference frames. The type `frame` decodes one frame. The work on a frame has three stages, and each stage uses rows of superblocks. These are the steps:
+
+| File | Function |
+| --- | --- |
+| `decoder.go`, `sequence.go`, `header.go` | Read the headers, start the frames, and give them to the user |
+| `frame.go`, `tile.go` | Divide a frame into tiles and rows of superblocks, and start the three stages |
+| `entropy.go`, `model.go`, `context.go` | The arithmetic decoder, its probabilities, and the data of the adjacent blocks |
+| `modes.go`, `modesinter.go`, `palette.go`, `motion.go`, `warp.go`, `coefficients.go` | The first stage: read the modes, the palettes, the vectors and the coefficients of a block |
+| `plan.go` | Keeps the data that the filters use |
+| `painter.go`, `painterinter.go`, `intra.go`, `inter.go`, `masks.go`, `transform.go` | The second stage: make the samples. The type `samplePainter` is generic, with one version for 8 bits and one for more bits |
+| `filter.go`, `deblock.go`, `directional.go`, `restoration.go` | The third stage: filter the edges of the blocks, apply the directional filter, change the width (super resolution), and apply the restoration filters |
+| `grain.go` | Adds the film grain to a copy of the frame |
+
+`kernels.go` has the table of the functions with vector code, and the files `*_simd_amd64.go` have the vector code. The transforms and the prediction from adjacent samples have only plain code.
+
+The option `threads` sets the number of cores, and `max_frame_delay` sets the number of frames that the decoder decodes at the same time. A frame waits for the necessary rows of its reference frames. The number of threads does not change the output.
+
+The tests also decode random streams. `generate_test.go` makes these streams with almost all tools of the format. The file `testdata/random.txt` has the results of dav1d for them.
+
 ### The MPEG video encoders
 
 The encoders for the MPEG formats and their relatives have almost all steps in common. The type `encoder` has the state of the stream, and the type `slice` has the state of a group of macroblock rows. The interface `format` contains the steps that are different for each format: the headers, the macroblocks and the tables of code lengths. Each format has a type that implements it, such as `mpeg12` or `microsoft`. A type can contain a different one. For example, `amv` contains `jpeg` and changes only the header. These are the steps for each picture:
@@ -505,7 +529,7 @@ To add a type of device, make a module in `gpu`:
 
 Go 1.27 enables its vector package only when `GOEXPERIMENT=simd` is set. If your program imports this library, set the variable in your own build. Without it, the library still operates, but it uses the slower plain Go code.
 
-With `make ASM=1` or `go build -tags ffasm`, a program also contains assembly code. The MPEG video encoders, the VP9 decoder and the H.264 decoder use it for some functions. CI tests this level on amd64. Cgo will be a different opt-in build tag. No component uses it now.
+With `make ASM=1` or `go build -tags ffasm`, a program also contains assembly code. The MPEG video encoders, the VP9 decoder, the H.264 decoder and the picture scaler use it for some functions. CI tests this level on amd64. Cgo will be a different opt-in build tag. No component uses it now.
 
 ### Add an accelerated function
 
@@ -529,10 +553,11 @@ Write assembly only if a benchmark of the full command shows that the vector cod
 
 1. Put the assembly in `*_asm_amd64.s`, with the build constraint `ffasm && goexperiment.simd`. Write the name of the FFmpeg file at its start. Make sure that the license of this file is the LGPL. Some files are only for the GPL.
 2. Declare the functions in `*_asm_amd64.go`, and write a Go function that examines the sizes. The assembly does not examine them.
-3. Add the functions to the tables in `addAssembly`. The `init` function of the vector code calls it last, thus the assembly becomes the best version. A second file with an empty `addAssembly` is for programs without assembly.
+3. Add the functions to the tables in a function such as `addAssembly`. The `init` function of the vector code calls it last, thus the assembly becomes the best version. A second file with an empty `addAssembly` is for programs without assembly.
 4. End each function with `VZEROUPPER`. The Go code that calls it has SSE instructions.
 5. Put all macros before the first function. If you do not, `go vet` reports errors that are not correct. A `TEXT` line cannot be in a macro.
-6. If a function gets a pointer to a local variable, call the assembly directly and use `//go:noescape`. A call through a variable puts the local variable on the heap. This made the trial for H.264 slower.
+6. If a function gets a pointer to a local variable, call the assembly directly and use `//go:noescape`. A call through a variable puts the local variable on the heap. This made the trial for H.264 slower. For the same reason, a function in a table must not have pointers to small local variables as parameters. Use values.
+7. Two packages cannot share the macros of an assembly file. If two packages need the same assembly, put it in one package and export a Go function.
 
 `avutil/adler32` is a complete example of vector code. These are the median speeds of three methods for one CIF video frame of 152,064 bytes. The test used Go 1.27.5 on one core of a 2.1 GHz Intel Xeon with AVX-512.
 
@@ -645,7 +670,7 @@ This table compares the Opus encoder for 30 seconds of audio at 48 kHz, with 2 c
 
 | Encoder | C version | Port, vector code | Port, plain Go |
 | --- | ---: | ---: | ---: |
-| `opus` | 725 | 1251 | 1247 |
+| `opus` | 658 | 1337 | 1469 |
 
 This table compares the MP2 encoders for 4.5 minutes of audio at 48 kHz.
 
@@ -823,18 +848,18 @@ These are the times of complete graphs for one second of audio, or for 25 frames
 | `testsrc2` | 13.6 |
 | `sine,volume=0.5` | 0.24 |
 
-These are the approximate times to convert one frame on one core. The source is a 1920x1080 picture, and the scaler uses the bicubic filter. The processor is a 2.3 GHz Intel Xeon with AVX-512.
+These are the approximate times to convert one frame on one core. The source is a 1920x1080 picture, and the scaler uses the bicubic filter. The processor is a 2.1 GHz Intel Xeon with AVX-512.
 
 | Conversion | Plain Go (ms) | Vector (ms) |
 | --- | ---: | ---: |
-| `yuv420p` to 1280x720 | 25 | 13 |
-| `yuv420p` to 3840x2160 | 85 | 35 |
-| `yuv420p` to `rgba`, 1280x720 | 28 | 16 |
-| `rgba` to `yuv420p`, 1280x720 | 39 | 25 |
-| `yuv420p10le` to 1280x720 | 23 | 17 |
-| `rgba` to `yuv420p`, same size | 48 | 22 |
-| `yuv420p` to `rgba`, same size | 17 | 17 |
-| `rgb24` to `bgra`, same size | 9 | 7 |
+| `yuv420p` to 1280x720 | 17 | 6 |
+| `yuv420p` to 3840x2160 | 68 | 16 |
+| `yuv420p` to `rgba`, 1280x720 | 19 | 8 |
+| `rgba` to `yuv420p`, 1280x720 | 29 | 13 |
+| `yuv420p10le` to 1280x720 | 19 | 10 |
+| `rgba` to `yuv420p`, same size | 26 | 5 |
+| `yuv420p` to `rgba`, same size | 6 | 2 |
+| `rgb24` to `bgra`, same size | 7 | 6 |
 | `yuv420p` to `nv12`, same size | 1 | 1 |
 
 These are the times of some picture filters for one second of 1280x720 video in `yuv420p` (25 frames) on one core. The C version uses its assembly code. The times include the source, which uses less than 1 ms.
@@ -842,15 +867,15 @@ These are the times of some picture filters for one second of 1280x720 video in 
 | Filter | C version (ms) | Port (ms) |
 | --- | ---: | ---: |
 | `overlay` of a full picture with alpha | 50 | 76 |
-| `transpose` | 5 | 23 |
+| `transpose` | 8 | 13 |
 | `fade` | 19 | 11 |
 | `negate` | 2 | 4 |
 | `lutyuv` | 9 | 11 |
 | `select` with `scene` | 0.4 | 1 |
 | `drawbox` of 900x500, not filled | 24 | 4 |
 | `drawgrid` | 79 | 9 |
-| `yadif` | 36 | 62 |
-| `bwdif` (50 frames) | 22 | 95 |
+| `yadif` | 45 | 63 |
+| `bwdif` (50 frames) | 30 | 75 |
 | `w3fdif` (50 frames) | 22 | 78 |
 | `w3fdif` (50 frames), `yuv420p10` | 124 | 48 |
 | `estdif` (50 frames) | 1550 | 1440 |
@@ -859,12 +884,15 @@ These are the times of some picture filters for one second of 1280x720 video in 
 | `chromakey`, `yuva420p` | 600 | 280 |
 | `colorkey`, `rgba` | 86 | 174 |
 | `colorchannelmixer`, `gbrp` | 52 | 156 |
-| `gblur=5` | 48 | 135 |
-| `avgblur=5` | 33 | 69 |
+| `gblur=5` | 63 | 107 |
+| `avgblur=5` | 40 | 42 |
 | `unsharp` | 94 | 62 |
 | `hue=30` | 9 | 15 |
 | `rotate=PI/6` | 185 | 214 |
-| `tblend=average` | 5 | 18 |
+| `tblend=average` | 5 | 10 |
+| `maskedmerge` | 9 | 10 |
+| `threshold` | 4 | 7 |
+| `ssim` | 11 | 25 |
 | `lut3d`, `gbrp` | 267 | 262 |
 | `lut3d=interp=trilinear`, `gbrp` | 359 | 568 |
 | `lut1d=interp=cubic`, `gbrp` | 220 | 8 |
@@ -885,7 +913,7 @@ These are the times of some picture filters for one second of 1280x720 video in 
 | `xfade=radial`, `yuv444p` | 331 | 702 |
 | `vignette` | 57 | 108 |
 | `noise=alls=20:allf=a` | 6 | 56 |
-| `deband` | 135 | 246 |
+| `deband` | 150 | 255 |
 | `lumakey`, `yuva420p` | 6 | 20 |
 | `pixelize` | 9 | 23 |
 | `chromashift` | 9 | 11 |
@@ -1101,6 +1129,16 @@ This table shows the time to decode 150 frames of 1920x1080 MPEG-2 video with 20
 
 The transform and the movement of blocks each use approximately 30% of the time, and the coefficients use 20%.
 
+This table shows the same times for AV1, with dav1d as the C version. The videos have 2560x1600 samples in the format 4:2:0. The values are the shortest time of 5 runs.
+
+| Video | C version, assembly code | C version, C code | Port, vector code | Port, plain Go |
+| --- | ---: | ---: | ---: | ---: |
+| 40 frames from SVT-AV1, 8 bits | 1069 | 4085 | 3942 | 11500 |
+| 24 frames from libaom, 8 bits | 624 | 2191 | 2507 | 6161 |
+| 24 frames with film grain, 10 bits | 924 | 2541 | 2857 | 7798 |
+
+With four threads, the port decodes the first video in 2111 ms. The vector code calculates the samples between two samples 8 to 20 times faster than the plain code. The directional filter is 10 times faster, and the Wiener filter is 6 to 14 times faster.
+
 This table shows the time to encode 50 frames of 1280x720 video with 5 Mbit/s, on one core of a 2.1 GHz Intel Xeon. The values are the median time of 3 runs, in milliseconds.
 
 | Encoder and options | C version, assembly code | C version, C code | Port, vector code | Port, plain Go |
@@ -1131,17 +1169,26 @@ The benchmark `BenchmarkKernels` measures each function that has vector code.
 
 If the upper half of a vector register contains data, each change between SSE and AVX instructions is very slow. On a 2.1 GHz Intel Xeon (Emerald Rapids), it needs approximately 50 ns. Go uses SSE instructions to clear and to copy arrays. Go also restores the full registers after it stops a goroutine, and it does not clear the upper halves. Thus a function with only 128-bit vectors can be slow too. [Add an accelerated function](#add-an-accelerated-function) has the rules that prevent this. They made the MPEG-4 encoder 1.4 times faster.
 
-This table compares the vector code with the first assembly code. It shows the CPU time of the full command on one core of a 2.1 GHz Intel Xeon, in milliseconds. The values are the median of 5 runs for the encoders and 9 runs for the decoders. The results of the decoders change by up to 10% between runs.
+This table compares the vector code with the assembly code. It shows the CPU time of the full command on one core of a 2.1 GHz Intel Xeon, in milliseconds. The values are the median of 5 runs for the encoders and VP9, 15 runs for H.264 and 3 runs for the sizes. The results of the decoders change by up to 10% between runs.
 
 | Command | C version, assembly code | Port, vector code | Port, assembly |
 | --- | ---: | ---: | ---: |
-| Encode `mpeg2video` | 171 | 444 | 441 |
-| Encode `mpeg4 -bf 2` | 290 | 871 | 685 |
-| Encode `mpeg4 -bf 2 -flags +qpel` | 1162 | 2926 | 2569 |
-| Decode H.264, 720p, 12 Mbit/s | 553 | 1048 | 970 |
-| Decode VP9, 1080p | 358 | 811 | 843 |
+| Encode `mpeg2video` | 168 | 394 | 313 |
+| Encode `mpeg4 -bf 2` | 283 | 813 | 555 |
+| Encode `mpeg4 -bf 2 -flags +qpel` | 1134 | 3052 | 2265 |
+| Decode H.264, 720p, 12 Mbit/s | 542 | 1121 | 892 |
+| Decode VP9, 1080p | 350 | 726 | 567 |
+| Change the size of 50 frames, 1280x720 to 1920x1080 | 59 | 276 | 128 |
+| Change the size of 50 frames, 1280x720 to 640x360 | 45 | 129 | 68 |
 
-The assembly functions were up to 3 times faster than the vector functions, but the effect on the VP9 decoder was too small to measure.
+The assembly functions are up to 3 times faster than the vector functions.
+
+These measurements show why the port is slower than FFmpeg with its assembly code:
+
+- Checks of the bounds of slices do not have an effect that is possible to measure. A build without them (`-gcflags=-B`) was not more than 6% faster, which is less than the difference between runs. Thus more `unsafe` code does not help.
+- Without assembly code, FFmpeg needs approximately the same time as the port.
+- In H.264, the largest part of the difference is the control code, such as the decisions about the edges. In VP9 and in the encoders, it is the code for samples and transforms.
+- The Go runtime needs approximately 1% of the time. But an allocation for each block needed 20% of the time of the VP9 decoder.
 
 A vector shift by a variable number of bits is very slow in Go 1.27, because it mixes SSE and AVX instructions. Use `ShiftRight` with a vector of shifts. This change made the scaler 3 to 7 times faster.
 
@@ -1285,6 +1332,8 @@ These parts have a different behaviour:
 - If a VP9 stream has coefficients that are too large for the format, the assembly code and the C code of FFmpeg give different samples. The port agrees with the C code (`-cpuflags 0`).
 - If a VP9 block uses a reference with a size that is not permitted, FFmpeg adds its coefficients to a subsequent block. The port removes them.
 - The VP9 decoder does not export the quantizers (`-export_side_data venc_params`).
+- The AV1 decoder agrees with dav1d 1.6.0. If a stream is damaged, the number of frames can be different, because dav1d removes different reference frames for different numbers of threads.
+- FFmpeg can also decode AV1 with `libaom` or with the graphics processor. The port has only the decoder `libdav1d`.
 - The HEVC decoder does not add film grain to the pictures, and does not export the messages for film grain, HDR10+, HDR Vivid and Dolby Vision.
 - The HEVC decoder ignores the layers above the base layer, such as a second view or an alpha layer. FFmpeg also decodes an alpha layer.
 - For HEVC with 12 bits and a quantizer of 50 or 51, FFmpeg loses coefficients, because two tables are too short. The port uses the correct values.

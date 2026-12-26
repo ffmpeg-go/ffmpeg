@@ -74,7 +74,7 @@ func (p *samplePainter[P]) paintInter(t *tree, b *predictionBlock, m *motion) {
 			return
 		}
 		// Blocks above the picture use its first row.
-		r.wait(min(max(b.y+b.height+int(m.vectors[list].y>>2)+marginAfter<<t.shiftY[1], 1), t.height))
+		r.rows.Wait(min(max(b.y+b.height+int(m.vectors[list].y>>2)+marginAfter<<t.shiftY[1], 1), t.height))
 		references[list] = r
 	}
 	for plane := range t.planes {

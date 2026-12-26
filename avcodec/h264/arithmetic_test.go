@@ -16,6 +16,7 @@ package h264
 
 import (
 	"math/rand/v2"
+	"slices"
 	"testing"
 )
 
@@ -71,7 +72,34 @@ func TestPositions(t *testing.T) {
 	}
 }
 
-// BenchmarkArithmetic measures the time to read the positions in a block and the time for one symbol.
+// TestLevels compares the function, which can be in assembly, with the plain function.
+func TestLevels(t *testing.T) {
+	random := rand.New(rand.NewPCG(1, 2))
+	largest := int32(0)
+	for range 300 {
+		got := newTestArithmetic(random, 3000)
+		for i := range 10 {
+			got.states[227+i] = uint8(random.IntN(125)) // Some contexts make long levels probable.
+		}
+		want := new(arithmetic)
+		*want = *got
+		for range 100 { // This is more than the data.
+			var a, b [64]int32
+			count, tables := 1+random.IntN(64), &levelContexts[random.IntN(2)]
+			got.levels(227, tables, a[:count])
+			want.levelsPlain(227, tables, b[:count])
+			if a != b || got.value != want.value || got.spare != want.spare || got.width != want.width || got.states != want.states {
+				t.Fatalf("the function found the levels %d, and not %d", a, b)
+			}
+			largest = max(largest, slices.Max(a[:]))
+		}
+	}
+	if largest < 100 {
+		t.Errorf("the largest level in the test is only %d", largest)
+	}
+}
+
+// BenchmarkArithmetic measures the time to read the positions and the levels in a block, and the time for one symbol.
 func BenchmarkArithmetic(b *testing.B) {
 	a := newTestArithmetic(rand.New(rand.NewPCG(1, 2)), 1<<16)
 	start := *a
@@ -82,6 +110,15 @@ func BenchmarkArithmetic(b *testing.B) {
 				*a = start
 			}
 			a.positions(402, 417, significantOffsets[0][:], lastOffsets[:], &to)
+		}
+	})
+	b.Run("levels", func(b *testing.B) {
+		var to [64]int32
+		for b.Loop() {
+			if a.next >= len(a.data) {
+				*a = start
+			}
+			a.levels(227, &levelContexts[0], to[:16])
 		}
 	})
 	b.Run("symbol", func(b *testing.B) {
