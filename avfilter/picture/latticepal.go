@@ -403,7 +403,7 @@ func orderedPatterns(density int) ditherPatterns {
 	// The lattice repeats after two steps.
 	strength := 2 * float32(255) / float32(density)
 	value := func(x, y int) int32 {
-		return roundEven(((float32(swscale.OrderedDither(x, y))+0.5)/64 - 0.5) * strength)
+		return roundEven((float32(swscale.OrderedDither(x, y)) + 0.5 - 32) / 64 * strength)
 	}
 	d := ditherPatterns{3, make([][4]int32, 64)}
 	for i := range d.values {

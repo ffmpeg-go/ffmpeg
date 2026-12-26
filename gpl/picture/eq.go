@@ -47,7 +47,7 @@ var equalizerNames = [equalizerCount]string{"contrast", "brightness", "saturatio
 func init() {
 	avfilter.Register(&avfilter.Descriptor{
 		Name: "eq", Description: "Adjust brightness, contrast, gamma, and saturation.", Timeline: avfilter.GenericTimeline,
-		Options: append(equalizerNames[:], "eval"), Inputs: avfilter.VideoPads, Outputs: avfilter.VideoPads, New: newEqualizer,
+		Options: append(equalizerNames[:], "eval"), Commands: avfilter.Except("eval"), Inputs: avfilter.VideoPads, Outputs: avfilter.VideoPads, New: newEqualizer,
 	})
 }
 

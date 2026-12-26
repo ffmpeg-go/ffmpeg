@@ -31,8 +31,8 @@ import (
 func init() {
 	avfilter.Register(&avfilter.Descriptor{
 		Name: "hqdn3d", Description: "Apply a High Quality 3D Denoiser.", Timeline: avfilter.InternalTimeline,
-		Options: []string{"luma_spatial", "chroma_spatial", "luma_tmp", "chroma_tmp"},
-		Inputs:  avfilter.VideoPads, Outputs: avfilter.VideoPads,
+		Options: []string{"luma_spatial", "chroma_spatial", "luma_tmp", "chroma_tmp"}, Commands: avfilter.AllOptions,
+		Inputs: avfilter.VideoPads, Outputs: avfilter.VideoPads,
 		New: func(c *avfilter.Context, o *avutil.Options) (avfilter.Filter, error) {
 			d := &denoiser{FormatFilter: pixels.NewFormatFilter(c, "yuv420p yuv422p yuv444p yuv410p yuv411p yuv440p "+
 				"yuvj420p yuvj422p yuvj444p yuvj440p "+pixels.YUVFormats16)}
@@ -41,6 +41,7 @@ func init() {
 				if v := o.Float(name, 0, 0, math.MaxFloat64); v != 0 {
 					return v
 				}
+				d.defaults = append(d.defaults, name)
 				return value
 			}
 			luma := strength("luma_spatial", 4)
@@ -60,6 +61,7 @@ type denoiseStrength struct{ space, time float64 }
 type denoiser struct {
 	pixels.FormatFilter
 	strengths [2]denoiseStrength // For luma and for chroma.
+	defaults  []string           // The options without a value.
 	depth     int
 	space     [2]*denoiseTable
 	time      [2]*denoiseTable
@@ -116,6 +118,24 @@ func (d *denoiser) ConfigureInput(in *avfilter.Link) error {
 	}
 	d.above, d.previous = make([]uint16, in.Width), [3][]uint16{}
 	return nil
+}
+
+// Succeed implements [avfilter.Successor]. A command does not change the strengths that depend on the changed one.
+func (d *denoiser) Succeed(previous avfilter.Filter) {
+	old := previous.(*denoiser)
+	d.previous = old.previous
+	for _, name := range d.defaults {
+		switch name {
+		case "luma_spatial":
+			d.space[0] = old.space[0]
+		case "chroma_spatial":
+			d.space[1] = old.space[1]
+		case "luma_tmp":
+			d.time[0] = old.time[0]
+		case "chroma_tmp":
+			d.time[1] = old.time[1]
+		}
+	}
 }
 
 // FilterFrame implements [avfilter.FrameFilter].

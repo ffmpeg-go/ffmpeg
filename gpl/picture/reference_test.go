@@ -299,3 +299,20 @@ func TestSignatureReference(t *testing.T) {
 		filtertest.CompareMessages(t, start+graph, nil)
 	}
 }
+
+// TestCommandReference compares the filters that get new options while they run.
+func TestCommandReference(t *testing.T) {
+	for _, test := range [][2]string{
+		{"0.2 eq contrast 1.3;0.35 eq gamma 2,eq brightness 0.1", "eq=saturation=1.5"},
+		{"0.2 hqdn3d luma_spatial 9;0.4 hqdn3d chroma_tmp 20", "hqdn3d=3"},
+		{"0.2 phase mode t;0.4 phase mode B", "phase=b"},
+		{"0.2 spp quality 5;0.4 spp quality 1", "spp=2:9"},
+		{"0.2 nnedi planes 1;0.4 nnedi deint interlaced", "nnedi=planes=6"},
+	} {
+		if strings.HasPrefix(test[1], "nnedi") {
+			test[1] += ":weights=" + writeNeuralWeights(t)
+		}
+		filtertest.Compare(t, "testsrc2=d=0.7:s=161x121:r=10,format=yuv420p,sendcmd=c='"+test[0]+"',"+test[1], avfilter.Formats{}, "-cpuflags", "0")
+	}
+	filtertest.CompareMessages(t, "testsrc2=d=1:s=160x120:r=10,format=yuv420p,pad=200:180:10:20:gray,sendcmd=c='0.5 cropdetect limit 140',cropdetect", nil)
+}

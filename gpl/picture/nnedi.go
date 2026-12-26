@@ -38,8 +38,8 @@ func init() {
 	}
 	avfilter.Register(&avfilter.Descriptor{
 		Name: "nnedi", Description: "Apply neural network edge directed interpolation intra-only deinterlacer.", Timeline: avfilter.InternalTimeline,
-		Options: []string{"weights", "deint", "field", "planes", "nsize", "nns", "qual", "etype", "pscrn"},
-		Inputs:  avfilter.VideoPads, Outputs: avfilter.VideoPads,
+		Options: []string{"weights", "deint", "field", "planes", "nsize", "nns", "qual", "etype", "pscrn"}, Commands: avfilter.Only("deint", "field", "planes"),
+		Inputs: avfilter.VideoPads, Outputs: avfilter.VideoPads,
 		New: func(c *avfilter.Context, o *avutil.Options) (avfilter.Filter, error) {
 			n := &neuralDeinterlacer{
 				FormatFilter: pixels.NewFormatFilter(c, pixels.YUVFormats8+"yuvj411p "+
@@ -119,6 +119,12 @@ func (n *neuralDeinterlacer) Close() {
 		n.last.Release()
 		n.last = nil
 	}
+}
+
+// Succeed implements [avfilter.Successor].
+func (n *neuralDeinterlacer) Succeed(previous avfilter.Filter) {
+	old := previous.(*neuralDeinterlacer)
+	n.last, n.ended = old.last, old.ended
 }
 
 // FilterFrame implements [avfilter.FrameFilter].

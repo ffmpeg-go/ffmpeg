@@ -222,10 +222,10 @@ const epsilon32 = 1.0 / (1 << 23)
 //   - band: the rectangle.
 //   - threshold: the largest value that is probably noise.
 func (v *vagueDenoiser) shrink(band wavePlane, threshold float32) {
-	part := v.percent * 0.01
+	part := float32(v.percent * 0.01)
 	rest := 1 - part
-	shift := float32(threshold*0.01) * v.percent
-	square := float32(threshold*threshold) * part
+	shift := float32(float32(threshold*0.01) * v.percent)
+	square := float32(float32(threshold*threshold) * part)
 	for y := range band.height {
 		row := band.row(y)
 		for x, value := range row {

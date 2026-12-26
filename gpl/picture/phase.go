@@ -40,7 +40,7 @@ const (
 
 func init() {
 	avfilter.Register(&avfilter.Descriptor{
-		Name: "phase", Description: "Phase shift fields.", Timeline: avfilter.InternalTimeline, Options: []string{"mode"},
+		Name: "phase", Description: "Phase shift fields.", Timeline: avfilter.InternalTimeline, Options: []string{"mode"}, Commands: avfilter.AllOptions,
 		Inputs: avfilter.VideoPads, Outputs: avfilter.VideoPads,
 		New: func(c *avfilter.Context, o *avutil.Options) (avfilter.Filter, error) {
 			return &phase{
@@ -70,6 +70,9 @@ func (p *phase) Close() {
 		p.previous = nil
 	}
 }
+
+// Succeed implements [avfilter.Successor].
+func (p *phase) Succeed(previous avfilter.Filter) { p.previous = previous.(*phase).previous }
 
 // FilterFrame implements [avfilter.FrameFilter].
 func (p *phase) FilterFrame(_ *avfilter.Link, frame *avutil.Frame) error {
