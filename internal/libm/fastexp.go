@@ -42,12 +42,31 @@ func FastExp(x float64) float64 {
 	if !(math.Abs(x) < 700) {
 		return math.Exp(x) // The result is near a limit, or x is not a number.
 	}
+	return fastExponential(double{x, 0})
+}
+
+// FastExp2 returns 2 to the power x. Refer to [FastExp].
+//
+// Parameters:
+//   - x: the exponent.
+func FastExp2(x float64) float64 {
+	if !(math.Abs(x) < 1000) {
+		return math.Exp2(x) // The result is near a limit, or x is not a number.
+	}
+	return fastExponential(double{ln2[0], ln2[1]}.mul(double{x, 0}))
+}
+
+// fastExponential returns e to the power x.
+//
+// Parameters:
+//   - x: the exponent, from -700 to 700.
+func fastExponential(x double) float64 {
 	// x = (k*ln(2) + r*expSteps) / expSteps. The last bits of the first part of ln(2) are zero, so its product is exact.
 	const shift = 0x1.8p52
-	k := float64(x*(expSteps*math.Log2E)) + shift
+	k := float64(x.high*(expSteps*math.Log2E)) + shift
 	steps := int(int32(math.Float64bits(k)))
 	k -= shift
-	r := x - float64(k*(0x1.62e42fefa0000p-1/expSteps)) - float64(k*(0x1.cf79abc9e3b39p-40/expSteps))
+	r := x.high - float64(k*(0x1.62e42fefa0000p-1/expSteps)) - float64(k*(0x1.cf79abc9e3b39p-40/expSteps)) + x.low
 
 	power := &expPowers[steps&(expSteps-1)]
 	square := float64(r * r)

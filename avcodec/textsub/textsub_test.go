@@ -24,6 +24,7 @@ import (
 
 	"github.com/ffmpeg-go/ffmpeg/avcodec"
 	"github.com/ffmpeg-go/ffmpeg/avcodec/ass"
+	_ "github.com/ffmpeg-go/ffmpeg/avcodec/captions"
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/textsub"
 	"github.com/ffmpeg-go/ffmpeg/avformat"
 	_ "github.com/ffmpeg-go/ffmpeg/avformat/textsub"

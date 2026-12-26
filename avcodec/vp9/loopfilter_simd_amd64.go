@@ -112,6 +112,7 @@ func filterEdgeAVX2(pix []uint8, at, across, along int, widths *[2]uint8, limits
 		return
 	}
 
+	pixels.PrepareSmallVectors()
 	var v [16]archsimd.Uint8x16
 	if across == 1 {
 		for i := 8 - reach; i < 8+reach; i += 8 {
@@ -135,7 +136,6 @@ func filterEdgeAVX2(pix []uint8, at, across, along int, widths *[2]uint8, limits
 		storeColumns(pix[at-8:], along, v[:])
 		storeColumns(pix[at:], along, v[8:])
 	}
-	archsimd.ClearAVXUpperBits()
 }
 
 // perSegment returns a vector that has the first value in the first 8 lanes and the second value in the other lanes.

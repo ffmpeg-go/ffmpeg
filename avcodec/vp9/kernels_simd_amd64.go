@@ -21,7 +21,6 @@
 package vp9
 
 import (
-	"encoding/binary"
 	"simd/archsimd"
 
 	"github.com/ffmpeg-go/ffmpeg/internal/pixels"
@@ -44,54 +43,17 @@ const vectorSize = 32
 //   - height: the number of rows.
 func canRead(a area[uint8], width, height int) bool { return len(a.pix) >= (height-1)*a.stride+width }
 
-// loadPart reads the first samples of a vector. It does not read other samples, because a different goroutine can write them.
-//
-// Parameters:
-//   - src: the samples.
-//   - width: the number of samples, 32, 16, 8 or 4.
-func loadPart(src []uint8, width int) (v archsimd.Uint8x32) {
-	switch width {
-	case 32:
-		return archsimd.LoadUint8x32(src)
-	case 16:
-		return v.SetLo(archsimd.LoadUint8x16(src))
-	case 8:
-		return v.SetLo(archsimd.Uint64x2{}.SetElem(0, binary.LittleEndian.Uint64(src)).AsUint8x16())
-	}
-	return v.SetLo(archsimd.Uint32x4{}.SetElem(0, binary.LittleEndian.Uint32(src)).AsUint8x16())
-}
-
-// storePart writes the first samples of a vector.
-//
-// Parameters:
-//   - dst: the output.
-//   - v: the samples.
-//   - width: refer to [loadPart].
-func storePart(dst []uint8, v archsimd.Uint8x32, width int) {
-	switch width {
-	case 32:
-		v.Store(dst)
-	case 16:
-		v.GetLo().Store(dst)
-	case 8:
-		binary.LittleEndian.PutUint64(dst, v.GetLo().AsUint64x2().GetElem(0))
-	default:
-		binary.LittleEndian.PutUint32(dst, v.GetLo().AsUint32x4().GetElem(0))
-	}
-}
-
 // tapPairs has the factors of a filter for two adjacent samples in each vector.
 type tapPairs [4]archsimd.Int8x32
 
-// newTapPairs changes a filter to vectors. No factor can be 128.
+// set changes a filter to vectors. No factor can be 128.
 //
 // Parameters:
 //   - f: the filter.
-func newTapPairs(f *taps) (p tapPairs) {
+func (p *tapPairs) set(f *taps) {
 	for i := range p {
 		p[i] = archsimd.BroadcastInt16x16(f[2*i]&0xFF | f[2*i+1]<<8).AsInt8x32()
 	}
-	return p
 }
 
 // combine applies a filter to pairs of samples. The result has 16-bit values that are not less than zero.
@@ -100,11 +62,12 @@ func newTapPairs(f *taps) (p tapPairs) {
 //   - f: the filter.
 //   - a, b, c, d: the pairs.
 func (f *tapPairs) combine(a, b, c, d archsimd.Uint8x32) archsimd.Uint16x16 {
-	outer := a.DotProductPairsSaturated(f[0]).Add(d.DotProductPairsSaturated(f[3]))
-	x, y := b.DotProductPairsSaturated(f[1]), c.DotProductPairsSaturated(f[2])
-	// The sum of all products can be larger than 16 bits. With this order, only the last steps can exceed the limit.
-	total := outer.AddSaturated(x.Min(y)).AddSaturated(x.Max(y)).AddSaturated(archsimd.BroadcastInt16x16(64))
-	return total.ShiftAllRight(7).Max(archsimd.Int16x16{}).ToBits()
+	// The sum of all products can be larger than 16 bits. The sum of these pairs cannot, because each has only one of the two
+	// large factors in the middle. TestPartsOfFilters makes sure of this.
+	x := a.DotProductPairsSaturated(f[0]).Add(c.DotProductPairsSaturated(f[2]))
+	y := b.DotProductPairsSaturated(f[1]).Add(d.DotProductPairsSaturated(f[3]))
+	total := x.AddSaturated(y).AddSaturated(archsimd.BroadcastInt16x16(64))
+	return total.ShiftAllRight(7).Max(archsimd.BroadcastInt16x16(0)).ToBits()
 }
 
 // filterBlockAVX2 is [filterBlock] with vectors.
@@ -116,30 +79,45 @@ func filterBlockAVX2(dst, src area[uint8], step, width, height int, f *taps, mix
 		filterBlock(dst, src, step, width, height, f, mix, most)
 		return
 	}
-	pairs := newTapPairs(f)
+	pixels.PrepareSmallVectors() // Go can use SSE instructions to clear the filter.
+	var pairs tapPairs
+	pairs.set(f)
+	part := min(width, vectorSize)
 	for x := 0; x < width; x += vectorSize {
-		out, in := area[uint8]{dst.pix[x:], dst.stride}, area[uint8]{src.pix[x:], src.stride}
-		if part := min(width, vectorSize); step == 1 {
-			filterRowsAVX2(out, in, part, height, &pairs, mix)
+		out := pixels.NewView(dst.pix[x:], dst.stride, part, height)
+		in := pixels.NewView(src.pix[x:], src.stride, 7*step+vectorSize, height)
+		if step == 1 {
+			filterRowsAVX2(out, in, dst.stride, src.stride, part, height, &pairs, mix)
 		} else {
-			filterColumnsAVX2(out, in, part, height, &pairs, mix)
+			filterColumnsAVX2(out, in, dst.stride, src.stride, part, height, &pairs, mix)
 		}
 	}
 	archsimd.ClearAVXUpperBits()
 }
 
-// finish joins the results for the even and the odd columns and writes them.
+// finish joins the results for the even and the odd columns and writes them. It does not read or write other samples, because
+// a different goroutine can write them.
 //
 // Parameters:
 //   - dst: the output.
+//   - at: the position in the output.
 //   - even, odd: the results.
-//   - width, mix: refer to [filterFunc].
-func finish(dst []uint8, even, odd archsimd.Uint16x16, width int, mix bool) {
+//   - width: the number of samples, 32, 16, 8 or 4.
+//   - mix: refer to [filterFunc].
+func finish(dst pixels.View, at int, even, odd archsimd.Uint16x16, width int, mix bool) {
 	v := even.Or(odd.ShiftAllLeft(8)).AsUint8x32()
-	if mix {
-		v = v.Average(loadPart(dst, width))
+	if width == vectorSize {
+		if mix {
+			v = v.Average(dst.Load32(at))
+		}
+		dst.Store32(at, v)
+		return
 	}
-	storePart(dst, v, width)
+	small := v.GetLo()
+	if mix {
+		small = small.Average(dst.LoadPart(at, width))
+	}
+	dst.StorePart(at, width, small)
 }
 
 // filterRowsAVX2 filters in the horizontal direction. A vector that starts at an even column has the pairs of samples for all
@@ -147,12 +125,15 @@ func finish(dst []uint8, even, odd archsimd.Uint16x16, width int, mix bool) {
 //
 // Parameters:
 //   - dst, src, width, height, mix: refer to [filterFunc]. The width is not more than 32.
+//   - dstStride, srcStride: the distances between two rows.
 //   - f: the filter.
-func filterRowsAVX2(dst, src area[uint8], width, height int, f *tapPairs, mix bool) {
-	for y := range height {
-		in := src.pix[y*src.stride:][:vectorSize+7]
-		at := func(i int) archsimd.Uint8x32 { return archsimd.LoadUint8x32(in[i:]) }
-		finish(dst.pix[y*dst.stride:], f.combine(at(0), at(2), at(4), at(6)), f.combine(at(1), at(3), at(5), at(7)), width, mix)
+func filterRowsAVX2(dst, src pixels.View, dstStride, srcStride, width, height int, f *tapPairs, mix bool) {
+	in := 0
+	for out := 0; out < height*dstStride; out += dstStride {
+		even := f.combine(src.Load32(in), src.Load32(in+2), src.Load32(in+4), src.Load32(in+6))
+		odd := f.combine(src.Load32(in+1), src.Load32(in+3), src.Load32(in+5), src.Load32(in+7))
+		finish(dst, out, even, odd, width, mix)
+		in += srcStride
 	}
 }
 
@@ -168,26 +149,25 @@ func pairRows(a, b archsimd.Uint8x32) (even, odd archsimd.Uint8x32) {
 
 // filterColumnsAVX2 filters in the vertical direction. Each pair of rows is for four rows of the output.
 //
-// Parameters:
-//   - dst, src, width, height, mix: refer to [filterFunc]. The width is not more than 32.
-//   - f: the filter.
-func filterColumnsAVX2(dst, src area[uint8], width, height int, f *tapPairs, mix bool) {
-	row := func(y int) archsimd.Uint8x32 { return archsimd.LoadUint8x32(src.pix[y*src.stride:]) }
-	r0, r1, r2, r3, r4, r5, r6 := row(0), row(1), row(2), row(3), row(4), row(5), row(6)
-	a0, b0 := pairRows(r0, r1)
-	a1, b1 := pairRows(r1, r2)
-	a2, b2 := pairRows(r2, r3)
-	a3, b3 := pairRows(r3, r4)
-	a4, b4 := pairRows(r4, r5)
-	a5, b5 := pairRows(r5, r6)
-	last := r6
-	for y := range height {
-		next := row(y + 7)
+// Parameters: refer to [filterRowsAVX2].
+func filterColumnsAVX2(dst, src pixels.View, dstStride, srcStride, width, height int, f *tapPairs, mix bool) {
+	row := func(y int) archsimd.Uint8x32 { return src.Load32(y * srcStride) }
+	last := row(6)
+	a0, b0 := pairRows(row(0), row(1))
+	a1, b1 := pairRows(row(1), row(2))
+	a2, b2 := pairRows(row(2), row(3))
+	a3, b3 := pairRows(row(3), row(4))
+	a4, b4 := pairRows(row(4), row(5))
+	a5, b5 := pairRows(row(5), last)
+	in := 7 * srcStride
+	for out := 0; out < height*dstStride; out += dstStride {
+		next := src.Load32(in)
 		a6, b6 := pairRows(last, next)
-		finish(dst.pix[y*dst.stride:], f.combine(a0, a2, a4, a6), f.combine(b0, b2, b4, b6), width, mix)
+		finish(dst, out, f.combine(a0, a2, a4, a6), f.combine(b0, b2, b4, b6), width, mix)
 		a0, a1, a2, a3, a4, a5 = a1, a2, a3, a4, a5, a6
 		b0, b1, b2, b3, b4, b5 = b1, b2, b3, b4, b5, b6
 		last = next
+		in += srcStride
 	}
 }
 
@@ -195,15 +175,25 @@ func filterColumnsAVX2(dst, src area[uint8], width, height int, f *tapPairs, mix
 //
 // Parameters: refer to copyBlock.
 func copyBlockAVX2(dst, src area[uint8], width, height int, mix bool) {
-	for y := range height {
-		in, out := src.pix[y*src.stride:][:width], dst.pix[y*dst.stride:][:width]
-		for x := 0; x < width; x += vectorSize {
-			part := min(width, vectorSize)
-			v := loadPart(in[x:], part)
+	pixels.PrepareSmallVectors()
+	in, out := pixels.NewView(src.pix, src.stride, width, height), pixels.NewView(dst.pix, dst.stride, width, height)
+	if width < vectorSize {
+		for y := range height {
+			v := in.LoadPart(y*src.stride, width)
 			if mix {
-				v = v.Average(loadPart(out[x:], part))
+				v = v.Average(out.LoadPart(y*dst.stride, width))
 			}
-			storePart(out[x:], v, part)
+			out.StorePart(y*dst.stride, width, v)
+		}
+		return
+	}
+	for y := range height {
+		for x := 0; x < width; x += vectorSize {
+			v := in.Load32(y*src.stride + x)
+			if mix {
+				v = v.Average(out.Load32(y*dst.stride + x))
+			}
+			out.Store32(y*dst.stride+x, v)
 		}
 	}
 	archsimd.ClearAVXUpperBits()
@@ -213,11 +203,19 @@ func copyBlockAVX2(dst, src area[uint8], width, height int, mix bool) {
 //
 // Parameters: refer to addValue.
 func addValueAVX2(dst area[uint8], length int, value, _ int32) {
-	more := archsimd.BroadcastUint8x32(uint8(min(max(value, 0), 255)))
-	less := archsimd.BroadcastUint8x32(uint8(min(max(-value, 0), 255)))
-	for y := range length {
-		row := dst.pix[y*dst.stride:][:length]
-		storePart(row, loadPart(row, length).AddSaturated(more).SubSaturated(less), length)
+	pixels.PrepareSmallVectors()
+	more, less := uint8(min(max(value, 0), 255)), uint8(min(max(-value, 0), 255))
+	out, end := pixels.NewView(dst.pix, dst.stride, length, length), length*dst.stride
+	if length < vectorSize {
+		a, b := archsimd.BroadcastUint8x16(more), archsimd.BroadcastUint8x16(less)
+		for at := 0; at < end; at += dst.stride {
+			out.StorePart(at, length, out.LoadPart(at, length).AddSaturated(a).SubSaturated(b))
+		}
+		return
+	}
+	a, b := archsimd.BroadcastUint8x32(more), archsimd.BroadcastUint8x32(less)
+	for at := 0; at < end; at += dst.stride {
+		out.Store32(at, out.Load32(at).AddSaturated(a).SubSaturated(b))
 	}
 	archsimd.ClearAVXUpperBits()
 }
@@ -226,14 +224,14 @@ func addValueAVX2(dst area[uint8], length int, value, _ int32) {
 //
 // Parameters: refer to predictGradient.
 func predictGradientAVX2(dst area[uint8], e *edge[uint8], _ int32) {
-	left := e.left()
-	step := min(e.length, 16)
-	for x := 0; x < e.length; x += 16 {
-		above := loadPart(e.line[corner+1+x:], step).GetLo().ExtendToUint16().BitsToInt16()
+	left, line := e.left(), pixels.NewView(e.line[corner+1:], 0, e.length, 1)
+	part := min(e.length, 16)
+	out := pixels.NewView(dst.pix, dst.stride, e.length, e.length)
+	for x := 0; x < e.length; x += part {
+		above := line.LoadPart(x, part).ExtendToUint16().BitsToInt16()
 		for y := range e.length {
 			change := int16(left[e.length-1-y]) - int16(e.line[corner])
-			v := above.Add(archsimd.BroadcastInt16x16(change)).Max(archsimd.Int16x16{}).Min(archsimd.BroadcastInt16x16(255))
-			storePart(dst.pix[y*dst.stride+x:], archsimd.Uint8x32{}.SetLo(pixels.ToBytes(v.ToBits())), step)
+			out.StorePart(y*dst.stride+x, part, pixels.LimitToBytes(above.Add(archsimd.BroadcastInt16x16(change))))
 		}
 	}
 	archsimd.ClearAVXUpperBits()

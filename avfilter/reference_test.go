@@ -21,18 +21,23 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
 
 	"github.com/ffmpeg-go/ffmpeg/avfilter"
 	_ "github.com/ffmpeg-go/ffmpeg/avfilter/flow"
+	_ "github.com/ffmpeg-go/ffmpeg/avfilter/movie"
 	_ "github.com/ffmpeg-go/ffmpeg/avfilter/picture"
 	_ "github.com/ffmpeg-go/ffmpeg/avfilter/sound"
 	_ "github.com/ffmpeg-go/ffmpeg/avfilter/source"
+	_ "github.com/ffmpeg-go/ffmpeg/avformat/file"
+	_ "github.com/ffmpeg-go/ffmpeg/avformat/rawvideo"
 	"github.com/ffmpeg-go/ffmpeg/avutil"
 	"github.com/ffmpeg-go/ffmpeg/internal/filtertest"
 	"github.com/ffmpeg-go/ffmpeg/internal/reftest"
+	"github.com/ffmpeg-go/ffmpeg/internal/window"
 )
 
 // compareSamples runs an audio graph with the two versions and compares the 64-bit samples. It permits a small difference.
@@ -639,6 +644,87 @@ func TestInformationReference(t *testing.T) {
 	}
 }
 
+// TestPrecisionReference compares the audio filters that have a version for single and for double precision with FFmpeg.
+func TestPrecisionReference(t *testing.T) {
+	noise := "aevalsrc='(mod(n*n,777)/777-0.5)*mod(t*7,1)|random(0)-0.5':d=0.5,"
+	inexact := []string{"asoftclip", "afreqshift", "dialoguenhance"}
+	for _, text := range []string{
+		"adenorm", "adenorm=-100:ac", "adenorm=-90:square", "adenorm=-90:pulse:enable='gt(t,0.2)'",
+		"asubcut", "asubcut=100:5:0.5", "asupercut", "asupercut=21000:3:enable='lt(t,0.2)'", "asuperpass", "asuperpass=3000:7:5:0.7",
+		"asuperstop", "asuperstop=3000:20:0.7:1.2", "atilt", "atilt=9000:-0.7:300:9:2", "atilt=slope=0.4:order=2",
+		"asoftclip", "asoftclip=tanh:0.5:0.7:0.8", "asoftclip=atan:0.4", "asoftclip=cubic:0.3", "asoftclip=exp:0.5", "asoftclip=alg:0.3",
+		"asoftclip=quintic:0.4", "asoftclip=sin:0.3", "asoftclip=erf:0.6", "asoftclip=hard:0.3:oversample=4", "asoftclip=tanh:0.2:oversample=3",
+		"afreqshift=-300", "afreqshift=77.7:0.5:5", "aphaseshift=0.3", "aphaseshift=-0.7:0.9:3",
+		"adynamicequalizer=0.1", "adynamicequalizer=0.01:900:2:3000:2:5:50:3:1:20:cutabove:lowpass:lowshelf",
+		"adynamicequalizer=0.1:900:2:3000:2:5:50:3:1:20:boostbelow:highpass:highshelf", "adynamicequalizer=0.03:mode=boostabove:dftype=peak:ratio=2",
+		"adynamicequalizer=mode=listen", "adynamicequalizer=0.03:auto=disabled:ratio=2", "adynamicequalizer=0.03:auto=on:ratio=2",
+		"adynamicequalizer=0.03:auto=adaptive:ratio=2:mode=cutabove:enable='gt(t,0.1)'",
+		"dialoguenhance", "dialoguenhance=0.3:3:9:enable='gt(t,0.2)'",
+		"speechnorm", "speechnorm=e=5:r=0.01", "speechnorm=e=9:c=3:t=0.2:f=0.1:r=0.05:h=FR", "speechnorm=e=9:t=0.2:i=1:m=0.1",
+		"speechnorm=e=9:c=3:t=0.2:f=0.1:r=0.05:l=1", "speechnorm=l=1:e=5:enable='gt(t,0.1)'", "speechnorm=l=1:h=FL:e=20:r=0.3",
+	} {
+		name, _, _ := strings.Cut(text, "=")
+		// On ARM, the C library uses fused operations for tanh, tan and erf. Thus the last bits can be different.
+		if runtime.GOARCH == "arm64" && (name == "asoftclip" || name == "adynamicequalizer") {
+			compareSamples(t, noise+"aformat=fltp,"+text, 0x1p-18)
+			compareSamples(t, noise+"aformat=dblp,"+text, 0x1p-40)
+			continue
+		}
+		filtertest.Compare(t, noise+"aformat=fltp,"+text, avfilter.Formats{}, "-cpuflags", "0", "-c", "pcm_f32le")
+		// With double precision, the last bit of the functions in the C library can be different.
+		format, codec := "", "pcm_f64le"
+		if slices.Contains(inexact, name) {
+			format, codec = ",aformat=flt", "pcm_f32le"
+		}
+		filtertest.Compare(t, noise+"aformat=dblp,"+text+format, avfilter.Formats{}, "-cpuflags", "0", "-c", codec)
+	}
+	long := "aevalsrc='(mod(n*n,777)/777-0.5)*mod(t,1)':s=8000:d=4,"
+	compareSamples(t, long+"adynamicequalizer=auto=adaptive:ratio=5:precision=float:mode=cutabove", 0x1p-18)
+	for _, text := range []string{
+		"asubboost", "asubboost=0.7:0.8:5:0.3:0.6:300:0.9:7:FL:enable='gt(t,0.1)'",
+		"aexciter", "aexciter=1.2:0.8:3:2:-4:3000:12000", "aexciter=listen=1:blend=5", "aexciter=enable='gt(t,0.1)'",
+		"adecorrelate=seed=7", "adecorrelate=2:99:enable='gt(t,0.1)'", "adynamicsmooth", "adynamicsmooth=9:500:enable='gt(t,0.1)'",
+	} {
+		filtertest.Compare(t, noise+text, avfilter.Formats{}, "-c", "pcm_f64le")
+	}
+	filtertest.Compare(t, noise+"virtualbass,aformat=flt", avfilter.Formats{}, "-c", "pcm_f32le")
+	filtertest.Compare(t, noise+"virtualbass=400:1,aformat=flt", avfilter.Formats{}, "-c", "pcm_f32le")
+}
+
+// TestPairReference compares the audio filters that compare two sounds with FFmpeg.
+func TestPairReference(t *testing.T) {
+	first, second := "aevalsrc='random(0)-0.5|mod(n,70)/99':d=0.3", "aevalsrc='random(0)/2-0.2+mod(n,99)/999|mod(n+9,70)/80':d=0.4:n=700"
+	for _, text := range []string{
+		"anlms", "anlms=50:0.3:0.5:0.001:n", "anlms=16:out_mode=e:enable='gt(t,0.1)'", "anlms=5:out_mode=i", "anlms=5:out_mode=d",
+		"anlmf=100:0.1", "anlmf=40:0.5:out_mode=n:precision=float", "arls", "arls=32:0.999:1:e", "arls=16:precision=float:out_mode=n",
+	} {
+		codec := "pcm_f64le"
+		if strings.HasPrefix(text, "anlms") || strings.Contains(text, "float") {
+			codec = "pcm_f32le"
+		}
+		filtertest.Compare(t, first+"[a];"+second+"[b];[a][b]"+text, avfilter.Formats{}, "-cpuflags", "0", "-c", codec)
+	}
+	for _, text := range []string{"asdr", "apsnr", "asisdr"} {
+		for _, format := range []string{"fltp", "dblp"} {
+			filtertest.CompareMessages(t, fmt.Sprintf("%s,aformat=%s[a];%s[b];[a][b]%s", first, format, second, text), nil)
+		}
+	}
+	for _, text := range []string{"drmeter", "aformat=fltp,drmeter=0.01", "drmeter=0.1"} {
+		filtertest.CompareMessages(t, "aevalsrc='(random(0)-0.5)*mod(t,1)|mod(n,70)/99/(2+t)':d=9,"+text, nil)
+	}
+}
+
+// TestCoefficientReference compares the sources hilbert and afdelaysrc with FFmpeg.
+func TestCoefficientReference(t *testing.T) {
+	graphs := []string{"hilbert=48000:99:10", "hilbert", "afdelaysrc", "afdelaysrc=3.7", "afdelaysrc=99.3:8000:77:500:mono", "afdelaysrc=8:t=20"}
+	for name := range window.Names {
+		graphs = append(graphs, "hilbert=t=201:w="+name)
+	}
+	for _, text := range graphs {
+		filtertest.Compare(t, text, avfilter.Formats{}, "-c", "pcm_f32le")
+	}
+}
+
 // TestAudioReference compares the audio filters and sources with FFmpeg.
 func TestAudioReference(t *testing.T) {
 	noise := "aevalsrc='mod(n*n,777)/777-0.5|random(0)-0.5':d=0.5"
@@ -1136,6 +1222,40 @@ func TestMeasureReference(t *testing.T) {
 		still + "metadata=add:a:1.5,metadata=select:a:2:expr:expr=gte(VALUE1+0.5\\,USERVAL),metadata=print:a:.5:ends_with",
 	} {
 		filtertest.CompareMessages(t, text+",metadata=print", nil)
+	}
+}
+
+// TestLineDataReference compares the filters that read data from the lines of the picture. The file has lines with captions and
+// noise.
+func TestLineDataReference(t *testing.T) {
+	const width, height = 720, 32
+	random := rand.New(rand.NewPCG(1, 2))
+	picture := make([]byte, 0, 2*width*height)
+	for y := range 2 * height {
+		// Each line has a clock with seven periods, a start code with three bits, and 16 bits of data.
+		bits := uint32(random.Uint32())<<3 | 1<<2
+		noise := 2*(y%8) + 1
+		for x := range width {
+			value := 16.0
+			switch bit := (float64(x) - 15) / 26.8; {
+			case bit >= 0 && bit < 7:
+				value += 92 * (1 - math.Cos(2*math.Pi*bit))
+			case bit >= 7 && bit < 26 && bits>>int(bit-7)&1 != 0:
+				value = 200
+			}
+			picture = append(picture, byte(value+float64(random.IntN(noise))))
+		}
+	}
+	name := filepath.Join(t.TempDir(), "lines")
+	if err := os.WriteFile(name, picture, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	messages := regexp.MustCompile(`(?m)^.* Estimating duration from bitrate.*\n`) // FFmpeg shows the name of the demuxer.
+	source := fmt.Sprintf("movie=%s:f=rawvideo:format_opts='pixel_format=gray\\:video_size=%dx%d'", name, width, height)
+	for _, text := range []string{
+		"readeia608", "readeia608=chp=1:lp=0", "readeia608=2:90:0.5", "format=yuv420p10,readeia608=spw=0.1", "readvitc", "readvitc=-1:0.3:0.31",
+	} {
+		filtertest.CompareMessages(t, source+","+text+",metadata=print", messages)
 	}
 }
 
