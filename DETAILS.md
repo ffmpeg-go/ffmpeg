@@ -81,6 +81,7 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avcodec/dvbsub` | The parser for DVB subtitles |
 | `avcodec/captions` | The decoders for closed captions (CEA-608 and CEA-708), teletext and emergency alerts (SCTE 18) |
 | `avcodec/bitmapsub` | The decoders for subtitle images from Video CD (CVD and SVCD) and from cable television (SCTE 27) |
+| `avcodec/dvd` | The parsers for the subtitles and the navigation data of DVDs |
 | `avcodec/ass` | The scripts and the events of ASS and SSA. All decoders for text subtitles give such events, and all encoders read them |
 | `avcodec/textsub` | The codecs SubRip, WebVTT and plain text, and the decoders for PJS, SubViewer 1, VPlayer and Spruce STL |
 | `avcodec/timedtext` | The decoders for text subtitles with a layout: EBU STL, Blu-ray text (HDMV TextST), TTML and USF |
@@ -91,14 +92,16 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avformat` | The interfaces for demuxers, muxers and protocols, the work that all formats have in common, and buffered input and output |
 | `avformat/wav`, `avformat/flac`, `avformat/mp3`, `avformat/ac3`, `avformat/dts`, `avformat/aac`, `avformat/pcm`, `avformat/rawvideo` | The file formats |
 | `avformat/textsub` | The demuxers and the muxers for ASS, SRT and WebVTT files, and the demuxers for PJS, SubViewer 1, VPlayer, Spruce STL, EBU STL, TTML and USF files |
-| `avformat/rawaudio` | Files that contain only ADX, G.722 or G.726 packets |
+| `avformat/rawaudio` | Files that contain only ADX, G.722, G.726, MLP or TrueHD packets |
 | `avformat/apetag` | The APE tags at the end of audio files |
 | `avformat/ogg` | Ogg files with Vorbis, Opus, FLAC, Speex, Theora, VP8, Dirac and OGM streams |
 | `avformat/matroska` | Matroska and WebM files, WebM files in chunks, and the manifests of WebM DASH |
 | `avformat/mov` | The demuxer and the muxers for MP4 and QuickTime files: the atoms, the tables of samples, fragments, edit lists, chapters, timecodes, and encryption. The muxers also write 3GP, PSP, iPod, F4V, Smooth Streaming and AVIF files. The demuxer also reads HEIF pictures. The names of the files for the muxers start with `mux` |
 | `avformat/iamf`, `avutil/iamf` | Immersive audio (IAMF): the demuxer and the muxer, and the description of the audio elements and the mixes. The MP4 demuxer and muxer use the same reader and writer |
+| `avformat/mpegps` | The demuxer for MPEG program streams: MPG files, DVDs, HD DVDs, DVD-Audio, and files of games and cameras |
 | `avformat/mpegts` | MPEG transport streams (`.ts`, `.m2ts`) with their programs and tables |
-| `avformat/elementary` | Files that contain only one video stream, such as `.h264`, `.hevc`, `.m4v`, `.mjpeg`, `.obu`, `.evc` and `.apv`, and files with DVB subtitles or teletext |
+| `avformat/elementary` | Files that contain only one video stream, such as `.h264`, `.hevc`, `.m4v`, `.mjpeg`, `.obu`, `.evc` and `.apv`, and files with DVB subtitles or teletext. It also reads VC-1, Dirac, DNxHD, AVS and JPEG 2000 video, but a packet is a complete picture only if the parser of the codec is in the port. The file `headers.go` has the formats with a header before each picture |
+| `avformat/yuv4mpeg` | YUV4MPEG files (`.y4m`), which contain raw video with a short text header |
 | `avformat/spdif` | IEC 61937 streams for S/PDIF and HDMI cables, with AC-3, E-AC-3, DTS, AAC, MPEG audio or TrueHD. The demuxer for WAV files uses it for files whose samples are such a stream |
 | `avformat/ivf` | IVF files with VP8, VP9 or AV1 video |
 | `avformat/caf` | Core Audio Format (CAF) files with PCM, ALAC, FLAC, AMR and other audio |
