@@ -197,6 +197,18 @@ func NewBinaryTimecode(rate Rational, drop bool, hours, minutes, seconds, frame 
 	return t
 }
 
+// Digits returns the timecode without the bit that selects a frame of a pair. Formats can use that bit for other data.
+//
+// Parameters:
+//   - drops: keep the bit that shows that the timecode omits some numbers.
+func (t BinaryTimecode) Digits(drops bool) BinaryTimecode {
+	t &^= timecodeSecond | timecodeSecond50
+	if !drops {
+		t &^= timecodeDrops
+	}
+	return t
+}
+
 // Text returns the timecode with hours, minutes, seconds and frames.
 //
 // Parameters:
