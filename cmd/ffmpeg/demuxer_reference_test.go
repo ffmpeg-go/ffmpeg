@@ -110,6 +110,23 @@ func TestASFAgainstFFmpeg(t *testing.T) {
 	compareAll(t, "../../avformat/asf/testdata", all)
 }
 
+// TestRealMediaAgainstFFmpeg compares the demuxer and the muxer for RealMedia files with the C version.
+func TestRealMediaAgainstFFmpeg(t *testing.T) {
+	compareDemuxers(t, []madeFile{
+		{name: "usual.rm", options: "-c:v rv10 -g 9 -c:a ac3 -b:a 128k -metadata author=A -metadata comment=C"},
+		{name: "large.rm", options: "-map 1 -map 0 -c:v rv20 -g 5 -s 704x576 -b:v 4M -c:a ac3 -ac 6 -ar 48000"},
+		{name: "audio.ra", options: "-vn -c:a ac3 -ar 32000 -f rm"},
+	})
+	compareAll(t, "../../avformat/rm/testdata", []comparison{
+		{args: "-i usual.rm -map 0 -c copy -bitexact -metadata title=New OUT/a.rm"},
+		{args: "-i usual.rm -map 0:v -map 0:v -c copy -bitexact OUT/a.rm"},
+		{args: "-i usual.rm -map 0 -c copy -bitexact -f rm pipe:1"},
+		{args: "-i frames.ra -c copy -bitexact -f rm OUT/a.ra"},
+		{args: "-i frames.ra -c copy -f framecrc -"},
+		{args: "-i old.ra -c copy -f framecrc -"},
+	})
+}
+
 // TestDVAgainstFFmpeg compares the DV demuxer with the C version.
 func TestDVAgainstFFmpeg(t *testing.T) {
 	const size = "#dimensions" // The decoder gives the size, and there is no DV decoder yet.

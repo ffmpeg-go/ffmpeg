@@ -1059,7 +1059,7 @@ demuxer,ircam,core,yes,done,avformat/ircam,libavformat/ircamdec.c libavformat/ir
 demuxer,iss,core,yes,todo,,libavformat/iss.c,
 demuxer,iv8,core,yes,done,avformat/elementary,libavformat/iv8.c,
 demuxer,ivf,core,yes,done,avformat/ivf,libavformat/ivfdec.c,
-demuxer,ivr,core,yes,todo,,libavformat/rmdec.c libavformat/rm.c libavformat/rmsipr.c,
+demuxer,ivr,core,yes,done,avformat/rm,libavformat/rmdec.c libavformat/rm.c libavformat/rmsipr.c,
 demuxer,jacosub,core,yes,todo,,libavformat/jacosubdec.c libavformat/subtitles.c,
 demuxer,jpeg_mpf,core,yes,todo,,libavformat/jpegmpfdec.c,mjpeg_parser
 demuxer,jpegxl_anim,core,yes,done,avformat/jpegxl,libavformat/jpegxl_anim_dec.c libavformat/jpegxl_parse.c,
@@ -1162,7 +1162,7 @@ demuxer,realtext,core,yes,todo,,libavformat/realtextdec.c libavformat/subtitles.
 demuxer,redspark,core,yes,todo,,libavformat/redspark.c,
 demuxer,rka,core,yes,todo,,libavformat/rka.c libavformat/apetag.c libavformat/img2.c,
 demuxer,rl2,core,yes,todo,,libavformat/rl2.c,
-demuxer,rm,core,yes,todo,,libavformat/rmdec.c libavformat/rm.c libavformat/rmsipr.c,
+demuxer,rm,core,yes,done,avformat/rm,libavformat/rmdec.c libavformat/rm.c libavformat/rmsipr.c,
 demuxer,roq,core,yes,todo,,libavformat/idroqdec.c,
 demuxer,rpl,core,yes,todo,,libavformat/rpl.c,
 demuxer,rsd,core,yes,todo,,libavformat/rsd.c,
@@ -1397,7 +1397,7 @@ muxer,pdv,core,yes,todo,,libavformat/pdvenc.c,
 muxer,psp,core,yes,done,avformat/mov,,mov_muxer
 muxer,rawvideo,core,yes,done,avformat/rawvideo,libavformat/rawenc.c,
 muxer,rcwt,core,yes,todo,,libavformat/rcwtenc.c libavformat/subtitles.c,
-muxer,rm,core,yes,todo,,libavformat/rmenc.c libavformat/rm.c,
+muxer,rm,core,yes,done,avformat/rm,libavformat/rmenc.c libavformat/rm.c,
 muxer,roq,core,yes,todo,,libavformat/idroqenc.c libavformat/rawenc.c,
 muxer,rso,core,yes,todo,,libavformat/rsoenc.c libavformat/rso.c libavformat/rawenc.c,
 muxer,rtp,core,yes,todo,,libavformat/rtp.c libavformat/rtpenc_aac.c libavformat/rtpenc_latm.c libavformat/rtpenc_amr.c libavformat/rtpenc_av1.c libavformat/rtpenc_h261.c libavformat/rtpenc_h263.c libavformat/rtpenc_h263_rfc2190.c libavformat/rtpenc_h264_hevc.c libavformat/rtpenc_jpeg.c libavformat/rtpenc_mpv.c libavformat/rtpenc.c libavformat/rtpenc_rfc4175.c libavformat/rtpenc_vc2hq.c libavformat/rtpenc_vp8.c libavformat/rtpenc_vp9.c libavformat/rtpenc_xiph.c libavformat/golomb_tab.c libavformat/jpegtables.c libavformat/mpeg4audio_sample_rates.c,iso_writer

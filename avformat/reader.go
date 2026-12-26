@@ -366,6 +366,28 @@ func (r *Reader) Line(most int) string {
 	}
 }
 
+// Text reads a field with a text. The text ends at the first zero byte or at the end of the field.
+//
+// Parameters:
+//   - size: the number of bytes in the field. A negative number is the same as zero.
+//   - most: the largest number of bytes in the result. The function ignores the rest of the text.
+//
+// The result used is the number of bytes that the function read. It does not read the bytes after a zero byte.
+func (r *Reader) Text(size int64, most int) (text string, used int64) {
+	var b []byte
+	for used < size {
+		used++
+		c := r.Byte()
+		if c == 0 {
+			break
+		}
+		if len(b) < most {
+			b = append(b, c)
+		}
+	}
+	return string(b), used
+}
+
 // UTF16 reads a text with 16 bits for each unit. The text ends at a zero, at a unit that is not correct, or after size bytes.
 //
 // Parameters:
