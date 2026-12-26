@@ -15,10 +15,15 @@ package simpleaudio
 import (
 	_ "embed"
 	"encoding/binary"
+	"fmt"
+	"slices"
 	"testing"
 
 	"github.com/avsuite-go/ffmpeg/avcodec"
+	"github.com/avsuite-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/internal/bitio"
 	"github.com/avsuite-go/ffmpeg/internal/codectest"
+	"github.com/avsuite-go/ffmpeg/internal/testmedia"
 )
 
 //go:embed testdata/decoders.txt
@@ -68,6 +73,93 @@ func correct(p *avcodec.Parameters, packet []byte) {
 
 // TestDecoders compares the samples with the samples of the C version.
 func TestDecoders(t *testing.T) { codectest.CheckList(t, decoders, correct) }
+
+// acmStream returns a stream of Interplay ACM with random codes.
+//
+// Parameters:
+//   - level: the binary logarithm of the number of columns.
+//   - rows, blocks: the number of rows in a block and the number of blocks.
+func acmStream(level, rows, blocks int) []byte {
+	random := bitio.NewReader(testmedia.Noise(blocks * rows * 4 << level))
+	w := bitio.NewLittleWriter(nil)
+	kinds := []int{0, 3, 4, 5, 6, 7, 17, 18, 19, 20, 21, 22, 23, 24, 26, 27, 29}
+	for range blocks {
+		w.Bits(4, random.Bits(4))
+		w.Bits(16, random.Bits(8))
+		for column := range 1 << level {
+			kind := kinds[int(random.Bits(8))%len(kinds)]
+			if column&7 == 7 {
+				kind = 16 // Not each column can have so many bits, because a block has at most one byte for each sample.
+			}
+			w.Bits(5, uint32(kind))
+			switch g := acmGroups[kind]; {
+			case g.count > 0:
+				for i := 0; i < rows; i += g.count {
+					w.Bits(g.bits, random.Bits(16)%uint32(g.codes))
+				}
+			case kind > 16:
+				for i := 0; i < rows; i++ {
+					index := random.Bits(acmPrefixBits)
+					code := acmPrefixes[kind][index]
+					w.Bits(int(code.bits), index&(1<<code.bits-1))
+					if code.isPair {
+						i++
+					}
+				}
+			case kind > 0:
+				for range rows {
+					w.Bits(kind, random.Bits(kind))
+				}
+			}
+		}
+	}
+	w.Align()
+	return w.Bytes()
+}
+
+// TestACM decodes streams with correct blocks. A block does not start at the start of a packet.
+func TestACM(t *testing.T) {
+	for _, test := range []struct {
+		level, rows, samples, channels, packet int
+		want                                   string
+	}{
+		{7, 16, 0, 2, 1000, "s16 20 20480 1 3455f2a236089c71"},
+		{3, 90, 0, 1, 5000, "s16 20 14400 1 e37d614f7599dad0"},
+		{9, 5, 30000, 1, 512, "s16 12 30000 25 779a550d3205f2c6"},
+		{10, 3, 0, 2, 777, "s16 20 30720 0 448ac2e0cc84a0f2"},
+		{0, 2000, 0, 1, 900, "s16 20 40000 1 6583c57bf96d1b64"},
+		{11, 2, 0, 1, 4096, "s16 20 81920 1 3fe0ecbf92134927"},
+	} {
+		t.Run(fmt.Sprint(test.level), func(t *testing.T) {
+			header := make([]byte, acmHeader)
+			binary.LittleEndian.PutUint32(header[4:], uint32(test.samples))
+			binary.LittleEndian.PutUint16(header[12:], uint16(test.rows<<4|test.level))
+			stream := &avcodec.Parameters{
+				Type: avcodec.Audio, SampleRate: 22050, Layout: avutil.DefaultLayout(test.channels), Extradata: header,
+			}
+			packets := slices.Collect(slices.Chunk(acmStream(test.level, test.rows, 20), test.packet))
+			codectest.CheckSummary(t, test.want, "interplayacm", stream, packets, nil)
+		})
+	}
+}
+
+// BenchmarkACM measures the speed of the decoder for Interplay ACM.
+func BenchmarkACM(b *testing.B) {
+	const level, rows, blocks = 7, 16, 20
+	header := make([]byte, acmHeader)
+	binary.LittleEndian.PutUint16(header[12:], rows<<4|level)
+	packet := &avcodec.Packet{Data: acmStream(level, rows, blocks)}
+	for b.Loop() {
+		d, err := newACM(&avcodec.Parameters{Layout: avutil.DefaultLayout(1), Extradata: header}, nil)
+		if err != nil {
+			b.Fatal(err)
+		}
+		if err := d.Decode(packet, func(*avutil.Frame) error { return nil }); err != nil {
+			b.Fatal(err)
+		}
+	}
+	b.ReportMetric(float64(b.Elapsed().Nanoseconds())/float64(b.N*blocks*rows<<level), "ns/sample")
+}
 
 // FuzzDecoders gives random packets to the decoders.
 func FuzzDecoders(f *testing.F) { codectest.FuzzList(f, decoders) }

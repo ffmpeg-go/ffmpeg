@@ -228,7 +228,7 @@ decoder,h264_qsv,gpu,no,todo,,libavcodec/qsvdec.c,h264_mp4toannexb_bsf qsvdec
 decoder,h264_rkmpp,gpu,no,todo,,libavcodec/rkmppdec.c,rkmpp h264_mp4toannexb_bsf
 decoder,h264_v4l2m2m,gpu,no,todo,,libavcodec/v4l2_m2m_dec.c,v4l2_m2m h264_v4l2_m2m h264_mp4toannexb_bsf
 decoder,hap,core,yes,todo,,libavcodec/hapdec.c libavcodec/hap.c,snappy texturedsp
-decoder,hca,core,yes,todo,,libavcodec/hcadec.c,
+decoder,hca,core,yes,done,avcodec/hca,libavcodec/hcadec.c,
 decoder,hcom,core,yes,done,avcodec/simpleaudio,libavcodec/hcom.c,
 decoder,hdr,core,yes,todo,,libavcodec/hdrdec.c,
 decoder,hevc,core,yes,done,avcodec/hevc,libavcodec/hevc/cabac.c libavcodec/hevc/data.c libavcodec/hevc/dsp.c libavcodec/hevc/filter.c libavcodec/hevc/hevcdec.c libavcodec/hevc/mvs.c libavcodec/hevc/pred.c libavcodec/hevc/refs.c libavcodec/h274.c,bswapdsp cabac dovi_rpudec golomb hevcparse hevc_sei videodsp
@@ -258,7 +258,7 @@ decoder,indeo2,core,yes,todo,,libavcodec/indeo2.c,
 decoder,indeo3,core,yes,todo,,libavcodec/indeo3.c,hpeldsp
 decoder,indeo4,core,yes,todo,,libavcodec/indeo4.c libavcodec/ivi.c,ividsp
 decoder,indeo5,core,yes,todo,,libavcodec/indeo5.c libavcodec/ivi.c,ividsp
-decoder,interplay_acm,core,yes,todo,,libavcodec/interplayacm.c,
+decoder,interplay_acm,core,yes,done,avcodec/simpleaudio,libavcodec/interplayacm.c,
 decoder,interplay_dpcm,core,yes,done,avcodec/dpcm,libavcodec/dpcm.c,
 decoder,interplay_video,core,yes,todo,,libavcodec/interplayvideo.c,hpeldsp
 decoder,ipu,core,yes,todo,,libavcodec/mpeg12dec.c libavcodec/mpeg12.c libavcodec/mpeg12data.c,mpegvideodec

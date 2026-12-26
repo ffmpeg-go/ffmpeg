@@ -56,6 +56,7 @@ import (
 	_ "github.com/avsuite-go/ffmpeg/avcodec/h263"
 	_ "github.com/avsuite-go/ffmpeg/avcodec/h264"
 	_ "github.com/avsuite-go/ffmpeg/avcodec/hap"
+	_ "github.com/avsuite-go/ffmpeg/avcodec/hca"
 	_ "github.com/avsuite-go/ffmpeg/avcodec/hevc"
 	_ "github.com/avsuite-go/ffmpeg/avcodec/ilbc"
 	_ "github.com/avsuite-go/ffmpeg/avcodec/imc"
