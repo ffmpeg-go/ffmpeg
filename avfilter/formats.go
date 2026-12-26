@@ -21,7 +21,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/avutil"
 )
 
 // List contains the values of a property that a filter supports, with the best one first. The two ends of a link

@@ -22,9 +22,9 @@ import (
 	"cmp"
 	"math"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec/blocks"
-	"github.com/ffmpeg-go/ffmpeg/avutil"
-	"github.com/ffmpeg-go/ffmpeg/internal/avsort"
+	"github.com/avsuite-go/ffmpeg/avcodec/blocks"
+	"github.com/avsuite-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/internal/avsort"
 )
 
 const (

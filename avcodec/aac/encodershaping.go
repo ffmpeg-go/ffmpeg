@@ -20,8 +20,8 @@ package aac
 import (
 	"math"
 
-	"github.com/ffmpeg-go/ffmpeg/internal/bitio"
-	"github.com/ffmpeg-go/ffmpeg/internal/lpc"
+	"github.com/avsuite-go/ffmpeg/internal/bitio"
+	"github.com/avsuite-go/ffmpeg/internal/lpc"
 )
 
 const (

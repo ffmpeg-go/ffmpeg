@@ -20,9 +20,9 @@ import (
 	"fmt"
 	"math"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec"
-	"github.com/ffmpeg-go/ffmpeg/avcodec/rawvideo"
-	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/avcodec"
+	"github.com/avsuite-go/ffmpeg/avcodec/rawvideo"
+	"github.com/avsuite-go/ffmpeg/avutil"
 )
 
 // decoderState tells if the search for the stream information can use a decoder.

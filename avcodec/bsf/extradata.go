@@ -22,12 +22,12 @@ import (
 	"bytes"
 	"fmt"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec"
-	"github.com/ffmpeg-go/ffmpeg/avcodec/av1"
-	"github.com/ffmpeg-go/ffmpeg/avcodec/lcevc"
-	"github.com/ffmpeg-go/ffmpeg/avcodec/nal"
-	"github.com/ffmpeg-go/ffmpeg/avutil"
-	"github.com/ffmpeg-go/ffmpeg/internal/bitio"
+	"github.com/avsuite-go/ffmpeg/avcodec"
+	"github.com/avsuite-go/ffmpeg/avcodec/av1"
+	"github.com/avsuite-go/ffmpeg/avcodec/lcevc"
+	"github.com/avsuite-go/ffmpeg/avcodec/nal"
+	"github.com/avsuite-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/internal/bitio"
 )
 
 // splitter separates the global header from the other data of a packet. The header is empty if the packet has none.

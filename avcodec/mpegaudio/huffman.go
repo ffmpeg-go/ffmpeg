@@ -21,7 +21,7 @@ package mpegaudio
 import (
 	"math"
 
-	"github.com/ffmpeg-go/ffmpeg/internal/bitio"
+	"github.com/avsuite-go/ffmpeg/internal/bitio"
 )
 
 // huffmanCounts contains the number of codes in each table of [huffmanLengths].

@@ -25,7 +25,7 @@ import (
 	"encoding/binary"
 	"math"
 
-	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/avutil"
 )
 
 // SideRational is a rational number in side data.

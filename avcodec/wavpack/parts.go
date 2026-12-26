@@ -22,9 +22,9 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/ffmpeg-go/ffmpeg/avutil"
-	"github.com/ffmpeg-go/ffmpeg/internal/audiodec"
-	"github.com/ffmpeg-go/ffmpeg/internal/bitio"
+	"github.com/avsuite-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/internal/audiodec"
+	"github.com/avsuite-go/ffmpeg/internal/bitio"
 )
 
 // readParts reads all parts of a block. It ignores the parts with an incorrect size if the C version does the same.

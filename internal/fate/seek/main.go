@@ -26,10 +26,10 @@ import (
 	"os"
 	"strconv"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec"
-	"github.com/ffmpeg-go/ffmpeg/avformat"
-	"github.com/ffmpeg-go/ffmpeg/avutil"
-	_ "github.com/ffmpeg-go/ffmpeg/internal/components"
+	"github.com/avsuite-go/ffmpeg/avcodec"
+	"github.com/avsuite-go/ffmpeg/avformat"
+	"github.com/avsuite-go/ffmpeg/avutil"
+	_ "github.com/avsuite-go/ffmpeg/internal/components"
 )
 
 // errorName returns the text for the result of an operation, as in FFmpeg.

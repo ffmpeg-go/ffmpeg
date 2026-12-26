@@ -17,9 +17,9 @@ package cbstest
 import (
 	"testing"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec"
-	"github.com/ffmpeg-go/ffmpeg/avcodec/apv"
-	"github.com/ffmpeg-go/ffmpeg/avcodec/cbs"
+	"github.com/avsuite-go/ffmpeg/avcodec"
+	"github.com/avsuite-go/ffmpeg/avcodec/apv"
+	"github.com/avsuite-go/ffmpeg/avcodec/cbs"
 )
 
 // APV makes access units with random headers.

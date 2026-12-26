@@ -22,11 +22,11 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec"
-	"github.com/ffmpeg-go/ffmpeg/avutil"
-	"github.com/ffmpeg-go/ffmpeg/internal/codectest"
-	"github.com/ffmpeg-go/ffmpeg/internal/kernel"
-	"github.com/ffmpeg-go/ffmpeg/internal/testmedia"
+	"github.com/avsuite-go/ffmpeg/avcodec"
+	"github.com/avsuite-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/internal/codectest"
+	"github.com/avsuite-go/ffmpeg/internal/kernel"
+	"github.com/avsuite-go/ffmpeg/internal/testmedia"
 )
 
 // music returns packed samples of some sine waves with noise. The other channels have small differences.

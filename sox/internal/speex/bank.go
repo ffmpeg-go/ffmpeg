@@ -5,7 +5,7 @@
 
 package speex
 
-import "github.com/ffmpeg-go/ffmpeg/internal/libm"
+import "github.com/avsuite-go/ffmpeg/internal/libm"
 
 // bandCount is the number of bands in a [bank].
 const bandCount = 24

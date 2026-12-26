@@ -16,7 +16,7 @@ import (
 	"math/bits"
 	"sync"
 
-	"github.com/ffmpeg-go/ffmpeg/internal/libm"
+	"github.com/avsuite-go/ffmpeg/internal/libm"
 )
 
 // FFT calculates Fourier transforms of one length. More than one goroutine can use it at the same time.

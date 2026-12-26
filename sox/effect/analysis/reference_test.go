@@ -15,9 +15,9 @@ package analysis_test
 import (
 	"testing"
 
-	_ "github.com/ffmpeg-go/ffmpeg/sox/effect/analysis"
-	_ "github.com/ffmpeg-go/ffmpeg/sox/effect/edit"
-	"github.com/ffmpeg-go/ffmpeg/sox/internal/soxtest"
+	_ "github.com/avsuite-go/ffmpeg/sox/effect/analysis"
+	_ "github.com/avsuite-go/ffmpeg/sox/effect/edit"
+	"github.com/avsuite-go/ffmpeg/sox/internal/soxtest"
 )
 
 // TestReports compares the text with the C version.

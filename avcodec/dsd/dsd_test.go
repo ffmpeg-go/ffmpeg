@@ -16,9 +16,9 @@ import (
 	_ "embed"
 	"testing"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec"
-	_ "github.com/ffmpeg-go/ffmpeg/avcodec/dsd"
-	"github.com/ffmpeg-go/ffmpeg/internal/codectest"
+	"github.com/avsuite-go/ffmpeg/avcodec"
+	_ "github.com/avsuite-go/ffmpeg/avcodec/dsd"
+	"github.com/avsuite-go/ffmpeg/internal/codectest"
 )
 
 //go:embed testdata/decoders.txt

@@ -19,7 +19,7 @@ import (
 	"testing"
 	"unicode/utf16"
 
-	"github.com/ffmpeg-go/ffmpeg/internal/xmltree"
+	"github.com/avsuite-go/ffmpeg/internal/xmltree"
 )
 
 // TestWrite writes documents that the package read before.

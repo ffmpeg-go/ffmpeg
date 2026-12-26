@@ -20,7 +20,7 @@ package swscale
 import (
 	"strings"
 
-	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/avutil"
 )
 
 // format is a pixel format with its description and the questions that the scaler asks about it.

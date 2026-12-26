@@ -19,7 +19,7 @@ package vvc
 import (
 	"math/bits"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec/cbs"
+	"github.com/avsuite-go/ffmpeg/avcodec/cbs"
 )
 
 // Many elements are in the parameter sets, in the header of a picture and in the header of a slice. Their names are different

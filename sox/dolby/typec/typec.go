@@ -17,7 +17,7 @@
 // filters give the response in the data sheets of two integrated circuits. The file DETAILS.md of the module has the sources.
 package typec
 
-import "github.com/ffmpeg-go/ffmpeg/sox/dolby/internal/compander"
+import "github.com/avsuite-go/ffmpeg/sox/dolby/internal/compander"
 
 func init() { compander.Register("dolbyc", System) }
 

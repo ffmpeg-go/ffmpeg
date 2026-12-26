@@ -20,8 +20,8 @@ package swresample
 import (
 	"math"
 
-	"github.com/ffmpeg-go/ffmpeg/avutil"
-	"github.com/ffmpeg-go/ffmpeg/internal/kernel"
+	"github.com/avsuite-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/internal/kernel"
 )
 
 // sample lists the types that the resampler can use for its calculations.

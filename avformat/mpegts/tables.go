@@ -20,8 +20,8 @@
 package mpegts
 
 import (
-	"github.com/ffmpeg-go/ffmpeg/avcodec"
-	"github.com/ffmpeg-go/ffmpeg/avformat"
+	"github.com/avsuite-go/ffmpeg/avcodec"
+	"github.com/avsuite-go/ffmpeg/avformat"
 )
 
 // These are the sizes of the packets in different types of files. The larger packets have the time before the packet (a

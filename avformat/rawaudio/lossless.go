@@ -19,10 +19,10 @@ package rawaudio
 import (
 	"encoding/binary"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec"
-	"github.com/ffmpeg-go/ffmpeg/avformat"
-	"github.com/ffmpeg-go/ffmpeg/avformat/raw"
-	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/avcodec"
+	"github.com/avsuite-go/ffmpeg/avformat"
+	"github.com/avsuite-go/ffmpeg/avformat/raw"
+	"github.com/avsuite-go/ffmpeg/avutil"
 )
 
 // These are the marks of the units with a full header. They are after the 4 bytes at the start of a unit.

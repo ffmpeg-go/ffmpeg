@@ -21,7 +21,7 @@ package mpegenc
 import (
 	"math/bits"
 
-	"github.com/ffmpeg-go/ffmpeg/internal/bitio"
+	"github.com/avsuite-go/ffmpeg/internal/bitio"
 )
 
 // code is a code with a variable length.

@@ -18,7 +18,7 @@ import (
 	"math/bits"
 	"testing"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec"
+	"github.com/avsuite-go/ffmpeg/avcodec"
 )
 
 // teletextRow returns a unit with one row.

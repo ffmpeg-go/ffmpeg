@@ -16,7 +16,7 @@ package types
 import (
 	"math"
 
-	"github.com/ffmpeg-go/ffmpeg/sox/dolby/internal/compander"
+	"github.com/avsuite-go/ffmpeg/sox/dolby/internal/compander"
 )
 
 // fixedLimit is the largest control value of a fixed band. This is the value for a sound 10 dB above the reference level.

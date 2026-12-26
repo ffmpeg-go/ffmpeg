@@ -17,7 +17,7 @@
 
 package riff
 
-import "github.com/ffmpeg-go/ffmpeg/avformat"
+import "github.com/avsuite-go/ffmpeg/avformat"
 
 // VideoTags lists the codes in a BITMAPINFOHEADER. The first code of a codec is the usual one.
 var VideoTags = avformat.ParseTags(`

@@ -18,7 +18,7 @@
 package adpcm
 
 import (
-	"github.com/ffmpeg-go/ffmpeg/internal/adpcm"
+	"github.com/avsuite-go/ffmpeg/internal/adpcm"
 )
 
 // eaFormats lists the codecs of Electronic Arts.

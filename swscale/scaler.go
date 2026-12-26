@@ -17,7 +17,7 @@
 
 package swscale
 
-import "github.com/ffmpeg-go/ffmpeg/avutil"
+import "github.com/avsuite-go/ffmpeg/avutil"
 
 // step converts a picture. A conversion can have more than one step, with a picture between each two of them.
 type step interface {

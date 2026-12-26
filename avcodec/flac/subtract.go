@@ -19,8 +19,8 @@ package flac
 import (
 	"math"
 
-	"github.com/ffmpeg-go/ffmpeg/internal/bitio"
-	"github.com/ffmpeg-go/ffmpeg/internal/kernel"
+	"github.com/avsuite-go/ffmpeg/internal/bitio"
+	"github.com/avsuite-go/ffmpeg/internal/kernel"
 )
 
 // subtract is a function that calculates the difference between each sample and its prediction.

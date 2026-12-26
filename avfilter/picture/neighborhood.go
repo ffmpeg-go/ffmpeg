@@ -18,8 +18,8 @@
 
 package picture
 
-import "github.com/ffmpeg-go/ffmpeg/internal/pixels"
-import "github.com/ffmpeg-go/ffmpeg/avutil"
+import "github.com/avsuite-go/ffmpeg/internal/pixels"
+import "github.com/avsuite-go/ffmpeg/avutil"
 
 // neighborhood describes the values near a value that a filter needs.
 type neighborhood struct {

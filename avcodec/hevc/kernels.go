@@ -21,8 +21,8 @@
 package hevc
 
 import (
-	"github.com/ffmpeg-go/ffmpeg/internal/bitio"
-	"github.com/ffmpeg-go/ffmpeg/internal/kernel"
+	"github.com/avsuite-go/ffmpeg/internal/bitio"
+	"github.com/avsuite-go/ffmpeg/internal/kernel"
 )
 
 // painter makes the samples of a picture. There is one implementation for each type of samples.

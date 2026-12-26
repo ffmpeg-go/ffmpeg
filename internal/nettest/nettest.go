@@ -33,7 +33,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ffmpeg-go/ffmpeg/avformat"
+	"github.com/avsuite-go/ffmpeg/avformat"
 )
 
 // limit is the longest time of one test. A longer test means that a connection does not stop.

@@ -23,7 +23,7 @@ package hevc
 import (
 	"math/bits"
 
-	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/avutil"
 )
 
 // scalingLists has the factors of the coefficients for the four sizes of a transform. The first three lists of a size are for

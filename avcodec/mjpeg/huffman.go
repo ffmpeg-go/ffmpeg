@@ -24,8 +24,8 @@ import (
 	"bytes"
 	"math/bits"
 
-	"github.com/ffmpeg-go/ffmpeg/internal/avsort"
-	"github.com/ffmpeg-go/ffmpeg/internal/bitio"
+	"github.com/avsuite-go/ffmpeg/internal/avsort"
+	"github.com/avsuite-go/ffmpeg/internal/bitio"
 )
 
 // maxCodeLength is the length of the longest Huffman code in bits.

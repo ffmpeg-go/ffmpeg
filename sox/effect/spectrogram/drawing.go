@@ -23,7 +23,7 @@ import (
 	"math"
 	"strings"
 
-	"github.com/ffmpeg-go/ffmpeg/sox/internal/ctext"
+	"github.com/avsuite-go/ffmpeg/sox/internal/ctext"
 )
 
 // The sizes of the borders in pixels.

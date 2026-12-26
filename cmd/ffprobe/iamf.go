@@ -21,9 +21,9 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/ffmpeg-go/ffmpeg/avutil"
-	"github.com/ffmpeg-go/ffmpeg/avutil/iamf"
-	"github.com/ffmpeg-go/ffmpeg/internal/textformat"
+	"github.com/avsuite-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/avutil/iamf"
+	"github.com/avsuite-go/ffmpeg/internal/textformat"
 )
 
 // These are the sections for the parts of a group. Each section contains a list of the next one.

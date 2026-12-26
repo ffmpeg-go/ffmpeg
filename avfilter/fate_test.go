@@ -21,11 +21,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/ffmpeg-go/ffmpeg/avfilter"
-	"github.com/ffmpeg-go/ffmpeg/avutil"
-	"github.com/ffmpeg-go/ffmpeg/avutil/adler32"
-	"github.com/ffmpeg-go/ffmpeg/internal/filtertest"
-	"github.com/ffmpeg-go/ffmpeg/internal/testmedia"
+	"github.com/avsuite-go/ffmpeg/avfilter"
+	"github.com/avsuite-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/avutil/adler32"
+	"github.com/avsuite-go/ffmpeg/internal/filtertest"
+	"github.com/avsuite-go/ffmpeg/internal/testmedia"
 )
 
 // runFATE runs a graph and returns the bytes of its frames.

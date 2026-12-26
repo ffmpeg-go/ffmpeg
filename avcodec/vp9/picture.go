@@ -21,7 +21,7 @@ package vp9
 import (
 	"unsafe"
 
-	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/avutil"
 )
 
 // sample is the type of one value in a picture: uint8 for a depth of 8 bits, and uint16 for the other depths.

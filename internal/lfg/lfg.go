@@ -24,7 +24,7 @@ import (
 	"encoding/binary"
 	"math/bits"
 
-	"github.com/ffmpeg-go/ffmpeg/avutil/crc"
+	"github.com/avsuite-go/ffmpeg/avutil/crc"
 )
 
 // Generator is a lagged Fibonacci generator. Make it with [New] or [FromData].

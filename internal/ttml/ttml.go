@@ -30,8 +30,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/ffmpeg-go/ffmpeg/internal/cscan"
-	"github.com/ffmpeg-go/ffmpeg/internal/xmltree"
+	"github.com/avsuite-go/ffmpeg/internal/cscan"
+	"github.com/avsuite-go/ffmpeg/internal/xmltree"
 )
 
 // These are the namespaces.

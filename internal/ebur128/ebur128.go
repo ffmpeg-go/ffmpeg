@@ -43,7 +43,7 @@ import (
 	"sort"
 	"sync"
 
-	"github.com/ffmpeg-go/ffmpeg/internal/libm"
+	"github.com/avsuite-go/ffmpeg/internal/libm"
 )
 
 // Silence is the loudness in LUFS below which the measurement ignores sound.

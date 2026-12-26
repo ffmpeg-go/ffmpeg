@@ -21,8 +21,8 @@ package lpc
 import (
 	"math"
 
-	"github.com/ffmpeg-go/ffmpeg/internal/kernel"
-	"github.com/ffmpeg-go/ffmpeg/internal/libm"
+	"github.com/avsuite-go/ffmpeg/internal/kernel"
+	"github.com/avsuite-go/ffmpeg/internal/libm"
 )
 
 // MinOrder and MaxOrder are the limits of the number of coefficients in a filter.
