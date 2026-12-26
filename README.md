@@ -73,7 +73,7 @@ Show information about a file, as text or as JSON:
 - **Easy to install:** one program, with nothing else to set up.
 - **Easy to include:** Go programs can use only the parts that they need.
 - **Same results:** each part from FFmpeg is tested against the C version.
-- **More formats:** some captions and subtitles that FFmpeg cannot read, with code from VLC.
+- **More formats:** some captions and subtitles that FFmpeg cannot read, such as TTML and EBU STL, with code from VLC.
 
 ## Licence
 

@@ -1,0 +1,13 @@
+1
+00:00:01,000 --> 00:00:02,500
+<b><font size="19">Hello <i>big</i> world
+of <font size="23"><font color="#ff0000">colors</font></font></font></b>
+
+2
+00:00:03,000 --> 00:00:04,000
+{\an7}<b><i><font size="19"><font color="#00ffff">A narrator <speaks></font></font></i></b>
+
+3
+00:00:03,000 --> 00:00:04,000
+{\an5}<b><font size="19">La la</font></b>
+
