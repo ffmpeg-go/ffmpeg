@@ -56,7 +56,8 @@ const maxBandSize = 22 << analysisSize // The number of samples in the largest b
 //   - size: the logarithm of the number of short blocks in a frame.
 //   - keepPhase: do not use the flag that the channels have opposite signs.
 func newCeltEncoder(channels, size int, keepPhase bool) (*celtEncoder, error) {
-	e := &celtEncoder{celtFrame: celtFrame{isEncoder: true, channels: channels, size: size, keepPhase: keepPhase, endBand: maxBands}}
+	e := &celtEncoder{celtFrame: celtFrame{isEncoder: true, channels: channels, size: size, keepPhase: keepPhase, endBand: maxBands,
+		search: new(pulseSearch)}}
 	for i, size := range [2]int{0, size} {
 		var err error
 		if e.transforms[i], err = newEncoderTransform(size); err != nil {
