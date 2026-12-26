@@ -1623,7 +1623,7 @@ filter,amix,core,yes,done,avfilter/sound,libavfilter/af_amix.c,
 filter,amovie,core,yes,done,avfilter/movie,libavfilter/src_movie.c,avcodec avformat
 filter,amplify,core,yes,done,avfilter/picture,libavfilter/vf_amplify.c,
 filter,amultiply,core,yes,done,avfilter/sound,libavfilter/af_amultiply.c,
-filter,anequalizer,core,yes,todo,,libavfilter/af_anequalizer.c,
+filter,anequalizer,core,yes,done,avfilter/sound,libavfilter/af_anequalizer.c,
 filter,anlmdn,core,yes,done,avfilter/sound,libavfilter/af_anlmdn.c,
 filter,anlmf,core,yes,done,avfilter/sound,libavfilter/af_anlms.c,
 filter,anlms,core,yes,done,avfilter/sound,libavfilter/af_anlms.c,
@@ -2076,7 +2076,7 @@ filter,stereowiden,core,yes,done,avfilter/sound,libavfilter/af_stereowiden.c,
 filter,streamselect,core,yes,done,avfilter/picture,libavfilter/f_streamselect.c libavfilter/framesync.c,
 filter,subtitles,wrappers,no,todo,,libavfilter/vf_subtitles.c,avformat avcodec libass
 filter,super2xsai,gpl,yes,todo,,libavfilter/vf_super2xsai.c,gpl
-filter,superequalizer,core,yes,todo,,libavfilter/af_superequalizer.c,
+filter,superequalizer,core,yes,done,avfilter/sound,libavfilter/af_superequalizer.c,
 filter,surround,core,yes,todo,,libavfilter/af_surround.c,
 filter,swaprect,core,yes,done,avfilter/picture,libavfilter/vf_swaprect.c,
 filter,swapuv,core,yes,done,avfilter/picture,libavfilter/vf_swapuv.c,

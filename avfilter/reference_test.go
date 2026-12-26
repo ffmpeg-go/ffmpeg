@@ -737,6 +737,20 @@ func TestSoundRepairReference(t *testing.T) {
 	filtertest.CompareMessages(t, clips+"adeclip=m=save", nil)
 }
 
+// TestEqualizerReference compares the filters that change the gain of frequency bands with FFmpeg.
+func TestEqualizerReference(t *testing.T) {
+	const source = "aevalsrc='random(0)-0.5|mod(n,70)/199+random(1)*0.1':d=0.9"
+	for _, text := range []string{
+		"anequalizer='c0 f=1000 w=200 g=6 t=0'", "anequalizer='c0 f=1000 w=200 g=-10 t=1|c1 f=3000 w=1000 g=12 t=1'",
+		"anequalizer='c0 f=1000 w=200 g=3 t=2|c1 f=300 w=100 g=-20 t=2'", "anequalizer='c0 f=0 w=900 g=5|c0 f=99999 w=1 g=1|c0 f=8000 w=9 g=0'",
+	} {
+		filtertest.Compare(t, source+","+text, avfilter.Formats{}, "-c", "pcm_f64le")
+	}
+	for _, text := range []string{"superequalizer", "superequalizer=1b=3:2b=0:9b=2:18b=0", "asetrate=8000,superequalizer=18b=0:17b=4:16b=3"} {
+		filtertest.Compare(t, source+",aformat=fltp,"+text, avfilter.Formats{}, "-cpuflags", "0", "-c", "pcm_f32le")
+	}
+}
+
 // TestCoefficientReference compares the sources hilbert and afdelaysrc with FFmpeg.
 func TestCoefficientReference(t *testing.T) {
 	graphs := []string{"hilbert=48000:99:10", "hilbert", "afdelaysrc", "afdelaysrc=3.7", "afdelaysrc=99.3:8000:77:500:mono", "afdelaysrc=8:t=20"}
