@@ -60,3 +60,19 @@ record_stream mlp mlp_s16_stereo mlp 44100 stereo 0.1 -c:a mlp -sample_fmt s16p
 record_stream mlp mlp_s24_5.1 mlp 48000 5.1 0.04 -c:a mlp -sample_fmt s32p
 record_stream mlp truehd_s16_stereo truehd 48000 stereo 0.08 -c:a truehd -sample_fmt s16p
 record_stream mlp truehd_s24_5.1 truehd 96000 '5.1(side)' 0.03 -c:a truehd -sample_fmt s32p
+record_stream wma v1_mono asf 22050 mono 0.4 -c:a wmav1 -b:a 32k
+record_stream wma v1_stereo asf 44100 stereo 0.2 -c:a wmav1 -b:a 128k
+record_stream wma v2_noise asf 44100 stereo 0.3 -c:a wmav2 -b:a 48k
+record_stream wma v2_stereo asf 44100 stereo 0.2 -c:a wmav2 -b:a 192k
+record_stream wma v2_16k asf 16000 mono 0.5 -c:a wmav2 -b:a 24k
+
+# WMA Pro, WMA Lossless and XMA have no encoder. A test makes files with random numbers that are correct for the decoders.
+if [[ $codecs == "  " || $codecs == *" wma "* ]]; then
+  mkdir "$work/random"
+  (cd "$root" && WMA_STREAMS=$work/random go test -count=1 -run TestMakeStreams ./avcodec/wma)
+  for file in "$work"/random/*; do
+    name=$root/avcodec/wma/testdata/$(basename "$file")
+    "$record" "$file" "$name" 0 f wav
+    rm "$name.raw"
+  done
+fi

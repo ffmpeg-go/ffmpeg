@@ -24,12 +24,15 @@ import "github.com/ffmpeg-go/ffmpeg/internal/kernel"
 //   - weights: the function multiplies them by the samples. Then it adds the steps to them.
 //   - samples, steps: they have the same length as the weights, or are longer.
 //   - direction: 1 to add the steps, -1 to subtract them, or 0.
-var Adapt = kernel.New(adapt)
+var Adapt = kernel.New(adapt[int16])
+
+// Adapt32 is [Adapt] for large samples.
+var Adapt32 = kernel.New(adapt[int32])
 
 // adapt is the plain version of [Adapt].
 //
 // Parameters: refer to Adapt.
-func adapt(weights, samples, steps []int16, direction int16) (sum int32) {
+func adapt[T int16 | int32](weights []int16, samples []T, steps []int16, direction int16) (sum int32) {
 	samples, steps = samples[:len(weights)], steps[:len(weights)]
 	for i, w := range weights {
 		sum += int32(w) * int32(samples[i])

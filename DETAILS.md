@@ -55,6 +55,7 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avcodec/alac`, `avcodec/tta`, `avcodec/ape`, `avcodec/wavpack` | The decoders for the lossless formats ALAC, True Audio, Monkey's Audio and WavPack. `ape` reads all versions of its format. `wavpack` also reads hybrid files, floating-point samples and DSD |
 | `avcodec/mlp` | The decoders for MLP and Dolby TrueHD, the parser, and the bitstream filter `truehd_core` |
 | `avcodec/dsd` | The decoders for DSD, the format of the Super Audio CD |
+| `avcodec/wma` | The decoders for Windows Media Audio 1 and 2, WMA Pro and WMA Lossless, the decoders for the Xbox formats XMA 1 and XMA 2, and the parser for XMA. WMA Pro, WMA Lossless and XMA have the same types for packets (`packets`) and for the division of a frame into tiles (`tiling`) |
 | `avcodec/vorbis` | The encoder, the decoder and the parser for Vorbis |
 | `avcodec/opus` | The encoder, the decoder and the parser for Opus, and the filter that changes the gain. The encoder uses only CELT. The files with `silk` contain the method for voices, and the files with `celt` the method for music. The type `celtFrame` contains the parts of CELT that a decoder and an encoder have in common |
 | `avcodec/vp3`, `avcodec/vpx`, `avcodec/dirac` | The parsers and the headers of these codecs, which the containers need. `avcodec/vpx` also has the syntax of all headers for `avcodec/cbs`, and the bitstream filters for VP9 |
@@ -656,6 +657,14 @@ This table compares the lossless decoders in the same way, for 16-bit stereo sou
 | `truehd` | 26 | 25 | 32 |
 | `ape`, level "normal" | 46 | 64 | 70 |
 | `ape`, level "extra high" | 78 | 100 | 241 |
+| `wmalossless` | 72 | 69 | 108 |
+
+These are the values for two decoders with transforms.
+
+| Decoder | C version | Port, vector code | Port, plain Go |
+| --- | ---: | ---: | ---: |
+| `wmav2`, stereo | 3.9 | 7 | 16 |
+| `wmapro`, 6 channels | 3.7 | 5.9 | 13 |
 
 The C version starts several threads and sends each packet through them. The audio packets are small, so this has a large effect. Do not expect the same difference for complex codecs. The C version is faster when the resampler or the scaler does most of the work, because its assembly code is faster than the vector code of the port.
 
@@ -1117,6 +1126,8 @@ These parts have a different behaviour:
 - If the data of a DTS Express stream ends too early, FFmpeg reads some bits after the end. The port reads zeros.
 - The decoders for DSD, and for DSD in WavPack files, always give PCM samples. FFmpeg also has a sample format for DSD, which a program can select.
 - The decoders for TTA, WavPack, Monkey's Audio, MLP and TrueHD do not compare the checksums of the samples. FFmpeg shows a message if such a checksum is not correct, but it does not change the samples.
+- If a WMA stream ends in the middle of a frame, FFmpeg reads some bits after the end. These bits come from an earlier frame. The decoder for WMA Lossless reads the same bits for the samples, but reads zeros for the headers. The other WMA decoders always read zeros.
+- The decoder for WMA Lossless does not have the filter with linear prediction. FFmpeg does not have it too. The samples of a stream with this filter are not correct.
 - The MP3 encoder makes the same files as LAME, if the C compiler does not change the order of floating-point operations. With `-ffast-math`, which LAME selects for some compilers, the C library makes files that are a little different.
 - If the bit rate for AAC is too low for a frame and the option `-bt 0` is set, the encoder writes a larger frame. FFmpeg does not stop its search in this case.
 - In an expression, a minus sign before `while`, `taylor` or `root` changes the sign of the result. FFmpeg ignores it.
@@ -1261,7 +1272,7 @@ Each container has the tests from `internal/formattest`: it writes a file and re
 
 The ADPCM codecs have the files `testdata/decoders.txt` and `testdata/encoders.txt`. Each line is one codec with its parameters, and the checksum that FFmpeg gives for a constant input. The two C programs in `internal/codectest/testdata` calculate these checksums with the libraries of FFmpeg. To compare again, compile them and set `DECODE_REFERENCE` and `ENCODE_REFERENCE` to their paths.
 
-The other audio decoders have small recorded streams in their directory `testdata`. A file `.stream` contains the format of the stream and its packets, and a file `.sum` contains the checksum of the samples from FFmpeg. Thus the test of a decoder does not need a demuxer. `scripts/make-recordings.sh` makes these files from artificial sound with the encoders of FFmpeg and the C program `internal/codectest/testdata/record.c`. If FFmpeg has no encoder for a codec, the test uses random packets, as for ADPCM.
+The other audio decoders have small recorded streams in their directory `testdata`. A file `.stream` contains the format of the stream and its packets, and a file `.sum` contains the checksum of the samples from FFmpeg. Thus the test of a decoder does not need a demuxer. `scripts/make-recordings.sh` makes these files from artificial sound with the encoders of FFmpeg and the C program `internal/codectest/testdata/record.c`. If FFmpeg has no encoder for a codec, the test uses random packets, as for ADPCM. For WMA Pro, WMA Lossless and XMA, a test makes streams from random numbers. It changes the bits that are not permitted until the decoder accepts each frame.
 
 `record.c` can also record the audio of any file that FFmpeg can read. To compare the decoders with these files, put them in one directory. Then run `AUDIO_RECORDINGS=directory go test ./internal/components -run Recordings`. If a stream is different, the test shows the first sample that is different. Each decoder agrees with the C version for all of its FATE samples in this test.
 

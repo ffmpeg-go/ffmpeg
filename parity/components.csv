@@ -576,10 +576,10 @@ decoder,wcmv,core,yes,todo,,libavcodec/wcmv.c,inflate_wrapper
 decoder,webp,core,yes,todo,,libavcodec/webp.c,vp8_decoder
 decoder,webp_anim,core,yes,todo,,libavcodec/webp.c,vp8_decoder
 decoder,webvtt,core,yes,done,avcodec/textsub,libavcodec/webvttdec.c libavcodec/ass.c,
-decoder,wmalossless,core,yes,todo,,libavcodec/wmalosslessdec.c libavcodec/wma_common.c,llauddsp
-decoder,wmapro,core,yes,todo,,libavcodec/wmaprodec.c libavcodec/wma.c libavcodec/wma_common.c,sinewin wma_freqs
-decoder,wmav1,core,yes,todo,,libavcodec/wmadec.c libavcodec/wma.c libavcodec/wma_common.c libavcodec/aactab.c,sinewin wma_freqs
-decoder,wmav2,core,yes,todo,,libavcodec/wmadec.c libavcodec/wma.c libavcodec/wma_common.c libavcodec/aactab.c,sinewin wma_freqs
+decoder,wmalossless,core,yes,done,avcodec/wma,libavcodec/wmalosslessdec.c libavcodec/wma_common.c,llauddsp
+decoder,wmapro,core,yes,done,avcodec/wma,libavcodec/wmaprodec.c libavcodec/wma.c libavcodec/wma_common.c,sinewin wma_freqs
+decoder,wmav1,core,yes,done,avcodec/wma,libavcodec/wmadec.c libavcodec/wma.c libavcodec/wma_common.c libavcodec/aactab.c,sinewin wma_freqs
+decoder,wmav2,core,yes,done,avcodec/wma,libavcodec/wmadec.c libavcodec/wma.c libavcodec/wma_common.c libavcodec/aactab.c,sinewin wma_freqs
 decoder,wmavoice,core,yes,todo,,libavcodec/wmavoice.c libavcodec/celp_filters.c libavcodec/acelp_vectors.c libavcodec/acelp_filters.c,lsp sinewin
 decoder,wmv1,core,yes,todo,,,msmpeg4dec
 decoder,wmv2,core,yes,todo,,libavcodec/wmv2dec.c libavcodec/wmv2data.c,blockdsp error_resilience idctdsp intrax8 msmpeg4dec qpeldsp videodsp wmv2dsp
@@ -595,8 +595,8 @@ decoder,xbin,core,yes,todo,,libavcodec/bintext.c libavcodec/cga_data.c,
 decoder,xbm,core,yes,todo,,libavcodec/xbmdec.c,
 decoder,xface,core,yes,todo,,libavcodec/xfacedec.c libavcodec/xface.c,
 decoder,xl,core,yes,todo,,libavcodec/xl.c,
-decoder,xma1,core,yes,todo,,libavcodec/wmaprodec.c libavcodec/wma.c libavcodec/wma_common.c,wmapro_decoder
-decoder,xma2,core,yes,todo,,libavcodec/wmaprodec.c libavcodec/wma.c libavcodec/wma_common.c,wmapro_decoder
+decoder,xma1,core,yes,done,avcodec/wma,libavcodec/wmaprodec.c libavcodec/wma.c libavcodec/wma_common.c,wmapro_decoder
+decoder,xma2,core,yes,done,avcodec/wma,libavcodec/wmaprodec.c libavcodec/wma.c libavcodec/wma_common.c,wmapro_decoder
 decoder,xpm,core,yes,todo,,libavcodec/xpmdec.c,
 decoder,xsub,core,yes,todo,,libavcodec/xsubdec.c,
 decoder,xwd,core,yes,todo,,libavcodec/xwddec.c,
@@ -1508,7 +1508,7 @@ parser,vp9,core,yes,done,avcodec/vpx,libavcodec/vp9_parser.c,
 parser,vvc,core,yes,done,avcodec/vvc,libavcodec/vvc_parser.c,cbs_h266
 parser,webp,core,yes,todo,,libavcodec/webp_parser.c,
 parser,xbm,core,yes,todo,,libavcodec/xbm_parser.c,
-parser,xma,core,yes,todo,,libavcodec/xma_parser.c,
+parser,xma,core,yes,done,avcodec/wma,libavcodec/xma_parser.c,
 parser,xwd,core,yes,todo,,libavcodec/xwd_parser.c,
 bsf,aac_adtstoasc,core,yes,done,avcodec/aac,libavcodec/bsf/aac_adtstoasc.c,adts_header mpeg4audio
 bsf,ahx_to_mp2,gpl,yes,todo,,libavcodec/bsf/ahx_to_mp2.c,lgpl_gpl

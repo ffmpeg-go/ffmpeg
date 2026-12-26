@@ -61,6 +61,7 @@ import (
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/vpx"
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/vvc"
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/wavpack"
+	_ "github.com/ffmpeg-go/ffmpeg/avcodec/wma"
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/wrapped"
 	_ "github.com/ffmpeg-go/ffmpeg/avdevice/lavfi"
 	_ "github.com/ffmpeg-go/ffmpeg/avfilter/flow"

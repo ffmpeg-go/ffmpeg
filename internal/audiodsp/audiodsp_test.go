@@ -111,15 +111,21 @@ func integers(n int, seed uint64) []int16 {
 	return list
 }
 
-// TestAdapt compares the vector versions of the adaptive filter with the plain version. The numbers can become too large for
-// their types.
-func TestAdapt(t *testing.T) {
-	for _, n := range []int{0, 1, 16, 32, 33, 256, 1280} {
-		samples, steps := integers(n, 1), integers(n+3, 2)
+// testAdapt compares the versions of an adaptive filter with the plain version. The numbers can become too large for their types.
+//
+// Parameters:
+//   - table: the versions.
+//   - convert: changes a random number to a sample.
+func testAdapt[T int16 | int32](t *testing.T, table *kernel.Table[func(weights []int16, samples []T, steps []int16, direction int16) int32], convert func(v int16) T) {
+	for _, n := range []int{0, 1, 8, 16, 32, 33, 256, 1280} {
+		steps, samples := integers(n+3, 2), make([]T, n)
+		for i, v := range integers(n, 1) {
+			samples[i] = convert(v)
+		}
 		for _, direction := range []int16{-1, 0, 1} {
 			want := integers(n, 3)
 			sum := adapt(want, samples, steps, direction)
-			for name, f := range Adapt.All() {
+			for name, f := range table.All() {
 				got := integers(n, 3)
 				if v := f(got, samples, steps, direction); v != sum || !slices.Equal(got, want) {
 					t.Errorf("%s: the filter with %d weights and the direction %d is different", name, n, direction)
@@ -127,6 +133,12 @@ func TestAdapt(t *testing.T) {
 			}
 		}
 	}
+}
+
+// TestAdapt tests the functions for the two types of samples.
+func TestAdapt(t *testing.T) {
+	testAdapt(t, Adapt, func(v int16) int16 { return v })
+	testAdapt(t, Adapt32, func(v int16) int32 { return int32(v) * 66000 })
 }
 
 // testMulAddFused compares all versions of a function with the plain version. The versions can round differently.
@@ -251,6 +263,14 @@ func BenchmarkKernels(b *testing.B) {
 		b.Run("adapt/"+name, func(b *testing.B) {
 			for b.Loop() {
 				f(weights, samples, steps, 1)
+			}
+		})
+	}
+	large := make([]int32, len(samples))
+	for name, f := range Adapt32.All() {
+		b.Run("adapt32/"+name, func(b *testing.B) {
+			for b.Loop() {
+				f(weights, large, steps, 1)
 			}
 		})
 	}
