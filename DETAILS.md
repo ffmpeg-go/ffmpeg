@@ -467,7 +467,7 @@ These parts of the containers have a different behaviour:
 - If a VVC picture has several subpictures, FFmpeg writes an incorrect bit depth in the configuration record. The port writes the correct one.
 - If the HEVC parameter sets contain the timing of a decoder, FFmpeg can read the values after it from an incorrect position. The port reads them from the correct position.
 - Matroska files with Dolby Vision in two streams do not give a stream group yet.
-- The muxer for MPEG-TS does not accept AAC streams yet, because it needs the muxers `adts` and `latm`. The demuxer does not find the sample rate of AAC, Opus and DTS streams yet, because it needs their parsers.
+- The demuxer for MPEG-TS does not find the sample rate of Opus and DTS streams yet, because it needs their parsers.
 - MPEG-TS files with an LCEVC or a Dolby Vision enhancement in a second stream do not give a stream group yet.
 - `mpegtsraw` reads files that are shorter than 8192 bytes. FFmpeg gives an error for these files.
 

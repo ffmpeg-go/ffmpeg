@@ -188,6 +188,10 @@ func TestAACAgainstFFmpeg(t *testing.T) {
 			comparison{args: "-i " + name + " -c copy -bitexact -smc-interval 3 -f latm OUT/a.latm", out: "a.latm"},
 		)
 	}
-	all = append(all, comparison{args: "-i 0.adts -c copy -bsf:a aac_adtstoasc -metadata b=c -write_apetag 1 -write_mpeg2 1 OUT/a.aac", out: "a.aac"})
+	all = append(all,
+		comparison{args: "-i 0.adts -c copy -bsf:a aac_adtstoasc -metadata b=c -write_apetag 1 -write_mpeg2 1 OUT/a.aac", out: "a.aac"},
+		comparison{args: "-i 0.adts -c copy -bsf:a aac_adtstoasc -bitexact OUT/adts.ts", out: "adts.ts"},
+		comparison{args: "-i 0.adts -c copy -bsf:a aac_adtstoasc -bitexact -mpegts_flags +latm OUT/latm.ts", out: "latm.ts"},
+	)
 	compareAll(t, input, all)
 }
