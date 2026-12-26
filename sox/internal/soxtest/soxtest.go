@@ -24,6 +24,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -168,6 +169,10 @@ func CompareReports(t *testing.T, tolerance float64, cases []Case) {
 // warning matches the messages of the C version that are not a part of a report.
 var warning = regexp.MustCompile(`(?m)^\S*sox_ng (WARN|FAIL|INFO).*\n`)
 
+// undefined replaces the results of 0/0 on amd64, which the port gives on all processors. The C version gives other results
+// on other processors.
+var undefined = strings.NewReplacer("-nan", " nan", " -2147483648", "           0")
+
 // compareText compares two texts word by word, and stops the test at the first difference.
 //
 // Parameters:
@@ -176,14 +181,17 @@ var warning = regexp.MustCompile(`(?m)^\S*sox_ng (WARN|FAIL|INFO).*\n`)
 //   - tolerance: the maximum relative difference of the numbers.
 func compareText(t *testing.T, got, want string, tolerance float64) {
 	t.Helper()
-	if got == want {
-		return
+	if runtime.GOARCH != "amd64" {
+		got, want = undefined.Replace(got), undefined.Replace(want)
 	}
 	gotLines, wantLines := strings.Split(got, "\n"), strings.Split(want, "\n")
 	if len(gotLines) != len(wantLines) {
 		t.Fatalf("got %d lines, want %d\n%.2000s\nwant\n%.2000s", len(gotLines), len(wantLines), got, want)
 	}
 	for i, line := range gotLines {
+		if line == wantLines[i] {
+			continue
+		}
 		a, b := strings.Fields(line), strings.Fields(wantLines[i])
 		if !slices.EqualFunc(a, b, func(a, b string) bool {
 			x, err1 := strconv.ParseFloat(strings.Trim(a, ","), 64)
