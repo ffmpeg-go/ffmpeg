@@ -58,6 +58,15 @@ type Reader struct{ cursor }
 // NewReader returns a reader for data.
 func NewReader(data []byte) Reader { return Reader{cursor{data, 0}} }
 
+// Limit returns a copy of the reader that has only the next bytes. The position must be at the start of a byte.
+//
+// Parameters:
+//   - size: the number of bytes. There must be as many bytes.
+func (r *Reader) Limit(size int) Reader {
+	end := r.pos>>3 + size
+	return Reader{cursor{r.data[:end:end], r.pos}}
+}
+
 // window returns the next bits. The first one is the highest bit of the result. At least 57 bits are correct.
 func (r *Reader) window() uint64 {
 	if i := r.pos >> 3; i+8 <= len(r.data) {

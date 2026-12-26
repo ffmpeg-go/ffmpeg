@@ -50,8 +50,9 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avcodec/vp3`, `avcodec/vpx`, `avcodec/dirac` | The parsers and the headers of these codecs, which the containers need |
 | `avcodec/cbs` | The reader and the writer for coded headers, and the bitstream filters `trace_headers` and `filter_units`, which use them |
 | `avcodec/av1` | The syntax of all AV1 headers for `avcodec/cbs`, the parser, and the bitstream filters `av1_metadata`, `av1_frame_merge` and `av1_frame_split` |
+| `avcodec/h2645` | The parts of the syntax that H.264, HEVC and VVC have in common: the units of a packet, the messages, and the usability information |
 | `avcodec/nal`, `avcodec/mpeg4audio` | The parts of these streams that the containers need: units with start codes (H.264, HEVC, VVC), and the configuration of AAC |
-| `avcodec/h264`, `avcodec/hevc`, `avcodec/mpegvideo`, `avcodec/mpeg4video`, `avcodec/h263`, `avcodec/h261`, `avcodec/mjpeg` | The parsers of these video codecs. They also find the properties of a stream (size, pixel format, colors, frame rate) while the decoders are not in the port yet |
+| `avcodec/h264`, `avcodec/hevc`, `avcodec/mpegvideo`, `avcodec/mpeg4video`, `avcodec/h263`, `avcodec/h261`, `avcodec/mjpeg` | The parsers of these video codecs. They also find the properties of a stream (size, pixel format, colors, frame rate) while the decoders are not in the port yet. `avcodec/h264` also has the syntax of all headers for `avcodec/cbs`, and the bitstream filter `h264_metadata` |
 | `avcodec/lcevc`, `avcodec/dvbsub` | The parsers for the LCEVC enhancement of a video stream and for DVB subtitles |
 | `avcodec/exif` | The EXIF metadata of pictures: it reads and writes the directories, and finds the rotation of a picture |
 | `avcodec/xiph` | The three headers of Vorbis and Theora in the global header of a stream |
@@ -503,7 +504,7 @@ The benchmark of the IAMF demuxer reads 8,000 packets in 9 ms. The benchmark of 
 
 The video parsers read 320 MB (H.261) to 1450 MB in each second on one core. The H.264 parser reads 400 MB in each second.
 
-The headers of AV1 have many elements. The benchmark reads the headers of 60 000 temporal units in each second, and writes those of 140 000.
+The headers of AV1 have many elements. The benchmark reads the headers of 60 000 temporal units in each second, and writes those of 140 000. For H.264, it reads the headers of 230 000 pictures in each second, and writes those of 340 000.
 
 ## Differences from FFmpeg
 
@@ -556,6 +557,8 @@ These parts of the containers have a different behaviour:
 - FFmpeg stops with an assertion for some streams without presentation times if the MP4 muxer uses negative offsets, for example with `-movflags cmaf`. The port writes the file.
 - After a seek in an AV1 file with sizes (Annex B), FFmpeg keeps the sizes from the old position and cannot read more packets. The port starts again at the new position.
 - FFmpeg reads an incorrect size for an AV1 tile that is higher than 256 superblocks. The port reads the correct size.
+- FFmpeg keeps only 8 bits of some numbers in the headers of H.264: the repetition period of the film grain and the numbers of long-term pictures. It keeps only 16 bits of the positions in the map of the slice groups. Thus it writes different numbers when a filter changes such a stream. The port keeps the full numbers.
+- The filter `h264_metadata` shows one half of the rotation in a message when it moves the rotation to the packet. The port does the same, because the output must agree.
 - FFmpeg stops with an error when it encrypts an AV1 picture that has several groups of tiles. The port writes the picture.
 - `mpegtsraw` reads files that are shorter than 8192 bytes. FFmpeg gives an error for these files.
 

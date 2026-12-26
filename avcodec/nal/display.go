@@ -17,6 +17,8 @@
 package nal
 
 import (
+	"slices"
+
 	"github.com/ffmpeg-go/ffmpeg/avutil"
 	"github.com/ffmpeg-go/ffmpeg/internal/bitio"
 )
@@ -35,6 +37,12 @@ var pixelAspects = [...]avutil.Rational{
 	{Num: 24, Den: 11}, {Num: 20, Den: 11}, {Num: 32, Den: 11}, {Num: 80, Den: 33}, {Num: 18, Den: 11}, {Num: 15, Den: 11},
 	{Num: 64, Den: 33}, {Num: 160, Den: 99}, {Num: 4, Den: 3}, {Num: 3, Den: 2}, {Num: 2, Den: 1},
 }
+
+// AspectCode returns the code for the shape of a pixel. The result is negative if there is no code.
+//
+// Parameters:
+//   - aspect: the width and the height without a common divisor.
+func AspectCode(aspect avutil.Rational) int { return slices.Index(pixelAspects[:], aspect) }
 
 // ReadDisplay reads the first part of the usability information.
 //

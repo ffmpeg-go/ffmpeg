@@ -30,14 +30,18 @@ import (
 
 // These are the types of NAL units.
 const (
-	unitSlice       = 1
-	unitPartitionA  = 2 // The headers of a slice that has its data in several units.
-	unitKeySlice    = 5 // A slice of a picture that starts a new sequence (IDR).
-	unitMessages    = 6
-	unitSPS         = 7
-	unitPPS         = 8
-	unitDelimiter   = 9
-	unitEndSequence = 10
+	unitSlice          = 1
+	unitPartitionA     = 2 // The headers of a slice that has its data in several units.
+	unitKeySlice       = 5 // A slice of a picture that starts a new sequence (IDR).
+	unitMessages       = 6
+	unitSPS            = 7
+	unitPPS            = 8
+	unitDelimiter      = 9
+	unitEndSequence    = 10
+	unitEndStream      = 11
+	unitFiller         = 12
+	unitSPSExtension   = 13
+	unitAuxiliarySlice = 19 // The transparency of a picture.
 )
 
 const (

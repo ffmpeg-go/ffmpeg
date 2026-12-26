@@ -95,6 +95,20 @@ func (f Family) IsParameterSet(kind byte) bool {
 	return false
 }
 
+// AppendStartCode writes the start code before a unit at the end of a buffer.
+//
+// Parameters:
+//   - dst: the buffer.
+//   - kind: the type of the unit.
+//   - isFirst: true if the unit is the first one of a packet.
+func (f Family) AppendStartCode(dst []byte, kind byte, isFirst bool) []byte {
+	// The standards require a longer start code for these units.
+	if isFirst || f.IsParameterSet(kind) || f == VVC && kind >= VVCOperatingPoint && kind <= VVCSuffixAPS {
+		dst = append(dst, 0)
+	}
+	return append(dst, startCode...)
+}
+
 // AppendUnit writes a start code and a unit at the end of a buffer.
 //
 // Parameters:
@@ -102,13 +116,8 @@ func (f Family) IsParameterSet(kind byte) bool {
 //   - unit: the unit.
 //   - isFirst: true if the unit is the first one of a packet.
 func (f Family) AppendUnit(dst, unit []byte, isFirst bool) []byte {
-	// The standards require a longer start code for these units.
 	kind, _ := f.Type(unit)
-	if isFirst || f.IsParameterSet(kind) || f == VVC && kind >= VVCOperatingPoint && kind <= VVCSuffixAPS {
-		dst = append(dst, 0)
-	}
-	dst = append(dst, startCode...)
-	return append(dst, unit...)
+	return append(f.AppendStartCode(dst, kind, isFirst), unit...)
 }
 
 // AppendLong writes a unit with a start code of 4 bytes at the end of a buffer.
