@@ -25,7 +25,6 @@ import (
 	"github.com/ffmpeg-go/ffmpeg/avcodec"
 	"github.com/ffmpeg-go/ffmpeg/avcodec/nal"
 	"github.com/ffmpeg-go/ffmpeg/avutil"
-	"github.com/ffmpeg-go/ffmpeg/internal/reftest"
 )
 
 // AppendImage adds the visible rows of all planes to data. The raw video of FFmpeg has the same order.
@@ -102,40 +101,18 @@ func AppendIVF(file []byte, tag string, packets ...[]byte) []byte {
 // The result is the number of packets that the decoder could not decode.
 func DecodeVideo(tb testing.TB, id avcodec.ID, data []byte, emit func(*avutil.Frame) error) (failed int) {
 	tb.Helper()
-	return decodeVideo(tb, id, data, avcodec.Packet{}, emit)
+	return newClip(tb, id, data).Decode(tb, emit)
 }
 
-// decodeVideo is [DecodeVideo] for packets with properties.
+// newClip returns a stream without a container, or the contents of an IVF file.
 //
-// Parameters:
-//   - tb, id, data, emit: refer to DecodeVideo.
-//   - properties: the packet that gives the properties of all packets.
-func decodeVideo(tb testing.TB, id avcodec.ID, data []byte, properties avcodec.Packet, emit func(*avutil.Frame) error) (failed int) {
+// Parameters: refer to DecodeVideo.
+func newClip(tb testing.TB, id avcodec.ID, data []byte) *Clip {
 	tb.Helper()
-	descriptor, err := avcodec.FindDecoder(id)
-	if err != nil {
-		tb.Fatal(err)
-	}
-	stream := avcodec.Parameters{Type: avcodec.Video, ID: id}
-	decoder, err := avcodec.OpenDecoder(descriptor, &stream, avutil.Rational{Num: 1, Den: 25}, avutil.NewOptions(nil))
-	if err != nil {
-		tb.Fatal(err)
-	}
-	defer avcodec.Close(decoder)
-	for _, p := range packetsOf(tb, id, data) {
-		packet := properties
-		packet.Data = p
-		if decoder.Decode(&packet, emit) != nil {
-			failed++
-		}
-	}
-	if err := decoder.Decode(nil, emit); err != nil {
-		tb.Fatal(err)
-	}
-	return failed
+	return &Clip{Parameters: avcodec.Parameters{Type: avcodec.Video, ID: id}, Packets: packetsOf(tb, id, data)}
 }
 
-// CheckDiscard makes sure that the user does not get the frames of packets with the property Discard.
+// CheckDiscard is [Clip.CheckDiscard] for a stream without a container, or an IVF file.
 //
 // Parameters:
 //   - tb: the test.
@@ -143,13 +120,7 @@ func decodeVideo(tb testing.TB, id avcodec.ID, data []byte, properties avcodec.P
 //   - data: the stream.
 func CheckDiscard(tb testing.TB, id avcodec.ID, data []byte) {
 	tb.Helper()
-	failed := decodeVideo(tb, id, data, avcodec.Packet{Discard: true}, func(f *avutil.Frame) error {
-		tb.Error("the decoder shows a frame")
-		return nil
-	})
-	if failed != 0 {
-		tb.Errorf("%d packets failed", failed)
-	}
+	newClip(tb, id, data).CheckDiscard(tb)
 }
 
 // CheckRecord decodes a stream with the size before each unit and the parameter sets in a record. MP4 files have this form. The frames
@@ -200,13 +171,21 @@ func CheckRecord(tb testing.TB, id avcodec.ID, data, record []byte) {
 //   - data: the stream.
 func VideoSummary(tb testing.TB, id avcodec.ID, data []byte) string {
 	tb.Helper()
+	return summary(func(emit func(*avutil.Frame) error) { DecodeVideo(tb, id, data, emit) })
+}
+
+// summary makes the description of [VideoSummary].
+//
+// Parameters:
+//   - decode: calls a function for each frame.
+func summary(decode func(emit func(*avutil.Frame) error)) string {
 	var (
 		format string
 		image  []byte
 		frames int
 		sum    uint32
 	)
-	DecodeVideo(tb, id, data, func(f *avutil.Frame) error {
+	decode(func(f *avutil.Frame) error {
 		format = fmt.Sprintf("%s %dx%d", f.PixelFormat, f.Width, f.Height)
 		image = AppendImage(image[:0], f)
 		sum = crc32.Update(sum, crc32.IEEETable, image)
@@ -225,29 +204,11 @@ func VideoSummary(tb testing.TB, id avcodec.ID, data []byte) string {
 //   - arguments: more arguments for the C version.
 func CompareVideo(t *testing.T, id avcodec.ID, data []byte, arguments ...string) {
 	t.Helper()
-	file := filepath.Join(t.TempDir(), "input")
-	if err := os.WriteFile(file, data, 0o600); err != nil {
-		t.Fatal(err)
-	}
 	format := string(id)
 	if bytes.HasPrefix(data, []byte(ivfSignature)) {
 		format = "ivf"
 	}
-	arguments = append(arguments, "-threads", "1", "-f", format, "-i", file, "-fps_mode", "passthrough", "-noautoscale")
-	want := reftest.FFmpeg(t, append(arguments, "-f", "rawvideo", "-")...)
-	var got []byte
-	DecodeVideo(t, id, data, func(f *avutil.Frame) error {
-		got = AppendImage(got, f)
-		return nil
-	})
-	if bytes.Equal(got, want) {
-		return
-	}
-	at := 0
-	for at < min(len(got), len(want)) && got[at] == want[at] {
-		at++
-	}
-	t.Errorf("got %d bytes, want %d bytes; the first difference is at byte %d", len(got), len(want), at)
+	compare(t, format, data, arguments, func(emit func(*avutil.Frame) error) { DecodeVideo(t, id, data, emit) })
 }
 
 // CheckVideoList decodes the files of a directory and compares each result with a line of a list. A line has the name of the

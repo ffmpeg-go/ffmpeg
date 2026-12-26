@@ -16,7 +16,7 @@
 
 // Ported to Go from libavcodec/vp3_parser.c and libavcodec/vp3.c in FFmpeg 9.1.
 
-// Package vp3 reads the headers of VP3, VP6 and Theora frames.
+// Package vp3 decodes VP3, VP4 and Theora video. It also has the parser for these codecs and VP6.
 package vp3
 
 import (
@@ -67,9 +67,7 @@ func (parser) Describe(stream *avcodec.Parameters) bool {
 	if err != nil {
 		return false
 	}
-	stream.Width, stream.Height = h.Width, h.Height
-	stream.PixelFormat, stream.SampleAspect, stream.FrameRate = h.PixelFormat, h.Aspect, h.FrameRate
-	stream.Color.Override(h.Color)
+	h.apply(stream)
 	return true
 }
 
@@ -82,11 +80,31 @@ type TheoraHeader struct {
 	Width, Height int // The size of the visible part of the picture.
 	CodedWidth    int
 	CodedHeight   int
+	Left, Below   int // The number of columns before the visible part, and the number of rows below it.
 	FrameRate     avutil.Rational
 	Aspect        avutil.Rational // The shape of a pixel, or zero.
 	Color         avutil.Color
 	PixelFormat   avutil.PixelFormat
 }
+
+// apply sets the properties of a stream.
+//
+// Parameters:
+//   - stream: the stream.
+func (h *TheoraHeader) apply(stream *avcodec.Parameters) {
+	stream.Width, stream.Height, stream.PixelFormat = h.Width, h.Height, h.PixelFormat
+	if h.Aspect.Num != 0 {
+		stream.SampleAspect = h.Aspect
+	}
+	if h.FrameRate.Num != 0 {
+		stream.FrameRate = h.FrameRate
+	}
+	stream.Color.Override(h.Color)
+}
+
+// alpha3 is the first version of Theora with more than one pixel format, and with all the tables in the third header. The rows of the
+// frames in earlier versions have the opposite sequence.
+const alpha3 = 0x030200
 
 // ReadTheoraHeader reads the first header of a Theora stream.
 //
@@ -103,12 +121,11 @@ func ReadTheoraHeader(header []byte) (h TheoraHeader, err error) {
 	h.Version = int(r.Bits(24))
 	h.CodedWidth, h.CodedHeight = int(r.Bits(16))<<4, int(r.Bits(16))<<4
 	h.Width, h.Height = h.CodedWidth, h.CodedHeight
-	x, y := 0, 0
-	if h.Version >= 0x030200 {
+	if h.Version >= alpha3 {
 		h.Width, h.Height = int(r.Bits(24)), int(r.Bits(24))
-		x, y = int(r.Bits(8)), int(r.Bits(8))
+		h.Left, h.Below = int(r.Bits(8)), int(r.Bits(8))
 	}
-	if avutil.CheckImageSize(h.Width, h.Height) != nil || h.Width+x > h.CodedWidth || h.Height+y > h.CodedHeight ||
+	if avutil.CheckImageSize(h.Width, h.Height) != nil || h.Width+h.Left > h.CodedWidth || h.Height+h.Below > h.CodedHeight ||
 		h.Width+512 < h.CodedWidth || h.Height+512 < h.CodedHeight || h.Width < 18 {
 		return incorrect("size")
 	}
@@ -121,13 +138,13 @@ func ReadTheoraHeader(header []byte) (h TheoraHeader, err error) {
 	if num, den := int64(r.Bits(24)), int64(r.Bits(24)); num != 0 && den != 0 {
 		h.Aspect, _ = avutil.Reduce(num, den, 1<<30)
 	}
-	if h.Version < 0x030200 {
+	if h.Version < alpha3 {
 		r.Skip(5) // The distance between key frames.
 	}
 	space := r.Bits(8)
 	r.Skip(24 + 6) // The bit rate and the quality.
 	h.PixelFormat = avutil.PixelFormatYUV420P
-	if h.Version >= 0x030200 {
+	if h.Version >= alpha3 {
 		r.Skip(5) // The distance between key frames.
 		formats := [4]avutil.PixelFormat{
 			avutil.PixelFormatYUV420P, avutil.PixelNone, avutil.PixelFormatYUV422P, avutil.PixelFormatYUV444P,

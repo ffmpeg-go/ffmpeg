@@ -112,6 +112,36 @@ func AddMeanOn2(dst []byte, stride int, b *Block) {
 	b[0] = 0
 }
 
+// takeFirstOn2 returns the pixels of a block that has only the first coefficient, which it clears. The result is the same as that of
+// [InverseOn2]. This is not so for [AddMeanOn2], which rounds in a different way.
+//
+// Parameters:
+//   - b: the coefficients.
+func takeFirstOn2(b *Block) int32 {
+	first := int32(b[0]) * cosine4 >> 16
+	b[0] = 0
+	return (first*cosine4>>16 + 8) >> 4
+}
+
+// WriteFirstOn2 is [WriteOn2] for a block that has only the first coefficient.
+//
+// Parameters: refer to WriteOn2.
+func WriteFirstOn2(dst []byte, stride int, b *Block) {
+	fill(dst, stride, clipByte(takeFirstOn2(b)+128))
+}
+
+// AddFirstOn2 is [AddOn2] for a block that has only the first coefficient.
+//
+// Parameters: refer to WriteOn2.
+func AddFirstOn2(dst []byte, stride int, b *Block) { AddValue.Best(dst, stride, takeFirstOn2(b)) }
+
+// These functions are [FilterEdge] for the edge of a block with the size 8x8. The first parameter starts two pixels before the block. The
+// others are the distance between two rows, and the limit.
+var (
+	FilterLeftOn2  = kernel.New(func(pix []byte, stride int, limit int32) { FilterEdge(pix, 1, stride, 8, limit) })
+	FilterAboveOn2 = kernel.New(func(pix []byte, stride int, limit int32) { FilterEdge(pix, stride, 1, 8, limit) })
+)
+
 // FilterEdge makes a small step at the edge of two blocks smaller.
 //
 // Parameters:

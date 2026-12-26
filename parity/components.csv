@@ -508,7 +508,7 @@ decoder,targa,core,yes,done,avcodec/still,libavcodec/targa.c,
 decoder,targa_y216,core,yes,todo,,libavcodec/targa_y216dec.c,
 decoder,tdsc,core,yes,todo,,libavcodec/tdsc.c,zlib mjpeg_decoder
 decoder,text,core,yes,done,avcodec/textsub,libavcodec/textdec.c libavcodec/ass.c,
-decoder,theora,core,yes,todo,,,vp3_decoder
+decoder,theora,core,yes,done,avcodec/vp3,,vp3_decoder
 decoder,thp,core,yes,done,avcodec/mjpeg,,mjpeg_decoder
 decoder,tiertexseqvideo,core,yes,todo,,libavcodec/tiertexseqv.c,
 decoder,tiff,core,yes,todo,,libavcodec/tiff.c libavcodec/lzw.c libavcodec/faxcompr.c libavcodec/tiff_common.c,mjpeg_decoder
@@ -543,8 +543,8 @@ decoder,vmix,core,yes,todo,,libavcodec/vmixdec.c,idctdsp
 decoder,vmnc,core,yes,todo,,libavcodec/vmnc.c,
 decoder,vnull,core,yes,todo,,libavcodec/null.c,
 decoder,vorbis,core,yes,done,avcodec/vorbis,libavcodec/vorbisdec.c libavcodec/vorbisdsp.c libavcodec/vorbis.c libavcodec/vorbis_data.c,
-decoder,vp3,core,yes,todo,,libavcodec/vp3.c libavcodec/jpegquanttables.c,hpeldsp vp3dsp videodsp
-decoder,vp4,core,yes,todo,,,vp3_decoder
+decoder,vp3,core,yes,done,avcodec/vp3,libavcodec/vp3.c libavcodec/jpegquanttables.c,hpeldsp vp3dsp videodsp
+decoder,vp4,core,yes,done,avcodec/vp3,,vp3_decoder
 decoder,vp5,core,yes,done,avcodec/vp6,libavcodec/vp5.c libavcodec/vp56.c libavcodec/vp56data.c libavcodec/vp5dsp.c libavcodec/vpx_rac.c,h264chroma hpeldsp videodsp vp3dsp
 decoder,vp6,core,yes,done,avcodec/vp6,libavcodec/vp6.c libavcodec/vp56.c libavcodec/vp56data.c libavcodec/vp6dsp.c libavcodec/vpx_rac.c,h264chroma hpeldsp huffman videodsp vp3dsp
 decoder,vp6a,core,yes,done,avcodec/vp6,,vp6_decoder

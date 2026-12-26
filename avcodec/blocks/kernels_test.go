@@ -36,6 +36,16 @@ func kernelCases() (cases []kerneltest.Case) {
 	transform := func(f func(b *[64]int16)) kerneltest.Call {
 		return func(_, _, _ []byte, words *[64]int16) int { f(words); return 0 }
 	}
+	filterEdge := func(f func(pix []byte, stride int, limit int32)) kerneltest.Call {
+		return func(dst, a, _ []byte, words *[64]int16) int {
+			// Random pixels have large steps. Make the steps smaller to use all parts of the filter.
+			for i := range dst {
+				dst[i] = 100 + a[i%len(a)]>>(words[1]&7)
+			}
+			f(dst, kerneltest.Stride, int32(words[0]&127))
+			return 0
+		}
+	}
 	cases = append(cases,
 		kerneltest.NewCase("forward transform", Forward, transform), kerneltest.NewCase("inverse transform", Inverse, transform),
 		kerneltest.NewCase("inverse transform of On2", InverseOn2, func(f func(b *Block, offset int32)) kerneltest.Call {
@@ -47,6 +57,7 @@ func kernelCases() (cases []kerneltest.Case) {
 				return 0
 			}
 		}),
+		kerneltest.NewCase("filter the left edge", FilterLeftOn2, filterEdge), kerneltest.NewCase("filter the upper edge", FilterAboveOn2, filterEdge),
 		kerneltest.NewCase("add a value", AddValue, func(f func(dst []byte, stride int, v int32)) kerneltest.Call {
 			return func(dst, _, _ []byte, words *[64]int16) int { f(dst, kerneltest.Stride, int32(words[0])); return 0 }
 		}),
@@ -121,6 +132,26 @@ func TestKernels(t *testing.T) { kerneltest.Compare(t, kernelCases()) }
 
 // BenchmarkKernels measures the speed of all versions.
 func BenchmarkKernels(b *testing.B) { kerneltest.Benchmark(b, kernelCases()) }
+
+// TestFirstOn2 compares the special code for a block that has only the first coefficient with the complete transform.
+func TestFirstOn2(t *testing.T) {
+	for first := -9000; first < 9000; first++ {
+		for name, functions := range map[string][2]func(dst []byte, stride int, b *Block){
+			"write": {WriteFirstOn2, WriteOn2}, "add": {AddFirstOn2, AddOn2},
+		} {
+			var results [2][64]byte
+			for i, f := range functions {
+				for j := range results[i] {
+					results[i][j] = byte(4 * j)
+				}
+				f(results[i][:], 8, &Block{int16(first)})
+			}
+			if results[0] != results[1] {
+				t.Fatalf("%s, the coefficient %d: got %v, want %v", name, first, results[0], results[1])
+			}
+		}
+	}
+}
 
 // TestMean compares the special code for a block that has only the first coefficient with the complete transform.
 func TestMean(t *testing.T) {

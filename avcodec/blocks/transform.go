@@ -125,8 +125,15 @@ func addValue(dst []byte, stride int, v int32) {
 // Parameters:
 //   - dst, stride: refer to [addPixels].
 //   - mean: the coefficient.
-func WriteMean(dst []byte, stride int, mean int16) {
-	row := uint64(clipByte(inverseMean(mean))) * 0x0101010101010101
+func WriteMean(dst []byte, stride int, mean int16) { fill(dst, stride, clipByte(inverseMean(mean))) }
+
+// fill writes the same value to all pixels of a block.
+//
+// Parameters:
+//   - dst, stride: refer to [addPixels].
+//   - v: the value.
+func fill(dst []byte, stride int, v uint8) {
+	row := uint64(v) * 0x0101010101010101
 	for y := range 8 {
 		binary.LittleEndian.PutUint64(dst[y*stride:], row)
 	}

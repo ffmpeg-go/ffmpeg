@@ -128,6 +128,30 @@ func (b *Base) newFrame(width, height, block int) (*avutil.Frame, error) {
 	return f, nil
 }
 
+// NewFlipped returns the visible part of a frame with the opposite sequence of rows. Some codecs start a picture with the lowest row.
+//
+// Parameters:
+//   - f: the frame. The size of the visible part is that in the stream.
+//   - left, top: the position of the visible part, after the change of the sequence.
+func (b *Base) NewFlipped(f *avutil.Frame, left, top int) (*avutil.Frame, error) {
+	out, err := b.NewFrame()
+	if err != nil {
+		return nil, err
+	}
+	out.Key, out.Picture, out.Interlaced = f.Key, f.Picture, f.Interlaced
+	descriptor := out.PixelFormat.Descriptor()
+	for plane := range descriptor.Planes() {
+		first, column := descriptor.PlaneHeight(plane, f.Height)-1-top, left
+		if plane == 1 || plane == 2 {
+			first, column = descriptor.PlaneHeight(plane, f.Height)-1-top>>descriptor.ChromaShiftY, left>>descriptor.ChromaShiftX
+		}
+		for y := range descriptor.PlaneHeight(plane, out.Height) {
+			copy(Row(out, plane, y), Row(f, plane, first-y)[column:])
+		}
+	}
+	return out, nil
+}
+
 // Kept is the common part of the decoders in which a packet changes the previous picture. It keeps this picture.
 type Kept struct {
 	Base

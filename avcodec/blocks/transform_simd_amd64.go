@@ -37,6 +37,8 @@ func init() {
 	Write.Add("avx2", writePixelsAVX2, hasAVX2)
 	AddValue.Add("avx2", addValueAVX2, hasAVX2)
 	InverseOn2.Add("avx2", inverseOn2AVX2, hasAVX2)
+	FilterLeftOn2.Add("avx2", filterLeftOn2AVX2, hasAVX2)
+	FilterAboveOn2.Add("avx2", filterAboveOn2AVX2, hasAVX2)
 	AddMean.Add("avx2", addMeanAVX2, hasAVX2)
 }
 
@@ -268,6 +270,65 @@ func (r *narrowRows) inverseOn2(round int16) {
 	r[1], r[2] = x1.Add(y1), x1.Sub(y1)
 	r[3], r[4] = x3.Add(odd3), x3.Sub(odd3)
 	r[5], r[6] = x2.Add(y2), x2.Sub(y2)
+}
+
+// filterOn2 does the same as [FilterEdge] for 8 positions along the edge. It returns the pixels before and after the edge, 8 of each.
+//
+// Parameters:
+//   - a, b: the two pixels before the edge.
+//   - c, d: the two pixels after the edge.
+//   - limit: refer to FilterEdge.
+func filterOn2(a, b, c, d archsimd.Uint8x16, limit int32) archsimd.Uint8x16 {
+	word := func(v archsimd.Uint8x16) archsimd.Int16x8 { return v.ExtendLo8ToUint16().AsInt16x8() }
+	before, after := word(b), word(c)
+	step := after.Sub(before)
+	v := word(a).Sub(word(d)).Add(step).Add(step).Add(step).Add(archsimd.BroadcastInt16x8(4)).ShiftAllRight(3)
+	size := v.Abs()
+	// The size decreases again above the limit, and is not less than zero.
+	size = size.Min(archsimd.BroadcastInt16x8(int16(2 * limit)).Sub(size).Max(archsimd.Int16x8{})).MulSign(v)
+	return pixels.LimitToBytes(archsimd.Int16x16{}.SetLo(before.Add(size)).SetHi(after.Sub(size)))
+}
+
+// filterAboveOn2AVX2 is the vector version of [FilterAboveOn2].
+//
+// Parameters: refer to FilterAboveOn2.
+func filterAboveOn2AVX2(pix []byte, stride int, limit int32) {
+	rows := pixels.NewView(pix, stride, 8, 4)
+	rows.StorePair8(stride, 2*stride, filterOn2(rows.Load8(0), rows.Load8(stride), rows.Load8(2*stride), rows.Load8(3*stride), limit))
+	archsimd.ClearAVXUpperBits()
+}
+
+// These are the sequences of bytes that exchange rows and columns.
+var (
+	fourColumns = [16]int8{0, 4, 8, 12, 1, 5, 9, 13, 2, 6, 10, 14, 3, 7, 11, 15}
+	twoColumns  = [16]int8{0, 8, 1, 9, 2, 10, 3, 11, 4, 12, 5, 13, 6, 14, 7, 15}
+)
+
+// filterLeftOn2AVX2 is the vector version of [FilterLeftOn2].
+//
+// Parameters: refer to FilterLeftOn2.
+func filterLeftOn2AVX2(pix []byte, stride int, limit int32) {
+	pixels.PrepareSmallVectors()
+	rows := pixels.NewView(pix, stride, 4, 8)
+	// four returns the columns of four rows. Each group of 4 bytes is a column.
+	four := func(at int) archsimd.Uint32x4 {
+		first := rows.Load4(at).AsUint32x4().InterleaveLo(rows.Load4(at + stride).AsUint32x4()).AsUint64x2()
+		second := rows.Load4(at + 2*stride).AsUint32x4().InterleaveLo(rows.Load4(at + 3*stride).AsUint32x4()).AsUint64x2()
+		return first.InterleaveLo(second).AsUint8x16().PermuteOrZero(archsimd.LoadInt8x16Array(&fourColumns)).AsUint32x4()
+	}
+	upper, lower := four(0), four(4*stride)
+	ab, cd := upper.InterleaveLo(lower).AsUint64x2(), upper.InterleaveHi(lower).AsUint64x2()
+	out := filterOn2(ab.AsUint8x16(), ab.InterleaveHi(ab).AsUint8x16(), cd.AsUint8x16(), cd.InterleaveHi(cd).AsUint8x16(), limit)
+	pairs := out.PermuteOrZero(archsimd.LoadInt8x16Array(&twoColumns)).AsUint16x8()
+	rows.Put2(1, pairs.GetElem(0))
+	rows.Put2(stride+1, pairs.GetElem(1))
+	rows.Put2(2*stride+1, pairs.GetElem(2))
+	rows.Put2(3*stride+1, pairs.GetElem(3))
+	rows.Put2(4*stride+1, pairs.GetElem(4))
+	rows.Put2(5*stride+1, pairs.GetElem(5))
+	rows.Put2(6*stride+1, pairs.GetElem(6))
+	rows.Put2(7*stride+1, pairs.GetElem(7))
+	archsimd.ClearAVXUpperBits()
 }
 
 // readPixelsAVX2 is [readPixels] with vectors.

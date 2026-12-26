@@ -177,29 +177,9 @@ func (d *decoder) decode(f *avutil.Frame) (*avutil.Frame, error) {
 	}
 	f.Interlaced = colors.hasFields
 	if d.isFlipped {
-		return d.flip(f)
+		return d.NewFlipped(f, 0, 0)
 	}
 	out := f.Share()
 	out.Width, out.Height = d.Stream.Width, d.Stream.Height
-	return out, nil
-}
-
-// flip returns a frame with the opposite sequence of rows.
-//
-// Parameters:
-//   - f: the frame.
-func (d *decoder) flip(f *avutil.Frame) (*avutil.Frame, error) {
-	out, err := d.NewFrame()
-	if err != nil {
-		return nil, err
-	}
-	out.Key, out.Picture, out.Interlaced = f.Key, f.Picture, f.Interlaced
-	descriptor := out.PixelFormat.Descriptor()
-	for plane := range descriptor.Planes() {
-		rows := descriptor.PlaneHeight(plane, f.Height)
-		for y := range descriptor.PlaneHeight(plane, out.Height) {
-			copy(picture.Row(out, plane, y), picture.Row(f, plane, rows-1-y))
-		}
-	}
 	return out, nil
 }
