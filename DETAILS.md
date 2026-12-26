@@ -826,6 +826,8 @@ These are the times of some picture filters for one second of 1280x720 video in 
 | `boxblur` | 114 | 79 |
 | `boxblur=20:1` | 89 | 38 |
 | `hqdn3d` | 98 | 156 |
+| `bm3d`, 3 frames | 1160 | 2720 |
+| `bm3d=group=8`, 3 frames | 22090 | 12500 |
 | `ciescope` | 340 | 622 |
 | `removelogo` with a logo of 200x80 | 819 | 181 |
 | `colormatrix=bt709:bt601` | 44 | 47 |
@@ -949,6 +951,8 @@ In a function with vectors, do not copy an array in a loop. The compiler uses ol
 The filter `estdif` compares the pixels near each pair of rows along many slopes. FFmpeg calculates the cost of each slope again for each pixel. The port calculates the costs of a full row for each slope and adds the adjacent costs. Thus the time increases less when the search is larger.
 
 The filter `removelogo` replaces each pixel of the logo with the mean value of the pixels in a circle. FFmpeg adds all pixels of the circle again for each pixel of the logo. The port keeps the sums of each row from its start, and thus it needs only two values for each row of the circle.
+
+The filter `bm3d` searches for similar blocks. It stops the comparison of two blocks when the difference is too large for the group. FFmpeg always compares all rows.
 
 For five pictures with 640x360 pixels, `elbg` needs 470 ms in the C version and 628 ms in the port. The benchmark `BenchmarkFind` in `internal/elbg` measures the algorithm.
 
@@ -1282,6 +1286,7 @@ These parts have a different behaviour:
 - If a picture has an odd number of rows, the filter `repeatfields` keeps the last row. FFmpeg does not copy this row.
 - The filter `boxblur` does not support floating-point formats, or formats with the two chroma values in one plane, such as `nv12`. FFmpeg permits these formats, but its result is not correct.
 - The filters `convolve`, `deconvolve`, `xcorrelate`, `fftfilt` and `fftdnoiz` agree with the C code of FFmpeg (`-cpuflags 0`). The assembly code of FFmpeg rounds the transforms differently.
+- The filter `bm3d` agrees with the assembly code of FFmpeg. For some options, such as `estim=final`, FFmpeg uses the same memory for the input and the output of a transform. Its C code, and its assembly code for groups of 64 blocks or more, then give an incorrect result.
 - If a plane has an odd width or height, the filters `convolve` and `deconvolve` repeat the nearest pixel outside the plane. FFmpeg can use old data for one column and one row.
 - Without the options `prev` and `next`, the filter `fftdnoiz` of FFmpeg can change a frame while it reads it. Then the result depends on whether other filters use the frame. The port always reads the original values.
 - In 8-bit formats, the filter `unpremultiply` limits the chroma to zero. In FFmpeg, a chroma value below zero becomes a large value.

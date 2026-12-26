@@ -2243,3 +2243,22 @@ func TestSphereSimilarityReference(t *testing.T) {
 	}
 	filtertest.CompareMessages(t, source+"yuv420p[a];testsrc2=d=0.12:s=200x100,format=yuv420p[b];[a][b]ssim360,metadata=print", first)
 }
+
+// TestBlockDenoiserReference compares the filter bm3d with FFmpeg.
+func TestBlockDenoiserReference(t *testing.T) {
+	const source = "testsrc2=d=0.08:s=96x66,noise=alls=30,format="
+	for _, options := range []string{
+		"", "sigma=10:block=8:bstep=3", "sigma=10:block=12", "sigma=10:block=20:group=4:bstep=30", "sigma=10:group=8:range=20:mstep=3",
+		"sigma=10:group=16:thmse=5000:hdthr=1:planes=5", "sigma=5:range=3:mstep=5:group=4",
+	} {
+		filtertest.Compare(t, source+"yuv420p,bm3d="+options, avfilter.Formats{})
+	}
+	// With these options, the C code of FFmpeg does not use the transforms with the same memory for the input and the output. It
+	// calculates such transforms incorrectly, but its assembly code calculates them correctly.
+	for _, format := range []string{"gray", "yuva422p10", "gbrap12", "yuv444p16"} {
+		filtertest.Compare(t, source+format+",bm3d=sigma=20:group=4", avfilter.Formats{}, "-cpuflags", "0")
+	}
+	for _, format := range []string{"gray", "yuvj444p", "gbrp"} {
+		filtertest.Compare(t, source+format+",split[a][b];[b]bm3d=sigma=10[c];[a][c]bm3d=sigma=20:estim=final:ref=1:group=4:enable='gte(n,1)'", avfilter.Formats{})
+	}
+}

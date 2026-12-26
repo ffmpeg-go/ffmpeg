@@ -1695,7 +1695,7 @@ filter,blend,core,yes,done,avfilter/picture,libavfilter/vf_blend.c libavfilter/f
 filter,blend_vulkan,gpu,no,todo,,libavfilter/vf_blend_vulkan.c libavfilter/framesync.c libavfilter/vulkan.c libavfilter/vulkan_filter.c,vulkan spirv_compiler
 filter,blockdetect,core,yes,done,avfilter/picture,libavfilter/vf_blockdetect.c,
 filter,blurdetect,core,yes,done,avfilter/picture,libavfilter/vf_blurdetect.c libavfilter/edge_common.c,
-filter,bm3d,core,yes,todo,,libavfilter/vf_bm3d.c libavfilter/framesync.c,
+filter,bm3d,core,yes,done,avfilter/picture,libavfilter/vf_bm3d.c libavfilter/framesync.c,
 filter,boxblur,gpl,yes,done,gpl/picture,libavfilter/vf_boxblur.c libavfilter/boxblur.c,gpl
 filter,boxblur_opencl,gpl,no,todo,,libavfilter/vf_avgblur_opencl.c libavfilter/opencl.c libavfilter/boxblur.c,opencl gpl
 filter,bs2b,wrappers,no,todo,,libavfilter/af_bs2b.c,libbs2b
