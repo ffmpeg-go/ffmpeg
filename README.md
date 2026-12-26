@@ -22,6 +22,7 @@ The program also sends and receives live streams:
 - It plays and makes MPEG-DASH streams (`.mpd`), live or recorded, as web players use them.
 - It plays network cameras and media servers with RTSP, and it sends live streams to such servers.
 - It sends and receives RTP streams for one receiver or for a group of receivers, with encryption if you want it. It also finds the streams that other programs announce on the network.
+- It sends and receives streams with SRT, which keeps the quality on connections that lose data. It can encrypt them with a password.
 - It uses TCP, UDP and encrypted (TLS) connections, and it reads and writes files on web servers.
 
 The project also includes a port of [SoX](https://codeberg.org/sox_ng/sox_ng), the audio tool. Almost all of its effects are ready for Go programs. The [SoX page](sox/README.md) tells you more.

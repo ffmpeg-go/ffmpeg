@@ -2192,7 +2192,7 @@ protocol,librtmps,wrappers,no,todo,,libavformat/librtmp.c,librtmp
 protocol,librtmpt,wrappers,no,todo,,libavformat/librtmp.c,librtmp
 protocol,librtmpte,wrappers,no,todo,,libavformat/librtmp.c,librtmp
 protocol,libsmbclient,wrappers,no,todo,,libavformat/libsmbclient.c,libsmbclient gplv3
-protocol,libsrt,wrappers,no,todo,,libavformat/libsrt.c,libsrt network
+protocol,libsrt,wrappers,no,done,avformat/srt,libavformat/libsrt.c,libsrt network
 protocol,libssh,wrappers,no,todo,,libavformat/libssh.c,libssh
 protocol,libzmq,wrappers,no,todo,,libavformat/libzmq.c,libzmq network
 protocol,md5,core,yes,done,avformat/file,libavformat/md5proto.c,

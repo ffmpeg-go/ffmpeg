@@ -78,7 +78,7 @@ func (r *rtpOptions) read(o *avutil.Options) {
 	}
 	u.connect = o.Bool("connect", false)
 	u.class = o.Int("dscp", -1, -1, 63)
-	u.timeout = microseconds(o, "timeout", "rw_timeout")
+	u.timeout = Microseconds(o, "timeout", "rw_timeout")
 	u.sources, u.blocks = o.String("sources", ""), o.String("block", "")
 	u.localAddress = o.String("localaddr", "")
 }

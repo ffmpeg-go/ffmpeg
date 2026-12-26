@@ -84,7 +84,7 @@ func (u *udpOptions) read(o *avutil.Options) {
 	u.connect = o.Bool("connect", false)
 	u.queueSize = o.Int("fifo_size", 7*4096, 0, math.MaxInt32) * queueUnit
 	u.ignoreOverrun = o.Bool("overrun_nonfatal", false)
-	u.timeout = microseconds(o, "timeout", "rw_timeout")
+	u.timeout = Microseconds(o, "timeout", "rw_timeout")
 	u.sources, u.blocks = o.String("sources", ""), o.String("block", "")
 }
 

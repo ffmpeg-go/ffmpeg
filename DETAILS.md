@@ -129,6 +129,7 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avformat/network` | The protocols `tcp`, `udp`, `unix`, `tls`, `httpproxy` and `rtp`, and the error correction `prompeg` |
 | `avformat/http` | The protocols `http`, `https` and `icecast`: files on web servers, uploads, internet radio, and a server for one client |
 | `avformat/rtmp` | The protocols `rtmp`, `rtmps`, `rtmpt`, `rtmpts`, `rtmpe` and `rtmpte`: live streams to and from media servers, and a server for one client |
+| `avformat/srt` | The protocol `srt` (secure reliable transport): live streams and files over connections that lose packets, with encryption |
 | `avformat/rtp` | RTP: the muxers `rtp` and `rtp_mpegts`, the conversion of media packets to RTP packets and back, the reports about the quality of the connection, the text that describes a session (SDP), and the protocol `srtp` with encryption |
 | `avformat/rtsp` | The demuxers `rtsp`, `sdp`, `rtp` and `sap`, and the muxers `rtsp` and `sap`: network cameras, media servers, and the announcements of streams in a network |
 | `swresample` | Conversion of the sample format, the sample rate and the channels, with dither |
@@ -1168,6 +1169,16 @@ The package `avformat/rtsp` has these parts:
 - `play` is the demuxer `rtsp`. If no packet arrives over UDP, it starts again with TCP. `listen` lets one client send a stream to this program.
 - `mux` publishes a stream on a server. `sap` and `sapmux` find and announce streams.
 
+The package `avformat/srt` is a new program from the specification of SRT, because FFmpeg uses the library libsrt. It has these parts:
+
+- `packet` has the headers and the numbers of the packets. `greeting` has the messages before the connection is open. `keys` has the encryption.
+- `handshake` starts a connection in the modes `caller`, `listener` and `rendezvous`.
+- `sender` keeps the packets until the receiver has them. `congestion` controls its speed: a constant limit for live streams, and a search for the best speed for files.
+- `receiver` puts the packets in the correct order, and gives each packet to the reader at its time. The delay is the option `latency`.
+- `connection` has one goroutine that receives packets, and one goroutine for the work that depends on the time.
+
+One connection on one computer transports more than 60 MB in each second. The usual limit of SRT is 125 MB in each second (`maxbw`).
+
 The first interrupt (Ctrl-C) ends the context of the inputs. The command then writes the end of the output files and closes the connections. The second interrupt stops the program immediately.
 
 The protocol `udp` receives packets in a separate goroutine and keeps them in a queue. Thus the operating system does not lose packets while the program decodes. A packet of 1316 bytes takes approximately 13 µs through the queue and 4 µs without it (`fifo_size=0`), which is sufficient for more than 700 Mbit/s.
@@ -1240,6 +1251,10 @@ These parts have a different behaviour:
 - If a server rejects a file, the muxers `hls` and `dash` try it again one time, and then stop with an error. FFmpeg does this only for persistent connections. The option `ignore_io_errors` continues the stream.
 - The protocol `rtmpt` always sends all data that waits in one request. Thus the option `rtmp_flush_interval` has no effect. At the end, it sends the last packets, which FFmpeg discards.
 - The protocol `rtmpe` finds the key of the server also if the server puts it in the other half of the handshake.
+- At the end of a live stream, the protocol `srt` waits until the receiver has all data. FFmpeg closes the connection immediately, and the receiver loses the last packets.
+- After the other program closes an SRT connection, the input ends without an error. FFmpeg shows an error.
+- The protocol `srt` has the option `localaddr` for the mode `rendezvous`. FFmpeg uses the address of the other computer for the local socket, and thus this mode operates only on one computer.
+- The modes of libsrt for groups of connections and for packet filters are not available. FFmpeg does not have options for them.
 - At the end of a stream, the RTP muxers send the last sound packets, which FFmpeg discards.
 - An RTP receiver ignores packets that arrive two times. FFmpeg uses them, and the picture can be damaged.
 - An RTP receiver knows MPEG audio and MPEG video also with a dynamic format number, and it sets the key frames of Theora, VP9 and VC-2.
