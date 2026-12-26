@@ -183,12 +183,12 @@ func TestAACEncoderAgainstFFmpeg(t *testing.T) {
 	compareAll(t, input, all)
 }
 
-// TestVorbisAgainstFFmpeg compares the decoder for Vorbis. The encoder of FFmpeg makes the streams.
+// TestVorbisAgainstFFmpeg compares the encoder and the decoder for Vorbis. The encoder of FFmpeg makes the streams for the decoder.
 func TestVorbisAgainstFFmpeg(t *testing.T) {
 	input := t.TempDir()
 	writeAudio(t, input)
 	var all []comparison
-	for i, options := range []string{"-i sound.wav -ac 2", "-i sound.wav -ac 2 -q:a 8 -ar 22050"} {
+	for i, options := range []string{"-i sound.wav -ac 2", "-i sound.wav -ac 2 -q:a 3"} {
 		name := fmt.Sprintf("%d.ogg", i)
 		encode := reftest.Command(t, append(strings.Fields(options), "-c:a", "vorbis", "-strict", "-2", name)...)
 		encode.Dir = input
@@ -198,6 +198,7 @@ func TestVorbisAgainstFFmpeg(t *testing.T) {
 		for _, start := range []string{"", "-ss 1.2 "} {
 			all = append(all, comparison{args: start + "-i " + name + " -bitexact -c:a pcm_f32le -f framecrc -", plain: true})
 		}
+		all = append(all, comparison{args: options + " -c:a vorbis -strict -2 -bitexact OUT/" + name, out: name, plain: true})
 	}
 	compareAll(t, input, all)
 }

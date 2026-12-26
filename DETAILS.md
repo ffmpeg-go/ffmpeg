@@ -45,7 +45,7 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avcodec/pcm`, `avcodec/flac`, `avcodec/mpegaudio`, `avcodec/rawvideo` | The codecs. `mpegaudio` has the decoders for MP1, MP2 and MP3, and the MP2 encoders |
 | `avcodec/ac3` | The decoders and the encoders for AC-3 and E-AC-3, with floating-point and fixed-point numbers, the parser, and the bitstream filter `eac3_core` |
 | `avcodec/aac` | The decoders for AAC, HE-AAC and USAC (xHE-AAC) with floating-point numbers, the decoders for AAC and HE-AAC with fixed-point numbers, the decoder for LATM, the encoder for AAC, the parsers, and the bitstream filter `aac_adtstoasc` |
-| `avcodec/vorbis` | The decoder and the parser for Vorbis |
+| `avcodec/vorbis` | The encoder, the decoder and the parser for Vorbis |
 | `avcodec/vp3`, `avcodec/vpx`, `avcodec/dirac` | The parsers and the headers of these codecs, which the containers need |
 | `avcodec/nal`, `avcodec/av1`, `avcodec/mpeg4audio`, `avcodec/opus` | The parts of these streams that the containers need: units with start codes (H.264, HEVC, VVC), the units and the sequence header of AV1, the configuration of AAC, and the durations of Opus packets |
 | `avcodec/h264`, `avcodec/hevc`, `avcodec/mpegvideo`, `avcodec/mpeg4video`, `avcodec/h263`, `avcodec/h261`, `avcodec/mjpeg` | The parsers of these video codecs. They also find the properties of a stream (size, pixel format, colors, frame rate) while the decoders are not in the port yet |
@@ -357,6 +357,13 @@ This table compares the Vorbis decoder for files at 44.1 kHz. Old files use the 
 | --- | ---: | ---: | ---: |
 | Floor of type 1 | 772 | 827 | 1105 |
 | Floor of type 0 | 1424 | 1312 | 1537 |
+
+This table compares the Vorbis encoder for 4.5 minutes of audio at 48 kHz, with 2 channels. As in FFmpeg, the encoder is experimental. Thus it needs the option `-strict experimental`. Most of the time goes to the search of the nearest vector in a codebook.
+
+| Quality | C version | Port, vector code | Port, plain Go |
+| --- | ---: | ---: | ---: |
+| `-q:a 3` | 3105 | 1098 | 2087 |
+| `-q:a 8` (usual) | 4392 | 1612 | 3645 |
 
 This table compares the MP2 encoders for 4.5 minutes of audio at 48 kHz.
 

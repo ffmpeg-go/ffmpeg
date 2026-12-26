@@ -335,6 +335,8 @@ type Descriptor struct {
 
 	// Options lists the names of the options that the codec reads.
 	Options []string
+
+	Experimental bool // The user must permit this codec with the option "strict experimental".
 }
 
 // DecoderDescriptor describes a decoder.

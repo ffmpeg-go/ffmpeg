@@ -126,6 +126,7 @@ func OpenEncoder(d *EncoderDescriptor, frames *Parameters, base avutil.Rational,
 		}
 		frames = &complete
 	}
+	compliance := options.Compliance()
 	e, err := d.New(frames, options)
 	// A bad option is frequently the cause of the other error. Thus report it first.
 	if optionErr := options.Err(); optionErr != nil {
@@ -133,6 +134,10 @@ func OpenEncoder(d *EncoderDescriptor, frames *Parameters, base avutil.Rational,
 	}
 	if err != nil {
 		return nil, err
+	}
+	if d.Experimental && compliance > avutil.ComplianceExperimental {
+		Close(e)
+		return nil, fmt.Errorf("the encoder %q is experimental. To use it, give the option -strict experimental: %w", d.Name, avutil.ErrUnsupported)
 	}
 	if size := e.Parameters().FrameSize; size > 0 && d.Type == Audio {
 		return &framer{Encoder: e, size: size, pad: !d.SmallLastFrame, base: base}, nil
