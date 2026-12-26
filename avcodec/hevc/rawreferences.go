@@ -78,11 +78,11 @@ func (h *RawRefPicSet) code(c *cbs.Coder, previous []RawRefPicSet, inSlice bool)
 	negative, positive := len(h.Negative), len(h.Positive)
 	c.UE("num_negative_pics", &negative, 0, mostPictures-1)
 	c.UE("num_positive_pics", &positive, 0, mostPictures-1-negative)
-	for i := range sized(c, &h.Negative, negative) {
+	for i := range cbs.Sized(c, &h.Negative, negative) {
 		c.UE("delta_poc_s0_minus1", &h.Negative[i].DeltaPOCMinus1, 0, mostStep, i)
 		c.Flag("used_by_curr_pic_s0_flag", &h.Negative[i].UsedByCurrPicFlag, i)
 	}
-	for i := range sized(c, &h.Positive, positive) {
+	for i := range cbs.Sized(c, &h.Positive, positive) {
 		c.UE("delta_poc_s1_minus1", &h.Positive[i].DeltaPOCMinus1, 0, mostStep, i)
 		c.Flag("used_by_curr_pic_s1_flag", &h.Positive[i].UsedByCurrPicFlag, i)
 	}

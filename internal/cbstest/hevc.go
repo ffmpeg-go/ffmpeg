@@ -35,23 +35,6 @@ const (
 //   - kind: the type of the unit.
 func hevcHeader(kind int) []byte { return []byte{byte(kind << 1), 1} }
 
-// hevcStart makes the first bits of a unit. The generator cannot make them, because random bits are rarely correct. The bits
-// after them are random up to the end of a byte.
-//
-// Parameters:
-//   - g: the generator of the stream.
-//   - kind: the type of the unit.
-//   - write: writes the bits after the header.
-func hevcStart(g *Generator, kind int, write func(w *cbs.Coder)) []byte {
-	w := cbs.NewWriter()
-	w.WriteBytes(hevcHeader(kind))
-	write(w)
-	for !w.Aligned() {
-		w.WriteBits(1, uint32(g.Random.IntN(2)))
-	}
-	return w.Take()
-}
-
 // writeProfile writes a random profile. Some bits must be zero, and the profile selects them.
 //
 // Parameters:
@@ -216,14 +199,14 @@ func hevcSets(tb testing.TB, g *Generator) []cbs.Unit {
 		g.Reset() // The generator must not use a set that the function rejects.
 		last := g.Random.IntN(4)
 		vps := g.AnyUnit(tb, hevcVPS, func() ([]byte, int) {
-			return hevcStart(g, hevcVPS, func(w *cbs.Coder) {
+			return g.start(hevcHeader(hevcVPS), func(w *cbs.Coder) {
 				w.WriteBits(16, 0x0C11|g.Random.Uint32()&7<<4|uint32(last)<<1)
 				w.WriteBits(16, 0xFFFF)
 				writeLevels(g, w, last)
 			}), 300
 		}, func(u *cbs.Unit) bool { return u.Content.(*hevc.RawVPS).NumLayerSetsMinus1 < 4 })
 		sps := g.AnyUnit(tb, hevcSPS, func() ([]byte, int) {
-			return hevcStart(g, hevcSPS, func(w *cbs.Coder) {
+			return g.start(hevcHeader(hevcSPS), func(w *cbs.Coder) {
 				w.WriteBits(8, uint32(last)<<1|1)
 				writeLevels(g, w, last)
 				id, format := 0, g.Random.IntN(4)
@@ -258,7 +241,7 @@ func hevcSets(tb testing.TB, g *Generator) []cbs.Unit {
 func moreHEVCSets(tb testing.TB, g *Generator) (units []cbs.Unit) {
 	const size, allLayers = 1500, 7
 	units = append(units, g.AnyUnit(tb, hevcSPS, func() ([]byte, int) {
-		start := hevcStart(g, hevcSPS, func(w *cbs.Coder) { w.WriteBits(7, allLayers) })
+		start := g.start(hevcHeader(hevcSPS), func(w *cbs.Coder) { w.WriteBits(7, allLayers) })
 		start[1] |= 1 << 3 // The set is for the layer 1.
 		return start, size
 	}, func(u *cbs.Unit) bool { return u.Content.(*hevc.RawSPS).SeqParameterSetID > 0 }))

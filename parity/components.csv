@@ -1229,7 +1229,7 @@ demuxer,voc,core,yes,todo,,libavformat/vocdec.c libavformat/voc_packet.c libavfo
 demuxer,vpk,core,yes,todo,,libavformat/vpk.c,
 demuxer,vplayer,core,yes,todo,,libavformat/vplayerdec.c libavformat/subtitles.c,
 demuxer,vqf,core,yes,todo,,libavformat/vqf.c,
-demuxer,vvc,core,yes,in_progress,avformat/elementary,libavformat/vvcdec.c libavformat/rawdec.c,
+demuxer,vvc,core,yes,done,avformat/elementary,libavformat/vvcdec.c libavformat/rawdec.c,
 demuxer,w64,core,yes,todo,,libavformat/wavdec.c libavformat/w64.c libavformat/pcm.c,wav_demuxer
 demuxer,wady,core,yes,todo,,libavformat/wady.c libavformat/pcm.c,
 demuxer,wav,core,yes,in_progress,avformat/wav,libavformat/wavdec.c libavformat/pcm.c,riffdec
@@ -1428,7 +1428,7 @@ muxer,uncodedframecrc,core,yes,todo,,libavformat/uncodedframecrcenc.c libavforma
 muxer,vc1,core,yes,in_progress,avformat/elementary,libavformat/rawenc.c,
 muxer,vc1t,core,yes,todo,,libavformat/vc1testenc.c,
 muxer,voc,core,yes,todo,,libavformat/vocenc.c libavformat/voc.c,
-muxer,vvc,core,yes,in_progress,avformat/elementary,libavformat/rawenc.c,
+muxer,vvc,core,yes,done,avformat/elementary,libavformat/rawenc.c,
 muxer,w64,core,yes,todo,,libavformat/wavenc.c libavformat/w64.c,wav_muxer
 muxer,wav,core,yes,in_progress,avformat/wav,libavformat/wavenc.c,riffenc
 muxer,webm,core,yes,done,avformat/matroska,libavformat/matroskaenc.c libavformat/matroska.c libavformat/opus_frame_duration_tab.c,
@@ -1505,7 +1505,7 @@ parser,vorbis,core,yes,done,avcodec/vorbis,,
 parser,vp3,core,yes,done,avcodec/vp3,libavcodec/vp3_parser.c,
 parser,vp8,core,yes,done,avcodec/vpx,libavcodec/vp8_parser.c,
 parser,vp9,core,yes,done,avcodec/vpx,libavcodec/vp9_parser.c,
-parser,vvc,core,yes,todo,,libavcodec/vvc_parser.c,cbs_h266
+parser,vvc,core,yes,done,avcodec/vvc,libavcodec/vvc_parser.c,cbs_h266
 parser,webp,core,yes,todo,,libavcodec/webp_parser.c,
 parser,xbm,core,yes,todo,,libavcodec/xbm_parser.c,
 parser,xma,core,yes,todo,,libavcodec/xma_parser.c,
@@ -1563,8 +1563,8 @@ bsf,vp9_metadata,core,yes,todo,,libavcodec/bsf/vp9_metadata.c,cbs_vp9
 bsf,vp9_raw_reorder,core,yes,todo,,libavcodec/bsf/vp9_raw_reorder.c,
 bsf,vp9_superframe,core,yes,done,avcodec/vpx,libavcodec/bsf/vp9_superframe.c,
 bsf,vp9_superframe_split,core,yes,done,avcodec/vpx,libavcodec/bsf/vp9_superframe_split.c,
-bsf,vvc_metadata,core,yes,todo,,libavcodec/bsf/h266_metadata.c,cbs_h266
-bsf,vvc_mp4toannexb,core,yes,in_progress,avcodec/bsf,libavcodec/bsf/vvc_mp4toannexb.c,
+bsf,vvc_metadata,core,yes,done,avcodec/vvc,libavcodec/bsf/h266_metadata.c,cbs_h266
+bsf,vvc_mp4toannexb,core,yes,done,avcodec/bsf,libavcodec/bsf/vvc_mp4toannexb.c,
 filter,a3dscope,core,yes,todo,,libavfilter/avf_a3dscope.c,
 filter,aap,core,yes,todo,,libavfilter/af_aap.c,
 filter,abench,core,yes,todo,,libavfilter/f_bench.c,

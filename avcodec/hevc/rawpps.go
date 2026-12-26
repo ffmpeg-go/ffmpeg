@@ -390,7 +390,7 @@ func (h *RawPPSMultilayerExtension) code(c *cbs.Coder, vps *RawVPS) {
 		c.Fail("no video parameter set is active")
 	}
 	c.UE("num_ref_loc_offsets", &h.NumRefLocOffsets, 0, vps.MaxLayersMinus1)
-	for i := range sized(c, &h.RefLocOffsets, h.NumRefLocOffsets) {
+	for i := range cbs.Sized(c, &h.RefLocOffsets, h.NumRefLocOffsets) {
 		h.RefLocOffsets[i].code(c, i)
 	}
 	c.Flag("colour_mapping_enabled_flag", &h.ColourMappingEnabledFlag)
