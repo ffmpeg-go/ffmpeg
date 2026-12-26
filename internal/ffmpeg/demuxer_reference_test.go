@@ -98,3 +98,38 @@ func TestDVAgainstFFmpeg(t *testing.T) {
 		{name: "silent.dv", options: "-s 720x480 -r 30000/1001 -pix_fmt yuv422p -an -t 0.8", ignore: size},
 	})
 }
+
+// TestMPEGPSAgainstFFmpeg compares the demuxer for MPEG program streams with the C version.
+func TestMPEGPSAgainstFFmpeg(t *testing.T) {
+	compareDemuxers(t, []madeFile{
+		{name: "one.mpg", options: "-c:v mpeg1video -bf 2 -c:a mp2 -f mpeg"},
+		{name: "two.mpg", options: "-map 1 -map 0 -map 1 -c:v mpeg2video -g 5 -c:a:0 mp2 -c:a:1 ac3 -f vob"},
+		{name: "disc.vob", options: "-c:v mpeg2video -c:a dca -strict -2 -ar 48000 -ac 2 -b:a 512k -f dvd"},
+		{name: "part.mpg", options: "-c:v mpeg4 -c:a mp2 -f mpeg", read: []string{"-ss 1.2 -t 0.3"}},
+	})
+}
+
+// TestRawStreamsAgainstFFmpeg compares the demuxers for video without a container with the C version.
+func TestRawStreamsAgainstFFmpeg(t *testing.T) {
+	compareDemuxers(t, []madeFile{
+		{name: "plain.y4m", options: "-pix_fmt yuv420p"},
+		{name: "deep.y4m", options: "-pix_fmt yuv422p10le -strict -1 -aspect 16:9"},
+		{name: "gray.y4m", options: "-pix_fmt gray"},
+		{name: "a.v210", options: "-c:v v210 -f rawvideo", always: "-f v210 -video_size 128x96", read: []string{"-framerate 10"}},
+		{name: "a.yuv10", options: "-c:v v210 -f rawvideo", always: "-f v210x -video_size 128x96"},
+		{name: "a.uyvy", options: "-pix_fmt uyvy422 -f rawvideo", always: "-f bitpacked -pixel_format uyvy422 -video_size 128x96"},
+		{name: "a.bitpacked", options: "-pix_fmt yuv422p10le -c:v bitpacked -f rawvideo", always: "-f bitpacked -pixel_format yuv422p10le -video_size 128x96"},
+	})
+}
+
+// TestYUV4MPEGMuxerAgainstFFmpeg compares the YUV4MPEG muxer with the C version.
+func TestYUV4MPEGMuxerAgainstFFmpeg(t *testing.T) {
+	var all []comparison
+	for _, options := range []string{
+		"", "-pix_fmt yuv411p", "-pix_fmt yuv444p", "-pix_fmt gray", "-pix_fmt yuv420p12le -strict -1", "-pix_fmt yuva444p -strict -1",
+	} {
+		all = append(all, comparison{args: "-i altref.ivf -frames:v 5 " + options + " -f yuv4mpegpipe -", plain: true})
+	}
+	all = append(all, comparison{args: "-i altref.ivf -pix_fmt yuv420p12le -f yuv4mpegpipe -", failure: true})
+	compareAll(t, "../../avcodec/vp9/testdata", all)
+}

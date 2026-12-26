@@ -16,12 +16,14 @@ package elementary_test
 
 import (
 	"bytes"
+	"io"
 	"testing"
 
 	"github.com/ffmpeg-go/ffmpeg/avcodec"
 	"github.com/ffmpeg-go/ffmpeg/avformat"
 	"github.com/ffmpeg-go/ffmpeg/avutil"
 	"github.com/ffmpeg-go/ffmpeg/internal/formattest"
+	"github.com/ffmpeg-go/ffmpeg/internal/testmedia"
 
 	_ "github.com/ffmpeg-go/ffmpeg/internal/components"
 )
@@ -156,5 +158,89 @@ func BenchmarkParse(b *testing.B) {
 				split(in.Streams[0].ID, stream, 1024)
 			}
 		})
+	}
+}
+
+// headed lists the files that have a header before each picture.
+var headed = []struct {
+	file, demuxer string
+	end           error // The error at the end of the file.
+}{
+	{"camera.iv8", "iv8", avutil.ErrInvalidData},
+	{"times.rcv", "vc1test", io.EOF},
+	{"recorder.cgi", "ingenient", avutil.ErrInvalidData},
+}
+
+// TestHeaders compares the packets of files that have a header before each picture with those of FFmpeg.
+func TestHeaders(t *testing.T) {
+	for _, c := range headed {
+		formattest.CheckReferenceUntil(t, "", c.file, c.end)
+		formattest.Damage(t, c.demuxer, formattest.Load(t, c.file), nil)
+	}
+}
+
+// FuzzHeaders reads files that the fuzzer makes.
+func FuzzHeaders(f *testing.F) {
+	for _, c := range headed {
+		f.Add(formattest.Load(f, c.file))
+	}
+	f.Fuzz(func(t *testing.T, data []byte) {
+		for _, c := range headed {
+			formattest.CheckDamaged(t, c.demuxer, data, false)
+		}
+	})
+}
+
+// TestIPU reads the header of a file for the PlayStation 2.
+func TestIPU(t *testing.T) {
+	data := append([]byte("ipum\x01\x00\x00\x00\x20\x00\x10\x00\x02\x00\x00\x00"), bytes.Repeat([]byte{0, 0, 1, 0xB0}, 9)...)
+	in, _ := formattest.Read(t, "", data, nil)
+	if s := in.Streams[0]; in.Format.Name != "ipu" || s.Width != 32 || s.Height != 16 || s.Frames != 2 {
+		t.Errorf("got the format %s, the size %dx%d and %d frames", in.Format.Name, s.Width, s.Height, s.Frames)
+	}
+}
+
+// TestProbeOther finds the format of data for which the port has no decoder.
+func TestProbeOther(t *testing.T) {
+	unit := func(code byte, rest ...byte) []byte { return append([]byte{0, 0, 1, code}, rest...) }
+	join := func(parts ...[]byte) []byte { return bytes.Join(parts, nil) }
+	filler := bytes.Repeat([]byte{0x55}, 40)
+	sized := func(size int, parts ...[]byte) []byte { return append(join(parts...), make([]byte, size)...) }
+	vc1 := unit(0x0F, 0xCB, 1, 2, 3, 4, 5, 6)
+	vc1Picture := join(unit(0x0D, filler...), unit(0x0D, filler...))
+	picture := []byte{0xFF, 0x4F, 0xFF, 0x51, 0, 4, 9, 9, 0xFF, 1, 2}
+	dnxhd := func(start byte, compression uint16) []byte {
+		b := make([]byte, 0x280)
+		copy(b, []byte{0, 0, 2, 0x80, start})
+		b[0x18], b[0x1A], b[0x2A], b[0x2B] = 4, 7, byte(compression>>8), byte(compression)
+		return b
+	}
+	for _, c := range []struct {
+		name, want string
+		file       string // The name of the file.
+		data       []byte
+	}{
+		{"AVS", "cavsvideo", "", join(unit(0xB0, 0x48), filler, unit(0xB3), unit(0), unit(1), filler)},
+		{"AVS with a different profile", "", "", join(unit(0xB0, 0x47), filler, unit(0xB3), unit(0), unit(1), filler)},
+		{"AVS with slices that are not in order", "", "", join(unit(0xB0, 0x48), filler, unit(0xB3), unit(1), unit(0), filler)},
+		{"AVS2", "avs2", "", join(unit(0xB0, 0x32), filler, unit(0xB3), unit(0), filler, unit(0xB1))},
+		{"AVS3", "avs3", "a.avs3", join(unit(0xB0, 0x22), filler, unit(0xB3), unit(0), filler)},
+		{"Dirac", "dirac", "", sized(20, []byte("BBCD\x00\x00\x00\x00\x0D\x00\x00\x00\x00BBCD"))},
+		{"DNxHD", "dnxhd", "", dnxhd(1, 1237)},
+		{"DNxHR", "dnxhd", "", dnxhd(3, 1271)},
+		{"DNxHD with an unknown code", "", "", dnxhd(1, 1300)},
+		{"VC-1", "vc1", "", join(vc1, unit(0x0E, 1, 2, 3), vc1Picture)},
+		{"VC-1 without an entry point", "", "", join(vc1, vc1Picture)},
+		{"JPEG 2000", "mjpeg_2000", "", join(picture, picture, picture, picture)},
+	} {
+		in, err := avformat.NewInput(&testmedia.Memory{Data: append(c.data, make([]byte, 100)...)}, c.file, avformat.InputOptions{HeaderOnly: true})
+		got := ""
+		if err == nil {
+			got = in.Format.Name
+			in.Close()
+		}
+		if got != c.want {
+			t.Errorf("%s: got the format %q, want %q (%v)", c.name, got, c.want, err)
+		}
 	}
 }
