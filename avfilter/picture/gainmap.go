@@ -251,7 +251,7 @@ func (g *gainMapper) setColors(base, alternate *avutil.Frame) error {
 	default:
 		g.sign = 0
 		if !g.warned {
-			g.context.Log("The two pictures are for the same luminance (%g cd/m²). The gain map is empty.", whites[0])
+			g.context.Log("Base and alternate renditions have the same peak luminance (%g nits), gain map will be empty", whites[0])
 			g.warned = true
 		}
 	}
@@ -477,7 +477,8 @@ func (l *lightCurve) light(v [3]float32) [3]float32 {
 		position := min(max(v[i], 0), 1) * float32(len(l.table)-2)
 		index := int(position)
 		first, second := l.table[index], l.table[index+1]
-		v[i] = first + float32((position-float32(index))*(second-first))
+		rest := position - float32(index)
+		v[i] = first + float32(rest*(second-first))
 	}
 	return v
 }
