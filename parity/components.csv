@@ -164,7 +164,7 @@ decoder,dsd_msbf_planar,core,yes,done,avcodec/dsd,libavcodec/dsddec.c libavcodec
 decoder,dsicinaudio,core,yes,done,avcodec/dpcm,libavcodec/dsicinaudio.c,
 decoder,dsicinvideo,core,yes,todo,,libavcodec/dsicinvideo.c,
 decoder,dss_sp,core,yes,done,avcodec/dss,libavcodec/dss_sp.c,
-decoder,dst,core,yes,todo,,libavcodec/dstdec.c libavcodec/dsd.c,
+decoder,dst,core,yes,done,avcodec/dsd,libavcodec/dstdec.c libavcodec/dsd.c,
 decoder,dvaudio,core,yes,todo,,libavcodec/dvaudiodec.c,
 decoder,dvbsub,core,yes,todo,,libavcodec/dvbsubdec.c,
 decoder,dvdsub,core,yes,todo,,libavcodec/dvdsubdec.c libavcodec/dvdsub.c,
