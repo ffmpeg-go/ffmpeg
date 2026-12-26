@@ -34,7 +34,7 @@ reference:
 sox-reference:
 	scripts/build-sox-reference.sh $(SOX)
 
-# Update the parity report after a change to parity/components.csv.
+# Check parity/components.csv and show the parity report.
 parity:
-	go run ./tools/cmd/parity summary
 	go run ./tools/cmd/parity check
+	go run ./tools/cmd/parity summary
