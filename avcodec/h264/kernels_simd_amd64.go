@@ -27,8 +27,10 @@ import (
 
 func init() {
 	byteKernels.Add("avx2", kernels[uint8]{
-		halfHorizontalAVX2, halfVerticalAVX2, halfBothAVX2, meanBlockAVX2, moveChromaAVX2, deblockLumaAVX2, deblockChromaAVX2,
+		halfHorizontalAVX2, halfVerticalAVX2, halfBothAVX2, copyBlock[uint8], meanBlockAVX2, moveChromaAVX2, deblockLumaAVX2, deblockChromaAVX2,
+		addTransform4x4[uint8], addTransform8x8[uint8], addMean[uint8],
 	}, archsimd.X86.AVX2())
+	addAssembly() // This is last, because the assembly code is the fastest.
 }
 
 // vectorSize is the number of samples that the vector code reads at the same time.

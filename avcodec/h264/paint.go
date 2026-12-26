@@ -265,11 +265,11 @@ func (p *samplePainter[P]) addBlock(s *slice, t blockType, index int, pix []P, s
 	case s.isRaw():
 		addDifferences(pix, stride, size, block)
 	case count == 1 && block[0] != 0:
-		addMean(pix, stride, size, &block[0], p.most)
+		p.addMean(pix, stride, size, &block[0], p.most)
 	case size == 8:
-		addTransform8x8(pix, stride, (*[64]int32)(block), p.most)
+		p.addTransform8(pix, stride, (*[64]int32)(block), p.most)
 	default:
-		addTransform4x4(pix, stride, (*[16]int32)(block), p.most)
+		p.addTransform4(pix, stride, (*[16]int32)(block), p.most)
 	}
 }
 
@@ -305,9 +305,9 @@ func (p *samplePainter[P]) addFirst(s *slice, index int, count uint8, pix []P, s
 	case s.isRaw():
 		addDifferences(pix, stride, 4, block[:])
 	case count == 0:
-		addMean(pix, stride, 4, &block[0], p.most)
+		p.addMean(pix, stride, 4, &block[0], p.most)
 	default:
-		addTransform4x4(pix, stride, block, p.most)
+		p.addTransform4(pix, stride, block, p.most)
 	}
 }
 
@@ -579,7 +579,7 @@ func (p *samplePainter[P]) fetchLuma(dst, plane block[P], x, y, width, height, p
 	fx, fy := x&3, y&3
 	x, y = x>>2, y>>2
 	if fx|fy == 0 {
-		copyBlock(dst, p.inside(plane, x, y, width, height, planeWidth, planeHeight), width, height)
+		p.copy(dst, p.inside(plane, x, y, width, height, planeWidth, planeHeight), width, height)
 		return
 	}
 	// The filters use two samples before the block and three samples after it.

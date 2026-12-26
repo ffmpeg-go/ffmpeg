@@ -42,7 +42,7 @@ func randomPlane(random *rand.Rand, size int) []uint8 {
 
 // TestKernels compares the vector code with the plain code.
 func TestKernels(t *testing.T) {
-	const stride, size = 48, 48 * 40
+	const stride, size, largest = 48, 48 * 40, 1 << 15
 	plain := plainKernels[uint8]()
 	for name, k := range byteKernels.All() {
 		random := rand.New(rand.NewPCG(1, 2))
@@ -71,6 +71,30 @@ func TestKernels(t *testing.T) {
 				})
 			}
 			check("mean", func(k *kernels[uint8], pix []uint8) { k.mean(block[uint8]{pix[at:], stride}, src, width, height) })
+			check("copy", func(k *kernels[uint8], pix []uint8) { k.copy(block[uint8]{pix[at:], stride}, src, width, height) })
+			// check calls the function two times, thus each call gets a copy of the coefficients.
+			var coefficients [64]int32
+			for i := range coefficients {
+				coefficients[i] = int32(random.IntN(2*largest)-largest) >> random.IntN(8)
+			}
+			check("transform 8x8", func(k *kernels[uint8], pix []uint8) {
+				list := coefficients
+				if k.addTransform8(pix[at:], stride, &list, 255); list != [64]int32{} {
+					t.Fatal(name, ": the transform does not change the coefficients to zero")
+				}
+			})
+			check("transform 4x4", func(k *kernels[uint8], pix []uint8) {
+				list := [16]int32(coefficients[:])
+				if k.addTransform4(pix[at:], stride, &list, 255); list != [16]int32{} {
+					t.Fatal(name, ": the transform does not change the coefficients to zero")
+				}
+			})
+			check("mean of a block", func(k *kernels[uint8], pix []uint8) {
+				first := coefficients[0]
+				k.addMean(pix[at:], stride, 4, &first, 255)
+				first = coefficients[1]
+				k.addMean(pix[at:], stride, 8, &first, 255)
+			})
 			x, y := random.IntN(8), random.IntN(8)
 			check("chroma", func(k *kernels[uint8], pix []uint8) {
 				k.moveChroma(block[uint8]{pix[at:], stride}, src, min(width, 8), height, x, y)
@@ -94,6 +118,8 @@ func BenchmarkKernels(b *testing.B) {
 	src, pix := block[uint8]{randomPlane(random, stride*32), stride}, make([]uint8, stride*32)
 	dst := block[uint8]{pix, stride}
 	l := limits{alpha: 40, beta: 12, strengths: [4]int32{2, 2, 3, 3}}
+	var coefficients [64]int32
+	var small [16]int32
 	for name, k := range byteKernels.All() {
 		for _, c := range []struct {
 			what string
@@ -102,6 +128,11 @@ func BenchmarkKernels(b *testing.B) {
 			{"horizontal", func() { k.halfHorizontal(dst, src, 16, 16, 255) }},
 			{"vertical", func() { k.halfVertical(dst, src, 16, 16, 255) }},
 			{"both", func() { k.halfBoth(dst, src, 16, 16, 255) }},
+			{"copy", func() { k.copy(dst, src, 16, 16) }},
+			{"transform 8x8", func() { coefficients[1] = 100; k.addTransform8(pix, stride, &coefficients, 255) }},
+			{"transform 4x4", func() { small[1] = 100; k.addTransform4(pix, stride, &small, 255) }},
+			{"horizontal 8x8", func() { k.halfHorizontal(dst, src, 8, 8, 255) }},
+			{"vertical 8x8", func() { k.halfVertical(dst, src, 8, 8, 255) }},
 			{"mean", func() { k.mean(dst, src, 16, 16) }},
 			{"chroma", func() { k.moveChroma(dst, src, 8, 8, 3, 5) }},
 			{"edge between rows", func() { k.deblockLuma(pix, edge{8 * stride, stride, 1, 4}, &l, 255) }},
