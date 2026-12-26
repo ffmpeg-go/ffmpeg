@@ -129,8 +129,8 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avfilter` | The filter graph: its description, the selection of formats, and the links between the filters |
 | `avfilter/flow`, `avfilter/picture`, `avfilter/sound`, `avfilter/source` | The filters for times and formats, for pictures and for audio, and the sources |
 | `avfilter/movie` | The filters that open a media file and decode its streams |
-| `avfilter/visual` | The filters that show sound as pictures, such as `showwaves` and `showspectrum` |
-| `avfilter/draw` | Rectangles, masks and text in all pixel formats |
+| `avfilter/visual` | The filters that show sound, measurements or the condition of the graph as pictures, such as `showwaves` and `drawgraph` |
+| `avfilter/draw` | Rectangles, lines, masks and text in all pixel formats |
 | `gpl/picture` | The filters for pictures that need the GPL, such as `eq` |
 | `avutil/tx` | The transforms: FFT, MDCT, and the transforms for real numbers |
 | `avutil/hash` | The hash functions, by their FFmpeg names |
@@ -292,12 +292,16 @@ These common parts are for more picture filters. The parts whose names start wit
 - `pixels.AnyFormat`: a filter that supports all pixel formats, but not the ones with some flags.
 - `planeCombiner`: a filter that calculates each value from the values at the same position in several pictures. A new filter supplies only a function for one row. The filter `maskedmerge` is an example.
 - `comparison`: a filter that compares two videos and shows the result for each component, such as `psnr`.
+- `sphereView`: the projection of a sphere on a picture. The filter `ssim360` uses it.
 - `pairFilter`: a filter with a second video that can have a different size. A new filter supplies only a `pairMethod`. The filters `convolve` and `morpho` are examples.
 - `spectrumTransform`: the two-dimensional Fourier transform of a plane. The filters `convolve`, `fftfilt` and `fftdnoiz` use it.
 - `motionSearch`: the search for the movement of a block, with nine methods. The filters `mestimate` and `minterpolate` use it. A filter can supply its own function for the difference between two blocks.
 - `blockMixer`: a picture from blocks that move between two pictures. The filter `minterpolate` uses it.
 - `sceneMeter`: tells if a new scene starts between two frames. The filters `framerate` and `minterpolate` use it.
 - `mixWords`: calculates one color component from three components with integers. The filter `colorspace` uses it for all its matrices.
+- `matrix`: a matrix with 3x3 numbers of 32 or 64 bits, for the conversion between color spaces. The filter `ciescope` uses it.
+- `draw.Line` and `draw.SmoothLine`: a line between two points. The filters `avectorscope` and `ciescope` use them.
+- `stillimage.Load` and `stillimage.Scale`: the picture for an option that names an image file. The filter `removelogo` is an example.
 - `avfilter.OpenReport` and `avfilter.TimeText`: the file for the text of a filter, and the text of a time.
 - `pixels.PlaneRows` and `pixels.RowSet`: a filter that moves rows or fields and does not read the values. The filters `weave` and `telecine` are examples.
 - `pixels.Edit`, `pixels.Draw` and `pixels.Replace`: a filter that changes a picture in its memory, or that makes a new one. `pixels.Draw` does not copy the pixels first.
@@ -822,6 +826,8 @@ These are the times of some picture filters for one second of 1280x720 video in 
 | `boxblur` | 114 | 79 |
 | `boxblur=20:1` | 89 | 38 |
 | `hqdn3d` | 98 | 156 |
+| `ciescope` | 340 | 622 |
+| `removelogo` with a logo of 200x80 | 819 | 181 |
 | `colormatrix=bt709:bt601` | 44 | 47 |
 | `phase` | 17 | 38 |
 | `interlace=lowpass=complex` | 6 | 28 |
@@ -833,6 +839,8 @@ These are the times of some picture filters for one second of 1280x720 video in 
 | `maskedmerge` | 1 | 45 |
 | `maskedmin` | 1 | 67 |
 | `ssim` | 4 | 46 |
+| `ssim360`, 1920x960 | 43 | 119 |
+| `ssim360=use_tape=1`, 1920x960 | 840 | 1300 |
 | `blackdetect` | 2 | 13 |
 | `median` | 606 | 95 |
 | `median=5` | 615 | 817 |
@@ -939,6 +947,8 @@ In a function with vectors, use `ShiftRight` with a vector of equal numbers if t
 In a function with vectors, do not copy an array in a loop. The compiler uses older instructions for the copy, and the processor then needs much more time for each change of the instruction type. The filter `xpsnr` became two times faster when its functions did not copy arrays.
 
 The filter `estdif` compares the pixels near each pair of rows along many slopes. FFmpeg calculates the cost of each slope again for each pixel. The port calculates the costs of a full row for each slope and adds the adjacent costs. Thus the time increases less when the search is larger.
+
+The filter `removelogo` replaces each pixel of the logo with the mean value of the pixels in a circle. FFmpeg adds all pixels of the circle again for each pixel of the logo. The port keeps the sums of each row from its start, and thus it needs only two values for each row of the circle.
 
 For five pictures with 640x360 pixels, `elbg` needs 470 ms in the C version and 628 ms in the port. The benchmark `BenchmarkFind` in `internal/elbg` measures the algorithm.
 
@@ -1283,6 +1293,9 @@ These parts have a different behaviour:
 - If the option `ry` of the filter `deshake` is zero, the search `less` finds only horizontal movements. FFmpeg can count a vertical movement in the wrong position of its list.
 - With the option `dither`, the result of the filter `colorspace` in FFmpeg depends on the number of threads. The port gives the result of FFmpeg with one thread.
 - For more than 8 bits, the filter `xpsnr` of FFmpeg gives an incorrect result if the rows in the memory have unused bytes. The port always reads the correct rows.
+- For more than 12 bits, the filter `ssim360` calculates the tape without an integer overflow.
+- For pictures with the two eyes side by side, the filter `ssim360` uses the correct weight for each position. FFmpeg writes the weights in the wrong rows, and it ignores the bottom half of the picture.
+- For two videos with the projection `barrelsplit`, the filter `ssim360` always uses the tape. Without the tape, the result of FFmpeg is not a number, because all its weights are zero.
 - The messages of the filters in a `lavfi` input are warnings. In FFmpeg, most of them have the level `info`.
 - The filters that show sound as pictures use the time base of the video for the end time of their output. FFmpeg uses the time base of the sound, and a subsequent filter such as `fps` can then make thousands of frames.
 - The filters `showcqt`, `showcwt`, `showfreqs`, `showspatial`, `showspectrum` and `showspectrumpic`, and the option `phase` of the source `sinc`, agree with the C code of FFmpeg (`-cpuflags 0`). The assembly code of FFmpeg rounds the transforms differently.
@@ -1306,8 +1319,12 @@ These parts have a different behaviour:
 - The filter `chorus` does not accept negative delays or depths.
 - The filter `framerate` mixes all chroma rows. If the height of the video is odd, FFmpeg does not write the last chroma row of a mixed frame.
 - The filter `thistogram` makes a copy of its picture before it draws again. FFmpeg draws in frames that are already at the output, thus these frames can show later values.
+- The filters `drawgraph` and `adrawgraph` also make a copy of the picture before they draw again. They ignore a curve that has no value yet. FFmpeg writes outside the picture for such a curve.
+- The filters `graphmonitor` and `agraphmonitor` start the difference between two pictures at zero. FFmpeg uses memory that it did not set for the first picture.
 - The filter `waveform` uses the depth and the color model of its input for the output. If the filter before it accepts many formats, as `crop` does, FFmpeg can choose an output with a different depth, and then it writes outside the rows of the picture.
 - The filters `datascope`, `pixscope` and `oscilloscope` show the correct Cr value of formats with two planes, such as `nv12`. FFmpeg shows zero.
+- For the format `xyz12`, the filter `ciescope` uses the correct gamma. FFmpeg writes this value in the wrong format, and thus it shows no colors.
+- The filter `removelogo` reads any file with a video stream that the port can decode. FFmpeg reads more image formats.
 - The filter `oscilloscope` draws correct lines in packed formats with 16 bits. FFmpeg writes them at incorrect positions.
 - If a picture has no edges, the filter `blockdetect` shows `nan`. FFmpeg shows `-nan` on x86 processors.
 - The filter `gradfun` gives the result of the C code of FFmpeg. If the option `strength` is larger than approximately 32, the assembly code of FFmpeg has an overflow, and it makes black dots.
