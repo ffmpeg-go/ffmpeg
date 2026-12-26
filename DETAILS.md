@@ -438,7 +438,7 @@ To add a type of device, make a module in `gpu`:
 
 Go 1.27 enables its vector package only when `GOEXPERIMENT=simd` is set. If your program imports this library, set the variable in your own build. Without it, the library still operates, but it uses the slower plain Go code.
 
-With `make ASM=1` or `go build -tags ffasm`, a program also contains assembly code. The MPEG video encoders, the VP9 decoder and the H.264 decoder use it for some functions. CI tests this level on amd64. Cgo will be a different opt-in build tag. No component uses it now.
+With `make ASM=1` or `go build -tags ffasm`, a program also contains assembly code. The MPEG video encoders, the VP9 decoder, the H.264 decoder and the picture scaler use it for some functions. CI tests this level on amd64. Cgo will be a different opt-in build tag. No component uses it now.
 
 ### Add an accelerated function
 
@@ -684,18 +684,18 @@ These are the times of complete graphs for one second of audio, or for 25 frames
 | `testsrc2` | 13.6 |
 | `sine,volume=0.5` | 0.24 |
 
-These are the approximate times to convert one frame on one core. The source is a 1920x1080 picture, and the scaler uses the bicubic filter. The processor is a 2.3 GHz Intel Xeon with AVX-512.
+These are the approximate times to convert one frame on one core. The source is a 1920x1080 picture, and the scaler uses the bicubic filter. The processor is a 2.1 GHz Intel Xeon with AVX-512.
 
 | Conversion | Plain Go (ms) | Vector (ms) |
 | --- | ---: | ---: |
-| `yuv420p` to 1280x720 | 25 | 13 |
-| `yuv420p` to 3840x2160 | 85 | 35 |
-| `yuv420p` to `rgba`, 1280x720 | 28 | 16 |
-| `rgba` to `yuv420p`, 1280x720 | 39 | 25 |
-| `yuv420p10le` to 1280x720 | 23 | 17 |
-| `rgba` to `yuv420p`, same size | 48 | 22 |
-| `yuv420p` to `rgba`, same size | 17 | 17 |
-| `rgb24` to `bgra`, same size | 9 | 7 |
+| `yuv420p` to 1280x720 | 17 | 6 |
+| `yuv420p` to 3840x2160 | 68 | 16 |
+| `yuv420p` to `rgba`, 1280x720 | 19 | 8 |
+| `rgba` to `yuv420p`, 1280x720 | 29 | 13 |
+| `yuv420p10le` to 1280x720 | 19 | 10 |
+| `rgba` to `yuv420p`, same size | 26 | 5 |
+| `yuv420p` to `rgba`, same size | 6 | 2 |
+| `rgb24` to `bgra`, same size | 7 | 6 |
 | `yuv420p` to `nv12`, same size | 1 | 1 |
 
 These are the times of some picture filters for one second of 1280x720 video in `yuv420p` (25 frames) on one core. The C version uses its assembly code. The times include the source, which uses less than 1 ms.
@@ -703,25 +703,28 @@ These are the times of some picture filters for one second of 1280x720 video in 
 | Filter | C version (ms) | Port (ms) |
 | --- | ---: | ---: |
 | `overlay` of a full picture with alpha | 50 | 76 |
-| `transpose` | 5 | 23 |
+| `transpose` | 8 | 13 |
 | `fade` | 19 | 11 |
 | `negate` | 2 | 4 |
 | `lutyuv` | 9 | 11 |
 | `select` with `scene` | 0.4 | 1 |
 | `drawbox` of 900x500, not filled | 24 | 4 |
 | `drawgrid` | 79 | 9 |
-| `yadif` | 36 | 62 |
-| `bwdif` (50 frames) | 22 | 95 |
+| `yadif` | 45 | 63 |
+| `bwdif` (50 frames) | 30 | 75 |
 | `curves=vintage`, `gbrp` | 26 | 23 |
 | `chromakey`, `yuva420p` | 600 | 280 |
 | `colorkey`, `rgba` | 86 | 174 |
 | `colorchannelmixer`, `gbrp` | 52 | 156 |
-| `gblur=5` | 48 | 135 |
-| `avgblur=5` | 33 | 69 |
+| `gblur=5` | 63 | 107 |
+| `avgblur=5` | 40 | 42 |
 | `unsharp` | 94 | 62 |
 | `hue=30` | 9 | 15 |
 | `rotate=PI/6` | 185 | 214 |
-| `tblend=average` | 5 | 18 |
+| `tblend=average` | 5 | 10 |
+| `maskedmerge` | 9 | 10 |
+| `threshold` | 4 | 7 |
+| `ssim` | 11 | 25 |
 | `lut3d`, `gbrp` | 267 | 262 |
 | `lut3d=interp=trilinear`, `gbrp` | 359 | 568 |
 | `lut1d=interp=cubic`, `gbrp` | 220 | 8 |
@@ -742,7 +745,7 @@ These are the times of some picture filters for one second of 1280x720 video in 
 | `xfade=radial`, `yuv444p` | 331 | 702 |
 | `vignette` | 57 | 108 |
 | `noise=alls=20:allf=a` | 6 | 56 |
-| `deband` | 135 | 246 |
+| `deband` | 150 | 255 |
 | `lumakey`, `yuva420p` | 6 | 20 |
 | `pixelize` | 9 | 23 |
 | `chromashift` | 9 | 11 |
@@ -949,15 +952,17 @@ The benchmark `BenchmarkKernels` measures each function that has vector code.
 
 If the upper half of a vector register contains data, each change between SSE and AVX instructions is very slow. On a 2.1 GHz Intel Xeon (Emerald Rapids), it needs approximately 50 ns. Go uses SSE instructions to clear and to copy arrays. Go also restores the full registers after it stops a goroutine, and it does not clear the upper halves. Thus a function with only 128-bit vectors can be slow too. [Add an accelerated function](#add-an-accelerated-function) has the rules that prevent this. They made the MPEG-4 encoder 1.4 times faster.
 
-This table compares the vector code with the assembly code. It shows the CPU time of the full command on one core of a 2.1 GHz Intel Xeon, in milliseconds. The values are the median of 5 runs for the encoders, 9 runs for VP9 and 15 runs for H.264. The results of the decoders change by up to 10% between runs.
+This table compares the vector code with the assembly code. It shows the CPU time of the full command on one core of a 2.1 GHz Intel Xeon, in milliseconds. The values are the median of 5 runs for the encoders and VP9, 15 runs for H.264 and 3 runs for the sizes. The results of the decoders change by up to 10% between runs.
 
 | Command | C version, assembly code | Port, vector code | Port, assembly |
 | --- | ---: | ---: | ---: |
-| Encode `mpeg2video` | 172 | 450 | 359 |
-| Encode `mpeg4 -bf 2` | 280 | 872 | 603 |
-| Encode `mpeg4 -bf 2 -flags +qpel` | 1100 | 3124 | 2278 |
+| Encode `mpeg2video` | 168 | 394 | 313 |
+| Encode `mpeg4 -bf 2` | 283 | 813 | 555 |
+| Encode `mpeg4 -bf 2 -flags +qpel` | 1134 | 3052 | 2265 |
 | Decode H.264, 720p, 12 Mbit/s | 542 | 1121 | 892 |
-| Decode VP9, 1080p | 358 | 737 | 564 |
+| Decode VP9, 1080p | 350 | 726 | 567 |
+| Change the size of 50 frames, 1280x720 to 1920x1080 | 59 | 276 | 128 |
+| Change the size of 50 frames, 1280x720 to 640x360 | 45 | 129 | 68 |
 
 The assembly functions are up to 3 times faster than the vector functions.
 

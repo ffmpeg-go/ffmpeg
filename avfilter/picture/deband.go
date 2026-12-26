@@ -196,10 +196,15 @@ func (p *debandPlane[T]) change(row []T, y int, offsets [][2]int32, farthest int
 		center, mean := int(data[at]), (a+b+c+d)>>2
 		// A difference is small if it is between -threshold and threshold. One comparison finds this.
 		near := p.threshold - 1 - center
-		if blur && uint(mean+near) < limit ||
-			!blur && uint(a+near) < limit && uint(b+near) < limit && uint(c+near) < limit && uint(d+near) < limit {
-			row[x] = T(mean)
+		difference := uint(mean + near)
+		if !blur {
+			difference = max(uint(a+near), uint(b+near), uint(c+near), uint(d+near))
 		}
+		// The result is difficult to predict. Thus the store is not in the condition, and the compiler does not make a branch.
+		if difference >= limit {
+			mean = center
+		}
+		row[x] = T(mean)
 	}
 	edge(end, p.width)
 }
