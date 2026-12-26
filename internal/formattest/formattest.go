@@ -78,12 +78,23 @@ func Write(tb testing.TB, format string, f File) []byte {
 //   - options: the options of the demuxer. The map can be nil.
 func Read(tb testing.TB, format string, data []byte, options map[string]string) (*avformat.Input, []*avcodec.Packet) {
 	tb.Helper()
+	return ReadUntil(tb, format, data, options, io.EOF)
+}
+
+// ReadUntil opens a file and reads its packets until an error occurs. Some demuxers of FFmpeg report an error at the end of a
+// correct file.
+//
+// Parameters:
+//   - tb, format, data, options: refer to [Read].
+//   - end: the correct error.
+func ReadUntil(tb testing.TB, format string, data []byte, options map[string]string, end error) (*avformat.Input, []*avcodec.Packet) {
+	tb.Helper()
 	in, err := open(format, &testmedia.Memory{Data: data}, options)
 	if err != nil {
 		tb.Fatal(err)
 	}
 	packets, err := readAll(in, -1)
-	if err != io.EOF {
+	if !errors.Is(err, end) {
 		tb.Fatal(err)
 	}
 	return in, packets
@@ -132,7 +143,17 @@ func Load(tb testing.TB, name string) []byte {
 //   - name: the name of the file.
 func CheckReference(t *testing.T, format, name string) {
 	t.Helper()
-	got := Describe(Read(t, format, Load(t, name), nil))
+	CheckReferenceUntil(t, format, name, io.EOF)
+}
+
+// CheckReferenceUntil does the same as [CheckReference] for a file that ends with a different error.
+//
+// Parameters:
+//   - t, format, name: refer to [CheckReference].
+//   - end: refer to [ReadUntil].
+func CheckReferenceUntil(t *testing.T, format, name string, end error) {
+	t.Helper()
+	got := Describe(ReadUntil(t, format, Load(t, name), nil, end))
 	if want := string(Load(t, name+".txt")); got != want {
 		t.Errorf("%s: got\n%swant\n%s", name, got, want)
 	}

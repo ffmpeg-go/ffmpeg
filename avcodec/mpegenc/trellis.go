@@ -44,15 +44,12 @@ type trellis struct {
 // quantizeTrellis is a [quantizer] that compares the bits and the errors of different coefficients.
 func quantizeTrellis(s *slice, b *block, n, qscale int) (last int, overflow bool) {
 	plan := s.begin(b, n, qscale)
-	if s.intra {
-		plan.bias = 0
-		if s.mpegMatrix {
-			plan.bias = 1 << (factorShift - 1)
-		}
-	} else {
-		plan.bias = 0
+	usesSteps := s.family.usesSteps()
+	plan.bias = 0
+	if s.intra && s.mpegMatrix && s.family != familySpeedHQ {
+		plan.bias = 1 << (factorShift - 1)
 	}
-	order := &s.scan.order
+	order := &plan.scan.order
 	last = 63
 	for last >= plan.first && quantizeLevel(b[order[last]], plan.factors[order[last]], plan.bias) <= 0 {
 		last--
@@ -98,7 +95,7 @@ func quantizeTrellis(s *slice, b *block, n, qscale int) (last int, overflow bool
 				if score := base + int(normal[length%lengthCount])*lambda; score < best {
 					best, run, level = score, i-start, v
 				}
-				if s.h263 { // The code tells that this is the last coefficient.
+				if usesSteps { // The code tells that this is the last coefficient.
 					if score := base + int(final[length%lengthCount])*lambda; score < bestScore {
 						bestScore, bestEnd, bestRun, bestLevel = score, i+1, i-start, v
 					}
@@ -117,7 +114,7 @@ func quantizeTrellis(s *slice, b *block, n, qscale int) (last int, overflow bool
 		}
 		t.survivors = append(t.survivors, i+1)
 	}
-	if !s.h263 {
+	if !usesSteps {
 		bestScore = worstScore
 		for i := t.survivors[0]; i <= last+1; i++ {
 			score := t.score[i]
@@ -156,8 +153,15 @@ func quantizeTrellis(s *slice, b *block, n, qscale int) (last int, overflow bool
 //   - index: the index of the coefficient in the block.
 func (s *slice) trellisValue(plan *blockPlan, level, qscale, index int) int {
 	level = absolute(level)
-	if s.h263 {
-		return level*qscale*16 + ((qscale-1)|1)*8
+	switch {
+	case s.family.usesSteps():
+		offset := ((qscale - 1) | 1) * 8
+		if s.intra && s.advancedIntra {
+			offset = 0
+		}
+		return level*qscale*16 + offset
+	case s.family == familyJPEG:
+		return level * int(plan.matrix[index]) * 8
 	}
 	scale := s.tables.scales[qscale] * int(plan.matrix[index])
 	if s.intra {
@@ -238,7 +242,8 @@ type refiner struct {
 	weights block // The importance of each pixel.
 	lengths *runLengths
 	runs    [65]int // The number of zeros before each coefficient that is not zero.
-	first   int     // Refer to [blockPlan].
+	order   *[64]uint8
+	first   int // Refer to [blockPlan].
 	last    int
 	lambda  int
 
@@ -264,13 +269,16 @@ type change struct {
 // It returns the new position of the last coefficient.
 func (s *slice) refine(b, weights, original *block, n, qscale int) (last int) {
 	r := refiner{
-		slice: s, b: b, lengths: &s.lengths.inter, last: s.lastIndex[n],
+		slice: s, b: b, lengths: &s.lengths.inter, order: &s.interScan.order, last: s.lastIndex[n],
 		multiplier: qscale * 2, offset: (qscale - 1) | 1,
 	}
 	mean := 0
 	if s.intra {
-		r.first, r.lengths = 1, &s.lengths.intra
-		r.mean = s.meanScale(n) << (errorShift - 3)
+		r.first, r.lengths, r.order = 1, s.intraLengths(n), &s.scan.order
+		r.mean = s.codedMeanScale(n) << (errorShift - 3)
+		if s.advancedIntra {
+			r.offset = 0
+		}
 		mean = int(b[0]) * r.mean
 	}
 	mean += 1 << (errorShift - 1)
@@ -285,7 +293,7 @@ func (s *slice) refine(b, weights, original *block, n, qscale int) (last int) {
 	}
 	r.lambda = int(int32(uint64(sum) * uint64(s.lambda2) >> (lambdaShift - 6 + 6 + 6 + 6)))
 	for i := r.first; i <= r.last; i++ {
-		if j := s.scan.order[i]; b[j] != 0 {
+		if j := r.order[i]; b[j] != 0 {
 			r.add(int(j), r.value(int(b[j])))
 		}
 	}
@@ -295,12 +303,12 @@ func (s *slice) refine(b, weights, original *block, n, qscale int) (last int) {
 		if c.step == 0 {
 			return r.last
 		}
-		j := int(s.scan.order[c.position])
+		j := int(r.order[c.position])
 		b[j] += int16(c.step)
 		if c.position > r.last {
 			r.last = c.position
 		} else {
-			for r.last >= r.first && b[s.scan.order[r.last]] == 0 {
+			for r.last >= r.first && b[r.order[r.last]] == 0 {
 				r.last--
 			}
 		}
@@ -327,7 +335,7 @@ func (r *refiner) value(level int) int {
 func (r *refiner) findRuns() {
 	run, count := 0, 0
 	for i := r.first; i <= r.last; i++ {
-		if r.b[r.scan.order[i]] == 0 {
+		if r.b[r.order[i]] == 0 {
 			run++
 			continue
 		}
@@ -390,7 +398,7 @@ func (r *refiner) search() (best change) {
 		if r.options.noiseShaping < 3 && i > r.last+1 {
 			break
 		}
-		j := int(r.scan.order[i])
+		j := int(r.order[i])
 		level := int(r.b[j])
 		if level != 0 {
 			w.next = r.runs[coefficient]
@@ -470,7 +478,7 @@ func (r *refiner) changeBits(w *walk, i, level, changed int) int {
 	added := 0
 	if i < r.last {
 		next := i + w.next + 1
-		following := limitIndex(int(r.b[r.scan.order[next]]))
+		following := limitIndex(int(r.b[r.order[next]]))
 		table := normal
 		if next >= r.last {
 			table = last

@@ -18,6 +18,8 @@ import (
 	"github.com/ffmpeg-go/ffmpeg/avcodec"
 	"github.com/ffmpeg-go/ffmpeg/avformat"
 	_ "github.com/ffmpeg-go/ffmpeg/avformat/rawvideo"
+	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/ffmpeg-go/ffmpeg/internal/formattest"
 	"github.com/ffmpeg-go/ffmpeg/internal/testmedia"
 )
 
@@ -50,4 +52,45 @@ func FuzzDemuxer(f *testing.F) {
 			packet.Release()
 		}
 	})
+}
+
+// TestPacked examines the size of the packets of the formats in which samples share bytes.
+func TestPacked(t *testing.T) {
+	for _, c := range []struct {
+		name, format string
+		size         int
+	}{
+		{"v210", "", 96 * 4 * 8 / 3},
+		{"v210x", "", 96 * 4 * 8 / 3},
+		{"bitpacked", "yuv422p10le", 50 * 4 * 5 / 2},
+		{"bitpacked", "uyvy422", 50 * 4 * 2},
+	} {
+		options := map[string]string{"video_size": "50x4", "framerate": "10"}
+		if c.format != "" {
+			options["pixel_format"] = c.format
+		}
+		in, packets := formattest.Read(t, c.name, make([]byte, 3*c.size), options)
+		if len(packets) != 3 || len(packets[2].Data) != c.size || packets[2].PTS != 2 {
+			t.Errorf("%s %s: got %d packets", c.name, c.format, len(packets))
+		}
+		if got, want := in.Streams[0].BitRate, int64(c.size)*8*10; got != want {
+			t.Errorf("%s %s: got the bit rate %d, want %d", c.name, c.format, got, want)
+		}
+	}
+}
+
+// TestFullRange examines that a format with the full range does not change to the format with the same code.
+func TestFullRange(t *testing.T) {
+	demuxer, err := avformat.DemuxerByName("rawvideo")
+	if err != nil {
+		t.Fatal(err)
+	}
+	options := map[string]string{"video_size": "4x4", "pixel_format": "yuvj420p"}
+	in, err := avformat.NewInput(&testmedia.Memory{Data: make([]byte, 48)}, "", avformat.InputOptions{Format: demuxer, Private: options})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p := in.Streams[0]; p.PixelFormat != avutil.PixelFormatYUVJ420P || p.Tag != 0 {
+		t.Errorf("the format is %v with the code %#x", p.PixelFormat, p.Tag)
+	}
 }

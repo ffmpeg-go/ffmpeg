@@ -64,9 +64,16 @@ type Descriptor struct {
 //
 // Parameters:
 //   - name: the name of the file.
-func (d *Descriptor) hasExtension(name string) bool {
+func (d *Descriptor) hasExtension(name string) bool { return HasExtension(name, d.Extensions...) }
+
+// HasExtension tells if the name of a file ends with one of several extensions.
+//
+// Parameters:
+//   - name: the name of the file.
+//   - extensions: the extensions, without the period.
+func HasExtension(name string, extensions ...string) bool {
 	extension := strings.TrimPrefix(filepath.Ext(name), ".")
-	return slices.ContainsFunc(d.Extensions, func(e string) bool { return strings.EqualFold(e, extension) })
+	return slices.ContainsFunc(extensions, func(e string) bool { return strings.EqualFold(e, extension) })
 }
 
 // HasOption tells if the format has a private option.
@@ -221,6 +228,9 @@ type DemuxerDescriptor struct {
 
 	// Accepts tells if a file can have the format, from its name and its content type. It is nil if all files can have it.
 	Accepts func(name, contentType string) bool
+
+	// ProbeFile is similar to Probe, but it also gets the name of the file. A format has only one of the two functions.
+	ProbeFile func(name string, start []byte) int
 
 	NoFile bool // The demuxer does not read a file. The address has a different meaning.
 
@@ -408,8 +418,12 @@ func probe(name, contentType string, start []byte) (best *DemuxerDescriptor, bes
 		if d.Accepts != nil && !d.Accepts(name, contentType) {
 			continue
 		}
-		if d.Probe != nil {
-			score = d.Probe(start)
+		if d.Probe != nil || d.ProbeFile != nil {
+			if d.Probe != nil {
+				score = d.Probe(start)
+			} else {
+				score = d.ProbeFile(name, start)
+			}
 			if d.hasExtension(name) {
 				score = max(score, extensionScore)
 			}
