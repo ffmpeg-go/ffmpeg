@@ -60,7 +60,7 @@ const (
 // These bits of the field ModeExtension of a header are for joint stereo in layer 3.
 const (
 	intensityStereo = 1
-	midSideStereo   = 2
+	MidSideStereo   = 2
 )
 
 // Header is the header of a frame.
@@ -215,6 +215,21 @@ func allocations(bitRate, channels, rate int, low bool) [][]uint8 {
 
 // LastBitRate is the code of the highest bit rate.
 const LastBitRate = 14
+
+// BitRates returns the bit rates of layer 3 in kbit/s. The index is the code of the bit rate.
+//
+// Parameters:
+//   - low: true for the sample rates of MPEG-2 and MPEG-2.5.
+func BitRates(low bool) (rates [LastBitRate + 1]int) {
+	version := 0
+	if low {
+		version = 1
+	}
+	for i, rate := range bitRates[version][2] {
+		rates[i] = int(rate)
+	}
+	return rates
+}
 
 // NewHeader makes the header of a frame of layer 3 without padding. It has the bit rate that is the nearest to a given one.
 //

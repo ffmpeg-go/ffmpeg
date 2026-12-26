@@ -25,6 +25,7 @@ import (
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/h263"
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/h264"
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/hevc"
+	_ "github.com/ffmpeg-go/ffmpeg/avcodec/lame"
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/lcevc"
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/mjpeg"
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/mpeg4video"

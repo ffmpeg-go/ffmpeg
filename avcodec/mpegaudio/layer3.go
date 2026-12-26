@@ -139,7 +139,7 @@ func (g *granule[T]) read(r *source, h *Header) error {
 		return fmt.Errorf("too many large values: %w", avutil.ErrInvalidData)
 	}
 	g.gain = int(r.Bits(8))
-	if h.ModeExtension&(midSideStereo|intensityStereo) == midSideStereo {
+	if h.ModeExtension&(MidSideStereo|intensityStereo) == MidSideStereo {
 		g.gain -= 2 // This is the factor 1/sqrt(2).
 	}
 	if h.LowRate {
@@ -288,8 +288,8 @@ func (d *frameDecoder[T, O]) startBuffer(data []byte, count, begin int) (first i
 	return first
 }
 
-// scaleSizes contains the sizes of the scale factors for the lower and the higher bands.
-var scaleSizes = [2][16]uint8{
+// ScaleSizes contains the sizes of the scale factors for the lower and the higher bands.
+var ScaleSizes = [2][16]uint8{
 	{0, 0, 0, 0, 3, 1, 1, 1, 2, 2, 2, 3, 3, 3, 4, 4},
 	{0, 1, 2, 3, 0, 1, 2, 3, 1, 2, 3, 1, 2, 3, 2, 3},
 }
@@ -300,7 +300,7 @@ var scaleSizes = [2][16]uint8{
 //   - r: the reader.
 //   - first: the first granule of the frame for the same channel.
 func (g *granule[T]) readScales(r *source, first *granule[T]) {
-	low, high := int(scaleSizes[0][g.scaleCompression]), int(scaleSizes[1][g.scaleCompression])
+	low, high := int(ScaleSizes[0][g.scaleCompression]), int(ScaleSizes[1][g.scaleCompression])
 	at := 0
 	// next reads some scale factors.
 	next := func(count, size int) {
@@ -377,7 +377,7 @@ func (g *granule[T]) readLowRateScales(r *source, intensity bool) {
 		}
 	}
 	at := 0
-	for i, count := range lowRateFactors[kind][block] {
+	for i, count := range LowRateFactors[kind][block] {
 		for range count {
 			g.scales[at] = uint8(r.Bits(sizes[i]))
 			at++
@@ -386,8 +386,11 @@ func (g *granule[T]) readLowRateScales(r *source, intensity bool) {
 	clear(g.scales[at:])
 }
 
-// emphasisTable contains the numbers that the field emphasis of a granule adds to the scale factors.
-var emphasisTable = [2][22]uint8{1: {11: 1, 1, 1, 1, 2, 2, 3, 3, 3, 2}}
+// Emphasis contains the numbers that the emphasis of a granule adds to the scale factors.
+var Emphasis = [22]uint8{11: 1, 1, 1, 1, 2, 2, 3, 3, 3, 2}
+
+// emphasisTable contains the numbers to add for each value of the field emphasis of a granule.
+var emphasisTable = [2][22]uint8{1: Emphasis}
 
 // exponents calculates the exponent of each frequency from the scale factors.
 //
@@ -453,7 +456,7 @@ func (g *granule[T]) reorder(rate int) {
 func (d *frameDecoder[T, O]) joinStereo(left, right *granule[T]) {
 	extension := d.header.ModeExtension
 	if extension&intensityStereo == 0 {
-		if extension&midSideStereo != 0 {
+		if extension&MidSideStereo != 0 {
 			// The gain already contains the factor 1/sqrt(2).
 			for i, a := range &left.values {
 				b := right.values[i]
@@ -478,7 +481,7 @@ func (d *frameDecoder[T, O]) joinStereo(left, right *granule[T]) {
 			for i, v := range a {
 				a[i], b[i] = scaleLong(v, table[0][s]), scaleLong(v, table[1][s])
 			}
-		} else if extension&midSideStereo != 0 {
+		} else if extension&MidSideStereo != 0 {
 			root := longFactor[T](0.70710678118654752440)
 			for i, v := range a {
 				a[i], b[i] = scaleLong(v+b[i], root), scaleLong(v-b[i], root)
