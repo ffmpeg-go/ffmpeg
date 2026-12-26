@@ -70,6 +70,53 @@ func Hann(h []float64) { Window(h, .5, -.5) }
 //   - alpha: the form of the window, usually 0.16.
 func Blackman(h []float64, alpha float64) { Window(h, (1-alpha)*.5, -.5, alpha*.5) }
 
+// Hamming multiplies filter coefficients by a Hamming window.
+//
+// Parameters:
+//   - h: the coefficients.
+func Hamming(h []float64) { Window(h, .53836, -.46164) }
+
+// Bartlett multiplies filter coefficients by a window with the form of a triangle.
+//
+// Parameters:
+//   - h: the coefficients.
+func Bartlett(h []float64) {
+	half := float64(float64(len(h)-1) / 2)
+	for i := range h {
+		h[i] *= float64(1 / half * (half - math.Abs(float64(i)-half)))
+	}
+}
+
+// Dolph multiplies filter coefficients by a Dolph-Chebyshev window.
+//
+// Parameters:
+//   - h: the coefficients.
+//   - attenuation: the attenuation of the side lobes in dB.
+func Dolph(h []float64, attenuation float64) {
+	n := len(h)
+	b := math.Cosh(math.Acosh(math.Pow(10, attenuation/20)) / float64(n-1))
+	c := 1 - 1/float64(b*b)
+	norm := 0.
+	for i := (n - 1) / 2; i >= 0; i-- { // From the center to the ends.
+		sum, last, term := 0., 1., 1.
+		if i == 0 {
+			sum = 1
+		}
+		for j := 1; j <= i && sum != last; j++ {
+			last = sum
+			term = float64(term * float64(c*float64(n-i-j)*(1/float64(j))))
+			sum += term
+			term = float64(term * float64(float64(i-j)*(1/float64(j))))
+		}
+		sum /= float64(n - 1 - i)
+		if norm == 0 {
+			norm = sum
+		}
+		h[i] *= sum / norm
+		h[n-1-i] *= sum / norm
+	}
+}
+
 // Kaiser multiplies filter coefficients by a Kaiser window.
 //
 // Parameters:

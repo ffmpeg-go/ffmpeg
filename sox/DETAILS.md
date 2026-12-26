@@ -18,6 +18,7 @@ The port follows sox_ng 14.9.0.1. The C version of that release decides if the p
 | `effect/dither` | Reduction of the precision: `dither`, `sdm` and `dop` |
 | `effect/noise` | `noiseprof` and `noisered` |
 | `effect/analysis` | `stat` and `stats`, which measure a sound and do not change it |
+| `effect/spectrogram` | `spectrogram`, which draws the frequencies of a sound in a PNG picture |
 | `effect/all` | Imports all effects |
 | `internal/dsp` | The Fourier transform, the design of filters, convolution, and queues |
 | `internal/ctext` | Numbers in the format of the function `printf` in C |
@@ -43,15 +44,15 @@ A processor can also have the method `Drain` to write samples after the end of t
 1. Find the group of the effect, and port the C file to a file in that package. Keep the copyright notice.
 2. Call `effect.Register` in an `init` function. Set `Gain` if the C version has the flag `SOX_EFF_GAIN`.
 3. If the C version has the flag `SOX_EFF_MODIFY`, copy the precision from the input to the output.
-4. Add comparisons to `reference_test.go` in the package, with all options of the effect. Use `soxtest.CompareReports` for an effect that writes text.
+4. Add comparisons to `reference_test.go` in the package, with all options of the effect. Use `soxtest.CompareReports` for an effect that writes text, and `soxtest.ComparePictures` for an effect that draws a picture.
 5. Add incorrect arguments and an example to `effect/all/all_test.go`.
 6. Change the row in [PARITY.md](PARITY.md).
 
 ## Comparison with the C version
 
-Run `make test-sox`. The first run downloads the source of sox_ng and builds it in 20 seconds. It needs a C compiler, `autoconf`, `automake`, `libtool` and the development files of `libgsm`. The variable `SOX_REFERENCE` gives the path of the program. If it is not set, the tests are skipped. CI always sets it.
+Run `make test-sox`. The first run downloads the source of sox_ng and builds it in 20 seconds. It needs a C compiler, `autoconf`, `automake`, `libtool` and the static libraries and development files of `libgsm`, `libpng` and `zlib`. The variable `SOX_REFERENCE` gives the path of the program. If it is not set, the tests are skipped. CI always sets it.
 
-`soxtest.Compare` sends the same sound through the port and the C version. It compares each sample, the number of samples, and the number of samples that were too large. The sound has quiet and loud parts, tones, noise, silence and the largest samples. The samples have 32 bits, and must be equal. `soxtest.CompareReports` compares the text of an effect. Some effects have a tolerance of one step because the functions of the C library round differently:
+`soxtest.Compare` sends the same sound through the port and the C version. It compares each sample, the number of samples, and the number of samples that were too large. The sound has quiet and loud parts, tones, noise, silence and the largest samples. The samples have 32 bits, and must be equal. `soxtest.CompareReports` compares the text of an effect. `soxtest.ComparePictures` compares each pixel of a picture. A maximum of 3 pixels can have the next color. Some effects have a tolerance of one step because the functions of the C library round differently:
 
 | Effect | Tolerance in steps of 2^-31 |
 | --- | ---: |
@@ -104,10 +105,13 @@ This table shows the time for 10 seconds of 44.1 kHz stereo audio on one core of
 | `vad` | 12 | 10 |
 | `stat` | 6 | 8 |
 | `stats` | 7 | 8 |
+| `spectrogram` | 845 | 117 |
 | `noiseprof` | 11 | 17 |
 | `noisered` | 84 | 73 |
 
 The effects with an oscillator, `loudness` and `centercut` need up to 25 ms at the start for tables. The accurate functions `libm.Sin` and `libm.Cos` make these tables. They use a series with less precision first, and calculate again only if the last bit is not sure.
+
+The C version of `spectrogram` calculates each frequency separately if the length of a block is not a power of two, which is so for the usual size of the picture. The port changes the calculation to a convolution (the algorithm of Bluestein, in `dsp.PowerMeter`) and uses the fast transform for all lengths.
 
 The compressors calculate an exponential for each frame. `libm.FastExp` does this with a table of 128 powers of two. It is 3 times as fast as `math.Exp`, and a loop that Go preempts does not make it slower.
 
@@ -125,5 +129,9 @@ The compressors calculate an exponential for each frame. `libm.FastExp` does thi
 - `rate` does not stop in SoX for some short sounds. If the two rates have only a small common divisor, such as 44100 Hz and 48001 Hz, SoX can also give an incorrect number of samples at the end.
 - `vad` cuts frames in SoX if the size of the buffer is not a multiple of the number of channels.
 - `silence` gives an error for arguments after the last one that it uses. SoX ignores them.
+- `spectrogram -L -i` stops SoX with a memory error, because it calculates the range of the frequencies incorrectly. The port draws the correct picture. With `-i` and a linear axis, the port draws the same picture as SoX.
+- `spectrogram -i` reads memory after the end of a list in SoX for the highest frequencies. The port uses the highest frequency that it has.
+- `spectrogram` gives an error if it cannot write the picture. SoX only shows a message.
+- `spectrogram -f` with a frequency that is so high that a block has less than 4 samples is an error in the port.
 - `stat -d` writes 6 samples in each line. SoX also starts a new count of the samples for each buffer.
 - `stat -e` and `stat -h`, which measure the loudness, are not available. SoX has them only if it is built with the library libebur128.

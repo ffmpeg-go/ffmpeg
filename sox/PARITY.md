@@ -1,6 +1,6 @@
 # Parity with SoX
 
-The port follows sox_ng 14.9.0.1. It has 65 of 69 effects.
+The port follows sox_ng 14.9.0.1. It has 66 of 69 effects.
 
 An effect is `done` when its output agrees with the C version. A test compares this list with the effects in the module, so update the list when you add an effect. These effects are not a part of the [FFmpeg parity report](../parity/README.md).
 
@@ -59,7 +59,7 @@ An effect is `done` when its output agrees with the C version. A test compares t
 | `silence` | done | `effect/edit` | `silence.c` |  |
 | `sinc` | done | `effect/filter` | `sinc.c` |  |
 | `softvol` | done | `effect/level` | `softvol.c` |  |
-| `spectrogram` | todo |  | `spectrogram.c` | It writes a PNG picture. |
+| `spectrogram` | done | `effect/spectrogram` | `spectrogram.c` | The test compares the pixels of the pictures. |
 | `speed` | done | `effect/tempo` | `speed.c` |  |
 | `speexdsp` | todo |  | `speexdsp.c` | It needs the library SpeexDSP. |
 | `splice` | done | `effect/edit` | `splice.c` |  |

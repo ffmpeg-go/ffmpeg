@@ -18,6 +18,8 @@ import (
 	"context"
 	"encoding/binary"
 	"fmt"
+	"image"
+	"image/png"
 	"io"
 	"math"
 	"os"
@@ -156,14 +158,104 @@ func CompareReports(t *testing.T, tolerance float64, cases []Case) {
 		t.Run(c.name(), func(t *testing.T) {
 			t.Parallel()
 			in := c.Input()
-			args := append(append(c.inputArguments(writeInput(t, in)), "-n"), slices.Concat(Split(c.Effects)...)...)
-			want, err := exec.CommandContext(t.Context(), program, args...).CombinedOutput()
-			if err != nil {
-				t.Fatalf("%v\n%s", err, want)
-			}
-			compareText(t, Report(t, c, in), string(warning.ReplaceAll(want, nil)), tolerance)
+			want := reportC(t, program, c, in)
+			compareText(t, Report(t, c, in), want, tolerance)
 		})
 	}
+}
+
+// ComparePictures tests that the port and the C version draw the same PNG picture. The last effect must have the option -o.
+//
+// Parameters:
+//   - t: the current test.
+//   - tolerance: the maximum number of pixels with a small difference. The levels of the colors can be different by 8 there,
+//     because a level that is almost equal to the limit between two colors can have a different rounding.
+//   - cases: the comparisons. Each one is a subtest.
+func ComparePictures(t *testing.T, tolerance int, cases []Case) {
+	program := os.Getenv(EnvSoX)
+	if program == "" {
+		t.Skipf("%s is not set. Run \"make sox-reference\" to build the C version.", EnvSoX)
+	}
+	for _, c := range cases {
+		c := c.defaults()
+		t.Run(c.name(), func(t *testing.T) {
+			t.Parallel()
+			in, effects, dir := c.Input(), c.Effects, t.TempDir()
+			wantPath, gotPath := filepath.Join(dir, "want.png"), filepath.Join(dir, "got.png")
+			c.Effects = effects + ` -o "` + wantPath + `"`
+			reportC(t, program, c, in)
+			c.Effects = effects + ` -o "` + gotPath + `"`
+			Run(t, c, in)
+			comparePixels(t, readPicture(t, gotPath), readPicture(t, wantPath), tolerance)
+		})
+	}
+}
+
+// readPicture reads a PNG picture.
+//
+// Parameters:
+//   - t: the current test.
+//   - path: the path.
+func readPicture(t *testing.T, path string) image.Image {
+	t.Helper()
+	file, err := os.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer file.Close()
+	picture, err := png.Decode(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return picture
+}
+
+// comparePixels compares two pictures.
+//
+// Parameters: refer to [ComparePictures].
+func comparePixels(t *testing.T, got, want image.Image, tolerance int) {
+	t.Helper()
+	if got.Bounds() != want.Bounds() {
+		t.Fatalf("got a picture of %v, want %v", got.Bounds().Size(), want.Bounds().Size())
+	}
+	const limit = 8 << 8 // The levels have 16 bits.
+	near := func(a, b uint32) bool { return a <= b+limit && b <= a+limit }
+	small, large := 0, 0
+	for y := range want.Bounds().Dy() {
+		for x := range want.Bounds().Dx() {
+			r1, g1, b1, _ := got.At(x, y).RGBA()
+			r2, g2, b2, _ := want.At(x, y).RGBA()
+			switch {
+			case r1 == r2 && g1 == g2 && b1 == b2:
+			case near(r1, r2) && near(g1, g2) && near(b1, b2):
+				small++
+			default:
+				if large++; large == 1 {
+					t.Errorf("the pixel at %d, %d is %v, want %v", x, y, got.At(x, y), want.At(x, y))
+				}
+			}
+		}
+	}
+	if large > 0 || small > tolerance {
+		t.Errorf("%d pixels have a large difference and %d a small one", large, small)
+	}
+}
+
+// reportC runs the C version without an output file and returns the text that the effects write.
+//
+// Parameters:
+//   - t: the current test.
+//   - program: the path of sox_ng.
+//   - c: the comparison.
+//   - in: the input.
+func reportC(t *testing.T, program string, c Case, in []int32) string {
+	t.Helper()
+	args := append(append(c.inputArguments(writeInput(t, in)), "-n"), slices.Concat(Split(c.Effects)...)...)
+	text, err := exec.CommandContext(t.Context(), program, args...).CombinedOutput()
+	if err != nil {
+		t.Fatalf("%v\n%s", err, text)
+	}
+	return string(warning.ReplaceAll(text, nil))
 }
 
 // warning matches the messages of the C version that are not a part of a report.
