@@ -17,7 +17,10 @@
 
 package celp
 
-import "math"
+import (
+	"math"
+	"math/bits"
+)
 
 // Rounding controls the last step of [SynthesizeInt16].
 type Rounding struct {
@@ -57,3 +60,44 @@ func SynthesizeInt16(out, in, lpc []int16, rounding Rounding) bool {
 // Parameters:
 //   - v: the number.
 func ClipInt16(v int32) int16 { return int16(min(max(v, math.MinInt16), math.MaxInt16)) }
+
+// MixInt16 calculates the weighted sum of two blocks of integers. It calculates the samples in their order, thus a block can be a
+// part of the result that the function already wrote.
+//
+// Parameters:
+//   - dst: the result. It has the length of the blocks.
+//   - a, b: the blocks.
+//   - weightA, weightB: the factors.
+//   - round: the number that is added to each sum.
+//   - shift: the number of bits after the point in the factors.
+func MixInt16(dst, a, b []int16, weightA, weightB int16, round int32, shift uint) {
+	a, b = a[:len(dst)], b[:len(dst)]
+	for i := range dst {
+		dst[i] = ClipInt16((int32(a[i])*int32(weightA) + int32(b[i])*int32(weightB) + round) >> shift)
+	}
+}
+
+// DotInt16 returns the sum of the products of two blocks of integers.
+//
+// Parameters:
+//   - a, b: the blocks. The function uses len(a) numbers.
+func DotInt16(a, b []int16) int64 {
+	b = b[:len(a)]
+	sum := int64(0)
+	for i, v := range a {
+		sum += int64(int32(v) * int32(b[i]))
+	}
+	return sum
+}
+
+// ClipInt32 returns the nearest number with 32 bits.
+//
+// Parameters:
+//   - v: the number.
+func ClipInt32(v int64) int32 { return int32(min(max(v, math.MinInt32), math.MaxInt32)) }
+
+// Log2 returns the position of the highest bit of a number, or 0 for the number 0.
+//
+// Parameters:
+//   - v: the number. The function uses it as a number without a sign.
+func Log2(v int32) int { return bits.Len32(uint32(v)|1) - 1 }
