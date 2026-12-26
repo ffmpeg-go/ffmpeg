@@ -963,6 +963,7 @@ To move to a new FFmpeg release, build that release and run `go run ./tools/cmd/
 - **Pull requests:** `tools/cmd/affected` finds the changed packages and all packages that import them. CI tests only those packages on amd64 and arm64, with vector code and with plain Go code.
 - **Required check:** The job `CI passed` gives one result for each pull request. It passes when the other jobs pass, or when no package is affected and thus no test is necessary. Use only this check in the branch rule for `main`.
 - **Fused operations:** On arm64, Go can join a multiplication and an addition to one operation that rounds only one time. The result can then have a different last bit. CI runs `tools/cmd/fused`, which finds these operations. To prevent one, use an explicit conversion for the product, such as `float64(a*b) + c`.
+- **AVX-512 instructions:** A method of `simd/archsimd` can need AVX-512 although its vectors have only 256 bits. A processor that has only AVX2 stops the program at such an instruction. CI runs `tools/cmd/avx2`, which finds these instructions in AVX2 code.
 - **Main branch:** CI builds and tests all modules on amd64 and arm64, at both levels. It also builds them for Windows and macOS.
 - **Caches:** CI keeps the Go build output and the C versions of FFmpeg and SoX. It builds a C version again only when its script `scripts/build-reference.sh` or `scripts/build-sox-reference.sh` changes.
 

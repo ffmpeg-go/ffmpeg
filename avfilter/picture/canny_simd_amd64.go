@@ -71,7 +71,8 @@ func smoothRowAVX2(dst []uint8, rows [][]uint8) {
 		sum = sum.Add(inner(x - 1).Add(inner(x + 1)).Mul(nine))
 		sum = sum.Add(inner(x).Add(center(x - 1)).Add(center(x + 1)).Mul(twelve))
 		sum = sum.Add(center(x).Mul(fifteen))
-		sum.MulHigh(factor).ShiftAllRight(shift).SaturateToUint8().Store(dst[x:])
+		sum = sum.MulHigh(factor).ShiftAllRight(shift) // The values are smaller than 256.
+		lowBytes(sum.GetLo(), sum.GetHi()).Store(dst[x:])
 		if x == last {
 			break
 		}

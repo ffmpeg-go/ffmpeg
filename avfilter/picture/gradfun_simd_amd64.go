@@ -54,7 +54,8 @@ func fixGradientAVX2(row []uint8, mean []uint16, pattern *[8]uint16, threshold i
 		weight := top.Sub(difference.Abs().AsUint16x16().MulHigh(factor).AsInt16x16()).Max(zero)
 		// If the weight is not 0, two times the difference fits in 16 bits, because the threshold is 512 or more.
 		change := weight.Mul(weight).ShiftAllLeft(1).MulHigh(difference.ShiftAllLeft(1))
-		value.Add(change).Add(dither).ShiftAllRight(7).Max(zero).AsUint16x16().SaturateToUint8().Store(row)
+		result := value.Add(change).Add(dither).ShiftAllRight(7).Max(zero).AsUint16x16() // The values are smaller than 256.
+		lowBytes(result.GetLo(), result.GetHi()).Store(row)
 		row, mean = row[16:], mean[8:]
 	}
 	archsimd.ClearAVXUpperBits()

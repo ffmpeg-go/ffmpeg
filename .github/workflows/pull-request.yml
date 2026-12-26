@@ -30,6 +30,8 @@ jobs:
         run: test -z "$(gofmt -l . | tee /dev/stderr)"
       - name: Find fused operations
         run: go run ./tools/cmd/fused $(go list -m -f '{{.Dir}}/...')
+      - name: Find AVX-512 instructions in AVX2 code
+        run: go run ./tools/cmd/avx2 $(go list -m -f '{{.Dir}}/...')
       - name: Check the parity ledger
         run: go run ./tools/cmd/parity check
       - name: Find the affected packages
