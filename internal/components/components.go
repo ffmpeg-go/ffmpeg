@@ -64,6 +64,7 @@ import (
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/rawvideo"
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/sipr"
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/smpte436"
+	_ "github.com/ffmpeg-go/ffmpeg/avcodec/speex"
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/textsub"
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/truespeech"
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/tta"

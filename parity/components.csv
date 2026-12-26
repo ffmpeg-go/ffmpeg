@@ -492,7 +492,7 @@ decoder,snow,core,yes,todo,,libavcodec/snowdec.c libavcodec/snow.c libavcodec/sn
 decoder,sol_dpcm,core,yes,todo,,libavcodec/dpcm.c,
 decoder,sp5x,core,yes,todo,,libavcodec/sp5xdec.c,mjpeg_decoder
 decoder,speedhq,core,yes,todo,,libavcodec/speedhqdec.c libavcodec/speedhq.c libavcodec/mpeg12.c libavcodec/mpeg12data.c,blockdsp idctdsp
-decoder,speex,core,yes,todo,,libavcodec/speexdec.c,
+decoder,speex,core,yes,done,avcodec/speex,libavcodec/speexdec.c,
 decoder,srgc,core,yes,todo,,libavcodec/mscc.c,inflate_wrapper
 decoder,srt,core,yes,done,avcodec/textsub,libavcodec/srtdec.c libavcodec/ass.c libavcodec/htmlsubtitles.c,
 decoder,ssa,core,yes,done,avcodec/ass,libavcodec/assdec.c libavcodec/ass.c,
