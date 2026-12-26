@@ -78,6 +78,22 @@ type (
 		Count int
 		Codes [3]avutil.BinaryTimecode
 	}
+	// FrameICCProfile contains the description of the colors in the format of the International Color Consortium.
+	FrameICCProfile struct {
+		frameProperty
+		Name string // It is empty if it is not known.
+		Data string
+	}
+	// FrameEXIF contains the properties that a camera adds to a picture, with the header of a TIFF file.
+	FrameEXIF struct {
+		frameProperty
+		Data string
+	}
+	// FrameGainMap has the parameters of a gain map.
+	FrameGainMap struct {
+		frameProperty
+		GainMap
+	}
 )
 
 // FrameDataName implements [avutil.FrameData].
@@ -109,3 +125,12 @@ func (FrameEnhancement) FrameDataName() string { return "LCEVC NAL data" }
 
 // FrameDataName implements [avutil.FrameData].
 func (FrameTimecodes) FrameDataName() string { return "SMPTE 12-1 timecode" }
+
+// FrameDataName implements [avutil.FrameData].
+func (FrameICCProfile) FrameDataName() string { return "ICC profile" }
+
+// FrameDataName implements [avutil.FrameData].
+func (FrameEXIF) FrameDataName() string { return "EXIF metadata" }
+
+// FrameDataName implements [avutil.FrameData].
+func (FrameGainMap) FrameDataName() string { return "Gain map parameters" }

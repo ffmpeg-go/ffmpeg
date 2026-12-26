@@ -19,6 +19,7 @@ package avformat
 
 import (
 	"cmp"
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -37,6 +38,8 @@ type Input struct {
 	Reader  *Reader // It is at the end of an empty file if the format does not use a file.
 	Contents
 	GeneralOptions
+
+	Access Access // It tells the demuxer how to open more files.
 
 	Start int64 // The time of the first packet in microseconds, or avutil.NoTimestamp if it is not known.
 	Score int   // The probe score of the format. Zero if the user selected the format.
@@ -72,6 +75,7 @@ type Input struct {
 
 // InputOptions controls [OpenInput]. The zero value selects the format from the contents of the file.
 type InputOptions struct {
+	Context context.Context // It stops all operations that wait for data. It can be nil.
 	Format  *DemuxerDescriptor
 	Private map[string]string    // The options of the demuxer, and the general options. Refer to [InputOptionNames].
 	Hints   map[string]string    // More options. They have no effect if the demuxer does not have them and they are not general.
@@ -95,16 +99,33 @@ var errNoParameters = errors.New("could not find codec parameters")
 func OpenInput(address string, options InputOptions) (*Input, error) {
 	var resource Resource = nowhere{}
 	if options.Format == nil || !options.Format.NoFile {
-		var err error
-		if resource, err = OpenResource(address, false); err != nil {
+		protocol, err := ProtocolOf(address)
+		if err != nil {
 			return nil, err
 		}
+		access := options.access()
+		if resource, err = access.Open(address); err != nil {
+			return nil, err
+		}
+		// The demuxer must not get the options that the protocol used.
+		options.Private = maps.Clone(options.Private)
+		maps.DeleteFunc(options.Private, func(name, _ string) bool { return protocol.HasOption(name) })
 	}
 	in, err := NewInput(resource, address, options)
 	if err != nil {
 		resource.Close()
 	}
 	return in, err
+}
+
+// access returns the way to open the files of the input.
+func (o *InputOptions) access() Access {
+	a := Access{Direction: ForReading, Context: o.Context, Warn: o.Warn, Options: maps.Clone(o.Hints)}
+	if a.Options == nil {
+		a.Options = map[string]string{}
+	}
+	maps.Copy(a.Options, o.Private)
+	return a
 }
 
 // NewInput reads the header of a media file that is already open.
@@ -116,7 +137,7 @@ func OpenInput(address string, options InputOptions) (*Input, error) {
 func NewInput(resource Resource, name string, options InputOptions) (*Input, error) {
 	in := &Input{
 		Format: options.Format, Address: name, Reader: NewReader(resource), Warn: options.Warn,
-		Start: avutil.NoTimestamp, length: avutil.NoTimestamp,
+		Access: options.access(), Start: avutil.NoTimestamp, length: avutil.NoTimestamp,
 	}
 	if in.Warn == nil {
 		in.Warn = func(string) {}

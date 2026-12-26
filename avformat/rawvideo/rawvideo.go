@@ -25,7 +25,6 @@ import (
 	"strings"
 
 	"github.com/ffmpeg-go/ffmpeg/avcodec"
-	"github.com/ffmpeg-go/ffmpeg/avcodec/rawvideo"
 	"github.com/ffmpeg-go/ffmpeg/avformat"
 	"github.com/ffmpeg-go/ffmpeg/avutil"
 )
@@ -36,6 +35,112 @@ func init() {
 	d.Extensions = []string{"yuv", "cif", "qcif", "rgb"}
 	d.Options = []string{"stride", "pixel_format", "video_size", "framerate"}
 	avformat.RegisterDemuxer(&avformat.DemuxerDescriptor{Descriptor: d, GenericIndex: true, Open: open})
+
+	for _, d := range []struct {
+		name, longName, extension string
+		format                    avutil.PixelFormat
+	}{
+		{"v210", "Uncompressed 4:2:2 10-bit", "v210", avutil.PixelFormatYUV422P10LE},
+		{"v210x", "Uncompressed 4:2:2 10-bit", "yuv10", avutil.PixelFormatYUV422P16LE},
+	} {
+		avformat.RegisterDemuxer(&avformat.DemuxerDescriptor{
+			Descriptor: avformat.Descriptor{
+				Name: d.name, LongName: d.longName, Extensions: []string{d.extension}, Options: []string{"video_size", "framerate"},
+			},
+			GenericIndex: true,
+			Open: func(in *avformat.Input, options *avutil.Options) (avformat.Demuxer, error) {
+				i := readImage(options)
+				const block = 48 // The width of a row in the file is a multiple of this number.
+				size := (i.width + block - 1) / block * block * i.height * 8 / 3
+				return openPacked(in, options, i, size, avcodec.Parameters{ID: avcodec.ID(d.name), PixelFormat: d.format})
+			},
+		})
+	}
+	avformat.RegisterDemuxer(&avformat.DemuxerDescriptor{
+		Descriptor: avformat.Descriptor{
+			Name: "bitpacked", LongName: "Bitpacked", Extensions: []string{"bitpacked"}, Options: []string{"pixel_format", "video_size", "framerate"},
+		},
+		GenericIndex: true, Open: openBitPacked,
+	})
+}
+
+// image gives the size and the rate of the frames.
+type image struct {
+	width, height int
+	rate          avutil.Rational
+}
+
+// readImage reads the options for the size and the rate of the frames.
+//
+// Parameters:
+//   - options: the private options.
+func readImage(options *avutil.Options) image {
+	return avutil.Option(options, "video_size", image{}, func(s string) (i image, err error) {
+		i.width, i.height, err = avutil.ParseImageSize(s)
+		return i, err
+	}).withRate(avutil.Option(options, "framerate", avutil.Rational{Num: 25, Den: 1}, avutil.ParseFrameRate))
+}
+
+// withRate returns the image with a frame rate.
+//
+// Parameters:
+//   - rate: the rate.
+func (i image) withRate(rate avutil.Rational) image {
+	i.rate = rate
+	return i
+}
+
+// addStream adds the stream to the input.
+//
+// Parameters:
+//   - in: the input.
+//   - packetSize: the number of bytes of a frame.
+//   - parameters: the codec and the pixel format.
+func (i image) addStream(in *avformat.Input, packetSize int, parameters avcodec.Parameters) {
+	parameters.Type, parameters.Width, parameters.Height = avcodec.Video, i.width, i.height
+	parameters.BitRate = avutil.Rescale(int64(packetSize)*8, int64(i.rate.Num), int64(i.rate.Den), avutil.RoundNearest)
+	in.AddStream(parameters, i.rate.Inverse())
+}
+
+// openPacked makes a demuxer for a format in which several samples share some bytes.
+//
+// Parameters:
+//   - in: the input.
+//   - options: the private options.
+//   - i: the size and the rate of the frames.
+//   - packetSize: the number of bytes of a frame.
+//   - parameters: the codec and the pixel format.
+func openPacked(in *avformat.Input, options *avutil.Options, i image, packetSize int, parameters avcodec.Parameters) (avformat.Demuxer, error) {
+	if err := options.Err(); err != nil {
+		return nil, err
+	}
+	if err := avutil.CheckImageSize(i.width, i.height); err != nil {
+		return nil, err
+	}
+	i.addStream(in, packetSize, parameters)
+	return &demuxer{in: in, packetSize: packetSize, frameSize: packetSize}, nil
+}
+
+// openBitPacked makes a demuxer for the packed formats of RFC 4175.
+//
+// Parameters:
+//   - in: the input.
+//   - options: the private options.
+func openBitPacked(in *avformat.Input, options *avutil.Options) (avformat.Demuxer, error) {
+	format := avutil.Option(options, "pixel_format", avutil.PixelFormatYUV420P, avutil.ParsePixelFormat)
+	i := readImage(options)
+	const pair = 2 // The number of pixels in a group.
+	groupSize, id := 5, avcodec.ID("bitpacked")
+	switch format {
+	case avutil.PixelFormatYUV422P10LE:
+	case avutil.PixelFormatUYVY422:
+		groupSize, id = 4, avcodec.RawVideo
+	default:
+		return nil, fmt.Errorf("unsupported format: %s for bitpacked", format)
+	}
+	return openPacked(in, options, i, i.width*i.height*groupSize/pair, avcodec.Parameters{
+		ID: id, Tag: avformat.MakeTag("UYVY"), PixelFormat: format, BitsPerCodedSample: format.Descriptor().BitsPerPixel(),
+	})
 }
 
 // demuxer reads one frame in each packet.
@@ -56,18 +161,13 @@ type plane struct{ rows, rowSize, stride int }
 //   - in: the input.
 //   - options: the private options.
 func open(in *avformat.Input, options *avutil.Options) (avformat.Demuxer, error) {
-	type size struct{ width, height int }
 	format := avutil.Option(options, "pixel_format", avutil.PixelFormatYUV420P, avutil.ParsePixelFormat)
-	rate := avutil.Option(options, "framerate", avutil.Rational{Num: 25, Den: 1}, avutil.ParseFrameRate)
-	image := avutil.Option(options, "video_size", size{}, func(s string) (size, error) {
-		width, height, err := avutil.ParseImageSize(s)
-		return size{width, height}, err
-	})
+	image := readImage(options)
 	strides := avutil.Option(options, "stride", nil, parseStrides)
 	if err := options.Err(); err != nil {
 		return nil, err
 	}
-	if image == (size{}) {
+	if image.width == 0 && image.height == 0 {
 		return nil, fmt.Errorf("the file does not contain the size of the frames; give it with the option -video_size")
 	}
 
@@ -81,11 +181,7 @@ func open(in *avformat.Input, options *avutil.Options) (avformat.Demuxer, error)
 			return nil, err
 		}
 	}
-	in.AddStream(avcodec.Parameters{
-		Type: avcodec.Video, ID: avcodec.RawVideo, Tag: rawvideo.Tag(format),
-		PixelFormat: format, Width: image.width, Height: image.height,
-		BitRate: avutil.Rescale(int64(packetSize)*8, int64(rate.Num), int64(rate.Den), avutil.RoundNearest),
-	}, rate.Inverse())
+	image.addStream(in, packetSize, avcodec.Parameters{ID: avcodec.RawVideo, PixelFormat: format})
 	return d, nil
 }
 
@@ -175,7 +271,8 @@ func (d *demuxer) ReadPacket(p *avcodec.Packet) error {
 
 // Seek implements [avformat.Seeker].
 func (d *demuxer) Seek(s *avformat.Stream, time int64, _ avformat.SeekFlags) error {
-	if time < 0 || time > (1<<62)/int64(d.frameSize) {
+	size := d.in.Reader.Size()
+	if time < 0 || size < 0 || time >= (size+int64(d.frameSize)-1)/int64(d.frameSize) {
 		return fmt.Errorf("frame %d is not in the file", time)
 	}
 	d.in.SetNextTimes(s, time)

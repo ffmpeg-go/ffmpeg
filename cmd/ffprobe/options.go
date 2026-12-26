@@ -378,9 +378,9 @@ func (c *commandLine) parseOption(text string, following []string) ([]string, er
 	case set != nil:
 	case name == "c":
 		set = func(c *commandLine, value string) error { return c.setDecoder(specifier, value) }
-	case isInputOption(name) || isCodecOption(name):
+	case isInputOption(name) || isCodecOption(name) || avformat.IsProtocolOption(name):
 		set = func(c *commandLine, value string) error {
-			if isInputOption(name) {
+			if !isCodecOption(name) || isInputOption(name) {
 				c.hints[name] = value
 			}
 			if isCodecOption(name) {

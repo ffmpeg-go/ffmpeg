@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<USFSubtitles version="1.0">
+  <metadata>
+    <title>Example</title>
+    <language code="eng">English</language>
+    <resolution x="640" y="480"/>
+  </metadata>
+  <styles>
+    <style name="Default">
+      <fontstyle face="Arial" size="32" color="#FFFFFF" weight="bold"/>
+      <position alignment="BottomCenter" vertical-margin="20"/>
+    </style>
+    <style name="Narrator">
+      <fontstyle italic="yes" color="#00FFFF"/>
+      <position alignment="TopLeft" horizontal-margin="5%"/>
+    </style>
+  </styles>
+  <subtitles>
+    <subtitle start="00:00:01.000" stop="00:00:02.500">
+      <text>Hello <i>big</i> world<br/>of <font color="#FF0000" size="+2">colors</font></text>
+    </subtitle>
+    <subtitle start="00:00:03.000" duration="00:00:01.000">
+      <text style="Narrator">A narrator &lt;speaks&gt;</text>
+      <karaoke alignment="MiddleCenter"><k t="500"/>La <k t="500"/>la</karaoke>
+    </subtitle>
+  </subtitles>
+</USFSubtitles>

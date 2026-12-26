@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<tt xmlns="http://www.w3.org/ns/ttml" xmlns:ttp="http://www.w3.org/ns/ttml#parameter" xmlns:tts="http://www.w3.org/ns/ttml#styling" ttp:frameRate="25" ttp:tickRate="10000000" xml:lang="en">
+  <head>
+    <styling>
+      <style xml:id="base" tts:fontFamily="proportionalSansSerif" tts:textAlign="center" tts:color="white"/>
+      <style xml:id="loud" style="base" tts:fontWeight="bold" tts:color="#FFFF00"/>
+    </styling>
+    <layout>
+      <region xml:id="low" tts:origin="10% 80%" tts:extent="80% 15%" tts:displayAlign="after"/>
+      <region xml:id="high" tts:displayAlign="before" tts:textAlign="center"/>
+    </layout>
+  </head>
+  <body style="base">
+    <div>
+      <p begin="00:00:01.000" end="00:00:03.500" region="low">The first
+        line<br/>and <span tts:fontStyle="italic">the second</span> one</p>
+      <p begin="00:00:02:12" end="4s" region="high" style="loud">At the top &amp; loud</p>
+      <p begin="50000000t" dur="1500ms">No region</p>
+    </div>
+    <div timeContainer="seq" begin="8s">
+      <p dur="1s">One</p>
+      <p dur="1s">Two<set begin="0.5s" tts:color="red"/></p>
+    </div>
+  </body>
+</tt>

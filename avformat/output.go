@@ -37,6 +37,7 @@ type Output struct {
 	Format  *MuxerDescriptor
 	Address string // The address of the file. It can be empty.
 	Writer  *Writer
+	Access  Access // It tells the muxer how to open more files.
 	Contents
 	GeneralOptions
 	OutputOptions
@@ -146,7 +147,7 @@ func NewOutput(resource Resource, format *MuxerDescriptor) *Output {
 	if resource == nil {
 		resource = nowhere{}
 	}
-	return &Output{Format: format, Writer: NewWriter(resource), Warn: func(string) {}}
+	return &Output{Format: format, Writer: NewWriter(resource), Access: Access{Direction: ForWriting}, Warn: func(string) {}}
 }
 
 // AddStream adds a stream to the output.
@@ -314,7 +315,10 @@ func (s *Stream) startTimes() error {
 
 // flushIfNecessary sends the data to the file if the user wants this after each packet.
 func (out *Output) flushIfNecessary() error {
-	if out.flushPackets == 1 || out.Flags&FlagFlushPackets != 0 {
+	always := out.flushPackets == 1 || out.Flags&FlagFlushPackets != 0
+	// The receiver of a live stream must get each packet immediately.
+	live := out.flushPackets < 0 && out.Writer.resource != nil && !out.Writer.Seekable()
+	if always || live {
 		return out.Writer.Flush()
 	}
 	return out.Writer.Err()
