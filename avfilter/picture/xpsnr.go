@@ -70,7 +70,7 @@ func (p *perceptualRatio) ConfigureOutput(out *avfilter.Link) error {
 			break
 		}
 	}
-	p.block = max(1, 4*int(32*math.Sqrt(p.pictureRatio(in.Width, in.Height))+0.5))
+	p.block = max(1, 4*int(float64(32*math.Sqrt(p.pictureRatio(in.Width, in.Height)))+0.5))
 	p.columns = (in.Width + p.block - 1) / p.block
 	count := p.columns * ((in.Height + p.block - 1) / p.block)
 	p.weights = make([]float64, count)

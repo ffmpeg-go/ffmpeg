@@ -255,7 +255,7 @@ func (f *fidelity) information(y int) (shared, total float32) {
 		}
 		rest, gain = max(rest, epsilon), min(gain, gainLimit)
 		shared += libm.Log232(1 + gain*gain*varianceA/(rest+noise))
-		total += libm.Log232(1 + varianceA/noise)
+		total += libm.Log232(1 + float32(varianceA/noise))
 	}
 	return shared, total
 }
