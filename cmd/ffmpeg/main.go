@@ -45,7 +45,7 @@ const (
 //
 // Parameters:
 //   - arguments: the arguments without the name of the program.
-//   - stdout: the output for lists.
+//   - stdout: the output for lists and for the description of an RTP session.
 //   - stderr: the output for messages.
 //
 // The result is the exit code.
@@ -70,7 +70,7 @@ func run(arguments []string, stdout, stderr io.Writer) int {
 	defer release()
 	context.AfterFunc(ctx, release)
 
-	conversion := &conversion{command: c, log: log, context: ctx}
+	conversion := &conversion{command: c, log: log, context: ctx, stdout: stdout}
 	err = conversion.run()
 	interrupted := ctx.Err() != nil
 	if err != nil && !(interrupted && errors.Is(err, context.Canceled)) {
@@ -130,6 +130,7 @@ Options for a device, such as a graphics card:
 General options:
   -y                  replace an existing output file
   -filter_complex GRAPH   filters with several inputs or outputs, for example "[0:v][1:v]hstack[v]"
+  -sdp_file FILE      write the description of the RTP outputs to a file instead of the standard output
   -v LEVEL            the messages to show: quiet, error, warning or info
   -version, -formats, -encoders, -decoders, -filters, -protocols, -pix_fmts, -sample_fmts, -hwaccels   show a list
 

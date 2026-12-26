@@ -52,9 +52,9 @@ var errDamaged = fmt.Errorf("the packet is not a correct JPEG picture: %w", avut
 // jpegStart is the start of a JPEG file: the marker SOI and a segment with the format JFIF.
 const jpegStart = "\xFF\xD8" + "\xFF\xE0\x00\x10JFIF\x00\x01\x01\x00\x00\x00\x00\x00\x00\x00"
 
-// usualTables is a segment with the Huffman tables of the standard. Motion JPEG does not contain them. Before each table is its
+// UsualTables is a segment with the Huffman tables of the standard. Motion JPEG does not contain them. Before each table is its
 // number.
-const usualTables = "\xFF\xC4\x01\xA2" +
+const UsualTables = "\xFF\xC4\x01\xA2" +
 	"\x00" +
 	"\x00\x01\x05\x01\x01\x01\x01\x01\x01\x00\x00\x00\x00\x00\x00\x00" +
 	"\x00\x01\x02\x03\x04\x05\x06\x07\x08\x09\x0A\x0B" +
@@ -105,7 +105,7 @@ func addTables(p *avcodec.Packet) error {
 		}
 		data = data[size:]
 	}
-	p.SetBuffer(nil, slices.Concat([]byte(jpegStart), []byte(usualTables), data))
+	p.SetBuffer(nil, slices.Concat([]byte(jpegStart), []byte(UsualTables), data))
 	return nil
 }
 

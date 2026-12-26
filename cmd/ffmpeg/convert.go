@@ -24,6 +24,7 @@ import (
 	"github.com/ffmpeg-go/ffmpeg/avcodec"
 	"github.com/ffmpeg-go/ffmpeg/avutil"
 	"github.com/ffmpeg-go/ffmpeg/internal/cmdutil"
+	"io"
 	"slices"
 	"time"
 )
@@ -36,6 +37,7 @@ import (
 type conversion struct {
 	command *commandLine
 	log     *cmdutil.Logger
+	stdout  io.Writer
 	context context.Context // Another goroutine cancels it to stop the inputs and complete the output early.
 
 	devices deviceSet

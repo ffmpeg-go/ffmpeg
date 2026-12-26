@@ -91,6 +91,7 @@ import (
 	_ "github.com/ffmpeg-go/ffmpeg/avformat/rawaudio"
 	_ "github.com/ffmpeg-go/ffmpeg/avformat/rawvideo"
 	_ "github.com/ffmpeg-go/ffmpeg/avformat/rtmp"
+	_ "github.com/ffmpeg-go/ffmpeg/avformat/rtp"
 	_ "github.com/ffmpeg-go/ffmpeg/avformat/spdif"
 	_ "github.com/ffmpeg-go/ffmpeg/avformat/textsub"
 	_ "github.com/ffmpeg-go/ffmpeg/avformat/wav"

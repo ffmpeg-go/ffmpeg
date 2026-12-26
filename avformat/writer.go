@@ -49,11 +49,23 @@ func NewWriter(resource Resource) *Writer {
 	if resource.Seekable() {
 		size = fileBufferSize
 	}
-	packets := false
-	if p, ok := resource.(PacketResource); ok && p.MaxPacketSize() > 0 {
-		size, packets = p.MaxPacketSize(), true
+	w := &Writer{resource: resource}
+	if packet := w.PacketSize(); packet > 0 {
+		size, w.packets = packet, true
 	}
-	return &Writer{resource: resource, buffer: make([]byte, 0, size), packets: packets}
+	w.buffer = make([]byte, 0, size)
+	return w
+}
+
+// Resource returns the resource that gets the data. It is nil for a writer from [NewMemoryWriter].
+func (w *Writer) Resource() Resource { return w.resource }
+
+// PacketSize returns the largest packet if the resource sends one packet for each write operation. If not, it returns zero.
+func (w *Writer) PacketSize() int {
+	if p, ok := w.resource.(PacketResource); ok {
+		return max(p.MaxPacketSize(), 0)
+	}
+	return 0
 }
 
 // NewMemoryWriter makes a writer that keeps all bytes in memory. Contents returns them.

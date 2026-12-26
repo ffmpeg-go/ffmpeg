@@ -187,7 +187,7 @@ func (s optionSet) codecFlags() avcodec.Flags {
 func init() {
 	define(forCommand, valueNone, strings.Join(shown, " "))
 	define(forCommand, valueNone, "y n hide_banner stdin stats copyts start_at_zero auto_conversion_filters xerror copy_unknown ignore_unknown")
-	define(forCommand, valueText, "v filter_complex filter_threads stats_period init_hw_device filter_hw_device vaapi_device qsv_device")
+	define(forCommand, valueText, "v filter_complex filter_threads stats_period init_hw_device filter_hw_device vaapi_device qsv_device sdp_file")
 	// All versions of a hot function give the same results, thus these flags have no effect.
 	define(forCommand, valueText, "cpuflags")
 	define(forCommand, valueInteger, "filter_complex_threads")
