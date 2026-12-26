@@ -260,6 +260,40 @@ func TestGroups(t *testing.T) {
 	}
 }
 
+// TestWriteGroup writes a video stream with an LCEVC stream, and reads the group from the file.
+func TestWriteGroup(t *testing.T) {
+	setup := func(streams int) func(out *avformat.Output) {
+		return func(out *avformat.Output) {
+			group := &avformat.StreamGroup{Parameters: &avformat.LayeredVideo{Kind: avformat.LayerLCEVC, Enhancement: 1}}
+			for i := range streams {
+				id := []avcodec.ID{avcodec.H264, avcodec.LCEVC}[min(i, 1)]
+				s := out.AddStream(avcodec.Parameters{Type: avcodec.Video, ID: id}, avutil.Rational{Num: 1, Den: 90000})
+				group.Entries = append(group.Entries, avformat.GroupEntry{Stream: s})
+			}
+			out.Groups = append(out.Groups, group)
+		}
+	}
+	f := formattest.File{Setup: setup(2)}
+	for i, start := range []string{"\x00\x00\x00\x01\x65", "\x00\x00\x00\x01\x7B\xFF"} {
+		f.Packets = append(f.Packets, avcodec.Packet{Stream: i, Data: append([]byte(start), testmedia.Noise(50)...), Key: true, Duration: 3600})
+	}
+	in, _ := formattest.Read(t, "mpegts", formattest.Write(t, "mpegts", f), nil)
+	const want = "0 LCEVC (Split video and enhancement) {Kind:0 Enhancement:1 Width:0 Height:0}, disposition 0, entries 256 257\n"
+	if got := formattest.DescribeGroups(in); got != want {
+		t.Errorf("got\n%swant\n%s", got, want)
+	}
+
+	descriptor, err := avformat.MuxerByName("mpegts")
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := avformat.NewOutput(&testmedia.Memory{}, descriptor)
+	setup(3)(out)
+	if err := out.WriteHeader(nil); err == nil {
+		t.Error("there is no error for a group with three streams")
+	}
+}
+
 // TestDamaged reads files with errors.
 func TestDamaged(t *testing.T) {
 	formattest.Damage(t, "mpegts", formattest.Load(t, "programs.ts"), repair)

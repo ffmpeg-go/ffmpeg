@@ -22,11 +22,7 @@ import (
 	"github.com/ffmpeg-go/ffmpeg/avutil"
 )
 
-func init() {
-	register("null", nil, func(*avcodec.BitstreamFormat, *avutil.Options) (avcodec.BitstreamFilter, error) {
-		return avcodec.PacketFilter(func(*avcodec.Packet) error { return nil }), nil
-	})
-}
+func init() { registerSimple("null", func(*avcodec.Packet) error { return nil }) }
 
 // register adds a filter that supports all codecs.
 //
@@ -34,4 +30,13 @@ func init() {
 //   - name, options, create: refer to [avcodec.BitstreamFilterDescriptor].
 func register(name string, options []string, create func(*avcodec.BitstreamFormat, *avutil.Options) (avcodec.BitstreamFilter, error)) {
 	avcodec.RegisterBitstreamFilter(&avcodec.BitstreamFilterDescriptor{Name: name, Options: options, New: create})
+}
+
+// registerSimple adds a filter that has no options and no state.
+//
+// Parameters:
+//   - name: the name of the filter.
+//   - filter: changes a packet.
+func registerSimple(name string, filter avcodec.PacketFilter) {
+	register(name, nil, func(*avcodec.BitstreamFormat, *avutil.Options) (avcodec.BitstreamFilter, error) { return filter, nil })
 }

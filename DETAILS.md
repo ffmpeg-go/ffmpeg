@@ -41,7 +41,7 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | --- | --- |
 | `avutil` | Buffers, frames, sample formats, pixel formats, channel layouts, times and metadata |
 | `avcodec` | The interfaces for decoders, encoders, parsers and bitstream filters, and their registries |
-| `avcodec/bsf` | The bitstream filters that operate on all codecs, the filters for subtitles, and the filters that change H.264, HEVC and VVC packets to units with start codes or find their headers |
+| `avcodec/bsf` | The bitstream filters that operate on all codecs, the filters for subtitles and PCM samples, and the filters that change H.264, HEVC and VVC packets to units with start codes or find their headers |
 | `avcodec/pcm`, `avcodec/flac`, `avcodec/mpegaudio`, `avcodec/rawvideo` | The codecs. `mpegaudio` has the decoders for MP1, MP2, MP3 and MP3 in MPEG-4 (up to 8 channels), and the MP2 encoders |
 | `avcodec/ac3` | The decoders and the encoders for AC-3 and E-AC-3, with floating-point and fixed-point numbers, the parser, and the bitstream filter `eac3_core` |
 | `avcodec/aac` | The decoders for AAC, HE-AAC and USAC (xHE-AAC) with floating-point numbers, the decoders for AAC and HE-AAC with fixed-point numbers, the decoder for LATM, the encoder for AAC, the parsers, and the bitstream filter `aac_adtstoasc` |
@@ -52,8 +52,9 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avcodec/av1` | The syntax of all AV1 headers for `avcodec/cbs`, the parser, and the bitstream filters `av1_metadata`, `av1_frame_merge` and `av1_frame_split` |
 | `avcodec/h2645` | The parts of the syntax that H.264, HEVC and VVC have in common: the units of a packet, the messages, and the usability information |
 | `avcodec/nal`, `avcodec/mpeg4audio` | The parts of these streams that the containers need: units with start codes (H.264, HEVC, VVC), and the configuration of AAC |
-| `avcodec/h264`, `avcodec/hevc`, `avcodec/vvc`, `avcodec/mpegvideo`, `avcodec/mpeg4video`, `avcodec/h263`, `avcodec/h261`, `avcodec/mjpeg` | The parsers of these video codecs. They also find the properties of a stream (size, pixel format, colors, frame rate) while the decoders are not in the port yet. `avcodec/h264`, `avcodec/hevc`, `avcodec/vvc` and `avcodec/mpegvideo` also have the syntax of all headers for `avcodec/cbs`, and the bitstream filters `h264_metadata`, `hevc_metadata`, `vvc_metadata` and `mpeg2_metadata` |
+| `avcodec/h264`, `avcodec/hevc`, `avcodec/vvc`, `avcodec/mpegvideo`, `avcodec/mpeg4video`, `avcodec/h263`, `avcodec/h261`, `avcodec/mjpeg` | The parsers of these video codecs. They also find the properties of a stream (size, pixel format, colors, frame rate) while the decoders are not in the port yet. `avcodec/h264`, `avcodec/hevc`, `avcodec/vvc` and `avcodec/mpegvideo` also have the syntax of all headers for `avcodec/cbs`, and the bitstream filters `h264_metadata`, `hevc_metadata`, `vvc_metadata` and `mpeg2_metadata`. Other bitstream filters in these packages are `h264_redundant_pps`, `imxdump`, `mpeg4_unpack_bframes`, `mjpeg2jpeg`, `mjpegadump`, `jpegapp` and `media100_to_mjpegb` |
 | `avcodec/apv`, `avcodec/lcevc` | The syntax of all headers of APV and of the LCEVC enhancement for `avcodec/cbs`, the parsers, and the bitstream filters `apv_metadata` and `lcevc_metadata` |
+| `avcodec/prores`, `avcodec/hap`, `avcodec/dv` | The bitstream filters `prores_metadata`, `hapqa_extract` and `dv_error_marker`. The decoders are not in the port yet |
 | `avcodec/dvbsub` | The parser for DVB subtitles |
 | `avcodec/exif` | The EXIF metadata of pictures: it reads and writes the directories, and finds the rotation of a picture |
 | `avcodec/xiph` | The three headers of Vorbis and Theora in the global header of a stream |
@@ -168,6 +169,9 @@ To add a bitstream filter:
 1. Register a `BitstreamFilterDescriptor` with the codecs that the filter supports. Its `New` function changes the format of the input to the format of the output.
 2. If the filter makes a maximum of one packet from each packet, use the type `avcodec.PacketFilter`. If not, write a type with the method `Filter`.
 3. If the filter keeps data from earlier packets, add the method `Flush`.
+4. If the filter needs no more packets, return `io.EOF` from the method `Filter`. The program then stops the input or the output stream. The filter `trim` does this.
+
+The tests in `internal/components` give damaged packets to all registered filters. A filter must not change the bytes of its input, because packets can share them.
 
 Information that is not in the data of a packet, such as a new color palette, is in `Packet.SideData`. Information for the full stream is in `Parameters.SideData`. The bytes are the same as in FFmpeg on a little-endian computer.
 
@@ -568,6 +572,7 @@ These parts of the containers have a different behaviour:
 - If the profile or the level of an LCEVC stream uses the elements for higher values, FFmpeg writes an incorrect configuration when a filter changes the stream. It also keeps only 8 bits of the height in the aspect ratio of a pixel. The port writes the correct values.
 - The filter `h264_metadata` shows one half of the rotation in a message when it moves the rotation to the packet. The port does the same, because the output must agree.
 - FFmpeg stops with an error when it encrypts an AV1 picture that has several groups of tiles. The port writes the picture.
+- If a Media 100 packet has no second field, the filter `media100_to_mjpegb` gives an error. FFmpeg writes a field from incorrect data.
 - `mpegtsraw` reads files that are shorter than 8192 bytes. FFmpeg gives an error for these files.
 
 These parts for devices have a different behaviour:

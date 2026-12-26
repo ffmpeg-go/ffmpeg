@@ -17,6 +17,11 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/ffmpeg-go/ffmpeg/avcodec"
+	"github.com/ffmpeg-go/ffmpeg/avformat"
+	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/ffmpeg-go/ffmpeg/internal/cbstest"
+	"github.com/ffmpeg-go/ffmpeg/internal/formattest"
 	"github.com/ffmpeg-go/ffmpeg/internal/reftest"
 	"github.com/ffmpeg-go/ffmpeg/internal/testmedia"
 )
@@ -57,6 +62,28 @@ func TestStreamOptionsAgainstFFmpeg(t *testing.T) {
 		all = append(all, comparison{args: options + " -i in.ogg -map 0 -c copy -bitexact -f framecrc -"})
 	}
 	compareAll(t, input, all)
+}
+
+// TestLayersAgainstFFmpeg writes a video stream and an LCEVC stream that belong together.
+func TestLayersAgainstFFmpeg(t *testing.T) {
+	input := t.TempDir()
+	const count, frame = 10, 3600
+	units := cbstest.LCEVC(t, 1, count, false)
+	write(t, input, "lcevc.ts", formattest.Write(t, "mpegts", formattest.File{
+		Setup: func(out *avformat.Output) {
+			out.AddStream(avcodec.Parameters{Type: avcodec.Video, ID: avcodec.LCEVC}, avutil.Rational{Num: 1, Den: 90000})
+		},
+		Packets: formattest.Packets(0, count, frame, func(i int) ([]byte, bool) {
+			return cbstest.Join(t, avcodec.LCEVC, units[i:i+1]), i == 0
+		}),
+	}))
+	reftest.FFmpeg(t, "-f", "lavfi", "-i", "testsrc=s=64x48:r=25:d=0.4", "-c:v", "mpeg2video", "-bitexact", filepath.Join(input, "video.ts"))
+	const inputs = "-i video.ts -i lcevc.ts -c copy -bitexact "
+	compareAll(t, input, []comparison{
+		{args: inputs + "-map 0 -map 1 -stream_group type=lcevc:st=0:st=1 OUT/out.ts", out: "out.ts"},
+		{args: inputs + "-map 1 -map 0 -stream_group type=lcevc:st=1:st=0 -streamid 0:300 -streamid 1:301 OUT/out.ts", out: "out.ts"},
+		{args: inputs + "-map 0 -map 1 -map 1 -stream_group type=lcevc:st=0:st=1:st=2 OUT/out.ts", failure: true},
+	})
 }
 
 // TestStreamProperties examines the dispositions, the programs and the attachments, which an Ogg file cannot store.

@@ -183,6 +183,8 @@ type muxStream struct {
 	opusSamples   int              // The number of samples in payload.
 	opusSkip      int              // The number of samples to remove from the start.
 	ac3Descriptor []byte
+
+	enhancements []*avformat.Stream // The LCEVC streams that add details to this stream. An LCEVC stream has itself in the list.
 }
 
 // muxer writes a transport stream.
@@ -232,6 +234,9 @@ func newMuxer(out *avformat.Output, options *avutil.Options) (avformat.Muxer, er
 		return nil, err
 	}
 	if err := m.addStreams(); err != nil {
+		return nil, err
+	}
+	if err := m.addLayers(); err != nil {
 		return nil, err
 	}
 	if !m.keepTimes {
@@ -374,7 +379,7 @@ func (m *muxer) CheckStream(s *avformat.Stream, p *avcodec.Packet) (bool, error)
 		filter = "h264_mp4toannexb"
 	case avcodec.HEVC:
 		filter = "hevc_mp4toannexb"
-	case "lcevc":
+	case avcodec.LCEVC:
 		filter = "lcevc_metadata"
 	case avcodec.VVC:
 		filter, mask, value = "vvc_mp4toannexb", 0xF8, 0xF8
