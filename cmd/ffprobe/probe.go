@@ -249,11 +249,12 @@ func (p *probe) read(w *textformat.Writer, i *interval) error {
 			}
 			break
 		}
-		s := p.streams[packet.Stream]
-		if !s.selected {
+		// The demuxer can find a new stream while it reads the packets. The output does not contain these streams.
+		if packet.Stream >= len(p.streams) || !p.streams[packet.Stream].selected {
 			packet.Release()
 			continue
 		}
+		s := p.streams[packet.Stream]
 		time := packet.PTS
 		if time == avutil.NoTimestamp {
 			time = packet.DTS
