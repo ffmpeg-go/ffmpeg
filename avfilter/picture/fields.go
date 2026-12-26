@@ -5,6 +5,7 @@
 // Copyright (c) 2012 Stefano Sabatini
 // Copyright (c) 2012 Rudolf Polzer
 // Copyright (c) 2013 Paul B Mahol
+// Copyright (c) 2015 Himangi Saraogi
 //
 // This file is part of ffmpeg-go.
 //
@@ -18,7 +19,7 @@
 // MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
 // Lesser General Public License for more details.
 
-// Ported to Go from libavfilter/vf_field.c, libavfilter/vf_separatefields.c, libavfilter/vf_weave.c, libavfilter/vf_fieldorder.c, libavfilter/vf_il.c and libavfilter/vf_telecine.c in FFmpeg 9.1.
+// Ported to Go from libavfilter/vf_field.c, libavfilter/vf_separatefields.c, libavfilter/vf_weave.c, libavfilter/vf_fieldorder.c, libavfilter/vf_il.c, libavfilter/vf_telecine.c and libavfilter/vf_detelecine.c in FFmpeg 9.1.
 
 package picture
 
@@ -68,6 +69,8 @@ func init() {
 			return &fieldOrder{context: c, topFirst: o.NamedInt("order", 1, 0, 1, map[string]int{"bff": 0, "tff": 1}) == 1}, nil
 		})
 	register("telecine", "Apply a telecine pattern.", avfilter.NoTimeline, []string{"first_field", "pattern"}, newTelecine)
+	register("detelecine", "Apply an inverse telecine pattern.", avfilter.NoTimeline, []string{"first_field", "pattern", "start_frame"}, newDetelecine)
+	register("fieldhint", "Field matching using hints.", avfilter.NoTimeline, []string{"hint", "mode"}, newFieldHint)
 
 	avfilter.Register(&avfilter.Descriptor{
 		Name: "il", Description: "Deinterleave or interleave fields.", Timeline: avfilter.GenericTimeline,
@@ -383,12 +386,12 @@ func (i *interleaving) apply(dst, src pixels.RowSet) {
 	second.CopyFrom(secondSource)
 }
 
-// telecine shows each frame for a number of fields, for example to change film with 24 frames in each second to video with 60
-// fields in each second.
-type telecine struct {
+// fieldPattern is the common part of the filters telecine and detelecine. A pattern of digits tells for how many fields the
+// video shows each frame.
+type fieldPattern struct {
 	pixels.AnyFormat
-	pattern     string // The numbers of fields.
-	position    int    // The position in the pattern.
+	pattern     string
+	position    int // The position in the pattern.
 	bottomFirst bool
 	stretch     avutil.Rational // The factor for the duration of a frame.
 	unit        avutil.Rational // The duration of a frame of the output, in the time base of the output.
@@ -396,33 +399,89 @@ type telecine struct {
 	waiting     *avutil.Frame // The frame that has only one field in the output, or nil.
 }
 
-// newTelecine makes the filter telecine.
-func newTelecine(c *avfilter.Context, o *avutil.Options) (avfilter.Filter, error) {
-	t := &telecine{
+// newFieldPattern reads the options. The caller sets the field stretch.
+//
+// Parameters:
+//   - c: the filter.
+//   - o: the options.
+//
+// The result also contains the number of fields in the pattern.
+func newFieldPattern(c *avfilter.Context, o *avutil.Options) (p fieldPattern, fields int, err error) {
+	p = fieldPattern{
 		AnyFormat: pixels.NewAnyFormat(c, avutil.PixelBitstream|avutil.PixelHardware|avutil.PixelPalette),
 		pattern:   o.String("pattern", "23"), bottomFirst: o.NamedInt("first_field", 0, 0, 1, firstFieldNames) == 1,
 		start: avutil.NoTimestamp,
 	}
-	if strings.Trim(t.pattern, "0") == "" || strings.Trim(t.pattern, "0123456789") != "" {
-		return nil, errors.New("the pattern must have only digits, and at least one of them must not be zero")
+	if strings.Trim(p.pattern, "0") == "" || strings.Trim(p.pattern, "0123456789") != "" {
+		return p, 0, errors.New("the pattern must have only digits, and at least one of them must not be zero")
 	}
-	for _, digit := range t.pattern {
-		t.stretch.Num += 2
-		t.stretch.Den += int(digit - '0')
+	for _, digit := range p.pattern {
+		fields += int(digit - '0')
 	}
-	return t, nil
+	return p, fields, nil
 }
 
 // ConfigureOutput implements [avfilter.OutputConfigurer].
-func (t *telecine) ConfigureOutput(out *avfilter.Link) error {
-	in := t.Context.Inputs[0]
+func (p *fieldPattern) ConfigureOutput(out *avfilter.Link) error {
+	in := p.Context.Inputs[0]
 	if in.FrameRate.Num == 0 || in.FrameRate.Den == 0 {
 		return errors.New("the input needs a constant frame rate")
 	}
-	out.FrameRate = in.FrameRate.Mul(t.stretch.Inverse())
-	out.TimeBase = in.TimeBase.Mul(t.stretch)
-	t.unit = out.FrameRate.Mul(out.TimeBase).Inverse()
+	out.FrameRate = in.FrameRate.Mul(p.stretch.Inverse())
+	out.TimeBase = in.TimeBase.Mul(p.stretch)
+	p.unit = out.FrameRate.Mul(out.TimeBase).Inverse()
 	return nil
+}
+
+// combine returns a frame with the first field of one frame and the second field of another frame.
+//
+// Parameters:
+//   - first, second: the frames.
+//   - properties: the frame that has the properties for the result.
+func (p *fieldPattern) combine(first, second, properties *avutil.Frame) (*avutil.Frame, error) {
+	out, err := p.Context.Outputs[0].NewVideoFrame()
+	if err != nil {
+		return nil, err
+	}
+	out.CopyProperties(properties)
+	firstRows, secondRows := pixels.PlaneRows(first), pixels.PlaneRows(second)
+	for i, plane := range pixels.PlaneRows(out) {
+		plane.Field(p.bottomFirst).CopyFrom(firstRows[i].Field(p.bottomFirst))
+		plane.Field(!p.bottomFirst).CopyFrom(secondRows[i].Field(!p.bottomFirst))
+	}
+	return out, nil
+}
+
+// send gives a frame its time and sends it.
+//
+// Parameters:
+//   - frame: the frame.
+func (p *fieldPattern) send(frame *avutil.Frame) error {
+	out := p.Context.Outputs[0]
+	frame.PTS = avutil.Rescale(out.FramesIn, int64(p.unit.Num), int64(p.unit.Den), avutil.RoundNearest)
+	if p.start != avutil.NoTimestamp {
+		frame.PTS += p.start
+	}
+	return out.Push(frame)
+}
+
+// Close implements [avfilter.Closer].
+func (p *fieldPattern) Close() {
+	if p.waiting != nil {
+		p.waiting.Release()
+		p.waiting = nil
+	}
+}
+
+// telecine shows each frame for a number of fields, for example to change film with 24 frames in each second to video with 60
+// fields in each second.
+type telecine struct{ fieldPattern }
+
+// newTelecine makes the filter telecine.
+func newTelecine(c *avfilter.Context, o *avutil.Options) (avfilter.Filter, error) {
+	p, fields, err := newFieldPattern(c, o)
+	p.stretch = avutil.Rational{Num: 2 * len(p.pattern), Den: fields}
+	return &telecine{p}, err
 }
 
 // FilterFrame implements [avfilter.FrameFilter].
@@ -437,7 +496,13 @@ func (t *telecine) FilterFrame(_ *avfilter.Link, frame *avutil.Frame) error {
 		return nil
 	}
 	if t.waiting != nil {
-		if err := t.combine(frame); err != nil {
+		out, err := t.combine(t.waiting, frame, frame)
+		if err != nil {
+			return err
+		}
+		t.Close()
+		out.Interlaced, out.TopFieldFirst = true, !t.bottomFirst
+		if err := t.send(out); err != nil {
 			return err
 		}
 		fields--
@@ -453,43 +518,128 @@ func (t *telecine) FilterFrame(_ *avfilter.Link, frame *avutil.Frame) error {
 	return nil
 }
 
-// combine sends a frame with the first field of the waiting frame and the second field of the next frame.
-//
-// Parameters:
-//   - next: the next frame.
-func (t *telecine) combine(next *avutil.Frame) error {
-	defer t.Close()
-	out, err := t.Context.Outputs[0].NewVideoFrame()
-	if err != nil {
-		return err
-	}
-	out.CopyProperties(next)
-	out.Interlaced, out.TopFieldFirst = true, !t.bottomFirst
-	first, second := pixels.PlaneRows(t.waiting), pixels.PlaneRows(next)
-	for i, plane := range pixels.PlaneRows(out) {
-		plane.Field(t.bottomFirst).CopyFrom(first[i].Field(t.bottomFirst))
-		plane.Field(!t.bottomFirst).CopyFrom(second[i].Field(!t.bottomFirst))
-	}
-	return t.send(out)
+// detelecine is the opposite of telecine. It makes the frames of the film from the fields of the video.
+type detelecine struct {
+	fieldPattern
+	rest int // The number of fields that remain from the frame at the start. The video starts in the middle of the pattern.
+	skip int // The number of fields that the filter must remove.
 }
 
-// send gives a frame its time and sends it.
+// newDetelecine makes the filter detelecine.
+func newDetelecine(c *avfilter.Context, o *avutil.Options) (avfilter.Filter, error) {
+	start := o.Int("start_frame", 0, 0, 13)
+	p, fields, err := newFieldPattern(c, o)
+	if err != nil {
+		return nil, err
+	}
+	if start >= fields {
+		return nil, fmt.Errorf("the option start_frame must be smaller than %d", fields)
+	}
+	p.stretch = avutil.Rational{Num: fields, Den: 2 * len(p.pattern)}
+	d := &detelecine{fieldPattern: p}
+	most, sum := 0, 0
+	for i, digit := range p.pattern {
+		most = max(most, int(digit-'0'))
+		sum += int(digit - '0')
+		if start > 0 && sum >= 2*start && d.position == 0 {
+			d.position, d.rest = i+1, sum-2*start
+		}
+	}
+	switch {
+	case start > 0 && d.position == 0:
+		d.position = len(p.pattern)
+	case d.position == len(p.pattern) && d.rest > 0:
+		d.position = 0
+	}
+	c.Log("Detelecine pattern %s removes up to %d frames per frame, pts advance factor: %d/%d", p.pattern, (most+1)/2, fields, 2*len(p.pattern))
+	return d, nil
+}
+
+// nextCount returns the next number of the pattern that is not zero. If only zeros remain, the result is zero, and the pattern starts
+// again.
+func (d *detelecine) nextCount() (fields int) {
+	for fields == 0 && d.position < len(d.pattern) {
+		fields = int(d.pattern[d.position] - '0')
+		d.position++
+	}
+	if d.position == len(d.pattern) {
+		d.position = 0
+	}
+	return fields
+}
+
+// FilterFrame implements [avfilter.FrameFilter].
+func (d *detelecine) FilterFrame(_ *avfilter.Link, frame *avutil.Frame) error {
+	defer frame.Release()
+	if d.start == avutil.NoTimestamp {
+		d.start = frame.PTS
+	}
+	switch {
+	case d.skip >= 2:
+		d.skip -= 2
+		return nil
+	case d.skip == 1:
+		d.skip = 0
+		d.wait(frame)
+		return nil
+	}
+	fields := d.rest
+	if d.rest = 0; fields == 0 {
+		fields = d.nextCount()
+	}
+	if fields == 0 {
+		return nil
+	}
+	var results []*avutil.Frame
+	if fields == 1 && d.waiting != nil {
+		result := d.waiting.Share()
+		result.CopyProperties(frame)
+		results = append(results, result)
+		d.Close()
+		fields = d.nextCount()
+	}
+	switch {
+	case d.waiting != nil:
+		// The first field comes from the new frame.
+		result, err := d.combine(frame, d.waiting, frame)
+		if err != nil {
+			return err
+		}
+		results = append(results, result)
+		d.Close()
+		if fields <= 2 {
+			d.wait(frame)
+		}
+		fields = max(fields-3, 0)
+	case fields >= 2:
+		results = append(results, frame.Share())
+		fields -= 2
+	case fields == 1:
+		results = append(results, frame.Share())
+		d.wait(frame)
+		fields = 0
+	}
+	if fields == 1 && d.waiting != nil {
+		fields = 0
+		d.Close()
+	}
+	d.skip = fields
+	var err error
+	for _, result := range results {
+		if err == nil {
+			err = d.send(result)
+		} else {
+			result.Release()
+		}
+	}
+	return err
+}
+
+// wait keeps a frame. One of its fields is for the next frame of the output.
 //
 // Parameters:
 //   - frame: the frame.
-func (t *telecine) send(frame *avutil.Frame) error {
-	out := t.Context.Outputs[0]
-	frame.PTS = avutil.Rescale(out.FramesIn, int64(t.unit.Num), int64(t.unit.Den), avutil.RoundNearest)
-	if t.start != avutil.NoTimestamp {
-		frame.PTS += t.start
-	}
-	return out.Push(frame)
-}
-
-// Close implements [avfilter.Closer].
-func (t *telecine) Close() {
-	if t.waiting != nil {
-		t.waiting.Release()
-		t.waiting = nil
-	}
+func (d *detelecine) wait(frame *avutil.Frame) {
+	d.Close()
+	d.waiting = frame.Share()
 }
