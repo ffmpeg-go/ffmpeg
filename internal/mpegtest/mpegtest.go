@@ -18,9 +18,9 @@ import (
 	"math/rand/v2"
 	"slices"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec/mpeg4audio"
-	"github.com/ffmpeg-go/ffmpeg/avcodec/mpegaudio"
-	"github.com/ffmpeg-go/ffmpeg/internal/bitio"
+	"github.com/avsuite-go/ffmpeg/avcodec/mpeg4audio"
+	"github.com/avsuite-go/ffmpeg/avcodec/mpegaudio"
+	"github.com/avsuite-go/ffmpeg/internal/bitio"
 )
 
 // These are the parts after the header of a frame of layer 1 or 2, in bytes.

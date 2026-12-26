@@ -26,14 +26,14 @@ import (
 	"strings"
 	"syscall"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec"
-	"github.com/ffmpeg-go/ffmpeg/avcodec/h264"
-	"github.com/ffmpeg-go/ffmpeg/avcodec/hevc"
-	"github.com/ffmpeg-go/ffmpeg/avcodec/mpeg4video"
-	"github.com/ffmpeg-go/ffmpeg/avformat"
-	"github.com/ffmpeg-go/ffmpeg/avformat/isom"
-	"github.com/ffmpeg-go/ffmpeg/avutil"
-	"github.com/ffmpeg-go/ffmpeg/internal/textformat"
+	"github.com/avsuite-go/ffmpeg/avcodec"
+	"github.com/avsuite-go/ffmpeg/avcodec/h264"
+	"github.com/avsuite-go/ffmpeg/avcodec/hevc"
+	"github.com/avsuite-go/ffmpeg/avcodec/mpeg4video"
+	"github.com/avsuite-go/ffmpeg/avformat"
+	"github.com/avsuite-go/ffmpeg/avformat/isom"
+	"github.com/avsuite-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/internal/textformat"
 )
 
 // integerOrMissing writes a number, or "N/A" if it is zero.

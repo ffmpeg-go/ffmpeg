@@ -15,8 +15,8 @@ package alac_test
 import (
 	"testing"
 
-	_ "github.com/ffmpeg-go/ffmpeg/avcodec/alac"
-	"github.com/ffmpeg-go/ffmpeg/internal/codectest"
+	_ "github.com/avsuite-go/ffmpeg/avcodec/alac"
+	"github.com/avsuite-go/ffmpeg/internal/codectest"
 )
 
 // recordings is the directory with the streams from scripts/make-recordings.sh.

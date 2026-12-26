@@ -22,9 +22,9 @@ package aac
 import (
 	"math"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec/mpeg4audio"
-	"github.com/ffmpeg-go/ffmpeg/avutil/tx"
-	"github.com/ffmpeg-go/ffmpeg/internal/audiodsp"
+	"github.com/avsuite-go/ffmpeg/avcodec/mpeg4audio"
+	"github.com/avsuite-go/ffmpeg/avutil/tx"
+	"github.com/avsuite-go/ffmpeg/internal/audiodsp"
 )
 
 // filterBank converts coefficients to samples for one length of the frames.

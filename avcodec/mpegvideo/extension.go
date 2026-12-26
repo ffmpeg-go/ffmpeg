@@ -17,8 +17,8 @@
 package mpegvideo
 
 import (
-	"github.com/ffmpeg-go/ffmpeg/avcodec/cbs"
-	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/avcodec/cbs"
+	"github.com/avsuite-go/ffmpeg/avutil"
 )
 
 // RawExtension is an extension of a header.

@@ -20,8 +20,8 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec/mpegaudio"
-	"github.com/ffmpeg-go/ffmpeg/avformat/id3"
+	"github.com/avsuite-go/ffmpeg/avcodec/mpegaudio"
+	"github.com/avsuite-go/ffmpeg/avformat/id3"
 )
 
 // dumpHeaders shows the headers in a file with MPEG audio. It shows one line for frames with the same properties.

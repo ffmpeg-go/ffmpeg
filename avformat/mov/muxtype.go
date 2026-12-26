@@ -24,13 +24,13 @@ import (
 	"fmt"
 	"math"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec"
-	"github.com/ffmpeg-go/ffmpeg/avcodec/nal"
-	"github.com/ffmpeg-go/ffmpeg/avformat"
-	format "github.com/ffmpeg-go/ffmpeg/avformat/iamf"
-	"github.com/ffmpeg-go/ffmpeg/avformat/riff"
-	"github.com/ffmpeg-go/ffmpeg/avutil"
-	"github.com/ffmpeg-go/ffmpeg/avutil/iamf"
+	"github.com/avsuite-go/ffmpeg/avcodec"
+	"github.com/avsuite-go/ffmpeg/avcodec/nal"
+	"github.com/avsuite-go/ffmpeg/avformat"
+	format "github.com/avsuite-go/ffmpeg/avformat/iamf"
+	"github.com/avsuite-go/ffmpeg/avformat/riff"
+	"github.com/avsuite-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/avutil/iamf"
 )
 
 // contentKinds tells which types of streams the file has. Some of them have an effect on the type of the file.

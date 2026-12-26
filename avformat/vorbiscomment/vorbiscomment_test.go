@@ -15,7 +15,7 @@ package vorbiscomment
 import (
 	"testing"
 
-	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/avutil"
 )
 
 // TestRoundTrip writes metadata and reads it again.

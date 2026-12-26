@@ -15,11 +15,11 @@ package avi_test
 import (
 	"testing"
 
-	"github.com/ffmpeg-go/ffmpeg/avformat"
-	"github.com/ffmpeg-go/ffmpeg/internal/formattest"
-	"github.com/ffmpeg-go/ffmpeg/internal/testmedia"
+	"github.com/avsuite-go/ffmpeg/avformat"
+	"github.com/avsuite-go/ffmpeg/internal/formattest"
+	"github.com/avsuite-go/ffmpeg/internal/testmedia"
 
-	_ "github.com/ffmpeg-go/ffmpeg/internal/components"
+	_ "github.com/avsuite-go/ffmpeg/internal/components"
 )
 
 // files lists the files in testdata. The text files contain the results of FFmpeg.

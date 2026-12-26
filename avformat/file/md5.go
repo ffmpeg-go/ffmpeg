@@ -24,7 +24,7 @@ import (
 	"io"
 	"strings"
 
-	"github.com/ffmpeg-go/ffmpeg/avformat"
+	"github.com/avsuite-go/ffmpeg/avformat"
 )
 
 func init() { avformat.RegisterProtocol(&avformat.Protocol{Name: "md5", Open: openMD5}) }

@@ -19,7 +19,7 @@ package avcodec
 import (
 	"math"
 
-	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/avutil"
 )
 
 // Discard tells which packets of a stream the program does not need.

@@ -16,7 +16,7 @@
 
 package mpeg4audio
 
-import "github.com/ffmpeg-go/ffmpeg/internal/bitio"
+import "github.com/avsuite-go/ffmpeg/internal/bitio"
 
 // CopyProgramConfig copies a program configuration, which describes a layout of the channels that has no number. The
 // function aligns the reader and the writer, because the configuration contains a comment with complete bytes.

@@ -17,7 +17,7 @@
 
 package aac
 
-import "github.com/ffmpeg-go/ffmpeg/internal/bitio"
+import "github.com/avsuite-go/ffmpeg/internal/bitio"
 
 const (
 	maxGroups          = 34 // The largest number of groups of bands with their own parameters.

@@ -22,11 +22,11 @@ import (
 	"os"
 	"runtime"
 
-	"github.com/ffmpeg-go/ffmpeg/avformat"
-	"github.com/ffmpeg-go/ffmpeg/avutil"
-	"github.com/ffmpeg-go/ffmpeg/internal/cmdutil"
-	_ "github.com/ffmpeg-go/ffmpeg/internal/components"
-	"github.com/ffmpeg-go/ffmpeg/internal/textformat"
+	"github.com/avsuite-go/ffmpeg/avformat"
+	"github.com/avsuite-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/internal/cmdutil"
+	_ "github.com/avsuite-go/ffmpeg/internal/components"
+	"github.com/avsuite-go/ffmpeg/internal/textformat"
 )
 
 func main() { os.Exit(run(os.Args[1:], os.Stdout, os.Stderr)) }

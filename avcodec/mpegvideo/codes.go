@@ -21,7 +21,7 @@ package mpegvideo
 import (
 	"slices"
 
-	"github.com/ffmpeg-go/ffmpeg/internal/bitio"
+	"github.com/avsuite-go/ffmpeg/internal/bitio"
 )
 
 // Code is a code with a variable length.

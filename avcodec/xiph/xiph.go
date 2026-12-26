@@ -23,7 +23,7 @@ import (
 	"encoding/binary"
 	"fmt"
 
-	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/avutil"
 )
 
 // errSize is the error if the sizes in the extradata do not agree with its length.

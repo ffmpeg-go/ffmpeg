@@ -22,8 +22,8 @@ import (
 	"math"
 	"sync"
 
-	"github.com/ffmpeg-go/ffmpeg/internal/libm"
-	"github.com/ffmpeg-go/ffmpeg/internal/softfloat"
+	"github.com/avsuite-go/ffmpeg/internal/libm"
+	"github.com/avsuite-go/ffmpeg/internal/softfloat"
 )
 
 const (

@@ -21,11 +21,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec"
-	"github.com/ffmpeg-go/ffmpeg/avcodec/ass"
-	_ "github.com/ffmpeg-go/ffmpeg/avcodec/timedtext"
-	"github.com/ffmpeg-go/ffmpeg/avutil"
-	"github.com/ffmpeg-go/ffmpeg/internal/formattest"
+	"github.com/avsuite-go/ffmpeg/avcodec"
+	"github.com/avsuite-go/ffmpeg/avcodec/ass"
+	_ "github.com/avsuite-go/ffmpeg/avcodec/timedtext"
+	"github.com/avsuite-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/internal/formattest"
 )
 
 // TestKate reads a file of the program kateenc of libkate. The first event has an image, a motion and a region of its own.

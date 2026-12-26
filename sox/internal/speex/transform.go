@@ -11,7 +11,7 @@ import (
 	"math"
 	"slices"
 
-	"github.com/ffmpeg-go/ffmpeg/internal/libm"
+	"github.com/avsuite-go/ffmpeg/internal/libm"
 )
 
 // A transform changes a real signal into its frequencies, and back. The result is not normalized.

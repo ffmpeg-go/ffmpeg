@@ -22,8 +22,8 @@ import (
 	"bytes"
 	"math/bits"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec"
-	"github.com/ffmpeg-go/ffmpeg/internal/bitio"
+	"github.com/avsuite-go/ffmpeg/avcodec"
+	"github.com/avsuite-go/ffmpeg/internal/bitio"
 )
 
 // captionFormat is a method to put closed captions into the user data of a stream.

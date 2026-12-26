@@ -17,8 +17,8 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/ffmpeg-go/ffmpeg/sox/dolby/internal/tapetest"
-	_ "github.com/ffmpeg-go/ffmpeg/sox/dolby/typec"
+	"github.com/avsuite-go/ffmpeg/sox/dolby/internal/tapetest"
+	_ "github.com/avsuite-go/ffmpeg/sox/dolby/typec"
 )
 
 // dataSheets has the values of two integrated circuits for Dolby C.

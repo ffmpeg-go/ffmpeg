@@ -20,7 +20,7 @@ package ass
 import (
 	"strings"
 
-	"github.com/ffmpeg-go/ffmpeg/internal/cscan"
+	"github.com/avsuite-go/ffmpeg/internal/cscan"
 )
 
 // Script contains the values from the header of a script that encoders use.

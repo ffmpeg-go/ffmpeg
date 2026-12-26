@@ -19,8 +19,8 @@
 package mpegvideo
 
 import (
-	"github.com/ffmpeg-go/ffmpeg/avcodec"
-	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/avcodec"
+	"github.com/avsuite-go/ffmpeg/avutil"
 )
 
 // blockSize is the width and the height of a macroblock in luma pixels.

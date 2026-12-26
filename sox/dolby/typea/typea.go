@@ -17,7 +17,7 @@
 // drawing. The file DETAILS.md of the module has the sources.
 package typea
 
-import "github.com/ffmpeg-go/ffmpeg/sox/dolby/internal/compander"
+import "github.com/avsuite-go/ffmpeg/sox/dolby/internal/compander"
 
 func init() { compander.Register("dolbya", System) }
 

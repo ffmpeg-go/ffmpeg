@@ -22,11 +22,11 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec"
-	_ "github.com/ffmpeg-go/ffmpeg/avcodec/lagarith"
-	"github.com/ffmpeg-go/ffmpeg/avutil"
-	_ "github.com/ffmpeg-go/ffmpeg/gpl/lagarith"
-	"github.com/ffmpeg-go/ffmpeg/internal/codectest"
+	"github.com/avsuite-go/ffmpeg/avcodec"
+	_ "github.com/avsuite-go/ffmpeg/avcodec/lagarith"
+	"github.com/avsuite-go/ffmpeg/avutil"
+	_ "github.com/avsuite-go/ffmpeg/gpl/lagarith"
+	"github.com/avsuite-go/ffmpeg/internal/codectest"
 )
 
 // decode gives packets to the decoder and returns the frames.

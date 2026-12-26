@@ -24,9 +24,9 @@ import (
 	"slices"
 	"sync"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec"
-	"github.com/ffmpeg-go/ffmpeg/avutil"
-	"github.com/ffmpeg-go/ffmpeg/internal/bitio"
+	"github.com/avsuite-go/ffmpeg/avcodec"
+	"github.com/avsuite-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/internal/bitio"
 )
 
 // microsoftVersion is a version of the format of Microsoft. Windows Media Video 7 and 8 are the versions after MS MPEG-4 version 3.

@@ -19,7 +19,7 @@ package avformat
 import (
 	"slices"
 
-	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/avutil"
 )
 
 // IndexEntry is a known position in a file.

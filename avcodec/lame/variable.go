@@ -21,8 +21,8 @@ package lame
 import (
 	"math"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec/mpegaudio"
-	"github.com/ffmpeg-go/ffmpeg/internal/libm"
+	"github.com/avsuite-go/ffmpeg/avcodec/mpegaudio"
+	"github.com/avsuite-go/ffmpeg/internal/libm"
 )
 
 // bandGains contains a gain for each scale factor band. A gain is the logarithm of a step, from 0 to 255.

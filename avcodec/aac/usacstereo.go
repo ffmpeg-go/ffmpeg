@@ -17,7 +17,7 @@
 
 package aac
 
-import "github.com/ffmpeg-go/ffmpeg/internal/bitio"
+import "github.com/avsuite-go/ffmpeg/internal/bitio"
 
 // usacStereo tells how the two channels of a pair depend on each other.
 type usacStereo uint8

@@ -17,7 +17,7 @@
 
 package audiodsp
 
-import "github.com/ffmpeg-go/ffmpeg/internal/kernel"
+import "github.com/avsuite-go/ffmpeg/internal/kernel"
 
 // Adapt calculates the sum of the products of two slices, and then changes the first one. Adaptive filters of lossless codecs use
 // it. The parameters are:

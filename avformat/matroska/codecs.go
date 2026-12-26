@@ -20,7 +20,7 @@ package matroska
 import (
 	"strings"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec"
+	"github.com/avsuite-go/ffmpeg/avcodec"
 )
 
 // codecName connects a codec with its name in a file.

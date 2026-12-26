@@ -22,7 +22,7 @@ package ac3
 import (
 	"math"
 
-	"github.com/ffmpeg-go/ffmpeg/internal/audiodsp"
+	"github.com/avsuite-go/ffmpeg/internal/audiodsp"
 )
 
 // setMatrix calculates the levels of the channels for a mix to stereo or mono.

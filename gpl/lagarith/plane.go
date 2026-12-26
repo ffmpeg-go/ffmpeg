@@ -23,7 +23,7 @@ import (
 	"math/bits"
 	"slices"
 
-	"github.com/ffmpeg-go/ffmpeg/internal/bitio"
+	"github.com/avsuite-go/ffmpeg/internal/bitio"
 )
 
 const symbols = 256
