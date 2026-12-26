@@ -2031,8 +2031,8 @@ filter,setsar,core,yes,done,avfilter/picture,libavfilter/vf_aspect.c,
 filter,settb,core,yes,done,avfilter/flow,libavfilter/settb.c,
 filter,sharpness_vaapi,gpu,no,todo,,libavfilter/vf_misc_vaapi.c libavfilter/vaapi_vpp.c,vaapi
 filter,shear,core,yes,done,avfilter/picture,libavfilter/vf_shear.c,
-filter,showcqt,core,yes,todo,,libavfilter/avf_showcqt.c libavfilter/lswsutils.c libavfilter/lavfutils.c,avformat swscale
-filter,showcwt,core,yes,todo,,libavfilter/avf_showcwt.c,
+filter,showcqt,core,yes,done,avfilter/visual,libavfilter/avf_showcqt.c libavfilter/lswsutils.c libavfilter/lavfutils.c,avformat swscale
+filter,showcwt,core,yes,done,avfilter/visual,libavfilter/avf_showcwt.c,
 filter,showfreqs,core,yes,done,avfilter/visual,libavfilter/avf_showfreqs.c,
 filter,showinfo,core,yes,done,avfilter/picture,libavfilter/vf_showinfo.c,
 filter,showpalette,core,yes,done,avfilter/picture,libavfilter/vf_showpalette.c,

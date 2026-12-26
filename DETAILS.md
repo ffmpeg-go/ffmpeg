@@ -131,6 +131,7 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avutil/eval` | The expressions in the options of the filters |
 | `avutil/crc` | The cyclic redundancy checks |
 | `internal/pixels` | The parts that picture filters have in common: rows, fields, tables of values, and lists of formats |
+| `internal/stillimage` | The first picture of a file, for filter options that name an image file |
 | `internal/bitio` | Readers and writers for single bits, tables for variable-length codes, and Golomb codes |
 | `internal/adpcm` | The ADPCM decoder without the details of the formats, the steps of a sample, and the trellis search of the encoders |
 | `internal/audiodec` | The base of the audio decoders: it makes the frames, divides the packets and registers the codecs |
@@ -937,6 +938,8 @@ This table shows the processor time for the filters that show sound as pictures.
 | `a3dscope` | 370 | 540 |
 | `abitscope` | 170 | 110 |
 | `ahistogram` | 230 | 430 |
+| `showcqt` | 701 | 1452 |
+| `showcwt` | 235 | 295 |
 | `showfreqs` | 1210 | 670 |
 | `showfreqs=mode=line` | 160 | 250 |
 | `showspatial` | 110 | 180 |
@@ -1240,11 +1243,14 @@ These parts have a different behaviour:
 - With the option `dither`, the result of the filter `colorspace` in FFmpeg depends on the number of threads. The port gives the result of FFmpeg with one thread.
 - For more than 8 bits, the filter `xpsnr` of FFmpeg gives an incorrect result if the rows in the memory have unused bytes. The port always reads the correct rows.
 - The filters that show sound as pictures use the time base of the video for the end time of their output. FFmpeg uses the time base of the sound, and a subsequent filter such as `fps` can then make thousands of frames.
-- The filters `showfreqs`, `showspatial`, `showspectrum` and `showspectrumpic`, and the option `phase` of the source `sinc`, agree with the C code of FFmpeg (`-cpuflags 0`). The assembly code of FFmpeg rounds the transforms differently.
+- The filters `showcqt`, `showcwt`, `showfreqs`, `showspatial`, `showspectrum` and `showspectrumpic`, and the option `phase` of the source `sinc`, agree with the C code of FFmpeg (`-cpuflags 0`). The assembly code of FFmpeg rounds the transforms differently.
 - If the option `channels` of the filter `showfreqs` hides a channel in the mode `separate`, FFmpeg can stop with a crash. The port shows the other channels without a space between them.
 - The filter `showfreqs` uses zero as the delay before the first frequency. FFmpeg reads the memory before its data. The port also ignores a column that is outside the picture.
 - With the option `data=uphase`, the filter `showspectrum` of FFmpeg reads the memory after its data for the last frequency. The port uses zero.
 - If the height of the spectrum is not a multiple of 16, the zoom of the filter `showspectrum` in FFmpeg can use an incorrect part of its memory. The port always uses the correct part.
+- The filter `showcqt` ignores the options `fontfile` and `font`, because the port has no font library. It shows a message and draws the names of the tones with its own font. The FFmpeg program does the same when it does not have the library.
+- The option `axisfile` of the filter `showcqt` reads any file with a video stream that the port can decode. If the port cannot read the file, it shows a message and draws the names with its own font. FFmpeg does the same, but it reads more image formats.
+- For some options, such as `scale=log`, the filter `showcwt` needs a Fourier transform with more than 131072 values. FFmpeg has no fast function for this length, and one transform can take minutes. The port has a fast function for lengths up to 1048576.
 - The filters that show sound as pictures ignore the part of a text that is outside a small picture. FFmpeg writes outside its memory.
 - The filter `tinterlace` copies closed captions from the source frame. FFmpeg changes them to agree with the new frame rate.
 - For formats with more than 12 bits, the filter `phase` calculates its sums without an overflow.
