@@ -126,9 +126,11 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avformat/dash` | MPEG-DASH (`.mpd`), input and output: live and recorded streams in MP4 or WebM segments. The output can also have playlists for HLS players |
 | `avformat/file` | The protocols `file`, `pipe`, `fd`, `md5` and `data` |
 | `avformat/crypto` | The protocol `crypto`, which encrypts or decrypts a different file with AES |
-| `avformat/network` | The protocols `tcp`, `udp`, `unix`, `tls` and `httpproxy` |
+| `avformat/network` | The protocols `tcp`, `udp`, `unix`, `tls`, `httpproxy` and `rtp`, and the error correction `prompeg` |
 | `avformat/http` | The protocols `http`, `https` and `icecast`: files on web servers, uploads, internet radio, and a server for one client |
 | `avformat/rtmp` | The protocols `rtmp`, `rtmps`, `rtmpt`, `rtmpts`, `rtmpe` and `rtmpte`: live streams to and from media servers, and a server for one client |
+| `avformat/rtp` | RTP: the muxers `rtp` and `rtp_mpegts`, the conversion of media packets to RTP packets and back, the reports about the quality of the connection, the text that describes a session (SDP), and the protocol `srtp` with encryption |
+| `avformat/rtsp` | The demuxers `rtsp`, `sdp`, `rtp` and `sap`, and the muxers `rtsp` and `sap`: network cameras, media servers, and the announcements of streams in a network |
 | `swresample` | Conversion of the sample format, the sample rate and the channels, with dither |
 | `swscale` | Conversion of the size, the pixel format and the colors of pictures |
 | `avfilter` | The filter graph: its description, the selection of formats, and the links between the filters |
@@ -160,6 +162,7 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `internal/amf` | The format AMF0, which has the metadata of FLV files and the commands of RTMP |
 | `internal/httpauth` | The passwords for HTTP and RTSP servers, with the methods Basic and Digest |
 | `internal/nettest` | The parts that the tests of the network protocols have in common |
+| `internal/rtsptest` | An RTSP server for tests. It sends the media over UDP, TCP, multicast or HTTP, and can have a password |
 | `internal/cmdutil` | The parts that the commands have in common, such as stream specifiers and messages |
 | `internal/components` | Imports all components, so that a command has them |
 | `cmd/ffmpeg`, `cmd/ffprobe` | The commands |
@@ -1147,6 +1150,24 @@ At the end of a stream, the program sends the commands that end the stream. It t
 
 A message of 50 000 bytes takes approximately 0.04 ms in the two directions together, with chunks of 128 bytes.
 
+The package `avformat/rtp` divides media packets into RTP packets, and joins them again. It has these parts:
+
+- `mux` writes the RTP packets of one stream, and a report about each 5 seconds. The files whose names start with `pack` have one type for each group of codecs. `payloads` has the numbers of the formats.
+- `receive` puts the packets in the correct order, and gives them to the type for their format. These types are in the files whose names start with `unpack`. `assembly` joins the parts of a frame.
+- `receiveclock` calculates the times of the media packets. It also writes the reports for the sender: how many packets are missing, and if the decoder needs a key frame.
+- `describe` writes the text that a receiver needs to understand the stream (SDP). `srtp` encrypts and decrypts packets.
+
+One processor core sends or receives more than 2000 MB of H.264 in RTP packets in each second, without the time of the network.
+
+The package `avformat/rtsp` has these parts:
+
+- `message` reads and writes the messages. `sdp` reads the text of a session. They do not open connections, and thus a fuzzer can call them directly.
+- `control` is the connection for the commands. A goroutine reads the messages, because media packets can be between them. A timer sends a command before the server stops an idle session.
+- `client` has the commands that the demuxer and the muxer have in common. It selects a transport. `tunnel` sends the commands and the media as HTTP requests, for networks that permit only HTTP.
+- `session` receives the packets of all streams, and gives each packet to the receiver of its stream. The demuxers `rtsp`, `sdp`, `rtp` and `sap` use it.
+- `play` is the demuxer `rtsp`. If no packet arrives over UDP, it starts again with TCP. `listen` lets one client send a stream to this program.
+- `mux` publishes a stream on a server. `sap` and `sapmux` find and announce streams.
+
 The first interrupt (Ctrl-C) ends the context of the inputs. The command then writes the end of the output files and closes the connections. The second interrupt stops the program immediately.
 
 The protocol `udp` receives packets in a separate goroutine and keeps them in a queue. Thus the operating system does not lose packets while the program decodes. A packet of 1316 bytes takes approximately 13 µs through the queue and 4 µs without it (`fifo_size=0`), which is sufficient for more than 700 Mbit/s.
@@ -1198,6 +1219,8 @@ These parts give an error:
 
 - The protocol `udplite`, because the Go library does not support it.
 - A TCP server for more than one client (`listen=2`).
+- RTP packets with the formats of QuickTime (`X-QT`) and of Windows Media, and the transport RDT of RealNetworks servers.
+- The flag `custom_io` of the demuxer `sdp`.
 
 These parts have a different behaviour:
 
@@ -1217,6 +1240,11 @@ These parts have a different behaviour:
 - If a server rejects a file, the muxers `hls` and `dash` try it again one time, and then stop with an error. FFmpeg does this only for persistent connections. The option `ignore_io_errors` continues the stream.
 - The protocol `rtmpt` always sends all data that waits in one request. Thus the option `rtmp_flush_interval` has no effect. At the end, it sends the last packets, which FFmpeg discards.
 - The protocol `rtmpe` finds the key of the server also if the server puts it in the other half of the handshake.
+- At the end of a stream, the RTP muxers send the last sound packets, which FFmpeg discards.
+- An RTP receiver ignores packets that arrive two times. FFmpeg uses them, and the picture can be damaged.
+- An RTP receiver knows MPEG audio and MPEG video also with a dynamic format number, and it sets the key frames of Theora, VP9 and VC-2.
+- With `-rtsp_flags listen`, the demuxer `rtsp` does not need the option `listen_timeout`. FFmpeg stops with an error without it.
+- After a seek operation, the demuxer `rtsp` discards the packets from the old position that are still in the network.
 - The FLV muxer gives an error for PCM and ADPCM sound with more than two channels. FFmpeg stops with a failed assertion.
 - With the options `no_metadata` and `add_keyframe_index` together, the FLV muxer writes no index. FFmpeg writes a damaged file.
 - With the option `bitrate`, the protocol `udp` waits in the write operation. FFmpeg uses a separate thread and a queue.

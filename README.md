@@ -20,6 +20,8 @@ The program also sends and receives live streams:
 - It streams to and from media servers with RTMP, such as the servers of large video sites. It also writes FLV files.
 - It plays and makes HLS streams (`.m3u8`), live or recorded, as most television and video websites send them.
 - It plays and makes MPEG-DASH streams (`.mpd`), live or recorded, as web players use them.
+- It plays network cameras and media servers with RTSP, and it sends live streams to such servers.
+- It sends and receives RTP streams for one receiver or for a group of receivers, with encryption if you want it. It also finds the streams that other programs announce on the network.
 - It uses TCP, UDP and encrypted (TLS) connections, and it reads and writes files on web servers.
 
 The project also includes a port of [SoX](https://codeberg.org/sox_ng/sox_ng), the audio tool. Almost all of its effects are ready for Go programs. The [SoX page](sox/README.md) tells you more.
@@ -65,6 +67,12 @@ Publish a video as a live stream:
 
 ```
 ./ffmpeg -re -i in.mp4 -c copy -f flv rtmp://example.com/live/key
+```
+
+Record a network camera:
+
+```
+./ffmpeg -i rtsp://user:password@192.168.1.30/stream -c copy out.mkv
 ```
 
 Make an HLS stream for a web page. Copy the files to your web server, or give the address of the server:
