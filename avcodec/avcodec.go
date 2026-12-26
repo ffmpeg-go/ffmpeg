@@ -294,7 +294,7 @@ type Encoder interface {
 	Encode(frame *avutil.Frame, emit func(*Packet) error) error
 }
 
-// Exporter is a decoder that has values from the stream for the user.
+// Exporter is a decoder or a demuxer that has values from the stream for the user.
 type Exporter interface {
 	// Exported returns the values. A program can call it before the first packet.
 	Exported() []ExportedValue

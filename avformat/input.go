@@ -230,6 +230,9 @@ func (in *Input) findFormat(name string) (*DemuxerDescriptor, int) {
 	}
 }
 
+// ProbeSize returns the number of bytes that the program reads to find the stream information.
+func (in *Input) ProbeSize() int64 { return int64(in.options.probeSize) }
+
 // StreamLimit returns the largest permitted number of streams.
 func (in *Input) StreamLimit() int { return in.options.maxStreams }
 

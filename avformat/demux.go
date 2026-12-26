@@ -82,11 +82,13 @@ type readState struct {
 	codecStale  bool // The demuxer changed the parameters after the header.
 	parser      *avcodec.Parser
 	lastParser  *avcodec.Parser // It is equal to parser, but it stays after the end of the stream.
+	extra       packetExtra     // The side data for the next packet of the parser.
 	noParser    bool            // There is no parser for the codec.
 	describer   *avcodec.Parser // It finds the properties of a stream without a parser and without a decoder.
 	info        *streamInfo
 	infoPackets int                     // The number of packets that the search for the stream information read.
 	decoded     int                     // The number of frames that the search for the stream information decoded.
+	described   int                     // The number of packets from which a decoder would make a frame.
 	extractor   avcodec.BitstreamFilter // It finds the extradata in the packets. Nil if it is not necessary.
 
 	probe        probeState
@@ -120,6 +122,17 @@ type readState struct {
 	displayAspect avutil.Rational
 }
 
+// packetExtra is the information that a parser moves from the first packet with data of a frame to the full frame.
+type packetExtra struct {
+	sideData           avcodec.SideDataList
+	skipStart, skipEnd int
+}
+
+// present tells if there is information.
+func (e *packetExtra) present() bool {
+	return len(e.sideData) > 0 || e.skipStart != 0 || e.skipEnd != 0
+}
+
 // newReadState returns the state of a stream before its first packet.
 func newReadState() readState {
 	r := readState{
@@ -145,6 +158,19 @@ func (s *Stream) ProbeCodec(score int) { s.read.probe = probeState(score) }
 
 // Probing tells if the program still examines the data of the stream to find its codec.
 func (s *Stream) Probing() bool { return s.read.probe > 0 }
+
+// ProbeScore returns the value of [Stream.ProbeCodec]. It is negative after the program completed the examination.
+func (s *Stream) ProbeScore() int { return int(s.read.probe) }
+
+// CanProbe tells if the program can still examine packets to find the codec.
+func (s *Stream) CanProbe() bool { return s.read.probePackets > 0 }
+
+// ShareClock tells the program that two streams have the same clock. Thus the times of both streams start at zero again
+// together.
+//
+// Parameters:
+//   - other: the stream with the times that are known.
+func (s *Stream) ShareClock(other *Stream) { s.read.wrap = other.read.wrap }
 
 // Changed tells the program that the demuxer changed the parameters after the header.
 func (s *Stream) Changed() { s.read.codecStale = true }
@@ -309,7 +335,7 @@ func (in *Input) probeCodec(s *Stream, p *avcodec.Packet) {
 		return
 	}
 	score := in.codecFromData(s)
-	if s.ID != avcodec.None && score > probeScoreStreamRetry || last {
+	if s.ID != avcodec.None && score > ProbeScoreStreamRetry || last {
 		r.probeData, r.probe = nil, probeDone
 		if s.ID == avcodec.None {
 			in.Warn(fmt.Sprintf("probed stream %d failed", s.Index))
@@ -866,13 +892,17 @@ func (in *Input) parse(s *Stream, p *avcodec.Packet) {
 		p.PTS, p.DTS, p.Position = avutil.NoTimestamp, avutil.NoTimestamp, -1
 		shared := len(frame) > 0 && len(data) > 0 && &frame[0] == &p.Data[0] && p.Buffer() != nil
 		data = data[min(used, len(data)):]
+		if !r.extra.present() {
+			r.extra = packetExtra{p.SideData, p.SkipStart, p.SkipEnd}
+		}
 		if more = len(frame) > 0; !more {
 			continue
 		}
 		out := &avcodec.Packet{
-			SideData: p.SideData, SkipStart: p.SkipStart, SkipEnd: p.SkipEnd, Stream: s.Index, Discard: p.Discard, Corrupt: p.Corrupt,
-			PTS: parser.PTS, DTS: parser.DTS, Position: parser.Position,
+			SideData: r.extra.sideData, SkipStart: r.extra.skipStart, SkipEnd: r.extra.skipEnd, Stream: s.Index,
+			Discard: p.Discard, Corrupt: p.Corrupt, PTS: parser.PTS, DTS: parser.DTS, Position: parser.Position,
 		}
+		r.extra = packetExtra{}
 		if shared {
 			out.SetBuffer(p.Buffer(), frame)
 		} else {

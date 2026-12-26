@@ -105,3 +105,35 @@ func TestAddresses(t *testing.T) {
 		}
 	}
 }
+
+// TestKeep goes back to an earlier position of an input that is not seekable.
+func TestKeep(t *testing.T) {
+	data := make([]byte, 300_000)
+	for i := range data {
+		data[i] = byte(i * i >> 7)
+	}
+	r := NewReader(&testmedia.Memory{Data: data, Pipe: true})
+	r.Skip(1000)
+	r.Keep(200_000)
+	for _, step := range []func(){
+		func() { r.Read(make([]byte, 150_000)) },
+		func() {
+			for r.Tell() < 190_000 {
+				r.Next(188)
+			}
+		},
+		func() { r.Skip(180_000) },
+		func() { r.Peek(250_000) },
+	} {
+		step()
+		if err := r.SeekTo(1000); err != nil {
+			t.Fatal(err)
+		}
+		if got := r.Peek(5000); !bytes.Equal(got, data[1000:6000]) {
+			t.Fatal("the bytes at the start are not correct")
+		}
+	}
+	if got := r.Next(len(data)); !bytes.Equal(got, data[1000:]) || !r.EOF() {
+		t.Error("the bytes at the end are not correct")
+	}
+}

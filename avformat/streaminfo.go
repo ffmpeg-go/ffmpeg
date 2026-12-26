@@ -90,9 +90,9 @@ type streamInfo struct {
 	lastDuration int64 // The last value for the duration of the stream.
 }
 
-// closeDecoder closes the decoder, because the parameters of the stream changed.
+// closeDecoder closes the decoder, because the parameters of the stream changed. The receiver can be nil.
 func (i *streamInfo) closeDecoder() {
-	if i.decoder != nil {
+	if i != nil && i.decoder != nil {
 		avcodec.Close(i.decoder)
 		i.decoder, i.state = nil, decoderUntried
 	}
@@ -208,7 +208,10 @@ func (r *readState) describe(s *Stream, p *avcodec.Packet) {
 		parser.Parse(&r.codec, p.Data, p.PTS, p.DTS, p.Position)
 	}
 	r.info.delayExact = parser.Describe(&r.codec)
-	r.decoded = max(r.decoded, r.infoPackets+1-r.codec.VideoDelay) // A decoder would give this number of frames.
+	if r.codec.Width > 0 { // A decoder cannot decode the packets before the header.
+		r.described++
+	}
+	r.decoded = max(r.decoded, r.described-r.codec.VideoDelay) // A decoder would give this number of frames.
 }
 
 // tryDecode decodes a packet if this can give more information about the stream.
@@ -577,6 +580,8 @@ func (in *Input) startInfo(s *Stream) {
 
 // findStreamInfo reads the first packets to find the properties of the streams that are not in the header.
 func (in *Input) findStreamInfo() {
+	in.setPhase(PhaseAnalysis)
+	defer in.setPhase(PhasePackets)
 	start := in.Reader.Tell()
 	most, mostStream, mostSubtitle := in.options.analyze, in.options.analyze, in.options.analyze
 	if most == 0 {
@@ -657,6 +662,7 @@ func (in *Input) findStreamInfo() {
 	}
 
 	for _, s := range in.Streams {
+		in.startInfo(s) // The demuxer can find a stream at the end of the file.
 		r := &s.read
 		if atEnd {
 			if missingProperty(s) != "" && r.info.decoder == nil {

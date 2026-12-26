@@ -47,14 +47,16 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avcodec/vorbis`, `avcodec/vp3`, `avcodec/vpx`, `avcodec/dirac` | The parsers and the headers of these codecs, which the containers need |
 | `avcodec/nal`, `avcodec/av1`, `avcodec/mpeg4audio`, `avcodec/opus` | The parts of these streams that the containers need: units with start codes (H.264, HEVC, VVC), the units and the sequence header of AV1, the configuration of AAC, and the durations of Opus packets |
 | `avcodec/h264`, `avcodec/hevc`, `avcodec/mpegvideo`, `avcodec/mpeg4video`, `avcodec/h263`, `avcodec/h261`, `avcodec/mjpeg` | The parsers of these video codecs. They also find the properties of a stream (size, pixel format, colors, frame rate) while the decoders are not in the port yet |
+| `avcodec/lcevc`, `avcodec/dvbsub` | The parsers for the LCEVC enhancement of a video stream and for DVB subtitles |
 | `avcodec/xiph` | The three headers of Vorbis and Theora in the global header of a stream |
 | `avcodec/wrapped` | A codec that sends a frame through the packet functions without a copy |
 | `avformat` | The interfaces for demuxers, muxers and protocols, the work that all formats have in common, and buffered input and output |
 | `avformat/wav`, `avformat/flac`, `avformat/mp3`, `avformat/ac3`, `avformat/pcm`, `avformat/rawvideo` | The file formats |
 | `avformat/ogg` | Ogg files with Vorbis, Opus, FLAC, Speex, Theora, VP8, Dirac and OGM streams |
 | `avformat/matroska` | Matroska and WebM files, WebM files in chunks, and the manifests of WebM DASH |
-| `avformat/elementary` | Files that contain only one video stream, such as `.h264`, `.hevc`, `.m4v` and `.mjpeg` |
-| `avformat/isom` | The parts that MP4 and Matroska have in common: the codes of the codecs, the configuration records of H.264, HEVC, VVC, AV1 and Dolby Vision, and the palettes of QuickTime |
+| `avformat/mpegts` | MPEG transport streams (`.ts`, `.m2ts`) with their programs and tables |
+| `avformat/elementary` | Files that contain only one video stream, such as `.h264`, `.hevc`, `.m4v` and `.mjpeg`, and files with DVB subtitles or teletext |
+| `avformat/isom` | The parts that MP4 and Matroska have in common: the codes of the codecs, the configuration records of H.264, HEVC, VVC, AV1 and Dolby Vision, the palettes of QuickTime, and the descriptors of MPEG-4 |
 | `avformat/raw` | A demuxer for files that contain only the packets of one codec. The parser of the codec finds the packets |
 | `avformat/vorbiscomment` | The metadata of FLAC and Ogg files |
 | `avformat/id3`, `avformat/flacpicture`, `avformat/replaygain`, `avformat/language` | ID3 tags, the pictures of FLAC and Ogg files, the replay gain, and the codes of languages |
@@ -78,6 +80,7 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `internal/lpc` | Linear prediction: the search for the coefficients that predict the next sample |
 | `internal/avsort` | The sort function of FFmpeg, for lists where the order of equal elements has an effect on the output |
 | `internal/libm` | Sine, cosine, exponential and Bessel functions that give the same result on all processors |
+| `internal/charset` | Conversion of the text in broadcast tables to UTF-8. It uses the package `golang.org/x/text`, because the standard library does not have these tables of characters |
 | `internal/textformat` | The output formats of `ffprobe`: default, compact, CSV, flat, INI, JSON and XML |
 | `internal/cmdutil` | The parts that the commands have in common, such as stream specifiers and messages |
 | `internal/components` | Imports all components, so that a command has them |
@@ -417,6 +420,8 @@ A vector shift by a variable number of bits is very slow in Go 1.27, because it 
 
 The benchmark of the Matroska demuxer reads 1600 MB in each second, and the benchmark of the muxer writes 430 MB in each second. The packets are small (200 to 3000 bytes).
 
+The benchmark of the MPEG-TS demuxer reads 2400 MB in each second, and the benchmark of the muxer writes 590 MB in each second.
+
 The video parsers read 320 MB (H.261) to 1450 MB in each second on one core. The H.264 parser reads 400 MB in each second.
 
 ## Differences from FFmpeg
@@ -452,6 +457,9 @@ These parts of the containers have a different behaviour:
 - If the HEVC parameter sets contain the timing of a decoder, FFmpeg can read the values after it from an incorrect position. The port reads them from the correct position.
 - Matroska files with Dolby Vision in two streams do not give a stream group yet.
 - The muxer for Matroska does not accept AAC streams with ADTS headers yet, because the filter `aac_adtstoasc` is not in the port yet.
+- The muxer for MPEG-TS does not accept AAC streams yet, because it needs the muxers `adts` and `latm`. The demuxer does not find the sample rate of AAC, Opus and DTS streams yet, because it needs their parsers.
+- MPEG-TS files with an LCEVC or a Dolby Vision enhancement in a second stream do not give a stream group yet.
+- `mpegtsraw` reads files that are shorter than 8192 bytes. FFmpeg gives an error for these files.
 
 These parts for devices have a different behaviour:
 

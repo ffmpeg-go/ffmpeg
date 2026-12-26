@@ -74,8 +74,10 @@ func (s *stream) rawBits() int {
 }
 
 // hasDecoder tells if FFmpeg can decode the video stream. The port does not have all decoders yet, but it shows the fields
-// that the others give. A decoder starts with the size of the stream.
-func (s *stream) hasDecoder() bool { return s.decoder != nil || s.ID.Info().Type == avcodec.Video }
+// that the others give. A decoder starts with the size of the stream. A stream that enhances a different one has no decoder.
+func (s *stream) hasDecoder() bool {
+	return s.decoder != nil || s.ID.Info().Type == avcodec.Video && !s.ID.Has(avcodec.Enhancement)
+}
 
 // probe opens the input and writes the information about it.
 //
@@ -141,7 +143,9 @@ func (p *probe) showEmpty(w *textformat.Writer, name string) {
 // open opens the input and the decoders.
 func (p *probe) open() (err error) {
 	warn := func(message string) { p.log.Print(cmdutil.LogWarning, "%s: %s", p.input, message) }
-	p.in, err = avformat.OpenInput(p.input, avformat.InputOptions{Format: p.demuxer, Hints: p.hints, Warn: warn, HeaderOnly: !p.streamInfo})
+	hints := map[string]string{cmdutil.ScanAllPrograms: "1"}
+	maps.Copy(hints, p.hints)
+	p.in, err = avformat.OpenInput(p.input, avformat.InputOptions{Format: p.demuxer, Hints: hints, Warn: warn, HeaderOnly: !p.streamInfo})
 	if err != nil {
 		return err
 	}
