@@ -24,6 +24,8 @@ import (
 	"encoding/binary"
 	"math"
 	"simd/archsimd"
+
+	"github.com/ffmpeg-go/ffmpeg/internal/pixels"
 )
 
 // The positions of the bytes that join two halves of a vector: the first byte of each half, the second byte of each half, and
@@ -301,7 +303,7 @@ func smoothLines(v *[16]archsimd.Uint8x16, reach int, out *[16]archsimd.Uint8x16
 		} else {
 			sum = sum.ShiftAllRight(4)
 		}
-		out[i&15] = toBytes(sum)
+		out[i&15] = pixels.ToBytes(sum)
 		total = total.Add(list[offset+i+reach]).Sub(list[offset+i-reach+1])
 	}
 	archsimd.ClearAVXUpperBits() // The caller clears and copies arrays, and Go uses SSE instructions for this.

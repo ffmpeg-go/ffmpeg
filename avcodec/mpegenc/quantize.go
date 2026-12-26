@@ -1,0 +1,350 @@
+// Quantizer of the MPEG video encoders
+// Copyright (c) 2000, 2001 Fabrice Bellard
+// Copyright (c) 2002-2004 Michael Niedermayer <michaelni@gmx.at>
+//
+// This file is part of ffmpeg-go.
+//
+// ffmpeg-go is free software; you can redistribute it and/or
+// modify it under the terms of the GNU Lesser General Public
+// License as published by the Free Software Foundation; either
+// version 2.1 of the License, or (at your option) any later version.
+//
+// ffmpeg-go is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+// Lesser General Public License for more details.
+
+// Ported to Go from libavcodec/mpegvideo_enc.c and libavcodec/mpegvideo_unquantize.c in FFmpeg 9.1.
+
+package mpegenc
+
+// These are the scales of the numbers in the quantizer.
+const (
+	factorShift = 21 // The scale of the factors that replace a division.
+	biasShift   = 8  // The scale of the bias.
+	lambdaShift = 7  // The scale of the Lagrange factor.
+	lambdaScale = 1 << lambdaShift
+	qpToLambda  = 118 // Converts a quantizer to a Lagrange factor.
+)
+
+// maxLevel is the largest absolute coefficient that has a length in the tables of [runLengths], plus one.
+const maxLevel = 64
+
+// quantizer changes the pixels of a block to quantized coefficients.
+//
+// Parameters:
+//   - s: the state of the slice.
+//   - b: the pixels, or the differences. The function writes the coefficients.
+//   - n: the number of the block in the macroblock. Numbers above 3 are chroma.
+//   - qscale: the quantizer.
+//
+// It returns the position of the last coefficient in the scan, and whether a coefficient is too large for the format. If all
+// coefficients are zero, the position is -1, or 0 for an intra block.
+type quantizer func(s *slice, b *block, n, qscale int) (last int, overflow bool)
+
+// unquantizeFunc changes quantized coefficients back to the values for the transform. The parameters are the same as for
+// [quantizer]. The field lastIndex of the slice must have the position of the last coefficient.
+type unquantizeFunc func(s *slice, b *block, n, qscale int)
+
+// unquantizer has the functions for the two types of blocks.
+type unquantizer struct{ intra, inter unquantizeFunc }
+
+// scanOrder is an order of the coefficients.
+type scanOrder struct {
+	order [64]uint8 // The index in the block for each position in the scan.
+	end   [64]uint8 // The largest index for this position and all positions before it.
+}
+
+// newScan makes an order.
+//
+// Parameters:
+//   - order: the index in the block for each position.
+func newScan(order [64]uint8) *scanOrder {
+	s := &scanOrder{order: order}
+	end := uint8(0)
+	for i, j := range order {
+		end = max(end, j)
+		s.end[i] = end
+	}
+	return s
+}
+
+// lengthTable has the number of bits for each run of zeros and each coefficient. The index is run*128 + level + 64.
+type lengthTable [lengthCount]uint8
+
+// lengthCount is the number of values in a [lengthTable].
+const lengthCount = maxLevel * 2 * maxLevel
+
+// runLengths has the tables for one type of block: for the last coefficient, and for the other coefficients.
+type runLengths struct{ normal, last *lengthTable }
+
+// bits returns the number of bits for a coefficient.
+//
+// Parameters:
+//   - table: one of the tables.
+//   - run: the number of zeros before the coefficient.
+//   - level: the coefficient.
+//   - escape: the result if the table does not have the coefficient.
+func (*runLengths) bits(table *lengthTable, run, level, escape int) int {
+	if uint(level+maxLevel) >= 2*maxLevel {
+		return escape
+	}
+	return int(table[run*2*maxLevel+level+maxLevel])
+}
+
+// codeLengths has the lengths of the codes for the coefficients.
+type codeLengths struct {
+	intra, inter runLengths
+	lumaDC       *[512]uint8 // For the first coefficient of an intra block. The index is the coefficient plus 256.
+	escape       int         // The length of a coefficient that is not in the tables.
+}
+
+// nonLinearScales has the second scale of the quantizer in MPEG-2.
+var nonLinearScales = [32]int{
+	0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 12, 14, 16, 18, 20, 22, 24, 28, 32, 36, 40, 44, 48, 52, 56, 64, 72, 80, 88, 96, 104, 112,
+}
+
+// quantizerTables has the matrices and the values that the quantizer calculates from them.
+type quantizerTables struct {
+	intraMatrix, interMatrix   [64]uint16
+	nonLinear                  bool          // Use the non-linear scale of MPEG-2.
+	intraFactors, interFactors [32][64]int32 // The factor for each quantizer and coefficient.
+	intraBias, interBias       int           // The value to add before the bits are removed, multiplied by 1<<biasShift.
+	scales                     [32]int       // Two times the quantizer, or the value of the non-linear scale.
+	minLevel, maxLevel         int           // The limits of the coefficients.
+}
+
+// prepare calculates the scales and the factors.
+//
+// Parameters:
+//   - first: the smallest quantizer.
+func (t *quantizerTables) prepare(first int) {
+	for q := range t.scales {
+		t.scales[q] = 2 * q
+	}
+	if t.nonLinear {
+		t.scales = nonLinearScales
+	}
+	for q := first; q < len(t.scales); q++ {
+		for i := range 64 {
+			t.intraFactors[q][i] = int32((2 << factorShift) / (int64(t.scales[q]) * int64(t.intraMatrix[i])))
+			t.interFactors[q][i] = int32((2 << factorShift) / (int64(t.scales[q]) * int64(t.interMatrix[i])))
+		}
+	}
+}
+
+// denoiser decreases small coefficients. It measures the noise of each coefficient.
+type denoiser struct {
+	sums    [2][64]int32 // The sum of the absolute coefficients for inter and intra blocks.
+	counts  [2]int       // The number of blocks.
+	offsets *[2][64]int  // The value to subtract from each coefficient. It is nil if the noise reduction is off.
+}
+
+// apply decreases the coefficients of a block.
+//
+// Parameters:
+//   - b: the coefficients.
+//   - intra: true for an intra block.
+func (d *denoiser) apply(b *block, intra bool) {
+	if d.offsets == nil {
+		return
+	}
+	kind := 0
+	if intra {
+		kind = 1
+	}
+	d.counts[kind]++
+	for i, v := range b {
+		size := absolute(int(v))
+		d.sums[kind][i] += int32(size)
+		size = max(size-d.offsets[kind][i], 0)
+		if v < 0 {
+			size = -size
+		}
+		b[i] = int16(size)
+	}
+}
+
+// blockPlan has the values that the quantizers need for a block.
+type blockPlan struct {
+	first   int        // The first position in the scan that is not the mean value of an intra block.
+	factors *[64]int32 // The factors for the coefficients.
+	matrix  *[64]uint16
+	bias    int64
+	lengths *runLengths
+}
+
+// begin transforms a block and quantizes the mean value of an intra block.
+//
+// Parameters: refer to [quantizer].
+func (s *slice) begin(b *block, n, qscale int) blockPlan {
+	forwardTransform.Best(b)
+	s.noise.apply(b, s.intra)
+	if !s.intra {
+		return blockPlan{
+			factors: &s.tables.interFactors[qscale], matrix: &s.tables.interMatrix,
+			bias: int64(s.tables.interBias) << (factorShift - biasShift), lengths: &s.lengths.inter,
+		}
+	}
+	scale := s.meanScale(n) << 3
+	b[0] = int16((int(b[0]) + scale>>1) / scale)
+	return blockPlan{
+		first: 1, factors: &s.tables.intraFactors[qscale], matrix: &s.tables.intraMatrix,
+		bias: int64(s.tables.intraBias) << (factorShift - biasShift), lengths: &s.lengths.intra,
+	}
+}
+
+// quantizeBlock is the usual [quantizer].
+func quantizeBlock(s *slice, b *block, n, qscale int) (last int, overflow bool) {
+	plan := s.begin(b, n, qscale)
+	order := &s.scan.order
+	last = 63
+	for ; last >= plan.first; last-- {
+		j := order[last]
+		if quantizeLevel(b[j], plan.factors[j], plan.bias) > 0 {
+			break
+		}
+		b[j] = 0
+	}
+	all := int64(0)
+	for i := plan.first; i <= last; i++ {
+		j := order[i]
+		level := max(quantizeLevel(b[j], plan.factors[j], plan.bias), 0)
+		all |= level
+		if b[j] < 0 {
+			level = -level
+		}
+		b[j] = int16(level)
+	}
+	return last, all > int64(s.tables.maxLevel)
+}
+
+// quantizeLevel quantizes the absolute value of a coefficient. The result is zero or negative if the coefficient is too small.
+//
+// Parameters:
+//   - v: the coefficient.
+//   - factor, bias: refer to [blockPlan].
+func quantizeLevel(v int16, factor int32, bias int64) int64 {
+	level := int64(v) * int64(factor)
+	return (max(level, -level) + bias) >> factorShift
+}
+
+// meanScale returns the scale of the mean value of an intra block.
+//
+// Parameters:
+//   - n: the number of the block.
+func (s *slice) meanScale(n int) int {
+	if n < 4 {
+		return s.lumaScale
+	}
+	return s.chromaScale
+}
+
+// linearUnquantizer makes a function for the formats that multiply each coefficient by a value in a matrix.
+//
+// Parameters:
+//   - intra: true for intra blocks.
+//   - odd: true to make each value odd, as in MPEG-1.
+//   - mismatch: true to change the last coefficient if the sum of the coefficients is even, as in MPEG-2.
+func linearUnquantizer(intra, odd, mismatch bool) unquantizeFunc {
+	return func(s *slice, b *block, n, qscale int) {
+		matrix, first := &s.tables.interMatrix, 0
+		if intra {
+			matrix, first = &s.tables.intraMatrix, 1
+			b[0] *= int16(s.meanScale(n))
+		}
+		scale, sum := int32(s.tables.scales[qscale]), int32(-1)
+		if intra {
+			sum += int32(b[0])
+		}
+		for i := first; i <= s.lastIndex[n]; i++ {
+			j := s.scan.order[i]
+			v := int32(b[j])
+			if v == 0 {
+				continue
+			}
+			level := max(v, -v)
+			if intra {
+				level = level * scale * int32(matrix[j]) >> 4
+			} else {
+				level = (level*2 + 1) * scale * int32(matrix[j]) >> 5
+			}
+			if odd {
+				level = (level - 1) | 1
+			}
+			if v < 0 {
+				level = -level
+			}
+			b[j] = int16(level)
+			sum += level
+		}
+		if mismatch {
+			b[63] ^= int16(sum & 1)
+		}
+	}
+}
+
+// These are the unquantizers of the formats.
+var (
+	unquantizeMPEG1 = unquantizer{intra: linearUnquantizer(true, true, false), inter: linearUnquantizer(false, true, false)}
+	unquantizeMPEG2 = unquantizer{intra: linearUnquantizer(true, false, false), inter: linearUnquantizer(false, false, true)}
+	// unquantizeExact makes the same pictures as the decoder. The other functions are faster in FFmpeg.
+	unquantizeExact = unquantizer{intra: linearUnquantizer(true, false, true), inter: linearUnquantizer(false, false, true)}
+	unquantizeH263  = unquantizer{intra: unquantizeH263Intra, inter: unquantizeH263Inter}
+)
+
+// unquantizeH263Intra is the [unquantizeFunc] of H.263 and MPEG-4 for intra blocks.
+func unquantizeH263Intra(s *slice, b *block, n, qscale int) {
+	b[0] *= int16(s.meanScale(n))
+	end := 63 // The prediction can add coefficients after the last one.
+	if !s.acPrediction {
+		end = int(s.scan.end[s.lastIndex[n]])
+	}
+	unquantizeSteps(b[1:end+1], qscale)
+}
+
+// unquantizeH263Inter is the [unquantizeFunc] of H.263 and MPEG-4 for inter blocks.
+func unquantizeH263Inter(s *slice, b *block, n, qscale int) {
+	if s.lastIndex[n] < 0 {
+		return
+	}
+	unquantizeSteps(b[:s.scan.end[s.lastIndex[n]]+1], qscale)
+}
+
+// unquantizeSteps multiplies the coefficients by two times the quantizer and moves them away from zero.
+//
+// Parameters:
+//   - levels: the coefficients.
+//   - qscale: the quantizer.
+func unquantizeSteps(levels []int16, qscale int) {
+	multiplier, offset := int16(qscale*2), int16((qscale-1)|1)
+	for i, v := range levels {
+		if v > 0 {
+			levels[i] = v*multiplier + offset
+		} else if v < 0 {
+			levels[i] = v*multiplier - offset
+		}
+	}
+}
+
+// limitLevels limits the coefficients of a block to the range of the format.
+//
+// Parameters:
+//   - b: the block.
+//   - last: the position of the last coefficient in the scan.
+//
+// It returns the number of coefficients that it changed.
+func (s *slice) limitLevels(b *block, last int) (changed int) {
+	first := 0
+	if s.intra {
+		first = 1 // The mean value has a different range.
+	}
+	for i := first; i <= last; i++ {
+		v := &b[s.scan.order[i]]
+		if limited := min(max(int(*v), s.tables.minLevel), s.tables.maxLevel); limited != int(*v) {
+			*v = int16(limited)
+			changed++
+		}
+	}
+	return changed
+}

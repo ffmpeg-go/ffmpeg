@@ -61,13 +61,13 @@ var FrameRates = [16]avutil.Rational{
 	{Num: 5, Den: 1}, {Num: 10, Den: 1}, {Num: 12, Den: 1}, {Num: 15, Den: 1}, // The library libmpeg3.
 }
 
-// pixelAspects gives the height of a pixel for each code in an MPEG-1 header. The width is 1.
-var pixelAspects = [16]float64{
+// PixelAspects gives the height of a pixel for each code in an MPEG-1 header. The width is 1.
+var PixelAspects = [16]float64{
 	0, 1, 0.6735, 0.7031, 0.7615, 0.8055, 0.8437, 0.8935, 0.9157, 0.9815, 1.0255, 1.0695, 1.0950, 1.1575, 1.2015,
 }
 
-// displayAspects gives the aspect ratio of the picture for each code in an MPEG-2 header.
-var displayAspects = [16]avutil.Rational{
+// DisplayAspects gives the aspect ratio of the picture for each code in an MPEG-2 header.
+var DisplayAspects = [16]avutil.Rational{
 	{Den: 1}, {Num: 1, Den: 1}, {Num: 4, Den: 3}, {Num: 16, Den: 9}, {Num: 221, Den: 100},
 }
 
@@ -344,17 +344,17 @@ func (s *sequence) format() avutil.PixelFormat {
 // sampleAspect returns the aspect ratio of a pixel.
 func (s *sequence) sampleAspect() avutil.Rational {
 	if !s.isMPEG2 {
-		inverse := avutil.FromFloat(pixelAspects[s.aspect], 255)
+		inverse := avutil.FromFloat(PixelAspects[s.aspect], 255)
 		return avutil.Rational{Num: inverse.Den, Den: inverse.Num}
 	}
-	shown := displayAspects[s.aspect]
+	shown := DisplayAspects[s.aspect]
 	if s.aspect <= 1 {
 		return shown
 	}
 	size := avutil.Rational{Num: s.width, Den: s.height}
 	if s.displayed.Num != 0 && s.displayed.Den != 0 {
 		// Many streams do not agree with the standard. Use the visible size only if the result is a usual aspect ratio.
-		if full := shown.Mul(s.displayed.Inverse()).Mul(size); full == displayAspects[2] || full == displayAspects[3] {
+		if full := shown.Mul(s.displayed.Inverse()).Mul(size); full == DisplayAspects[2] || full == DisplayAspects[3] {
 			size = s.displayed
 		}
 	}

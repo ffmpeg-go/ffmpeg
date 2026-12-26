@@ -22,6 +22,8 @@ package h264
 import (
 	"encoding/binary"
 	"simd/archsimd"
+
+	"github.com/ffmpeg-go/ffmpeg/internal/pixels"
 )
 
 func init() {
@@ -47,22 +49,6 @@ func canRead(b block[uint8], width, height int) bool { return len(b.pix) >= (hei
 //   - src: the samples.
 func load(src []uint8) archsimd.Int16x16 {
 	return archsimd.LoadUint8x16(src).ExtendToUint16().BitsToInt16()
-}
-
-// The positions of the lower bytes of 16-bit values, for the two halves of a vector.
-var (
-	lowBytes  = [16]int8{0, 2, 4, 6, 8, 10, 12, 14, -1, -1, -1, -1, -1, -1, -1, -1}
-	highBytes = [16]int8{-1, -1, -1, -1, -1, -1, -1, -1, 0, 2, 4, 6, 8, 10, 12, 14}
-)
-
-// limitToBytes limits values to 8 bits.
-//
-// Parameters:
-//   - v: the values.
-func limitToBytes(v archsimd.Int16x16) archsimd.Uint8x16 {
-	v = v.Max(archsimd.Int16x16{}).Min(archsimd.BroadcastInt16x16(255))
-	low := v.GetLo().AsUint8x16().PermuteOrZero(archsimd.LoadInt8x16Array(&lowBytes))
-	return low.Or(v.GetHi().AsUint8x16().PermuteOrZero(archsimd.LoadInt8x16Array(&highBytes)))
 }
 
 // store writes the first samples of a vector.
@@ -113,7 +99,7 @@ func halfHorizontalAVX2(dst, src block[uint8], width, height int, most int32) {
 	half := archsimd.BroadcastInt16x16(16)
 	for y := range height {
 		v := alongRow(src.pix[y*src.stride:])
-		store(dst.pix[y*dst.stride:], limitToBytes(v.Add(half).ShiftAllRight(5)), width)
+		store(dst.pix[y*dst.stride:], pixels.LimitToBytes(v.Add(half).ShiftAllRight(5)), width)
 	}
 	archsimd.ClearAVXUpperBits()
 }
@@ -132,7 +118,7 @@ func halfVerticalAVX2(dst, src block[uint8], width, height int, most int32) {
 	for y := range height {
 		f := load(src.pix[(y+5)*src.stride:])
 		v := tap6Words(a, b, c, d, e, f)
-		store(dst.pix[y*dst.stride:], limitToBytes(v.Add(half).ShiftAllRight(5)), width)
+		store(dst.pix[y*dst.stride:], pixels.LimitToBytes(v.Add(half).ShiftAllRight(5)), width)
 		a, b, c, d, e = b, c, d, e, f
 	}
 	archsimd.ClearAVXUpperBits()
@@ -155,7 +141,7 @@ func halfBothAVX2(dst, src block[uint8], width, height int, most int32) {
 		f := row(y + 5)
 		outer, near, middle := a.Add(f), b.Add(e), c.Add(d)
 		v := outer.Sub(near).ShiftAllRight(2).SubSaturated(near).AddSaturated(middle).ShiftAllRight(2).Add(middle)
-		store(dst.pix[y*dst.stride:], limitToBytes(v.Add(half).ShiftAllRight(6)), width)
+		store(dst.pix[y*dst.stride:], pixels.LimitToBytes(v.Add(half).ShiftAllRight(6)), width)
 		a, b, c, d, e = b, c, d, e, f
 	}
 	archsimd.ClearAVXUpperBits()
@@ -185,7 +171,7 @@ func moveChromaAVX2(dst, src block[uint8], width, height, x, y int) {
 	}
 	scale := func(v int) archsimd.Uint16x8 { return archsimd.BroadcastUint16x8(uint16(v)) }
 	a, b, c, d := scale((8-x)*(8-y)), scale(x*(8-y)), scale((8-x)*y), scale(x*y)
-	half, order := scale(32), archsimd.LoadInt8x16Array(&lowBytes)
+	half, order := scale(32), archsimd.LoadInt8x16Array(&pixels.LowBytes)
 	row := func(y int) (left, right archsimd.Uint16x8) {
 		in := src.pix[y*src.stride:]
 		return archsimd.LoadUint8x16(in).ExtendLo8ToUint16(), archsimd.LoadUint8x16(in[1:]).ExtendLo8ToUint16()
@@ -228,10 +214,10 @@ func deblockLumaAVX2(pix []uint8, e edge, l *limits, most int32) {
 		p1, p0, q0, q1 := filterLumaWords(l,
 			load(pix[at-3*step:]), load(pix[at-2*step:]), load(pix[at-step:]),
 			load(pix[at:]), load(pix[at+step:]), load(pix[at+2*step:]))
-		limitToBytes(p1).Store(pix[at-2*step:])
-		limitToBytes(p0).Store(pix[at-step:])
-		limitToBytes(q0).Store(pix[at:])
-		limitToBytes(q1).Store(pix[at+step:])
+		pixels.LimitToBytes(p1).Store(pix[at-2*step:])
+		pixels.LimitToBytes(p0).Store(pix[at-step:])
+		pixels.LimitToBytes(q0).Store(pix[at:])
+		pixels.LimitToBytes(q1).Store(pix[at+step:])
 	} else {
 		p2, p1, p0, q0, q1, q2 := loadColumns(pix[at-4:], e.along)
 		p1, p0, q0, q1 = filterLumaWords(l, p2, p1, p0, q0, q1, q2)
@@ -341,7 +327,7 @@ func deblockChromaAVX2(pix []uint8, e edge, l *limits, most int32) {
 	}
 	if e.along == 1 {
 		p0, q0 := filterChromaWords(l, row(at-2*step), row(at-step), row(at), row(at+step))
-		order := archsimd.LoadInt8x16Array(&lowBytes)
+		order := archsimd.LoadInt8x16Array(&pixels.LowBytes)
 		store(pix[at-step:], p0.AsUint8x16().PermuteOrZero(order), 8)
 		store(pix[at:], q0.AsUint8x16().PermuteOrZero(order), 8)
 		return

@@ -23,6 +23,8 @@ package vp9
 import (
 	"encoding/binary"
 	"simd/archsimd"
+
+	"github.com/ffmpeg-go/ffmpeg/internal/pixels"
 )
 
 func init() {
@@ -220,21 +222,6 @@ func addValueAVX2(dst area[uint8], length int, value, _ int32) {
 	archsimd.ClearAVXUpperBits()
 }
 
-// The positions of the lower bytes of 16-bit values, for the two halves of a vector.
-var (
-	lowBytes  = [16]int8{0, 2, 4, 6, 8, 10, 12, 14, -1, -1, -1, -1, -1, -1, -1, -1}
-	highBytes = [16]int8{-1, -1, -1, -1, -1, -1, -1, -1, 0, 2, 4, 6, 8, 10, 12, 14}
-)
-
-// toBytes changes 16-bit values to samples. All values must be from 0 to 255.
-//
-// Parameters:
-//   - v: the values.
-func toBytes(v archsimd.Uint16x16) archsimd.Uint8x16 {
-	low := v.GetLo().AsUint8x16().PermuteOrZero(archsimd.LoadInt8x16Array(&lowBytes))
-	return low.Or(v.GetHi().AsUint8x16().PermuteOrZero(archsimd.LoadInt8x16Array(&highBytes)))
-}
-
 // predictGradientAVX2 is [predictGradient] with vectors.
 //
 // Parameters: refer to predictGradient.
@@ -246,7 +233,7 @@ func predictGradientAVX2(dst area[uint8], e *edge[uint8], _ int32) {
 		for y := range e.length {
 			change := int16(left[e.length-1-y]) - int16(e.line[corner])
 			v := above.Add(archsimd.BroadcastInt16x16(change)).Max(archsimd.Int16x16{}).Min(archsimd.BroadcastInt16x16(255))
-			storePart(dst.pix[y*dst.stride+x:], archsimd.Uint8x32{}.SetLo(toBytes(v.ToBits())), step)
+			storePart(dst.pix[y*dst.stride+x:], archsimd.Uint8x32{}.SetLo(pixels.ToBytes(v.ToBits())), step)
 		}
 	}
 	archsimd.ClearAVXUpperBits()
