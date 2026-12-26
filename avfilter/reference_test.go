@@ -2442,18 +2442,29 @@ func TestVisualReference(t *testing.T) {
 		four + "showwavespic=s=200x64:scale=cbrt:colors=0x11223344,format=gray", pair + "showwavespic=split_channels=1:scale=lin",
 		pair + "showvolume", pair + "showvolume=o=v:s=2:f=0.5:p=0.4", pair + "showvolume=ds=log:m=r:dm=0.2:b=5:h=33", pair + "showvolume=o=v:ds=log:dm=0.1:dmc=blue:f=0",
 		four + "showvolume=f=1:p=0.7:w=80:h=9:s=3:c=0xff00ff00+CHANNEL*100+VOLUME", four + "showvolume=h=7:r=10", four + "showvolume=o=v:w=100:h=10:b=0:t=0",
-		pair + "avectorscope", pair + "avectorscope=draw=line:zoom=2:mode=lissajous_xy:s=200x133", pair + "avectorscope=draw=aaline:zoom=0.5:mode=polar:s=200x133",
+		pair + "avectorscope", pair + "avectorscope=draw=aaline:zoom=0.5:mode=polar:s=200x133",
 		pair + "aformat=s16,avectorscope=scale=sqrt:mirror=x:swap=0:rf=255:gf=255:bf=255", pair + "aformat=flt,avectorscope=scale=cbrt:mirror=y:rf=0:gf=0:bf=0:m=polar",
-		pair + "aformat=flt,avectorscope=scale=log:mirror=xy:zoom=0:s=99x98:draw=line:rc=3:gc=5:bc=7:ac=100", pair + "aformat=s16,avectorscope=scale=log:draw=aaline:zoom=1.7:rate=50",
+		pair + "aformat=flt,avectorscope=scale=log:mirror=xy:zoom=0:s=99x98:draw=line:rc=3:gc=5:bc=7:ac=100",
 		pair + "aformat=s16p,abitscope", pair + "aformat=u8p,abitscope=s=200x100:colors=white", noise + "aformat=dblp,abitscope=s=300x200", pair + "aformat=s32p,abitscope=m=trace:s=330x8",
 		four + "aformat=fltp,abitscope=m=trace:s=600x20:r=30", noise + "aformat=s64p,abitscope",
-		pair + "a3dscope", four + "a3dscope=fov=60:roll=30:pitch=-20:yaw=70:xzoom=1.5:yzoom=0.7:zzoom=2:xpos=0.3:ypos=-1:zpos=2:length=3:s=300x200", pair + "aformat=cl=mono,a3dscope=yaw=20:s=300x200",
+		pair + "a3dscope", four + "a3dscope=fov=60:roll=30:pitch=-20:yaw=70:xzoom=1.5:yzoom=0.7:zzoom=2:xpos=0.3:ypos=-1:zpos=2:length=3:s=300x200",
 		pair + "ahistogram", pair + "ahistogram=dmode=separate:s=300x200:slide=scroll:acount=3", pair + "ahistogram=scale=sqrt:ascale=lin:acount=-1:s=301x200:rheight=0.5",
 		four + "ahistogram=scale=cbrt:hmode=sign:s=300x200:dmode=separate:rheight=1", four + "ahistogram=scale=lin:hmode=sign:ascale=lin:slide=scroll:acount=0:s=300x200", pair + "ahistogram=scale=rlog:s=300x60",
 		pair + "aphasemeter=s=600x100[a][v];[a]showwaves[w];[v][w]vstack",
 		pair + "aphasemeter=s=99x33:mpc=yellow:rc=50:gc=30:bc=1:r=50[a][v];[a]showvolume=w=99:h=8:t=0:r=50[w];[v][w]vstack",
 	} {
 		filtertest.CompareNearly(t, graph, avfilter.Formats{}, 0.001)
+	}
+	// These graphs convert negative numbers to unsigned integers, or divide zero by zero. The C language does not define the result,
+	// and FFmpeg gives a different one on ARM.
+	if runtime.GOARCH == "arm64" {
+		return
+	}
+	for _, graph := range []string{
+		pair + "avectorscope=draw=line:zoom=2:mode=lissajous_xy:s=200x133", pair + "aformat=s16,avectorscope=scale=log:draw=aaline:zoom=1.7:rate=50",
+		pair + "aformat=cl=mono,a3dscope=yaw=20:s=300x200",
+	} {
+		filtertest.Compare(t, graph, avfilter.Formats{})
 	}
 }
 

@@ -1484,6 +1484,7 @@ These parts have a different behaviour:
 - The option `axisfile` of the filter `showcqt` reads any file with a video stream that the port can decode. If the port cannot read the file, it shows a message and draws the names with its own font. FFmpeg does the same, but it reads more image formats.
 - For some options, such as `scale=log`, the filter `showcwt` needs a Fourier transform with more than 131072 values. FFmpeg has no fast function for this length, and one transform can take minutes. The port has a fast function for lengths up to 1048576.
 - The filters that show sound as pictures ignore the part of a text that is outside a small picture. FFmpeg writes outside its memory.
+- On ARM, FFmpeg moves a point of the filter `avectorscope` that is outside the left or top side to the first column or row, and it shows a different color for one channel in the filter `a3dscope`. The port gives the x86 result on all processors.
 - For formats with more than 12 bits, the filter `phase` calculates its sums without an overflow.
 - The filter `lumakey` has no integer overflow for formats with 16 bits.
 - The filter `paletteuse` does not have the option `debug_kdtree`. It accepts a palette without opaque colors, which stops FFmpeg with a crash.
@@ -1530,7 +1531,7 @@ These parts have a different behaviour:
 - The resampler corrects two defects of FFmpeg. FFmpeg gives incorrect sound when it mixes three channels or more with 32-bit integers, and when it uses noise shaping for 32-bit output.
 - A float sample that is much too large becomes the largest integer, as in the C code of FFmpeg. The assembly code of FFmpeg gives the lowest integer.
 - A float sample that is exactly between two 16-bit integers becomes the even integer, as in the C code and the x86 assembly code of FFmpeg. The ARM assembly code of FFmpeg rounds it up. Thus the comparison tests on ARM disable that code with `-cpuflags 0`.
-- On ARM, the C library calculates functions such as `atan2f`, `hypotf` and `cbrtf` with fused operations, and their last bits are different from x86. The port gives the x86 result on all processors. Thus the filters `v360`, `ssim360`, `surround`, `deshake`, `a3dscope`, `ahistogram` and `avectorscope` can have small differences from FFmpeg on ARM. The tests on ARM permit them with `filtertest.CompareNearly` and similar functions.
+- On ARM, the C library calculates functions such as `atan2f`, `hypotf` and `cbrtf` with fused operations, and their last bits are different from x86. The port gives the x86 result on all processors. Thus the filters `v360`, `ssim360`, `surround`, `deshake` and `ahistogram` can have small differences from FFmpeg on ARM. The tests on ARM permit them with `filtertest.CompareNearly` and similar functions.
 
 These parts of the containers have a different behaviour:
 
