@@ -488,7 +488,7 @@ func (p *samplePainter[P]) movePart(s *slice, part part, planes *[3][]P, place *
 			if mode == weightExplicit && (plane == 0 || w.chroma) {
 				one := w.explicit[numbers[list]][list][plane]
 				offset := int32(one.offset) << (p.depth - 8)
-				scaleBlock(dst, width, height, w.shifts[min(plane, 1)], int32(one.scale), offset, p.most)
+				p.weigh(dst, dst, width, height, scaleOne(w.shifts[min(plane, 1)], int32(one.scale), offset), p.most)
 			}
 			continue
 		}
@@ -499,11 +499,11 @@ func (p *samplePainter[P]) movePart(s *slice, part part, planes *[3][]P, place *
 		case weightNone:
 			p.mean(dst, second, width, height)
 		case weightImplicit:
-			mixBlocks(dst, second, width, height, 5, [2]int32{implicit, 64 - implicit}, 0, p.most)
+			p.weigh(dst, second, width, height, scaleTwo(5, [2]int32{implicit, 64 - implicit}, 0), p.most)
 		default:
 			a, b := w.explicit[numbers[0]][0][plane], w.explicit[numbers[1]][1][plane]
 			offset := (int32(a.offset) + int32(b.offset)) << (p.depth - 8)
-			mixBlocks(dst, second, width, height, w.shifts[min(plane, 1)], [2]int32{int32(a.scale), int32(b.scale)}, offset, p.most)
+			p.weigh(dst, second, width, height, scaleTwo(w.shifts[min(plane, 1)], [2]int32{int32(a.scale), int32(b.scale)}, offset), p.most)
 		}
 	}
 }

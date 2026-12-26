@@ -28,7 +28,7 @@ import (
 func init() {
 	byteKernels.Add("avx2", kernels[uint8]{
 		halfHorizontalAVX2, halfVerticalAVX2, halfBothAVX2, copyBlock[uint8], meanBlockAVX2, moveChromaAVX2, deblockLumaAVX2, deblockChromaAVX2,
-		addTransform4x4[uint8], addTransform8x8[uint8], addMean[uint8],
+		addTransform4x4[uint8], addTransform8x8[uint8], addMean[uint8], weighBlockAVX2,
 	}, archsimd.X86.AVX2())
 	addAssembly() // This is last, because the assembly code is the fastest.
 }
@@ -152,6 +152,32 @@ func meanBlockAVX2(dst, src block[uint8], width, height int) {
 	for to := 0; to < height*dst.stride; to += dst.stride {
 		out.StorePart(to, width, out.Load16(to).Average(in.Load16(from)))
 		from += src.stride
+	}
+}
+
+// weighBlockAVX2 is [weighBlock] with vectors.
+//
+// Parameters: refer to weighBlock. The scales have 16 bits or less.
+func weighBlockAVX2(dst, src block[uint8], width, height int, w weighting, _ int32) {
+	pixels.PrepareSmallVectors()
+	in, out := pixels.NewView(src.pix, src.stride, width, height), pixels.NewView(dst.pix, dst.stride, width, height)
+	scales := archsimd.BroadcastInt32x4(w.scales[0]&0xFFFF | w.scales[1]<<16).AsInt16x8()
+	offset, shift := archsimd.BroadcastInt32x4(w.offset), archsimd.BroadcastUint32x4(uint32(w.shift))
+	// sum calculates the result for four samples, from pairs with one sample of each block.
+	sum := func(pairs archsimd.Int16x8) archsimd.Int32x4 {
+		return pairs.DotProductPairs(scales).Add(offset).ShiftRight(shift)
+	}
+	order := archsimd.LoadInt8x16Array(&pixels.LowBytes)
+	zero, largest := archsimd.BroadcastInt16x8(0), archsimd.BroadcastInt16x8(255)
+	columns := min(width, 8) // The function writes a block with 16 columns as two blocks.
+	for y := range height {
+		for x := 0; x < width; x += columns {
+			to := y*dst.stride + x
+			a := out.LoadPart(to, columns).ExtendLo8ToUint16().BitsToInt16()
+			b := in.LoadPart(y*src.stride+x, columns).ExtendLo8ToUint16().BitsToInt16()
+			v := sum(a.InterleaveLo(b)).SaturateToInt16Concat(sum(a.InterleaveHi(b)))
+			out.StorePart(to, columns, v.Max(zero).Min(largest).ToBits().AsUint8x16().PermuteOrZero(order))
+		}
 	}
 }
 

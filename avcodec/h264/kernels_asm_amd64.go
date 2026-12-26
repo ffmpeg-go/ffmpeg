@@ -111,6 +111,7 @@ func addAssembly() {
 		addTransform4:  addTransform4x4Asm,
 		addTransform8:  addTransform8x8Asm,
 		addMean:        addMeanBlockAsm,
+		weigh:          weighBlockAVX2,
 	}, archsimd.X86.AVX2())
 }
 

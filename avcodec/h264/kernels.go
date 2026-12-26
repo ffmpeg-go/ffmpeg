@@ -26,13 +26,14 @@ type kernels[P sample] struct {
 	addTransform4                          func(pix []P, stride int, block *[16]int32, most int32)
 	addTransform8                          func(pix []P, stride int, block *[64]int32, most int32)
 	addMean                                func(pix []P, stride, n int, first *int32, most int32)
+	weigh                                  func(dst, src block[P], width, height int, w weighting, most int32)
 }
 
 // plainKernels returns the functions that operate on each CPU.
 func plainKernels[P sample]() kernels[P] {
 	return kernels[P]{
 		halfHorizontal[P], halfVertical[P], halfBoth[P], copyBlock[P], meanBlock[P], moveChroma[P], deblockLuma[P], deblockChroma[P],
-		addTransform4x4[P], addTransform8x8[P], addMean[P],
+		addTransform4x4[P], addTransform8x8[P], addMean[P], weighBlock[P],
 	}
 }
 

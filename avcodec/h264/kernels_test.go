@@ -72,6 +72,15 @@ func TestKernels(t *testing.T) {
 			}
 			check("mean", func(k *kernels[uint8], pix []uint8) { k.mean(block[uint8]{pix[at:], stride}, src, width, height) })
 			check("copy", func(k *kernels[uint8], pix []uint8) { k.copy(block[uint8]{pix[at:], stride}, src, width, height) })
+			// The sum of two scales is not more than 128, but the smallest scales are possible for the two blocks.
+			first := int32(random.IntN(257) - 128)
+			second := int32(random.IntN(int(min(128, 128-first))+129) - 128)
+			offset, shift := int32(random.IntN(511)-255), uint(random.IntN(8))
+			for _, w := range []weighting{scaleOne(shift, first, offset/2), scaleTwo(shift, [2]int32{first, second}, offset)} {
+				check("weights", func(k *kernels[uint8], pix []uint8) {
+					k.weigh(block[uint8]{pix[at:], stride}, src, width, height, w, 255)
+				})
+			}
 			// check calls the function two times, thus each call gets a copy of the coefficients.
 			var coefficients [64]int32
 			for i := range coefficients {
