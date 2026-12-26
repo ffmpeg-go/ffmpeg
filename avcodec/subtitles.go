@@ -137,3 +137,6 @@ func (d *subtitleDecoder) checker(emit func(*avutil.Frame) error, duration int64
 
 // Close implements [Closer].
 func (d *subtitleDecoder) Close() { Close(d.Decoder) }
+
+// Unwrap returns the decoder that this one uses. Refer to [DecoderAs].
+func (d *subtitleDecoder) Unwrap() Decoder { return d.Decoder }

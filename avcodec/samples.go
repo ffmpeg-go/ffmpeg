@@ -312,8 +312,9 @@ type DelayFinder interface {
 }
 
 // OpenDecoder makes a decoder. An audio decoder obeys the fields SkipStart, SkipEnd and Discard of the packets. If the option
-// "skip_manual" is on, it only adds [avutil.SkipSamples] to the frames. A subtitle decoder gives frames that have their times in
-// [avutil.Microseconds], and it also reads the options in [SubtitleOptions].
+// "skip_manual" is on, it only adds [avutil.SkipSamples] to the frames. A video decoder adds the side data of the stream to the
+// frames. A subtitle decoder gives frames that have their times in [avutil.Microseconds], and it also reads the options in
+// [SubtitleOptions]. Use [DecoderAs] to find the other interfaces of the decoder.
 //
 // Parameters:
 //   - d: the type of the decoder.
@@ -338,7 +339,7 @@ func OpenDecoder(d *DecoderDescriptor, stream *Parameters, base avutil.Rational,
 	case Subtitle:
 		return newSubtitleDecoder(decoder, d.ID, base, recoding)
 	default:
-		return decoder, nil
+		return describe(decoder, stream.SideData), nil
 	}
 	t := &trimmer{Decoder: decoder, base: base, manual: manual}
 	if delayer, ok := decoder.(Delayer); ok {
@@ -397,13 +398,8 @@ func (d *trimmer) Decode(packet *Packet, emit func(*avutil.Frame) error) error {
 	})
 }
 
-// Exported implements [Exporter].
-func (d *trimmer) Exported() []ExportedValue {
-	if e, found := d.Decoder.(Exporter); found {
-		return e.Exported()
-	}
-	return nil
-}
+// Unwrap implements [wrapper].
+func (d *trimmer) Unwrap() Decoder { return d.Decoder }
 
 // Close implements [Closer].
 func (d *trimmer) Close() { Close(d.Decoder) }

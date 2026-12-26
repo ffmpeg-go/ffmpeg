@@ -267,6 +267,7 @@ func (f *inputFile) addStream(s *avformat.Stream, index int) error {
 			return err
 		}
 	}
+	i.readRotation()
 	if err := i.readLayout(); err != nil {
 		return err
 	}
@@ -291,6 +292,19 @@ func (s *inputStream) openFilter() error {
 	own.Parameters = format.Parameters
 	s.Stream, s.filter, s.base = &own, filter, format.TimeBase
 	return nil
+}
+
+// readRotation reads the options that replace the display matrix of the stream.
+func (s *inputStream) readRotation() {
+	_, rotate := s.options.text("display_rotation")
+	_, horizontal := s.options.text("display_hflip")
+	_, vertical := s.options.text("display_vflip")
+	if s.Type != avcodec.Video || !rotate && !horizontal && !vertical {
+		return
+	}
+	matrix := avcodec.NewRotation(-s.options.number("display_rotation", 0))
+	matrix.Flip(s.options.flag("display_hflip", false), s.options.flag("display_vflip", false))
+	s.SideData.Set(avcodec.SideDisplayMatrix, avcodec.PackSideData(matrix))
 }
 
 // readLayout reads the options for the channel layout. A file does not always give the layout.

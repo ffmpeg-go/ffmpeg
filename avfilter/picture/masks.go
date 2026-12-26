@@ -169,11 +169,13 @@ type planeCombiner struct {
 
 	// A filter that cannot calculate each row alone has this function instead of combine. It gets a plane of the output and of each input.
 	whole func(dst pixels.RowSet, inputs []pixels.RowSet, depth int)
+	// anySize permits inputs with different sizes. It is only for the function whole.
+	anySize bool
 }
 
 // ConfigureOutput implements [avfilter.OutputConfigurer].
 func (p *planeCombiner) ConfigureOutput(out *avfilter.Link) error {
-	if err := checkSizes(p.Context); err != nil {
+	if err := checkSizes(p.Context); err != nil && !p.anySize {
 		return err
 	}
 	inputs := make([]avfilter.SyncInput, len(p.Context.Inputs))

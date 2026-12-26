@@ -183,8 +183,8 @@ func init() {
 	define(forInput, valueInteger, "seek_timestamp stream_loop isync")
 	define(forInput, valueNone, "accurate_seek find_stream_info")
 	define(forInput|forStream, valueInteger, "reinit_filter drop_changed guess_layout_max")
-	define(forInput|forStream, valueNumber, "itsscale")
-	define(forInput|forStream, valueNone, "fix_sub_duration")
+	define(forInput|forStream, valueNumber, "itsscale display_rotation")
+	define(forInput|forStream, valueNone, "autorotate display_hflip display_vflip fix_sub_duration")
 	define(forInput|forStream, valueText, strings.Join(avcodec.SubtitleOptions, " "))
 	define(forInput|forStream, valueText, "hwaccel hwaccel_device hwaccel_output_format discard")
 

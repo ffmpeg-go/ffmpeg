@@ -316,6 +316,9 @@ func (s *encodedStream) open(p avfilter.Properties, first *avutil.Frame) error {
 		s.file.conversion.log.Print(cmdutil.LogWarning, "encoder %s: %s", s.descriptor.Name, message)
 	}
 	s.useEncoder(s.encoder)
+	if p.Type == avcodec.Video {
+		s.target.SideData.AddFrameData(first.SideData)
+	}
 	s.target.AverageRate = s.target.FrameRate
 	if size := s.target.FrameSize; size > 0 && s.file.frames != nil {
 		s.file.frames.streams[s.frameQueue].store = &sampleStore{size: size}

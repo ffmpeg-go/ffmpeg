@@ -8,6 +8,7 @@ Many tapes were recorded with Dolby noise reduction. If you play such a tape wit
 | Dolby B | `dolbyb` | Most cassettes from 1970 | The same sound as SoX |
 | Dolby C | `dolbyc` | Cassettes from good recorders from 1980 | New. It agrees with the data sheets of two integrated circuits. No test with a real tape yet |
 | Dolby S | `dolbys` | Cassettes from the best recorders from 1990 | New. It agrees with the published curves of Dolby Laboratories. No test with a real tape yet |
+| Dolby SR | `dolbysr` | Professional tapes from 1986 | New. It agrees with the published curves of Dolby Laboratories and with the manual of an original device. No test with a real tape yet |
 
 **This is not a Dolby product.** Dolby Laboratories does not make or endorse it. "Dolby" is a trademark of Dolby Laboratories.
 
@@ -22,7 +23,8 @@ err = chain.Add("dolbyb")       // Decode a tape.
 err = chain.Add("dolbyb", "-e") // Encode before a recording.
 err = chain.Add("dolbyc")       // Decode a tape with Dolby C.
 err = chain.Add("dolbys")       // Decode a tape with Dolby S.
-err = chain.Add("dolbya")       // Decode a professional tape.
+err = chain.Add("dolbya")       // Decode a professional tape with Dolby A.
+err = chain.Add("dolbysr")      // Decode a professional tape with Dolby SR.
 ```
 
 The level of the copy must be correct, or the decoder changes the wrong sounds. Set the level with the option `-t`.

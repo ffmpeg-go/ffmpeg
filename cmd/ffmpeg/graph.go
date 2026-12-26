@@ -70,6 +70,8 @@ type graphInput struct {
 	constantRate    bool
 	reconfigure     bool // Configure the graph again if the format changes.
 	dropChanged     bool // Discard the frames that have a different format.
+	autorotate      bool // Rotate the frames as their display matrix specifies.
+	rotation        rotation
 
 	properties avfilter.Properties
 	known      bool            // The properties are known.
@@ -200,6 +202,7 @@ func (in *graphInput) bindStream(s *inputStream) error {
 		in.rate, in.constantRate = s.rate, true
 	}
 	in.dropChanged = s.options.number("drop_changed", 0) != 0
+	in.autorotate = s.options.flag("autorotate", true)
 	in.reconfigure = !in.dropChanged && s.options.number("reinit_filter", -1) != 0
 	f := s.file
 	in.duration = f.recording
@@ -406,6 +409,11 @@ func (in *graphInput) connect(graph *avfilter.Graph, pad avfilter.OpenPad) error
 	}
 	in.source = source
 	c := chain{filter: source.Context()}
+	if in.rotates() {
+		if err := in.rotation.connect(&c, in.graph.conversion.log); err != nil {
+			return err
+		}
+	}
 	if err := c.trim(in.kind, "trim_in", in.start, in.duration); err != nil {
 		return err
 	}
@@ -634,7 +642,8 @@ func (in *graphInput) changed(frame *avutil.Frame) bool {
 		return p.SampleFormat != frame.SampleFormat || p.SampleRate != frame.SampleRate || p.Layout != frame.Layout ||
 			!slices.Equal(p.SideData, graphData(frame))
 	}
-	return p.PixelFormat != frame.PixelFormat || p.Pool != frame.Pool() || p.Width != frame.Width || p.Height != frame.Height || p.Color != graphColor(frame.Color)
+	return p.PixelFormat != frame.PixelFormat || p.Pool != frame.Pool() || p.Width != frame.Width || p.Height != frame.Height || p.Color != graphColor(frame.Color) ||
+		in.rotation != in.rotation.after(frame)
 }
 
 // graphData returns the information of a frame that the filters use for their configuration.
@@ -676,6 +685,7 @@ func (in *graphInput) setProperties(frame *avutil.Frame, base avutil.Rational) {
 	} else if in.constantRate {
 		base = in.rate.Inverse()
 	}
+	in.rotation = in.rotation.after(frame)
 	in.properties.Pool.Release()
 	in.properties = avfilter.Properties{
 		Pool: frame.Pool().Retain(),
@@ -719,6 +729,9 @@ func (in *graphInput) send(frame *avutil.Frame, base avutil.Rational) error {
 	}
 	if changed {
 		in.setProperties(frame, base)
+	}
+	if len(frame.SideData) > 0 && in.rotates() {
+		frame.SideData = avutil.RemoveFrameData[avcodec.FrameDisplayMatrix](frame.SideData)
 	}
 	if changed || g.graph == nil {
 		if !g.allKnown() {
