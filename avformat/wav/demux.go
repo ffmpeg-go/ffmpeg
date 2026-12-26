@@ -18,12 +18,13 @@
 // Package wav contains the demuxer and the muxer for WAVE files.
 //
 // It also reads and writes RF64 files, which can be larger than 4 GiB. The demuxer reads BW64 and big-endian
-// RIFX files too. It does not support XMA2 audio, SMV video, or compressed streams that use the
-// header of PCM audio.
+// RIFX files too. It does not support XMA2 audio and SMV video. A file with the header of PCM audio can contain a
+// compressed stream, such as AC-3 from an audio CD.
 package wav
 
 import (
 	"encoding/binary"
+	"errors"
 	"fmt"
 	"io"
 	"math"
@@ -33,6 +34,7 @@ import (
 	"github.com/ffmpeg-go/ffmpeg/avformat"
 	"github.com/ffmpeg-go/ffmpeg/avformat/id3"
 	"github.com/ffmpeg-go/ffmpeg/avformat/riff"
+	"github.com/ffmpeg-go/ffmpeg/avformat/spdif"
 	"github.com/ffmpeg-go/ffmpeg/avutil"
 )
 
@@ -48,12 +50,19 @@ func init() {
 // unknownSize is the size of a chunk when the program that made the file could not go back to write it.
 const unknownSize = math.MaxUint32
 
+// maxProbePackets is the largest number of packets to find a compressed stream in a file with the header of PCM audio.
+const maxProbePackets = 32
+
+// errCompressed makes the program use the index of the frames to find a time.
+var errCompressed = errors.New("the sample rate does not give the positions of a compressed stream")
+
 // demuxer reads a WAVE file.
 type demuxer struct {
 	*avformat.PCMDemuxer
 	order        binary.ByteOrder // The byte order of the sizes and of the header.
 	unaligned    int64            // 1 if the file starts at an odd position.
 	ignoreLength bool
+	hasBursts    bool // The samples contain a compressed stream.
 
 	// These fields come from the header.
 	stream      *avformat.Stream // Nil before the "fmt " chunk.
@@ -122,6 +131,7 @@ func open(in *avformat.Input, options *avutil.Options) (avformat.Demuxer, error)
 		return nil, err
 	}
 	d.finishStream(r.Size())
+	d.findBursts(r)
 	in.Metadata.ToGeneric(broadcastNames)
 	in.Metadata.ToGeneric(riff.InfoNames)
 
@@ -205,6 +215,7 @@ func (d *demuxer) readChunk(in *avformat.Input, tag string, size int64) (next in
 			return 0, err
 		}
 		d.stream = in.AddStream(parameters, avutil.Rational{Num: 1, Den: parameters.SampleRate})
+		d.stream.Parsing = avformat.ParseRaw
 	case "data":
 		return d.readDataHeader(in, size)
 	case "fact":
@@ -358,10 +369,40 @@ func (d *demuxer) finishStream(fileSize int64) {
 			p.ID = avcodec.PCMF24LE
 		}
 	}
+	if p.ID == avcodec.PCMS16LE {
+		d.stream.ProbeCodec(avformat.ProbeScoreExtension + 1)
+		d.stream.LimitProbe(maxProbePackets)
+	}
+}
+
+// findBursts examines the samples. They can contain the bursts of a compressed stream for an S/PDIF cable.
+//
+// Parameters:
+//   - r: the reader. Its position does not change.
+func (d *demuxer) findBursts(r *avformat.Reader) {
+	const size = 1 << 16
+	if d.stream.Tag != riff.TagPCM {
+		return
+	}
+	if score, id := spdif.Probe(r.Peek(size)); score > avformat.ProbeScoreExtension {
+		d.stream.ID, d.hasBursts = id, true
+	}
+}
+
+// Seek implements [avformat.Seeker].
+func (d *demuxer) Seek(s *avformat.Stream, time int64, flags avformat.SeekFlags) error {
+	switch d.stream.ID {
+	case avcodec.MP2, avcodec.MP3, avcodec.AC3, avcodec.DTS:
+		return errCompressed
+	}
+	return d.PCMDemuxer.Seek(s, time, flags)
 }
 
 // ReadPacket reads the next packet. After the end of a "data" chunk, it looks for another one.
 func (d *demuxer) ReadPacket(p *avcodec.Packet) error {
+	if d.hasBursts {
+		return spdif.ReadPacket(d.In, p)
+	}
 	r := d.In.Reader
 	left := d.dataEnd - r.Tell()
 	if d.ignoreLength {

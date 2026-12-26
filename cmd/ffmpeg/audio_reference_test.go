@@ -15,6 +15,7 @@ package main
 import (
 	"bytes"
 	"fmt"
+	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -180,6 +181,39 @@ func TestAACEncoderAgainstFFmpeg(t *testing.T) {
 		comparison{args: "-i sound.wav -c:a aac -aac_rc abr -aac_nmr_speed 0 -b:a 96k OUT/a.latm", out: "a.latm", plain: true},
 		comparison{args: "-i sound.wav -c:a aac -bitexact -f framecrc -", plain: true},
 	)
+	compareAll(t, input, all)
+}
+
+// TestSPDIFAgainstFFmpeg compares the files with compressed audio for S/PDIF cables, and the WAV files with their contents.
+func TestSPDIFAgainstFFmpeg(t *testing.T) {
+	input := t.TempDir()
+	writeAudio(t, input)
+	var all []comparison
+	for _, codec := range []string{"ac3", "eac3", "mp2", "aac"} {
+		format := codec
+		if codec == "aac" {
+			format = "adts"
+		}
+		source, name := codec+"."+format, codec+".spdif"
+		reftest.FFmpeg(t, "-i", filepath.Join(input, "many.wav"), "-ac", "2", "-c:a", codec, "-f", format, filepath.Join(input, source))
+		reftest.FFmpeg(t, "-i", filepath.Join(input, source), "-c", "copy", filepath.Join(input, name))
+		for _, options := range []string{"", "-spdif_flags +be "} {
+			all = append(all, comparison{args: "-i " + source + " -c copy " + options + "OUT/" + name, out: name})
+		}
+		// The samples of the WAV file are the contents of the other file.
+		contents, err := os.ReadFile(filepath.Join(input, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		write(t, input, codec+".wav", testmedia.WAVE(48000, 2, contents))
+		for _, file := range []string{name, codec + ".wav"} {
+			all = append(all,
+				comparison{args: "-i " + file + " -c copy -bitexact -f framecrc -"},
+				comparison{args: "-ss 1.1 -i " + file + " -c copy -bitexact -f framecrc -"},
+				comparison{args: "-i " + file + " -bitexact -f framecrc -", plain: true},
+			)
+		}
+	}
 	compareAll(t, input, all)
 }
 

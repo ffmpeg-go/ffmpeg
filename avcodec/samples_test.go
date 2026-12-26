@@ -112,13 +112,13 @@ func TestOpenDecoder(t *testing.T) {
 	var got []string
 	for _, p := range []Packet{{SkipStart: 5}, {PTS: 4}, {PTS: 8, SkipStart: 1, SkipEnd: 1}, {PTS: 12, SkipEnd: 4}, {PTS: 16, SkipEnd: 9}, {PTS: 20, Discard: true, SkipStart: 6}, {PTS: 24}} {
 		if err := decoder.Decode(&p, func(f *avutil.Frame) error {
-			got = append(got, fmt.Sprint(f.PTS, avutil.View[int16](f.Data[0]), f.Duration))
+			got = append(got, fmt.Sprint(f.PTS, avutil.View[int16](f.Data[0]), f.Duration, f.Removed))
 			return nil
 		}); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if want := []string{"5 [5 6 7] 3", "9 [9 10] 2", "16 [16 17 18 19] 0", "26 [26 27] 2"}; !slices.Equal(got, want) {
+	if want := []string{"5 [5 6 7] 3 1", "9 [9 10] 2 1", "16 [16 17 18 19] 0 0", "26 [26 27] 2 2"}; !slices.Equal(got, want) {
 		t.Errorf("got %q, want %q", got, want)
 	}
 }

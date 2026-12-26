@@ -16,12 +16,16 @@ import (
 	"bytes"
 	"encoding/binary"
 	"io"
+	"math"
 	"testing"
 
 	"github.com/ffmpeg-go/ffmpeg/avcodec"
+	_ "github.com/ffmpeg-go/ffmpeg/avcodec/ac3"
 	"github.com/ffmpeg-go/ffmpeg/avformat"
 	_ "github.com/ffmpeg-go/ffmpeg/avformat/wav"
 	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/ffmpeg-go/ffmpeg/internal/codectest"
+	"github.com/ffmpeg-go/ffmpeg/internal/formattest"
 	"github.com/ffmpeg-go/ffmpeg/internal/testmedia"
 )
 
@@ -189,4 +193,37 @@ func FuzzDemuxer(f *testing.F) {
 			}
 		}
 	})
+}
+
+// TestCompressed reads a file whose samples are the bursts of an AC-3 stream for an S/PDIF cable.
+func TestCompressed(t *testing.T) {
+	const rate = 48000
+	samples := avutil.View[int16](testmedia.Audio(rate, 1))
+	plane := make([]byte, 0, 4*rate)
+	for _, v := range samples[:rate] {
+		plane = binary.LittleEndian.AppendUint32(plane, math.Float32bits(float32(v)/(1<<15)))
+	}
+	format := &avcodec.Parameters{Type: avcodec.Audio, SampleFormat: avutil.SampleFloatPlanar, SampleRate: rate, Layout: avutil.Mono}
+	encoded := codectest.Encode(t, "ac3", format, nil, plane)
+	bursts := formattest.Write(t, "spdif", formattest.File{
+		Setup:   func(out *avformat.Output) { out.AddStream(*format, avutil.Rational{Num: 1, Den: rate}) },
+		Packets: encoded,
+	})
+	in, packets := formattest.Read(t, "", testmedia.WAVE(rate, 2, bursts), nil)
+	if in.Format.Name != "wav" || in.Streams[0].ID != avcodec.AC3 || len(packets) != len(encoded) {
+		t.Fatalf("got %d packets of %s from the format %s", len(packets), in.Streams[0].ID, in.Format.Name)
+	}
+	for i, p := range packets {
+		if !bytes.Equal(p.Data, encoded[i].Data) || p.PTS != int64(i)*1536 {
+			t.Errorf("packet %d with the time %d is incorrect", i, p.PTS)
+		}
+	}
+	// The program finds a time by means of the index, because the sample rate does not give the positions.
+	if err := in.Seek(in.Streams[0], 10*1536, avformat.SeekBackward); err != nil {
+		t.Fatal(err)
+	}
+	var p avcodec.Packet
+	if err := in.ReadPacket(&p); err != nil || p.PTS != 10*1536 {
+		t.Errorf("after the seek: got the time %d and the error %v", p.PTS, err)
+	}
 }

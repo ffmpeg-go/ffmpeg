@@ -135,6 +135,20 @@ func parse(tb testing.TB, data []byte, block int) (frames [][]byte) {
 	}
 }
 
+// TestParserCodec gives complete frames of layer 2 to a parser for layer 3. The codec must not change after the first frame.
+func TestParserCodec(t *testing.T) {
+	planes := testmedia.Audio(48000, 2)[:48000]
+	packets := codectest.Encode(t, "mp2", encodeFormat(48000, 2), nil, planes)
+	parser, format := avcodec.NewParser(mpegaudio.MP3), avcodec.Parameters{Type: avcodec.Audio, ID: mpegaudio.MP3}
+	parser.Complete = true
+	for i, p := range packets {
+		frame, used := parser.Parse(&format, p.Data, avutil.NoTimestamp, avutil.NoTimestamp, -1)
+		if !slices.Equal(frame, p.Data) || used != len(p.Data) || format.ID != mpegaudio.MP3 {
+			t.Errorf("packet %d: got %d bytes of %d, and the codec %s", i, len(frame), len(p.Data), format.ID)
+		}
+	}
+}
+
 // TestParser divides a stream into its frames again.
 func TestParser(t *testing.T) {
 	for _, s := range mpegtest.Streams {
