@@ -116,10 +116,10 @@ var sampleSums = map[avutil.SampleFormat]func(data []byte) uint32{
 	avutil.SampleS16: sumSamples(func(v int16) uint32 { return uint32(int32(v) + 1<<15) }),
 	avutil.SampleS32: sumSamples(func(v int32) uint32 { return uint32(v) ^ 1<<31 }),
 	avutil.SampleFloat: sumSamples(func(v float32) uint32 {
-		scaled := float32(v * (1 << 31)) // This conversion prevents a more accurate result on some machines.
+		scaled := float32(v * (1 << 31)) // The conversion prevents a different result on some machines.
 		return uint32(int64(scaled + 1<<31))
 	}),
-	avutil.SampleDouble: sumSamples(func(v float64) uint32 { return uint32(int64(v*(1<<31) + 1<<31)) }),
+	avutil.SampleDouble: sumSamples(func(v float64) uint32 { return uint32(int64(float64(v*(1<<31)) + 1<<31)) }),
 }
 
 // sumSamples makes a function for a checksum that is similar to Adler-32, but it adds samples, not bytes.
