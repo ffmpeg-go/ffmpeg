@@ -1,0 +1,36 @@
+// This file is part of ffmpeg-go.
+//
+// ffmpeg-go is free software; you can redistribute it and/or
+// modify it under the terms of the GNU Lesser General Public
+// License as published by the Free Software Foundation; either
+// version 2.1 of the License, or (at your option) any later version.
+//
+// ffmpeg-go is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+// Lesser General Public License for more details.
+
+package h264
+
+import "github.com/ffmpeg-go/ffmpeg/internal/kernel"
+
+// blockFilter is the type of the filters for samples between two samples.
+type blockFilter[P sample] func(dst, src block[P], width, height int, most int32)
+
+// kernels are the functions that use the most time. They have the same parameters as the plain functions.
+type kernels[P sample] struct {
+	halfHorizontal, halfVertical, halfBoth blockFilter[P]
+	mean                                   func(dst, src block[P], width, height int)
+	moveChroma                             func(dst, src block[P], width, height, x, y int)
+	deblockLuma, deblockChroma             func(pix []P, e edge, l *limits, most int32)
+}
+
+// plainKernels returns the functions that operate on each CPU.
+func plainKernels[P sample]() kernels[P] {
+	return kernels[P]{
+		halfHorizontal[P], halfVertical[P], halfBoth[P], meanBlock[P], moveChroma[P], deblockLuma[P], deblockChroma[P],
+	}
+}
+
+// byteKernels has the functions for samples of 8 bits.
+var byteKernels = kernel.New(plainKernels[uint8]())

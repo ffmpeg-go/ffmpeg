@@ -115,6 +115,9 @@ func (r *readState) absorb(found *avcodec.Parameters) {
 		r.codec.BitRate = old.BitRate // The decoder did not change the value, but the parser can have a new one.
 	}
 	r.info.bitRate = found.BitRate
+	if found.FieldOrder == avcodec.FieldUnknown {
+		r.codec.FieldOrder = old.FieldOrder // Only the parser finds this.
+	}
 	r.codec.Device, r.codec.Pool = nil, nil
 	if c := &r.codec; c.Type == avcodec.Audio && c.BitRate == 0 {
 		c.BitRate = int64(c.SampleRate) * int64(c.Layout.Channels) * int64(c.ID.BitsPerSample())
@@ -266,6 +269,9 @@ func (in *Input) tryDecode(s *Stream, p *avcodec.Packet) {
 		return nil
 	})
 	format := r.codec.PixelFormat
+	if finder, is := info.decoder.(avcodec.OrderFinder); is {
+		info.delayExact = finder.DelayExact()
+	}
 	if r.absorb(info.decoder.Parameters()); r.codec.PixelFormat == avutil.PixelNone {
 		r.codec.PixelFormat = format
 	}

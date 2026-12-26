@@ -1,0 +1,111 @@
+// Information about frames that video decoders find
+//
+// This file is part of ffmpeg-go.
+//
+// ffmpeg-go is free software; you can redistribute it and/or
+// modify it under the terms of the GNU Lesser General Public
+// License as published by the Free Software Foundation; either
+// version 2.1 of the License, or (at your option) any later version.
+//
+// ffmpeg-go is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+// Lesser General Public License for more details.
+
+// Ported to Go from libavutil/side_data.c in FFmpeg 9.1.
+
+package avcodec
+
+import "github.com/ffmpeg-go/ffmpeg/avutil"
+
+// frameProperty is the part that is common to the information about a frame that does not depend on the audio channels.
+type frameProperty struct{}
+
+// DependsOnChannels implements [avutil.FrameData].
+func (frameProperty) DependsOnChannels() bool { return false }
+
+// These types are the information in [avutil.Frame.SideData] that video decoders find.
+type (
+	// FrameStereo3D tells how a frame contains two views.
+	FrameStereo3D struct {
+		frameProperty
+		Stereo3D
+	}
+	// FrameDisplayMatrix tells how a device must rotate a frame.
+	FrameDisplayMatrix struct {
+		frameProperty
+		DisplayMatrix
+	}
+	// FrameAmbientViewing is the light around the display.
+	FrameAmbientViewing struct {
+		frameProperty
+		AmbientViewing
+	}
+	// FrameMasteringDisplay is the display on which the maker of the stream examined the colors.
+	FrameMasteringDisplay struct {
+		frameProperty
+		MasteringDisplay
+	}
+	// FrameContentLight is the largest luminance.
+	FrameContentLight struct {
+		frameProperty
+		ContentLight
+	}
+	// FrameActiveFormat tells which part of the frame contains the picture. Refer to ETSI TS 101 154.
+	FrameActiveFormat struct {
+		frameProperty
+		Format uint8
+	}
+	// FrameCaptions contains the closed captions of ATSC A/53. Each caption has three bytes.
+	FrameCaptions struct {
+		frameProperty
+		Data string
+	}
+	// FrameUserData is a message for which only its sender knows the syntax. The first 16 bytes identify the sender. A
+	// frame can have many of them.
+	FrameUserData struct {
+		frameProperty
+		Data string
+	}
+	// FrameEnhancement contains the data of an LCEVC enhancement layer.
+	FrameEnhancement struct {
+		frameProperty
+		Data string
+	}
+	// FrameTimecodes contains the clock times of the fields of a frame.
+	FrameTimecodes struct {
+		frameProperty
+		Count int
+		Codes [3]avutil.BinaryTimecode
+	}
+)
+
+// FrameDataName implements [avutil.FrameData].
+func (FrameStereo3D) FrameDataName() string { return "Stereo 3D" }
+
+// FrameDataName implements [avutil.FrameData].
+func (FrameDisplayMatrix) FrameDataName() string { return "3x3 displaymatrix" }
+
+// FrameDataName implements [avutil.FrameData].
+func (FrameAmbientViewing) FrameDataName() string { return "Ambient viewing environment" }
+
+// FrameDataName implements [avutil.FrameData].
+func (FrameMasteringDisplay) FrameDataName() string { return "Mastering display metadata" }
+
+// FrameDataName implements [avutil.FrameData].
+func (FrameContentLight) FrameDataName() string { return "Content light level metadata" }
+
+// FrameDataName implements [avutil.FrameData].
+func (FrameActiveFormat) FrameDataName() string { return "Active format description" }
+
+// FrameDataName implements [avutil.FrameData].
+func (FrameCaptions) FrameDataName() string { return "ATSC A53 Part 4 Closed Captions" }
+
+// FrameDataName implements [avutil.FrameData].
+func (FrameUserData) FrameDataName() string { return "H.26[45] User Data Unregistered SEI message" }
+
+// FrameDataName implements [avutil.FrameData].
+func (FrameEnhancement) FrameDataName() string { return "LCEVC NAL data" }
+
+// FrameDataName implements [avutil.FrameData].
+func (FrameTimecodes) FrameDataName() string { return "SMPTE 12-1 timecode" }

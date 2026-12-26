@@ -21,6 +21,7 @@ package h264
 import (
 	"fmt"
 	"math"
+	"reflect"
 
 	"github.com/ffmpeg-go/ffmpeg/avcodec"
 	"github.com/ffmpeg-go/ffmpeg/avcodec/nal"
@@ -32,6 +33,8 @@ import (
 const (
 	unitSlice          = 1
 	unitPartitionA     = 2 // The headers of a slice that has its data in several units.
+	unitPartitionB     = 3 // The coefficients of the blocks without motion.
+	unitPartitionC     = 4 // The coefficients of the blocks with motion.
 	unitKeySlice       = 5 // A slice of a picture that starts a new sequence (IDR).
 	unitMessages       = 6
 	unitSPS            = 7
@@ -328,7 +331,10 @@ func (p *ParameterSets) AddSPS(payload []byte, truncated bool) error {
 	if !s.HasRestrictions && s.ReferenceFrames != 0 {
 		s.ReorderFrames = min(mostFrames-1, mostBlocks(s.Level)/(s.WidthInBlocks*s.HeightInBlocks))
 	}
-	p.SPS[s.ID] = s
+	// Many streams repeat their parameter sets. Then the decoder does not have to start again.
+	if old := p.SPS[s.ID]; old == nil || !reflect.DeepEqual(old, s) {
+		p.SPS[s.ID] = s
+	}
 	return nil
 }
 

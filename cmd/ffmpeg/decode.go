@@ -100,7 +100,11 @@ func (d *decoder) open() (err error) {
 
 // options returns the options for a decoder.
 func (d *decoder) options(descriptor *avcodec.DecoderDescriptor) *avutil.Options {
-	return d.stream.options.forCodec(&descriptor.Descriptor, d.stream.file.options)
+	options := d.stream.options.forCodec(&descriptor.Descriptor, d.stream.file.options)
+	if slices.Contains(descriptor.Options, "apply_cropping") {
+		options.Set("apply_cropping", "0") // The program removes the invisible parts.
+	}
+	return options
 }
 
 // close releases the resources of the decoder.
@@ -132,6 +136,9 @@ func (d *decoder) decode(p *avcodec.Packet) error {
 		return nil
 	}
 	emit := func(frame *avutil.Frame) error {
+		if frame.Surface() == nil && d.stream.options.flag("apply_cropping", true) {
+			frame.ApplyCrop(true) // The filters do not need aligned rows.
+		}
 		frame, err := d.retrieve(frame.Take())
 		if err != nil {
 			return err
@@ -293,7 +300,7 @@ func (d *decoder) estimateDuration(frame *avutil.Frame, base avutil.Rational) in
 	}
 	codecDuration := int64(0)
 	if rate := s.FrameRate; rate.Num > 0 && rate.Den > 0 {
-		codecDuration = avutil.RescaleTime(1, rate.Inverse(), base)
+		codecDuration = avutil.RescaleTime(int64(frame.ExtraFields+2), rate.Mul(avutil.Rational{Num: 2, Den: 1}).Inverse(), base)
 	}
 	if codecDuration > 0 && !hasTimes {
 		return codecDuration

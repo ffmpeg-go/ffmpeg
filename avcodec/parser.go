@@ -58,6 +58,18 @@ type Describer interface {
 	Describe(stream *Parameters) bool
 }
 
+// OrderFinder is a decoder that finds VideoDelay from the order of the frames.
+type OrderFinder interface {
+	// DelayExact tells if VideoDelay is correct. If it is false, the program must decode more frames.
+	DelayExact() bool
+}
+
+// SizeFinder is a decoder that finds the size of the pictures before it removes the invisible parts.
+type SizeFinder interface {
+	// CodedSize returns the size. It is zero before the first picture.
+	CodedSize() (width, height int)
+}
+
 // ParserDescriptor describes a parser.
 type ParserDescriptor struct {
 	Name   string // The name in FFmpeg, such as "aac".
