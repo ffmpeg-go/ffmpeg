@@ -65,20 +65,28 @@ func TestProbe(t *testing.T) {
 // TestWrite writes the packets again. The result must be the same file.
 func TestWrite(t *testing.T) {
 	for _, c := range samples {
-		t.Run(c.file, func(t *testing.T) {
-			data := formattest.Load(t, c.file)
-			in, packets := formattest.Read(t, c.demuxer, data, nil)
-			file := formattest.File{Setup: func(out *avformat.Output) {
-				out.AddStream(in.Streams[0].Parameters, in.Streams[0].TimeBase)
-			}}
-			for i, p := range packets {
-				p.PTS, p.DTS = int64(i), int64(i)
-				file.Packets = append(file.Packets, *p)
-			}
-			if got := formattest.Write(t, c.muxer, file); !bytes.Equal(got, data) {
-				t.Errorf("got %d bytes, want %d", len(got), len(data))
-			}
-		})
+		t.Run(c.file, func(t *testing.T) { checkWrite(t, c.demuxer, c.muxer, formattest.Load(t, c.file)) })
+	}
+}
+
+// checkWrite reads the packets of a file and writes them again. The result must be the same file.
+//
+// Parameters:
+//   - t: the current test.
+//   - demuxer, muxer: the names of the formats.
+//   - data: the file.
+func checkWrite(t *testing.T, demuxer, muxer string, data []byte) {
+	t.Helper()
+	in, packets := formattest.Read(t, demuxer, data, nil)
+	file := formattest.File{Setup: func(out *avformat.Output) {
+		out.AddStream(in.Streams[0].Parameters, in.Streams[0].TimeBase)
+	}}
+	for i, p := range packets {
+		p.PTS, p.DTS = int64(i), int64(i)
+		file.Packets = append(file.Packets, *p)
+	}
+	if got := formattest.Write(t, muxer, file); !bytes.Equal(got, data) {
+		t.Errorf("got %d bytes, want %d", len(got), len(data))
 	}
 }
 

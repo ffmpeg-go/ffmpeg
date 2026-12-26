@@ -909,7 +909,7 @@ demuxer,apm,core,yes,todo,,libavformat/apm.c,
 demuxer,apng,core,yes,todo,,libavformat/apngdec.c,
 demuxer,aptx,core,yes,todo,,libavformat/aptxdec.c,
 demuxer,aptx_hd,core,yes,todo,,libavformat/aptxdec.c,
-demuxer,apv,core,yes,todo,,libavformat/apvdec.c,apv_parser
+demuxer,apv,core,yes,done,avformat/elementary,libavformat/apvdec.c,apv_parser
 demuxer,aqtitle,core,yes,todo,,libavformat/aqtitledec.c libavformat/subtitles.c,
 demuxer,argo_asf,core,yes,todo,,libavformat/argo_asf.c,
 demuxer,argo_brp,core,yes,todo,,libavformat/argo_brp.c libavformat/argo_asf.c,
@@ -1266,7 +1266,7 @@ muxer,apm,core,yes,todo,,libavformat/apm.c libavformat/rawenc.c,
 muxer,apng,core,yes,todo,,libavformat/apngenc.c,
 muxer,aptx,core,yes,todo,,libavformat/rawenc.c,
 muxer,aptx_hd,core,yes,todo,,libavformat/rawenc.c,
-muxer,apv,core,yes,todo,,libavformat/apvenc.c,
+muxer,apv,core,yes,done,avformat/elementary,libavformat/apvenc.c,
 muxer,argo_asf,core,yes,todo,,libavformat/argo_asf.c,
 muxer,argo_cvg,core,yes,todo,,libavformat/argo_cvg.c,
 muxer,asf,core,yes,todo,,libavformat/asfenc.c libavformat/asf.c libavformat/asf_tags.c,riffenc
@@ -1447,7 +1447,7 @@ parser,ac3,core,yes,done,avcodec/ac3,libavcodec/aac_ac3_parser.c libavcodec/ac3t
 parser,adx,core,yes,todo,,libavcodec/adx_parser.c,
 parser,ahx,gpl,yes,todo,,libavcodec/ahx_parser.c,lgpl_gpl
 parser,amr,core,yes,todo,,libavcodec/amr_parser.c,
-parser,apv,core,yes,todo,,libavcodec/apv_parser.c,cbs_apv
+parser,apv,core,yes,done,avcodec/apv,libavcodec/apv_parser.c,cbs_apv
 parser,av1,core,yes,done,avcodec/av1,libavcodec/av1_parser.c libavcodec/av1_parse.c,cbs_av1
 parser,avs2,core,yes,todo,,libavcodec/avs2.c libavcodec/avs2_parser.c,
 parser,avs3,core,yes,todo,,libavcodec/avs3_parser.c,
@@ -1512,7 +1512,7 @@ parser,xma,core,yes,todo,,libavcodec/xma_parser.c,
 parser,xwd,core,yes,todo,,libavcodec/xwd_parser.c,
 bsf,aac_adtstoasc,core,yes,done,avcodec/aac,libavcodec/bsf/aac_adtstoasc.c,adts_header mpeg4audio
 bsf,ahx_to_mp2,gpl,yes,todo,,libavcodec/bsf/ahx_to_mp2.c,lgpl_gpl
-bsf,apv_metadata,core,yes,todo,,libavcodec/bsf/apv_metadata.c,cbs_apv
+bsf,apv_metadata,core,yes,done,avcodec/apv,libavcodec/bsf/apv_metadata.c,cbs_apv
 bsf,av1_frame_merge,core,yes,done,avcodec/av1,libavcodec/bsf/av1_frame_merge.c,cbs_av1
 bsf,av1_frame_split,core,yes,done,avcodec/av1,libavcodec/bsf/av1_frame_split.c,cbs_av1
 bsf,av1_metadata,core,yes,done,avcodec/av1,libavcodec/bsf/av1_metadata.c,cbs_av1
@@ -1527,7 +1527,7 @@ bsf,eac3_core,core,yes,done,avcodec/ac3,libavcodec/bsf/eac3_core.c,ac3_parser
 bsf,eia608_to_smpte436m,core,yes,todo,,libavcodec/bsf/eia608_to_smpte436m.c,smpte_436m
 bsf,evc_frame_merge,core,yes,todo,,libavcodec/bsf/evc_frame_merge.c,evcparse
 bsf,extract_extradata,core,yes,in_progress,avcodec/bsf,libavcodec/bsf/extract_extradata.c libavcodec/av1_parse.c libavcodec/h2645_parse.c,
-bsf,filter_units,core,yes,in_progress,avcodec/cbs,libavcodec/bsf/filter_units.c,cbs
+bsf,filter_units,core,yes,done,avcodec/cbs,libavcodec/bsf/filter_units.c,cbs
 bsf,h264_metadata,core,yes,done,avcodec/h264,libavcodec/bsf/h264_metadata.c libavcodec/h264_levels.c libavcodec/h2645data.c,const_nan cbs_h264
 bsf,h264_mp4toannexb,core,yes,done,avcodec/bsf,libavcodec/bsf/h264_mp4toannexb.c,
 bsf,h264_redundant_pps,core,yes,todo,,libavcodec/bsf/h264_redundant_pps.c,cbs_h264
@@ -1537,7 +1537,7 @@ bsf,hevc_mp4toannexb,core,yes,done,avcodec/bsf,libavcodec/bsf/hevc_mp4toannexb.c
 bsf,imx_dump_header,core,yes,todo,,libavcodec/bsf/imx_dump_header.c,
 bsf,jpegapp,core,yes,todo,,libavcodec/bsf/jpegapp.c,
 bsf,lcevc_merge,core,yes,todo,,libavcodec/bsf/lcevc_merge.c,
-bsf,lcevc_metadata,core,yes,todo,,libavcodec/bsf/lcevc_metadata.c,cbs_lcevc
+bsf,lcevc_metadata,core,yes,done,avcodec/lcevc,libavcodec/bsf/lcevc_metadata.c,cbs_lcevc
 bsf,media100_to_mjpegb,core,yes,todo,,libavcodec/bsf/media100_to_mjpegb.c,
 bsf,mjpeg2jpeg,core,yes,todo,,libavcodec/bsf/mjpeg2jpeg.c,jpegtables
 bsf,mjpega_dump_header,core,yes,todo,,libavcodec/bsf/mjpega_dump_header.c,
@@ -1556,7 +1556,7 @@ bsf,showinfo,core,yes,todo,,libavcodec/bsf/showinfo.c,
 bsf,side_data,core,yes,todo,,libavcodec/bsf/side_data.c,
 bsf,smpte436m_to_eia608,core,yes,todo,,libavcodec/bsf/smpte436m_to_eia608.c,smpte_436m
 bsf,text2movsub,core,yes,todo,,libavcodec/bsf/movsub.c,
-bsf,trace_headers,core,yes,in_progress,avcodec/cbs,libavcodec/bsf/trace_headers.c,cbs cbs_vp8
+bsf,trace_headers,core,yes,done,avcodec/cbs,libavcodec/bsf/trace_headers.c,cbs cbs_vp8
 bsf,trim,core,yes,todo,,libavcodec/bsf/trim.c,
 bsf,truehd_core,core,yes,todo,,libavcodec/bsf/truehd_core.c libavcodec/mlp_parse.c libavcodec/mlp.c,
 bsf,vp9_metadata,core,yes,done,avcodec/vpx,libavcodec/bsf/vp9_metadata.c,cbs_vp9

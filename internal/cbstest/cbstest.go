@@ -110,6 +110,46 @@ func (g *Generator) AnyUnit(tb testing.TB, kind int, begin func() (start []byte,
 	return cbs.Unit{}
 }
 
+// Write makes a unit from its elements.
+//
+// Parameters:
+//   - tb: the current test or benchmark.
+//   - kind: the type of the unit.
+//   - content: the elements.
+func (g *Generator) Write(tb testing.TB, kind int, content any) cbs.Unit {
+	tb.Helper()
+	u := cbs.Unit{Type: kind, Content: content}
+	if err := cbs.Try(func() { g.writer.Write(cbs.NewWriter(), &u) }); err != nil {
+		tb.Fatalf("the elements of a unit of type %d are not correct: %v", kind, err)
+	}
+	result := cbs.Unit{Type: u.Type, Data: u.Data, Padding: u.Padding}
+	if err := cbs.Try(func() { g.reader.Read(cbs.NewReader(u.Data), &result) }); err != nil {
+		tb.Fatalf("the program cannot read its own unit of type %d: %v", kind, err)
+	}
+	return result
+}
+
+// number returns a random number.
+//
+// Parameters:
+//   - low, high: the smallest and the largest possible number.
+func (g *Generator) number(low, high int) int { return low + g.Random.IntN(high-low+1) }
+
+// flag returns a random flag.
+func (g *Generator) flag() bool { return g.Random.IntN(2) != 0 }
+
+// bytes returns random bytes.
+//
+// Parameters:
+//   - most: the largest number of bytes. The smallest number is 1.
+func (g *Generator) bytes(most int) []byte {
+	data := make([]byte, g.number(1, most))
+	for i := range data {
+		data[i] = byte(g.Random.Uint32())
+	}
+	return data
+}
+
 // start makes the first bits of a unit. The generator cannot make them, because random bits are rarely correct. The bits after
 // them are random up to the end of a byte.
 //

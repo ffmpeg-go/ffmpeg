@@ -371,6 +371,26 @@ func (c *Coder) Bytes(name string, data []byte, first int) {
 	}
 }
 
+// Raw codes bytes that the filter trace_headers does not show, for example a compressed picture. The position must be at the
+// start of a byte. If the coder reads, the result uses the memory of the unit.
+//
+// Parameters:
+//   - name: the name of the bytes, for an error.
+//   - data: the bytes.
+//   - size: the number of bytes, if the coder reads.
+func (c *Coder) Raw(name string, data *[]byte, size int) {
+	if c.writing {
+		c.writer.Append(*data)
+		return
+	}
+	rest := c.reader.Rest()
+	if size > len(rest) {
+		c.Fail("%s: the data end too early", name)
+	}
+	*data = rest[:size:size]
+	c.reader.Skip(size * 8)
+}
+
 // Within calls a function that can read only the next bytes. Then the position is after these bytes.
 //
 // Parameters:

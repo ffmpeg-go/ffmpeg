@@ -32,7 +32,10 @@ import (
 const (
 	SequenceConfig = 0
 	GlobalConfig   = 1
+	PictureConfig  = 2
+	EncodedData    = 3
 	AdditionalInfo = 5
+	Filler         = 6
 )
 
 // HeaderSize is the number of bytes in the header of a NAL unit.

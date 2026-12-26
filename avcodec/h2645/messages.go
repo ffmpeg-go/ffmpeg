@@ -218,6 +218,18 @@ func (m *Message) write(c *cbs.Coder, payloads Payloads) {
 	c.WriteBytes(data)
 }
 
+// CodeContents codes a message without its type and its size. A codec uses it if it has these numbers in a different form.
+//
+// Parameters:
+//   - c: the coder. If it reads, it has only the bytes of the message. The position must be at the start of a byte.
+//   - payloads: refer to [MessageList.Code].
+func (m *Message) CodeContents(c *cbs.Coder, payloads Payloads) {
+	if c.Reading() {
+		m.Size = c.Left() / 8
+	}
+	m.code(c, payloads.find(m.Type))
+}
+
 // code codes the contents of a message. The position must be at the start of a byte.
 //
 // Parameters:
