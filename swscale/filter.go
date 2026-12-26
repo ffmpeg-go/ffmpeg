@@ -233,7 +233,7 @@ func convolve(weights []int64, positions []int32, size int, vector []float64) (i
 //   - quality: the number of weights for each pixel of the deviation.
 func GaussianVector(deviation, quality float64) []float64 {
 	weights := make([]float64, int(float64(deviation*quality)+0.5)|1)
-	middle := float64(len(weights)-1) * 0.5
+	middle := float64(float64(len(weights)-1) * 0.5)
 	sum := 0.0
 	for i := range weights {
 		d := float64(i) - middle
