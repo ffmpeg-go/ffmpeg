@@ -66,7 +66,7 @@ func (a *regionAdder) ConfigureInput(in *avfilter.Link) error {
 		}
 		v := e.Eval([]float64{float64(in.Width), float64(in.Height)})
 		if limited := min(max(v, 0), float64(limit)); limited != v {
-			a.context.Log("the value %g for the option %s is outside of the picture. The filter uses %g", v, regionNames[i], limited)
+			a.context.Log("the value %.6g for the option %s is outside of the picture. The filter uses %.6g", v, regionNames[i], limited)
 			v = limited
 		}
 		values[i] = int(v)

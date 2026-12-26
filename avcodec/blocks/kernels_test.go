@@ -38,6 +38,8 @@ func kernelCases() (cases []kerneltest.Case) {
 	}
 	cases = append(cases,
 		kerneltest.NewCase("forward transform", Forward, transform), kerneltest.NewCase("inverse transform", Inverse, transform),
+		kerneltest.NewCase("deep forward transform", ForwardDeep, transform),
+		kerneltest.NewCase("deep inverse transform", InverseDeep, transform),
 		kerneltest.NewCase("read", Read, func(f func(b *Block, src []byte, stride int)) kerneltest.Call {
 			return func(_, a, _ []byte, words *[64]int16) int { f(words, a, kerneltest.Stride); return 0 }
 		}),

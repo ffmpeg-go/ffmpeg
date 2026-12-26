@@ -88,6 +88,7 @@ func open(in *avformat.Input, options *avutil.Options) (avformat.Demuxer, error)
 		text = in.Address
 	}
 	d := &demuxer{}
+	d.graph.Log = func(c *avfilter.Context, text string) { in.Warn(fmt.Sprintf("[%s @ %p] %s", c.Name, c, text)) }
 	if err := d.configure(in, text); err != nil {
 		d.graph.Close()
 		return nil, err

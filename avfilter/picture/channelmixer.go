@@ -43,7 +43,8 @@ func init() {
 	}
 	avfilter.Register(&avfilter.Descriptor{
 		Name: "colorchannelmixer", Description: "Adjust colors by mixing color channels.", Options: append(names[:16:16], "pc", "pa"),
-		Inputs: avfilter.VideoPads, Outputs: avfilter.VideoPads, Timeline: avfilter.GenericTimeline,
+		Commands: avfilter.AllOptions,
+		Inputs:   avfilter.VideoPads, Outputs: avfilter.VideoPads, Timeline: avfilter.GenericTimeline,
 		New: func(c *avfilter.Context, o *avutil.Options) (avfilter.Filter, error) {
 			m := &channelMixer{context: c}
 			for i, name := range names {

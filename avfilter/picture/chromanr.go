@@ -29,8 +29,9 @@ import (
 func init() {
 	avfilter.Register(&avfilter.Descriptor{
 		Name: "chromanr", Description: "Reduce chrominance noise.",
-		Options: []string{"thres", "sizew", "sizeh", "stepw", "steph", "threy", "threu", "threv", "distance"},
-		Inputs:  avfilter.VideoPads, Outputs: avfilter.VideoPads, Timeline: avfilter.GenericTimeline,
+		Commands: avfilter.AllOptions,
+		Options:  []string{"thres", "sizew", "sizeh", "stepw", "steph", "threy", "threu", "threv", "distance"},
+		Inputs:   avfilter.VideoPads, Outputs: avfilter.VideoPads, Timeline: avfilter.GenericTimeline,
 		New: func(c *avfilter.Context, o *avutil.Options) (avfilter.Filter, error) {
 			return &chromaDenoiser{
 				FormatFilter: pixels.NewFormatFilter(c, withoutFormats(pixels.YUVFormats8+"yuvj411p "+pixels.YUVFormats16+pixels.YUVAlphaFormats16, "yuv410p")),

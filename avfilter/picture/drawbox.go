@@ -40,7 +40,8 @@ func init() {
 	} {
 		avfilter.Register(&avfilter.Descriptor{
 			Name: v.name, Description: v.description,
-			Options: []string{"x", "y", "width", "height", "color", "thickness", "replace"}, Aliases: aliases,
+			Commands: avfilter.AllOptions,
+			Options:  []string{"x", "y", "width", "height", "color", "thickness", "replace"}, Aliases: aliases,
 			Inputs: avfilter.VideoPads, Outputs: avfilter.VideoPads, Timeline: avfilter.GenericTimeline,
 			New: func(c *avfilter.Context, o *avutil.Options) (avfilter.Filter, error) {
 				l := &lines{context: c, spans: v.spans, replace: o.Bool("replace", false)}

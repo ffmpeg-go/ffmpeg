@@ -20,7 +20,7 @@ import (
 	"testing"
 )
 
-// TestFind examines the output of the disassembler for a function with AVX2, and for a function with 512 bits.
+// TestFind examines the output of the disassembler for functions with AVX2, with 512 bits, and with the package simd.
 func TestFind(t *testing.T) {
 	assembly := `TEXT example/a.rowAVX2(SB) /src/a_vector.go
   a_vector.go:74	0x956af8		c5d571d504		VPSRLW $0x4, Y5, Y5
@@ -29,8 +29,14 @@ TEXT example/a.rowAsm(SB) /src/a_amd64.s
   a_amd64.s:9	0x956b10		62f17c281000		VMOVUPS 0(AX), Y0
 TEXT example/a.rowVector@simd512(SB) /src/a.go
   a.go:12	0x7b6fe3		62f1f54858cb		VADDPD Z3, Z1, Z1
+TEXT example/a.cleanVector@simd256(SB) /src/a.go
+  a.go:22	0x7b7000		c5d571d504		VPSRLW $0x4, Y5, Y5
+  a.go:23	0x7b7005		c5f877			VZEROUPPER
+TEXT example/a.dirtyVector@simd256(SB) /src/a.go
+  a.go:32	0x7b7010		c5d571d504		VPSRLW $0x4, Y5, Y5
 `
-	want := []string{"example/a.rowAVX2: a_vector.go:75: VPMOVUSWB Y5, X5", "example/a.rowAsm: a_amd64.s:9: VMOVUPS 0(AX), Y0"}
+	want := []string{"example/a.rowAVX2: a_vector.go:75: VPMOVUSWB Y5, X5", "example/a.rowAsm: a_amd64.s:9: VMOVUPS 0(AX), Y0",
+		"example/a.dirtyVector@simd256: there is no call of kernel.FinishVectors"}
 	if got := find([]byte(assembly)); !slices.Equal(got, want) {
 		t.Errorf("got %q, want %q", got, want)
 	}

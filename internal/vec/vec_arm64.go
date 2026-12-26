@@ -2641,6 +2641,11 @@ func (x Uint32x8) MulWidenEven(y Uint32x8) Uint64x4 {
 	return Uint64x4{Uint32x4{x.lo}.MulWidenEven(Uint32x4{y.lo}).v, Uint32x4{x.hi}.MulWidenEven(Uint32x4{y.hi}).v}
 }
 
+// Or is the method of the vectors for amd64.
+func (x Uint32x8) Or(y Uint32x8) Uint32x8 {
+	return Uint32x8{x.lo.Or(y.lo), x.hi.Or(y.hi)}
+}
+
 // Permute returns the elements at the indices. They can come from both halves.
 func (x Uint32x8) Permute(indices Uint32x8) Uint32x8 {
 	low, high := permute(x.lo, x.hi, indices)

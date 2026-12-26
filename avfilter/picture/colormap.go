@@ -29,7 +29,8 @@ import (
 func init() {
 	avfilter.Register(&avfilter.Descriptor{
 		Name: "colormap", Description: "Apply custom Color Maps to video stream.", Timeline: avfilter.InternalTimeline,
-		Options: []string{"patch_size", "nb_patches", "type", "kernel"},
+		Commands: avfilter.AllOptions,
+		Options:  []string{"patch_size", "nb_patches", "type", "kernel"},
 		Inputs: []avfilter.Pad{
 			{Name: "default", Type: avutil.MediaVideo}, {Name: "source", Type: avutil.MediaVideo}, {Name: "target", Type: avutil.MediaVideo},
 		},

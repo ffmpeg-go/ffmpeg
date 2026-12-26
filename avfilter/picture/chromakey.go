@@ -29,7 +29,8 @@ func init() {
 	register := func(name, description string, hold bool) {
 		avfilter.Register(&avfilter.Descriptor{
 			Name: name, Description: description, Options: append(keyOptions[:3:3], "yuv"),
-			Inputs: avfilter.VideoPads, Outputs: avfilter.VideoPads, Timeline: avfilter.GenericTimeline,
+			Commands: avfilter.AllOptions,
+			Inputs:   avfilter.VideoPads, Outputs: avfilter.VideoPads, Timeline: avfilter.GenericTimeline,
 			New: func(c *avfilter.Context, o *avutil.Options) (avfilter.Filter, error) {
 				return &chromaKey{context: c, key: parseKey(o), yuv: o.Bool("yuv", false), hold: hold}, nil
 			},

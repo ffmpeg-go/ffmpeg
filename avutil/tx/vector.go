@@ -25,6 +25,8 @@ func init() {
 	floatTables.kernels.fft.Add(vec.NameAVX2, floatFFTAVX2, supported)
 	floatTables.kernels.rotate.Add(vec.NameAVX2, floatRotateAVX2, supported)
 	floatTables.kernels.unfold.Add(vec.NameAVX2, floatUnfoldAVX2, supported)
+	floatTables.kernels.separate.Add(vec.NameAVX2, floatSeparateAVX2, supported)
+	floatTables.kernels.addProducts.Add(vec.NameAVX2, floatAddProductsAVX2, supported)
 	fixedTables.kernels.fft.Add(vec.NameAVX2, fixedFFTAVX2, supported)
 	fixedTables.kernels.rotate.Add(vec.NameAVX2, fixedRotateAVX2, supported)
 	fixedTables.kernels.unfold.Add(vec.NameAVX2, fixedUnfoldAVX2, supported)
@@ -36,6 +38,8 @@ var (
 	factorOrder = [8]uint32{0, 7, 1, 6, 2, 5, 3, 4}
 	// reverseOrder puts the last complex number first.
 	reverseOrder = [8]uint32{6, 7, 4, 5, 2, 3, 0, 1}
+	// pairOrder makes complex numbers from four real parts and four imaginary parts.
+	pairOrder = [8]uint32{0, 4, 1, 5, 2, 6, 3, 7}
 	// swapHighOrder exchanges the real and the imaginary parts of the last two complex numbers.
 	swapHighOrder = [8]uint32{0, 1, 2, 3, 5, 4, 7, 6}
 )

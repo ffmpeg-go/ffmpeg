@@ -74,7 +74,8 @@ func init() {
 
 	avfilter.Register(&avfilter.Descriptor{
 		Name: "il", Description: "Deinterleave or interleave fields.", Timeline: avfilter.GenericTimeline,
-		Options: []string{"luma_mode", "chroma_mode", "alpha_mode", "luma_swap", "chroma_swap", "alpha_swap"},
+		Commands: avfilter.AllOptions,
+		Options:  []string{"luma_mode", "chroma_mode", "alpha_mode", "luma_swap", "chroma_swap", "alpha_swap"},
 		Aliases: map[string]string{
 			"l": "luma_mode", "c": "chroma_mode", "a": "alpha_mode", "ls": "luma_swap", "cs": "chroma_swap", "as": "alpha_swap",
 		},

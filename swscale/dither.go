@@ -64,6 +64,12 @@ var dither8x8x73 = pattern{
 	{48, 30, 43, 25, 47, 29, 42, 24},
 }
 
+// OrderedDither returns a number from 0 to 72 of a pattern with 8x8 pixels. The pattern hides the steps between colors.
+//
+// Parameters:
+//   - x, y: the position of the pixel.
+func OrderedDither(x, y int) uint8 { return dither8x8x73.row(y)[x&7] }
+
 var dither8x8x220 = pattern{
 	{117, 62, 158, 103, 113, 58, 155, 100},
 	{34, 199, 21, 186, 31, 196, 17, 182},

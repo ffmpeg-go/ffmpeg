@@ -47,8 +47,9 @@ func init() {
 	}
 	avfilter.Register(&avfilter.Descriptor{
 		Name: "fillborders", Description: "Fill borders of the input video.",
-		Options: []string{"left", "right", "top", "bottom", "mode", "color"},
-		Inputs:  avfilter.VideoPads, Outputs: avfilter.VideoPads, Timeline: avfilter.GenericTimeline,
+		Commands: avfilter.AllOptions,
+		Options:  []string{"left", "right", "top", "bottom", "mode", "color"},
+		Inputs:   avfilter.VideoPads, Outputs: avfilter.VideoPads, Timeline: avfilter.GenericTimeline,
 		New: func(c *avfilter.Context, o *avutil.Options) (avfilter.Filter, error) {
 			size := func(name string) int { return o.Int(name, 0, 0, math.MaxInt32) }
 			return &fillBorders{

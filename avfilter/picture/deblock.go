@@ -28,8 +28,9 @@ import (
 func init() {
 	avfilter.Register(&avfilter.Descriptor{
 		Name: "deblock", Description: "Deblock video.", Timeline: avfilter.GenericTimeline,
-		Options: []string{"filter", "block", "alpha", "beta", "gamma", "delta", "planes"},
-		Inputs:  avfilter.VideoPads, Outputs: avfilter.VideoPads,
+		Commands: avfilter.AllOptions,
+		Options:  []string{"filter", "block", "alpha", "beta", "gamma", "delta", "planes"},
+		Inputs:   avfilter.VideoPads, Outputs: avfilter.VideoPads,
 		New: func(c *avfilter.Context, o *avutil.Options) (avfilter.Filter, error) {
 			d := &deblocker{planeFilter: newPlaneFilter(c, o), block: o.Int("block", 8, 4, 512)}
 			d.Formats = withoutFormats(d.Formats, "yuv440p10")

@@ -51,7 +51,8 @@ func init() {
 		}
 		avfilter.Register(&avfilter.Descriptor{
 			Name: name, Description: description, Options: names, Aliases: aliases,
-			Inputs: avfilter.AudioPads, Outputs: avfilter.AudioPads, Timeline: avfilter.InternalTimeline,
+			Commands: avfilter.Except("poles", "transform", "precision", "blocksize"),
+			Inputs:   avfilter.AudioPads, Outputs: avfilter.AudioPads, Timeline: avfilter.InternalTimeline,
 			New: func(c *avfilter.Context, o *avutil.Options) (avfilter.Filter, error) {
 				return newBiquad(c, o, kind, frequency, width), nil
 			},
@@ -253,6 +254,12 @@ func selectChannels(names string, layout avutil.ChannelLayout) ([]bool, error) {
 		selected[i] = slices.Contains(list.List(), channel)
 	}
 	return selected, nil
+}
+
+// Succeed implements [avfilter.Successor].
+func (b *biquad) Succeed(previous avfilter.Filter) {
+	old := previous.(*biquad)
+	b.states, b.blocks, b.samples, b.pts, b.ended = old.states, old.blocks, old.samples, old.pts, old.ended
 }
 
 // Activate implements [avfilter.Activator].

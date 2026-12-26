@@ -44,6 +44,7 @@ func init() {
 		},
 		effectKind{
 			name: "crossfeed", description: "Apply headphone crossfeed filter.",
+			commands: avfilter.Except("block_size"),
 			options:  []string{"strength", "range", "slope", "level_in", "level_out", "block_size"},
 			timeline: avfilter.InternalTimeline, formats: []avutil.SampleFormat{avutil.SampleDouble}, stereo: true,
 			make: func(o *avutil.Options) (processor, error) {
@@ -170,6 +171,11 @@ func (c *crossfeed) join(middle, side float64) (left, right float64) {
 	return (middle + side) * c.levelOut, (middle - side) * c.levelOut
 }
 
+// inherit implements [heir].
+func (c *crossfeed) inherit(previous any) {
+	c.state = previous.(*crossfeed).state
+}
+
 // pair implements [pairProcessor].
 func (c *crossfeed) pair(left, right float64) (float64, float64) {
 	middle, side := c.split(left, right)
@@ -194,6 +200,13 @@ type blockCrossfeed struct {
 func (b *blockCrossfeed) ConfigureInput(in *avfilter.Link) error {
 	b.side, b.filtered = make([]float64, 2*b.crossfeed.block), make([]float64, 2*b.crossfeed.block)
 	return b.effect.ConfigureInput(in)
+}
+
+// Succeed implements [avfilter.Successor].
+func (b *blockCrossfeed) Succeed(previous avfilter.Filter) {
+	old := previous.(*blockCrossfeed)
+	b.effect.Succeed(old)
+	b.held, b.disabled, b.side, b.filtered = old.held, old.disabled, old.side, old.filtered
 }
 
 // Close implements [avfilter.Closer].
