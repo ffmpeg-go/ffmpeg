@@ -86,6 +86,11 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avcodec/textsub` | The codecs SubRip, WebVTT and plain text, and the decoders for PJS, SubViewer 1, VPlayer and Spruce STL |
 | `avcodec/timedtext` | The decoders for text subtitles with a layout: EBU STL, Blu-ray text (HDMV TextST), TTML and USF |
 | `internal/ttml`, `internal/xmltree` | The times in a TTML document, and XML documents in memory |
+| `avcodec/picture` | The parts that decoders of pictures and of simple video codecs have in common. A decoder gives one function that reads a packet and returns a frame |
+| `avcodec/still` | The decoders for BMP, PCX, QOI, SGI, Sun Raster, Targa, WBMP, XBM and XWD pictures |
+| `avcodec/pnm` | The decoders for PBM, PGM, PGMYUV, PPM, PAM, PFM and PHM pictures |
+| `avcodec/png`, `avcodec/gif` | The decoders for PNG and APNG, and for GIF |
+| `avcodec/msrle` | The decoders for Microsoft RLE and Autodesk RLE. BMP pictures also use it |
 | `avcodec/exif` | The EXIF metadata of pictures: it reads and writes the directories, and finds the rotation of a picture |
 | `avcodec/pictureparse` | The parsers that find the pictures in a stream of BMP, DPX, CRI, GIF, HDR, JPEG 2000, JPEG XL, PNG, PNM, QOI, RW2, WebP, XBM or XWD files, one after the other |
 | `avcodec/xiph` | The three headers of Vorbis and Theora in the global header of a stream |
@@ -128,6 +133,7 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avdevice/lavfi` | An input that gets its streams from a filter graph, with the closed captions of the pictures |
 | `avformat/riff` | The codec numbers and the headers that WAV, Matroska, AVI and other formats have in common |
 | `avformat/file` | The protocols `file`, `pipe`, `fd` and `md5` |
+| `avformat/network` | The protocols `tcp`, `udp`, `unix`, `tls` and `httpproxy` |
 | `swresample` | Conversion of the sample format, the sample rate and the channels, with dither |
 | `swscale` | Conversion of the size, the pixel format and the colors of pictures |
 | `avfilter` | The filter graph: its description, the selection of formats, and the links between the filters |
@@ -141,6 +147,8 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avutil/crc` | The cyclic redundancy checks |
 | `internal/pixels` | The parts that picture filters have in common: rows, fields, tables of values, and lists of formats |
 | `internal/bitio` | Readers and writers for single bits, tables for variable-length codes, and Golomb codes |
+| `internal/inflate`, `internal/lzw` | Decoders for data that is compressed with Deflate or LZW. They write directly to a picture, and they keep the correct part of damaged data as FFmpeg does |
+| `internal/half` | Changes 16-bit floating-point numbers to 32-bit numbers |
 | `internal/adpcm` | The ADPCM decoder without the details of the formats, the steps of a sample, and the trellis search of the encoders |
 | `internal/audiodec` | The base of the audio decoders: it makes the frames, divides the packets and registers the codecs |
 | `internal/dsd` | Conversion of DSD to PCM |
@@ -155,10 +163,13 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `internal/jpegxl` | The headers of JPEG XL pictures and of their frames, with the entropy decoder that the ICC profile and the table of contents need. The demuxer and the parser use them |
 | `internal/charset` | Conversion of the text in broadcast tables and in subtitles to UTF-8. It uses the package `golang.org/x/text`, because the standard library does not have these tables of characters |
 | `internal/textformat` | The output formats of `ffprobe`: default, compact, CSV, flat, INI, JSON and XML |
+| `internal/httpauth` | The passwords for HTTP and RTSP servers, with the methods Basic and Digest |
+| `internal/nettest` | The parts that the tests of the network protocols have in common |
 | `internal/cmdutil` | The parts that the commands have in common, such as stream specifiers and messages |
 | `internal/components` | Imports all components, so that a command has them |
 | `cmd/ffmpeg`, `cmd/ffprobe` | The commands |
 | `internal/codectest` | Functions that encode and decode in the tests of the audio codecs, and comparisons with lists of results from FFmpeg |
+| `internal/picturetest` | Functions that compare the decoders of pictures with FFmpeg. The pictures are in a ZIP archive |
 | `internal/filtertest` | Functions that compare a filter graph with FFmpeg |
 | `internal/testmedia` | Sounds and files for tests |
 | `internal/formattest` | Tests that all containers have in common: write and read again, damaged files, random files and benchmarks |
@@ -1054,6 +1065,30 @@ The demuxer for TTML reads and divides 9 MB of text in each second. The time for
 
 The decoder for line 21 captions reads 17 MB in each second. The decoder for digital captions reads 3 MB in each second, and the decoder for teletext reads 70 MB. One second of video has only 1200 bytes of captions. The filter `readeia608` examines the usual 30 lines of a picture in 1 ms.
 
+## Protocols
+
+A protocol opens the addresses that start with its name, such as `tcp://host:port`. It gives an `avformat.Resource`, which reads and writes bytes. To add a protocol, call `avformat.RegisterProtocol` in an `init` function.
+
+An `avformat.Access` tells how to open an address:
+
+- `Direction` selects the input, the output, or the two together.
+- `Context` stops all operations. When the context ends, an operation that waits for data returns immediately.
+- `Options` has the options of all protocols. The options after the question mark in an address have priority.
+- `Allowed` and `Blocked` limit the protocols. A file from the network can contain the addresses of other files. Thus it must not open the files of the computer.
+
+A resource can also implement these interfaces:
+
+| Interface | Effect |
+|---|---|
+| `PacketResource` | The writer fills one packet of the network, and then sends it |
+| `ShortSeeker` | The reader reads and discards data for a short distance, because a new request takes more time |
+
+A protocol can use a different protocol as its transport. For example, `tls` calls `network.Dial` with a `tcp` address or an `httpproxy` address. All connections use the type `network.Stream`, which adds the context and the time limits to a `net.Conn`.
+
+The first interrupt (Ctrl-C) ends the context of the inputs. The command then writes the end of the output files and closes the connections. The second interrupt stops the program immediately.
+
+The protocol `udp` receives packets in a separate goroutine and keeps them in a queue. Thus the operating system does not lose packets while the program decodes. A packet of 1316 bytes takes approximately 13 µs through the queue and 4 µs without it (`fifo_size=0`), which is sufficient for more than 700 Mbit/s.
+
 ## Parts that are not from FFmpeg
 
 FFmpeg does not have these decoders, or it needs a separate library for them. The port has the code of VLC, and for `hdmv_text_subtitle` also code of libbluray. The parity report does not count them.
@@ -1099,8 +1134,14 @@ These parts give an error:
 
 - The functions of LAME that FFmpeg does not use: the change of the sample rate, the old method for a variable bit rate, mixed blocks, the free format, the checksums, the replay gain, and the tags of LAME. The MP3 muxer writes the tags.
 
+- The protocol `udplite`, because the Go library does not support it.
+- A TCP server for more than one client (`listen=2`).
+
 These parts have a different behaviour:
 
+- The protocol `tls` uses the Go library for encryption, and always verifies the server as a default. The option `verify=0` disables this.
+- With the option `bitrate`, the protocol `udp` waits in the write operation. FFmpeg uses a separate thread and a queue.
+- With `-re`, the command waits in the goroutine that also reads the other inputs. FFmpeg waits in the thread of the file.
 - FFmpeg shows USF subtitles in a Matroska file as a stream without a known codec.
 - FFmpeg shows the streams with SCTE 27 subtitles as streams without a known codec. It does not show emergency alerts.
 - FFmpeg decodes teletext only with the library libzvbi. The text of the port has different markup.
@@ -1295,6 +1336,8 @@ The other audio decoders have small recorded streams in their directory `testdat
 `record.c` can also record the audio of any file that FFmpeg can read. To compare the decoders with these files, put them in one directory. Then run `AUDIO_RECORDINGS=directory go test ./internal/components -run Recordings`. If a stream is different, the test shows the first sample that is different. Each decoder agrees with the C version for all of its FATE samples in this test.
 
 A decoder for video has the test streams in its directory `testdata`, and the file `decoded.txt` with the checksum of the frames for each stream. `codectest.CheckVideoList` examines them. If `FFMPEG_REFERENCE` is set, it also decodes the streams with the C version and compares all samples. The tests of H.264 also make random streams with a mixture of fields, frames and all types of motion. VP9 has no format for streams without a container, and thus its test streams are IVF files. The tests of VP9 make frames with correct headers and random data, which use all sizes, formats and types of prediction. `scripts/fate.sh` with the targets `fate-h264` and `fate-vp9` examines the official conformance streams.
+
+The decoders for pictures have one archive for each package, `testdata/pictures.zip`. The directory of a file in the archive is the name of the decoder. The file `pictures.txt` has the result for each picture. `internal/picturetest` examines them, compares the frames with the reference program, and starts the fuzz tests with these pictures.
 
 An encoder for video has the checksums of its streams in the package. The tests in `cmd/ffmpeg/encoder_reference_test.go` compare its packets with the C version for approximately 250 groups of options, and compare full files and the statistics of the first pass. These tests use one thread and the C code of FFmpeg. The options of the FATE group `vsynth` are in this list.
 

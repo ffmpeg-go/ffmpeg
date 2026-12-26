@@ -250,7 +250,7 @@ func (r *Reader) SeekTo(position int64) error {
 		r.eof = false
 		return nil
 	}
-	if r.Seekable() {
+	if r.Seekable() && !r.isNear(position) {
 		if size := r.Size(); position > size && size >= 0 && size <= bufferSize && position <= size+bufferSize {
 			r.eof = true
 			return io.EOF
@@ -272,6 +272,15 @@ func (r *Reader) SeekTo(position int64) error {
 	}
 	r.next = r.end - int(r.position-position)
 	return nil
+}
+
+// isNear tells if it is faster to read the data before a position than to do a seek operation.
+//
+// Parameters:
+//   - position: the position in the resource.
+func (r *Reader) isNear(position int64) bool {
+	s, ok := r.resource.(ShortSeeker)
+	return ok && !r.eof && position > r.position && position-r.position <= s.ShortSeek()
 }
 
 // Skip goes forward or backward from the current position.

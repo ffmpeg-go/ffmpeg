@@ -179,11 +179,11 @@ func (g *OutputOptions) read(o *avutil.Options) {
 
 // InputOptionNames and OutputOptionNames list the general options that all demuxers and all muxers have.
 var (
-	InputOptionNames = optionNames(func(o *avutil.Options) {
+	InputOptionNames = OptionNames(func(o *avutil.Options) {
 		new(GeneralOptions).read(o)
 		new(inputOptions).read(o)
 	})
-	OutputOptionNames = optionNames(func(o *avutil.Options) {
+	OutputOptionNames = OptionNames(func(o *avutil.Options) {
 		new(GeneralOptions).read(o)
 		new(OutputOptions).read(o)
 	})
@@ -193,11 +193,11 @@ var (
 // packets are far apart.
 func (g *OutputOptions) WaitForAll() { g.longestWait = 0 }
 
-// optionNames returns the names of the options that a function reads.
+// OptionNames returns the names of the options that a function reads.
 //
 // Parameters:
 //   - read: the function.
-func optionNames(read func(o *avutil.Options)) []string {
+func OptionNames(read func(o *avutil.Options)) []string {
 	o := avutil.NewOptions(nil)
 	read(o)
 	return o.Names()

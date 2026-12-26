@@ -38,6 +38,7 @@ type Writer struct {
 	buffer   []byte // The bytes that are not in the resource yet.
 	next     int    // The position of the next byte in the buffer.
 	start    int64  // The position in the resource of the first byte in the buffer.
+	packets  bool   // The resource sends one packet for each write operation. The buffer has the size of a packet.
 	err      error
 }
 
@@ -50,7 +51,11 @@ func NewWriter(resource Resource) *Writer {
 	if resource.Seekable() {
 		size = fileBufferSize
 	}
-	return &Writer{resource: resource, buffer: make([]byte, 0, size)}
+	packets := false
+	if p, ok := resource.(PacketResource); ok && p.MaxPacketSize() > 0 {
+		size, packets = p.MaxPacketSize(), true
+	}
+	return &Writer{resource: resource, buffer: make([]byte, 0, size), packets: packets}
 }
 
 // NewMemoryWriter makes a writer that keeps all bytes in memory. Contents returns them.
@@ -140,6 +145,11 @@ func (w *Writer) reserve(n int) {
 // Parameters:
 //   - p: the bytes.
 func (w *Writer) Write(p []byte) {
+	for w.packets && w.next+len(p) > cap(w.buffer) {
+		n := copy(w.buffer[w.next:cap(w.buffer)], p)
+		w.buffer, w.next, p = w.buffer[:cap(w.buffer)], cap(w.buffer), p[n:]
+		w.Flush()
+	}
 	if w.reserve(len(p)); w.next+len(p) > cap(w.buffer) {
 		w.send(p) // The buffer is empty.
 		return
