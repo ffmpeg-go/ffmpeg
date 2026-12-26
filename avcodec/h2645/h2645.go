@@ -23,6 +23,7 @@ import (
 	"encoding/binary"
 	"fmt"
 	"math/bits"
+	"slices"
 
 	"github.com/ffmpeg-go/ffmpeg/avcodec/cbs"
 	"github.com/ffmpeg-go/ffmpeg/avcodec/nal"
@@ -75,18 +76,27 @@ func (f *Form) SplitRecord(r *bitio.Reader, sizeBytes int, count func() (units i
 //
 // Parameters:
 //   - units: the list.
+//   - data, sizeBytes: refer to [SplitRaw].
+func (f *Form) split(units []cbs.Unit, data []byte, sizeBytes int) ([]cbs.Unit, error) {
+	list, err := SplitRaw(data, sizeBytes)
+	for _, unit := range list {
+		units = f.add(units, unit)
+	}
+	return units, err
+}
+
+// SplitRaw finds the units of data in the form that the stream has. The units contain the bytes that prevent an incorrect start code.
+//
+// Parameters:
 //   - data: the data.
 //   - sizeBytes: the number of bytes in the size before each unit, or 0 for start codes.
-func (f *Form) split(units []cbs.Unit, data []byte, sizeBytes int) ([]cbs.Unit, error) {
+func SplitRaw(data []byte, sizeBytes int) (units [][]byte, err error) {
 	const smallest = 4 // There is no unit in shorter data.
 	if sizeBytes == 0 {
 		if start := bytes.Index(data, startCode); start < 0 && len(data) >= smallest {
 			return nil, fmt.Errorf("the packet has no start code: %w", avutil.ErrInvalidData)
 		}
-		for unit := range nal.RawUnits(data) {
-			units = f.add(units, unit)
-		}
-		return units, nil
+		return slices.Collect(nal.RawUnits(data)), nil
 	}
 	for len(data) >= smallest {
 		var number [4]byte
@@ -99,14 +109,11 @@ func (f *Form) split(units []cbs.Unit, data []byte, sizeBytes int) ([]cbs.Unit, 
 		data = data[size:]
 		// Some incorrect streams have more units after a start code.
 		if start := bytes.Index(unit, startCode); start >= 0 {
-			units = f.add(units, unit[:start])
-			unit = unit[start:]
-			for more := range nal.RawUnits(unit) {
-				units = f.add(units, more)
-			}
+			units = append(units, unit[:start])
+			units = slices.AppendSeq(units, nal.RawUnits(unit[start:]))
 			continue
 		}
-		units = f.add(units, unit)
+		units = append(units, unit)
 	}
 	return units, nil
 }

@@ -1518,9 +1518,9 @@ bsf,av1_frame_split,core,yes,done,avcodec/av1,libavcodec/bsf/av1_frame_split.c,c
 bsf,av1_metadata,core,yes,done,avcodec/av1,libavcodec/bsf/av1_metadata.c,cbs_av1
 bsf,chomp,core,yes,done,avcodec/bsf,libavcodec/bsf/chomp.c,
 bsf,dca_core,core,yes,todo,,libavcodec/bsf/dca_core.c,
-bsf,dovi_rpu,core,yes,todo,,libavcodec/bsf/dovi_rpu.c,cbs_h265 cbs_av1 dovi_rpudec dovi_rpuenc
-bsf,dovi_split,core,yes,todo,,libavcodec/bsf/dovi_split.c,hevcparse
-bsf,dts2pts,core,yes,todo,,libavcodec/bsf/dts2pts.c,cbs_h264 h264parse cbs_h265 hevc_parser
+bsf,dovi_rpu,core,yes,done,avcodec/bsf,libavcodec/bsf/dovi_rpu.c,cbs_h265 cbs_av1 dovi_rpudec dovi_rpuenc
+bsf,dovi_split,core,yes,done,avcodec/bsf,libavcodec/bsf/dovi_split.c,hevcparse
+bsf,dts2pts,core,yes,done,avcodec/reorder,libavcodec/bsf/dts2pts.c,cbs_h264 h264parse cbs_h265 hevc_parser
 bsf,dump_extradata,core,yes,done,avcodec/bsf,libavcodec/bsf/dump_extradata.c,
 bsf,dv_error_marker,core,yes,done,avcodec/dv,libavcodec/bsf/dv_error_marker.c,
 bsf,eac3_core,core,yes,done,avcodec/ac3,libavcodec/bsf/eac3_core.c,ac3_parser
