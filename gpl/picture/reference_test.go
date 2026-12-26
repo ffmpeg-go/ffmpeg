@@ -168,3 +168,16 @@ func TestWaveletReference(t *testing.T) {
 		filtertest.Compare(t, source+text, avfilter.Formats{}, "-cpuflags", "0")
 	}
 }
+
+// TestPullupReference compares the filter that finds the initial frames in telecined video. The vector code of FFmpeg has
+// different results for this filter.
+func TestPullupReference(t *testing.T) {
+	const long = "testsrc2=d=1.6:s=162x124:r=20,format="
+	for _, text := range []string{
+		long + "yuv420p,telecine=pattern=23,pullup", long + "yuv422p,telecine=pattern=2332:first_field=bottom,setfield=bff,pullup=sb=1", long + "gray,telecine=pattern=23,pullup=0:0:1:1:-1",
+		long + "yuv444p,telecine=pattern=222222222223,noise=alls=5:allf=t,pullup=mp=u", long + "yuv410p,pullup=jl=2:jt=9:mp=0",
+		long + "yuvj420p,setfield=tff,telecine=pattern=32,setfield=bff,pullup", long + "yuv440p,fps=40,interlace,pullup=sb=-1",
+	} {
+		filtertest.Compare(t, text, avfilter.Formats{}, "-cpuflags", "0")
+	}
+}
