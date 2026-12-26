@@ -301,10 +301,7 @@ func (e *multiBandEqualizer) drawCurve(channel int, color [4]uint8) {
 				}
 			}
 		}
-		y := 0
-		if row := (1 + float64(-20*libm.Log10(gain))/e.gainRange) * float64(e.height) / 2; math.Abs(row) <= math.MaxInt32 {
-			y = min(max(int(row), 0), e.height-1)
-		}
+		y := e.row((1 + float64(-20*libm.Log10(gain))/e.gainRange) * float64(e.height) / 2)
 		if previous < 0 {
 			previous = y
 		}

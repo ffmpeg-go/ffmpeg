@@ -1,6 +1,7 @@
 // the picture that shows the gain of an equalizer
 // Copyright (c) 2001-2010 Krzysztof Foltman, Markus Schmidt, Thor Harald Johansen and others
 // Copyright (c) 2015 Paul B Mahol
+// Copyright (c) 2018 Paul B Mahol
 //
 // This file is part of ffmpeg-go.
 //
@@ -14,12 +15,16 @@
 // MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
 // Lesser General Public License for more details.
 
-// Ported to Go from libavfilter/af_anequalizer.c in FFmpeg 9.1.
+// Ported to Go from libavfilter/af_anequalizer.c and libavfilter/af_aiir.c in FFmpeg 9.1.
 
 package sound
 
 import (
+	"encoding/binary"
+	"math"
+
 	"github.com/avsuite-go/ffmpeg/avfilter"
+	"github.com/avsuite-go/ffmpeg/avfilter/draw"
 	"github.com/avsuite-go/ffmpeg/avutil"
 )
 
@@ -89,5 +94,87 @@ func (r *responseOutput) send(pts int64) error {
 func (r *responseOutput) Close() {
 	if r.picture != nil {
 		r.picture.Release()
+	}
+}
+
+// valueRange is the range of the values of a curve.
+type valueRange struct{ low, high float64 }
+
+// newValueRange returns the smallest and the largest value. It ignores the results that are not numbers.
+//
+// Parameters:
+//   - values: the values.
+func newValueRange(values []float64) valueRange {
+	r := valueRange{math.MaxFloat64, -math.MaxFloat64}
+	for _, v := range values {
+		if v < r.low {
+			r.low = v
+		}
+		if v > r.high {
+			r.high = v
+		}
+	}
+	return r
+}
+
+// responseCurve is a curve in the picture.
+type responseCurve struct {
+	values []float64 // The value for each column.
+	limits valueRange
+	color  uint32 // The first byte in the memory is the least significant byte.
+}
+
+// drawCurves draws curves with lines between the columns.
+//
+// Parameters:
+//   - curves: the curves.
+func (r *responseOutput) drawCurves(curves []responseCurve) {
+	previous := make([]int, len(curves))
+	for x := range r.width {
+		for i, curve := range curves {
+			y := r.height - 1 - r.row((curve.values[x]-curve.limits.low)/(curve.limits.high-curve.limits.low)*float64(r.height-1))
+			if x == 0 {
+				previous[i] = y
+			}
+			draw.Line(x, y, max(x-1, 0), previous[i], func(x, y int) { r.set(x, y, curve.color) })
+			previous[i] = y
+		}
+	}
+}
+
+// row converts a number to the index of a row. A number that is too large for an integer becomes 0, as in the C code.
+//
+// Parameters:
+//   - v: the number.
+func (r *responseOutput) row(v float64) int {
+	if !(math.Abs(v) <= math.MaxInt32) {
+		return 0
+	}
+	return min(max(int(v), 0), r.height-1)
+}
+
+// set changes the color of a pixel.
+//
+// Parameters:
+//   - x, y: the position.
+//   - color: refer to [responseCurve].
+func (r *responseOutput) set(x, y int, color uint32) {
+	binary.LittleEndian.PutUint32(r.picture.Data[0][y*r.picture.Linesize[0]+4*x:], color)
+}
+
+// drawText writes a gray text.
+//
+// Parameters:
+//   - x, y: the position of the first character.
+//   - text: the text.
+func (r *responseOutput) drawText(x, y int, text string) {
+	for i := range len(text) {
+		for row := range draw.CGA.Height {
+			for bits, column := draw.CGA.Row(text[i], row), 0; bits != 0; bits, column = bits<<1, column+1 {
+				if bits&0x80 != 0 {
+					r.set(x+8*i+column, y+row, 0xdddddddd)
+				}
+			}
+		}
 	}
 }

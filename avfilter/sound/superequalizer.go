@@ -160,7 +160,7 @@ func (e *superEqualizer) process(frame *avutil.Frame, _ bool) {
 		// the position of the rest.
 		rest := e.rest[c]
 		for i := range rest {
-			rest[i] += e.samples[i] / superSize
+			rest[i] += float32(e.samples[i] / superSize)
 		}
 		copy(samples, rest)
 		for i := range rest {

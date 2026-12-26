@@ -751,6 +751,27 @@ func TestEqualizerReference(t *testing.T) {
 	}
 }
 
+// TestRecursiveReference compares the filter aiir with FFmpeg.
+func TestRecursiveReference(t *testing.T) {
+	const (
+		source = "aevalsrc='random(0)-0.5|mod(n,70)/199+random(1)*0.1':d=0.2,aiir="
+		roots  = "k=0.5|3:z=0.3+0.4i 0.3-0.4i -1+0i|0.2+0i 0.6+0i 0+0.3i 0-0.3i:p=0.5+0.6i 0.5-0.6i 0.2+0i|0.7+0i 0.1+0i 0+0.3i 0-0.3i:mix=0.8"
+	)
+	for _, text := range []string{"r=d", "r=d:n=0", "r=s:e=flt", "r=s:n=0:dry=0.7:wet=0.6", "r=p:e=i32", "r=p:e=i16", "r=p:n=0:e=flt", "r=d:e=i16"} {
+		filtertest.Compare(t, source+roots+":"+text+",aformat=fltp", avfilter.Formats{}, "-c", "pcm_f32le")
+	}
+	designs := []string{
+		"k=1", "z=1 2 1:p=3 0.5 0.7:f=tf:r=d", "k=2:z=1 2 1:p=3 0.5 0.7:f=tf:r=d:n=0", "k=0.3:f=sf:r=d:z=1 0 0.5:p=1 1.41 1",
+		"f=ll:r=d:z=0.3 -0.5 0.1:p=1 0.3 0.2 0.1", "f=pr:z=1+1r 1-1r|0.5+2r 0.5-2r:p=0.5+1r 0.5-1r:n=0", "f=pd:z=1+90 1-90:p=0.8+45 0.8-45",
+		"f=sp:z=0+0:p=-0.5+0.6 -0.5-0.6:r=d:channel=2", roots,
+	}
+	for _, text := range designs {
+		filtertest.Compare(t, source+text+",aformat=fltp", avfilter.Formats{}, "-c", "pcm_f32le")
+		filtertest.Compare(t, source+text+":response=1:size=500x200[sound][picture];[sound]aformat=fltp,showwaves=s=500x20[waves];[picture][waves]vstack", avfilter.Formats{})
+	}
+	filtertest.CompareMessages(t, source+"k=9:e=i16", nil)
+}
+
 // TestCoefficientReference compares the sources hilbert and afdelaysrc with FFmpeg.
 func TestCoefficientReference(t *testing.T) {
 	graphs := []string{"hilbert=48000:99:10", "hilbert", "afdelaysrc", "afdelaysrc=3.7", "afdelaysrc=99.3:8000:77:500:mono", "afdelaysrc=8:t=20"}
