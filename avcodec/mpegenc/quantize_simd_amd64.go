@@ -131,8 +131,8 @@ func scaleVectors(b *block, matrix *[64]uint16, scale, bias int32, last int, odd
 // unquantizeStepsAVX2 is [unquantizeSteps] with vectors.
 //
 // Parameters: refer to unquantizeSteps.
-func unquantizeStepsAVX2(b *block, last, qscale int) {
-	multiplier, offset := archsimd.BroadcastInt16x16(int16(qscale*2)), archsimd.BroadcastInt16x16(int16((qscale-1)|1))
+func unquantizeStepsAVX2(b *block, last, qscale, distance int) {
+	multiplier, offset := archsimd.BroadcastInt16x16(int16(qscale*2)), archsimd.BroadcastInt16x16(int16(distance))
 	for i := 0; i <= last; i += 16 {
 		to := (*[16]int16)(b[i:])
 		v := archsimd.LoadInt16x16Array(to)

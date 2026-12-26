@@ -1,0 +1,12 @@
+0,1000,1000,1500,100,1,K__
+0,3000,3000,1000,147,3,K__
+0,usf,unknown,-99,,0/0,0/0,1/1000,1000,N/A,518,,
+
+      <text>Hello <i>big</i> world<br/>of <font color="#FF0000" size="+2">colors</font></text>
+    
+--
+
+      <text style="Narrator">A narrator &lt;speaks&gt;</text>
+      <karaoke alignment="MiddleCenter"><k t="500"/>La <k t="500"/>la</karaoke>
+    
+--

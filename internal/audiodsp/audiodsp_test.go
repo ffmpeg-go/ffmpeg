@@ -13,11 +13,12 @@
 package audiodsp
 
 import (
-	"github.com/ffmpeg-go/ffmpeg/internal/kernel"
 	"math"
 	"math/rand/v2"
 	"slices"
 	"testing"
+
+	"github.com/ffmpeg-go/ffmpeg/internal/kernel"
 )
 
 // noise makes random samples.
@@ -91,6 +92,38 @@ func TestKernels(t *testing.T) {
 			f(a, b)
 			if !slices.Equal(a, sum) || !slices.Equal(b, difference) {
 				t.Errorf("%s: the butterfly of %d samples is different", name, n)
+			}
+		}
+	}
+}
+
+// integers makes random 16-bit integers.
+//
+// Parameters:
+//   - n: the number of integers.
+//   - seed: selects the integers.
+func integers(n int, seed uint64) []int16 {
+	r := rand.New(rand.NewPCG(seed, uint64(n)))
+	list := make([]int16, n)
+	for i := range list {
+		list[i] = int16(r.Uint32())
+	}
+	return list
+}
+
+// TestAdapt compares the vector versions of the adaptive filter with the plain version. The numbers can become too large for
+// their types.
+func TestAdapt(t *testing.T) {
+	for _, n := range []int{0, 1, 16, 32, 33, 256, 1280} {
+		samples, steps := integers(n, 1), integers(n+3, 2)
+		for _, direction := range []int16{-1, 0, 1} {
+			want := integers(n, 3)
+			sum := adapt(want, samples, steps, direction)
+			for name, f := range Adapt.All() {
+				got := integers(n, 3)
+				if v := f(got, samples, steps, direction); v != sum || !slices.Equal(got, want) {
+					t.Errorf("%s: the filter with %d weights and the direction %d is different", name, n, direction)
+				}
 			}
 		}
 	}
@@ -210,6 +243,14 @@ func BenchmarkKernels(b *testing.B) {
 		b.Run("mulAdd/"+name, func(b *testing.B) {
 			for b.Loop() {
 				f(dst, window, 1e-9)
+			}
+		})
+	}
+	weights, samples, steps := integers(256, 1), integers(256, 2), integers(256, 3)
+	for name, f := range Adapt.All() {
+		b.Run("adapt/"+name, func(b *testing.B) {
+			for b.Loop() {
+				f(weights, samples, steps, 1)
 			}
 		})
 	}

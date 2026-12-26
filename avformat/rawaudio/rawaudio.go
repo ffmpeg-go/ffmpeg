@@ -52,6 +52,9 @@ func init() {
 		GenericIndex: true, Open: openG722,
 	})
 
+	registerLossless("mlp", "raw MLP", "mlp", syncMLP)
+	registerLossless("truehd", "raw TrueHD", "thd", syncTrueHD)
+
 	for _, d := range []struct{ name, order, demuxerAlignment, muxerAlignment string }{
 		{"g726", "big-endian", "left aligned", "left-justified"},
 		{"g726le", "little-endian", "right aligned", "right-justified"},

@@ -16,7 +16,8 @@
 
 // Ported to Go from libavcodec/mpegvideo_enc.c, libavcodec/mpegvideo.c, and libavcodec/motion_est.c in FFmpeg 9.1.
 
-// Package mpegenc contains the encoders for MPEG-1, MPEG-2 and MPEG-4 video.
+// Package mpegenc contains the encoders for MPEG-1, MPEG-2 and MPEG-4 video, and for the older formats that use the same
+// methods: H.261, H.263, RealVideo 1 and 2, Flash video, MS MPEG-4, WMV 7 and 8, Motion JPEG and SpeedHQ.
 //
 // The type encoder has the state that is the same for a picture, and the steps to encode a picture. The type slice has the
 // state for a number of macroblock rows. A goroutine encodes each slice. The interface format has the parts that are different
@@ -30,14 +31,32 @@ import (
 	"github.com/ffmpeg-go/ffmpeg/avcodec/blocks"
 	"github.com/ffmpeg-go/ffmpeg/avutil"
 	"github.com/ffmpeg-go/ffmpeg/internal/bitio"
+	"github.com/ffmpeg-go/ffmpeg/internal/kernel"
 )
 
 const (
 	maxCode     = 7  // The largest code for the range of the vectors.
 	maxBCount   = 16 // The largest number of B-pictures between two other pictures.
 	maxSlices   = 32
+	maxBlocks   = 12 // The largest number of blocks in a macroblock.
 	planeBorder = 32 // The number of pixels around each plane. Vectors can point to them.
 )
+
+// family is a group of formats with similar bitstreams. The formats of a group use the same quantizer and motion.
+type family uint8
+
+// These are the values of [family].
+const (
+	familyMPEG family = iota // MPEG-1 and MPEG-2.
+	familyH261
+	familyH263 // H.263, MPEG-4 and all formats that Microsoft and Real made from them.
+	familyJPEG
+	familySpeedHQ
+)
+
+// usesSteps tells if the quantizer has the same step for all coefficients. In these formats, a code can also tell that its
+// coefficient is the last one.
+func (f family) usesSteps() bool { return f == familyH261 || f == familyH263 }
 
 // format is the part of an encoder that is different for each format of the bitstream.
 type format interface {
@@ -47,42 +66,73 @@ type format interface {
 	restorePicture(e *encoder)
 	// limitQuantizers changes the quantizers of the macroblocks to values that the format permits.
 	limitQuantizers(e *encoder)
+	// prepareQuantizer changes the matrices for the quantizer of the picture.
+	prepareQuantizer(e *encoder) error
 	// writePictureHeader writes the header to the first slice.
 	writePictureHeader(s *slice) error
 	// startsPacket tells if a packet starts at the macroblock. The parameter wanted tells if the encoder needs a packet.
 	startsPacket(s *slice, wanted bool) bool
 	// startPacket writes the header of a packet and resets the prediction.
 	startPacket(s *slice)
+	// startMacroblock prepares a macroblock before the encoder compares types.
+	startMacroblock(s *slice)
 	// writeMacroblock writes the macroblock. The parameter v is its vector if it has only one.
 	writeMacroblock(s *slice, v point)
 	// endPacket writes the end of a packet, but does not align the output.
 	endPacket(s *slice)
-	// writeStuffing fills the output. The parameter count is the number of bytes.
-	writeStuffing(w *bitio.Writer, count int)
+	// endSlice writes the data after the last macroblock of a slice. The encoder calls endPacket after it.
+	endSlice(s *slice)
+	// endPicture completes the output of the first slice, after the encoder added the output of the other slices to it.
+	endPicture(e *encoder) error
+	// writeStuffing fills the output if the picture is too small for a constant bit rate. The parameter count is the number of
+	// bytes. The result is false if the format cannot do this.
+	writeStuffing(w *bitio.Writer, count int) bool
 }
 
 // plainFormat has the methods of [format] for the formats that do not need them.
 type plainFormat struct{}
 
-func (plainFormat) startPicture(*encoder)    {}
-func (plainFormat) restorePicture(*encoder)  {}
-func (plainFormat) limitQuantizers(*encoder) {}
-func (plainFormat) endPacket(*slice)         {}
+func (plainFormat) startPicture(*encoder)                   {}
+func (plainFormat) restorePicture(*encoder)                 {}
+func (plainFormat) limitQuantizers(*encoder)                {}
+func (plainFormat) prepareQuantizer(*encoder) error         { return nil }
+func (plainFormat) startsPacket(_ *slice, wanted bool) bool { return wanted }
+func (plainFormat) startPacket(*slice)                      {}
+func (plainFormat) startMacroblock(*slice)                  {}
+func (plainFormat) endPacket(*slice)                        {}
+func (plainFormat) endSlice(*slice)                         {}
+func (plainFormat) endPicture(*encoder) error               { return nil }
+func (plainFormat) writeStuffing(*bitio.Writer, int) bool   { return false }
 
 // properties has the values that a format sets one time.
 type properties struct {
 	format             format
-	h263               bool // The bitstream is similar to H.263.
+	family             family
 	isMPEG4            bool
 	mpegMatrix         bool // The quantizer uses a matrix.
 	hasPackets         bool // The slices have more than one packet, or there is more than one slice.
+	hasSlices          bool // The format permits more than one slice.
+	joinsSlices        bool // The format combines the slices. Their number does not change the output, thus the user does not select it.
+	interleaved        int  // If it is not zero, the number of slices. Each slice then has the rows at this distance from each other.
+	hasFourVectors     bool // A macroblock can have a vector for each block.
+	hasPrediction      bool // The format predicts the coefficients of an intra block from the blocks near it.
+	predictsPattern    bool // The format predicts the pattern of an intra macroblock from the blocks near it.
 	unrestricted       bool // The vectors can point outside the picture.
+	hasRanges          bool // The bitstream has a code for the range of the vectors. If it is false, the code is always 1.
+	unlimitedVectors   bool // The vectors do not have a range.
+	predictsNextPacket bool // The first prediction of a vector in a packet can also use the row above. Refer to predictVector.
 	alternatesRounding bool // The motion compensation of each second picture rounds down.
+	startsRoundingDown bool // The motion compensation of the first picture after an I-picture rounds up.
+	advancedIntra      bool // The quantizer does not change the mean value of an intra block.
+	filtersEdges       bool // A filter changes the edges of the blocks in the decoded pictures.
+	overlapsMotion     bool // The prediction of a block also uses the vectors of the blocks near it.
 	lowDelay           bool // There are no B-pictures.
+	hasB               bool // The format has B-pictures.
 	hasDirect          bool // The format has the direct mode.
 	partitioned        bool // The macroblocks have their data in different partitions.
 	alternateScan      bool
 	progressive        bool // All pictures are progressive.
+	upsideDown         bool // The first row in the bitstream is the last row of the picture.
 	firstMean          int  // The mean value for the prediction of the first block, if the prediction uses the last block.
 
 	lumaMeanScales, chromaMeanScales *[32]uint8 // The scale of the mean value for each quantizer.
@@ -91,10 +141,14 @@ type properties struct {
 	smallestRange                    int // The range of the vectors for a code is this number, shifted by the code.
 	rangeLimit                       int // The vectors for which bestCode finds a code are smaller.
 
-	tables     quantizerTables
-	scan       *scanOrder
-	lengths    codeLengths
-	unquantize unquantizer
+	tables           quantizerTables
+	scan             *scanOrder // The order of the coefficients.
+	interScan        *scanOrder // The order for the blocks that are not intra blocks. It is the same as scan if it is nil.
+	lengths          codeLengths
+	unquantize       unquantizer
+	inverse          *kernel.Table[func(*block)] // The inverse transform. It is blocks.Inverse if it is nil.
+	changePrediction func(*slice)                // Changes the prediction of a macroblock before the encoder uses it. It can be nil.
+	usualBuffer      func(rate int64) int        // Returns the size of the buffer of a decoder for a bit rate. It can be nil.
 }
 
 // plane is one plane of a picture with a border.
@@ -185,6 +239,7 @@ type encoder struct {
 	mbStride, blockStride           int // The distances between two rows in the tables of macroblocks and of 8x8 blocks.
 	stride, chromaStride            int
 	chromaShift                     uint // 1 if the chroma has half of the rows.
+	chromaColumnShift               uint // 1 if the chroma has half of the columns.
 	blockCount                      int  // The number of blocks in a macroblock.
 	vectorShift                     uint // The number of bits for the fraction in a vector.
 	quarter                         bool // The unit of the vectors is a quarter of a pixel.
@@ -234,6 +289,8 @@ type quality struct {
 type slice struct {
 	*encoder
 	startY, endY int
+	rowStep      int // The distance between two rows of the slice.
+	index        int // The position in the list of slices.
 
 	codingState
 	macroblock
@@ -252,9 +309,9 @@ type slice struct {
 	acPrediction           bool
 	bits                   writers
 	input, output          window // The pixels of the macroblock from the user and for the decoder.
-	places                 [8]blockPlace
-	coefficients           *[8]block
-	codedScore             [8]int
+	places                 [maxBlocks]blockPlace
+	coefficients           *[maxBlocks]block
+	codedScore             [maxBlocks]int
 	border                 []byte
 	trials                 *trials
 	motion                 motionSearch
@@ -262,7 +319,8 @@ type slice struct {
 	errors                 [3]int
 	predictedMeans         []int16 // The mean values of the blocks. Nil if the format does not need them.
 	predictedEdges         [][16]int16
-	searchCodes            [2]int // The codes for the range of the vectors of the two directions. The search uses them for the costs.
+	predictedPattern       []uint8 // 1 for each luma block of an intra macroblock that has coefficients. Nil if the format does not need it.
+	searchCodes            [2]int  // The codes for the range of the vectors of the two directions. The search uses them for the costs.
 }
 
 // mbIndex returns the index of a macroblock in the tables. The tables have more rows and columns at the edges.
@@ -318,25 +376,30 @@ func (e *encoder) allocate(count int) {
 	e.candidates, e.means = make([]candidates, size), make([]uint8, size)
 	e.variances, e.differences = make([]uint16, size), make([]uint16, size)
 	e.vectors = newMotionTables(size, e.options.bPictures > 0, e.isMPEG4 || e.options.flags.Has(avcodec.FlagFieldMotion))
-	hasPrediction := e.isMPEG4
-	if hasPrediction {
+	if e.hasPrediction {
 		e.wasIntra = make([]bool, size)
 	}
 	e.slices = make([]*slice, count)
 	for i := range e.slices {
 		s := &slice{
-			encoder: e, startY: (e.mbHeight*i + count/2) / count, endY: (e.mbHeight*(i+1) + count/2) / count,
-			coefficients: new([8]block), trials: &trials{pixels: make([]byte, 32*e.stride)},
+			encoder: e, startY: (e.mbHeight*i + count/2) / count, endY: (e.mbHeight*(i+1) + count/2) / count, rowStep: 1, index: i,
+			coefficients: new([maxBlocks]block), trials: &trials{pixels: make([]byte, 32*e.stride)},
+		}
+		if e.interleaved != 0 {
+			s.startY, s.endY, s.rowStep = i, e.mbHeight, count
 		}
 		s.motion.scratch = make([]byte, 64*e.stride)
 		s.motion.stride = [3]int{e.stride, e.chromaStride, e.chromaStride}
 		s.motion.onlySAD = e.options.compareSub == compareSAD && e.options.compareFull == compareSAD && e.options.compareFinal == compareSAD
-		if hasPrediction {
+		if e.hasPrediction {
 			s.predictedMeans = make([]int16, e.blockTableSize())
 			s.predictedEdges = make([][16]int16, e.blockTableSize())
 			for i := range s.predictedMeans {
 				s.predictedMeans[i] = 1024
 			}
+		}
+		if e.predictsPattern {
+			s.predictedPattern = make([]uint8, e.blockTableSize())
 		}
 		if e.options.noiseReduction != 0 {
 			s.noise.offsets = &e.noiseOffsets
@@ -380,7 +443,7 @@ func (e *encoder) newPicture() *picture {
 	for i := range 3 {
 		width, height := 16*e.mbWidth, 16*e.mbHeight
 		if i > 0 {
-			width, height = width/2, height>>e.chromaShift
+			width, height = width>>e.chromaColumnShift, height>>e.chromaShift
 		}
 		p.source[i], p.planes[i] = newPlane(width, height), newPlane(width, height)
 	}

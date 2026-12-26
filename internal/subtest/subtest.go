@@ -17,6 +17,7 @@ package subtest
 
 import (
 	"embed"
+	"maps"
 	"path"
 	"testing"
 )
@@ -24,10 +25,20 @@ import (
 //go:embed samples
 var files embed.FS
 
-// Samples gives the name of the demuxer for each file.
+// Samples gives the name of the demuxer for each file whose format FFmpeg can read.
 var Samples = map[string]string{
 	"example.ass": "ass", "example.srt": "srt", "example.vtt": "webvtt", "example.pjs": "pjs", "example.stl": "stl",
 	"example.sub": "subviewer1", "example.txt": "vplayer", "example.scc": "scc",
+}
+
+// Others is similar to Samples, for the formats that FFmpeg cannot read.
+var Others = map[string]string{"example-ebu.stl": "ebu_stl", "example.ttml": "ttml", "example.usf": "usf"}
+
+// All returns the files of Samples and Others.
+func All() map[string]string {
+	all := maps.Clone(Samples)
+	maps.Copy(all, Others)
+	return all
 }
 
 // Load returns the contents of a file.

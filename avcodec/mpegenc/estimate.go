@@ -146,8 +146,11 @@ func (s *slice) setLimits() {
 	m := &s.motion
 	corner := point{16 * s.mbX, 16 * s.mbY}
 	low, high := corner.scale(-1), point{16*s.mbWidth - 16, 16*s.mbHeight - 16}.sub(corner)
-	if s.unrestricted {
+	switch {
+	case s.unrestricted:
 		low, high = point{-16, -16}.sub(corner), point{s.width, s.height}.sub(corner)
+	case s.family == familyH261:
+		low, high = low.clip(point{-15, -15}, point{}), high.clip(point{}, point{15, 15})
 	}
 	largest := maxVector >> s.vectorShift
 	distance := s.options.searchRange >> s.vectorShift
@@ -197,7 +200,7 @@ func (s *slice) estimateInter() {
 	if s.options.method != methodZero {
 		n := s.readNeighbors(s.current.vectors, s.blocks[0], s.blockStride, 2, s.vectorShift)
 		m.predicted = n.left
-		if !s.firstLine && s.h263 {
+		if !s.firstLine && s.family == familyH263 {
 			m.predicted = n.median
 		}
 		p.search(&n, s.vectors.inter, 1<<16>>s.vectorShift)
@@ -821,7 +824,7 @@ func (s *slice) addDifference(score int) {
 //   - table: the vectors.
 //   - kinds: the types of macroblocks that use the vectors.
 func (e *encoder) bestCode(table []vector, kinds candidates) int {
-	if e.options.method == methodZero {
+	if e.options.method == methodZero || !e.hasRanges {
 		return 1
 	}
 	limit := e.options.searchRange

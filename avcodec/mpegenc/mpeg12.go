@@ -192,7 +192,7 @@ func newMPEG12(frames *avcodec.Parameters, o *avutil.Options, isMPEG2 bool) (avc
 	flags := e.options.flags
 	usesFields := flags.Has(avcodec.FlagFieldTransform) || flags.Has(avcodec.FlagFieldMotion)
 	e.properties = properties{
-		format: m, mpegMatrix: true, hasPackets: isMPEG2, lowDelay: flags.Has(avcodec.FlagLowDelay), progressive: !usesFields,
+		format: m, mpegMatrix: true, hasB: true, hasRanges: true, hasSlices: true, usualBuffer: usualMPEGBuffer, hasPackets: isMPEG2, lowDelay: flags.Has(avcodec.FlagLowDelay), progressive: !usesFields,
 		vectorCosts: &mpeg12VectorCosts, smallestRange: 8, scan: newScan(zigzagOrder), unquantize: unquantizeMPEG1,
 		lengths: codeLengths{
 			intra: runLengths{&coefficientLengths, &coefficientLengths}, inter: runLengths{&coefficientLengths, &coefficientLengths},
@@ -690,7 +690,10 @@ func (m *mpeg12) startPacket(s *slice) {
 }
 
 // writeStuffing implements [format].
-func (*mpeg12) writeStuffing(w *bitio.Writer, count int) { w.Append(make([]byte, count)) }
+func (*mpeg12) writeStuffing(w *bitio.Writer, count int) bool {
+	w.Append(make([]byte, count))
+	return true
+}
 
 // writeMacroblock implements [format].
 func (m *mpeg12) writeMacroblock(s *slice, v point) {

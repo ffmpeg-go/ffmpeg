@@ -16,6 +16,11 @@
 
 package avutil
 
+import (
+	"fmt"
+	"strings"
+)
+
 // FrameData is information about a frame that only some codecs, filters and programs use. The types that implement it are
 // small values that can be compared. A value never changes after it is on a frame.
 type FrameData interface {
@@ -226,4 +231,29 @@ func (SkipSamples) DependsOnChannels() bool { return false }
 // Describe implements [FrameDescriber].
 func (SkipSamples) Describe(*Frame, DescribeOptions) string {
 	return "unknown side data type: 9, size 10 bytes" // FFmpeg shows only the size of this structure.
+}
+
+// RegionsOfInterest contains the parts of a picture that an encoder must compress with a different quality. If regions overlap, the
+// first one applies.
+type RegionsOfInterest struct{ Regions []RegionOfInterest }
+
+// RegionOfInterest is one part of a picture.
+type RegionOfInterest struct {
+	Left, Top, Right, Bottom int      // The distances from the left and the top edge of the picture.
+	Offset                   Rational // The change of the quantizer, from -1 for the best quality to 1 for the worst quality.
+}
+
+// FrameDataName implements [FrameData].
+func (*RegionsOfInterest) FrameDataName() string { return "Regions Of Interest" }
+
+// DependsOnChannels implements [FrameData].
+func (*RegionsOfInterest) DependsOnChannels() bool { return false }
+
+// Describe implements [FrameDescriber].
+func (r *RegionsOfInterest) Describe(*Frame, DescribeOptions) string {
+	lines := make([]string, len(r.Regions))
+	for i, v := range r.Regions {
+		lines[i] = fmt.Sprintf("index: %d, region: (%d, %d) -> (%d, %d), qp offset: %s.", i, v.Left, v.Top, v.Right, v.Bottom, v.Offset)
+	}
+	return strings.Join(lines, "\n")
 }

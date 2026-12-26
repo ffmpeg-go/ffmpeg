@@ -1,0 +1,3 @@
+gif/bgr8.nut bgra 40x30 5 945ae85c 0
+gif/pal8.nut bgra 40x30 5 945ae85c 0
+gif/rgb4_byte.nut bgra 40x30 5 e2d586b6 0

@@ -201,7 +201,8 @@ func init() {
 
 	define(forInput, valueTime, "sseof itsoffset")
 	define(forInput, valueInteger, "seek_timestamp stream_loop isync")
-	define(forInput, valueNone, "accurate_seek find_stream_info")
+	define(forInput, valueNone, "accurate_seek find_stream_info re")
+	define(forInput, valueNumber, "readrate readrate_initial_burst readrate_catchup")
 	define(forInput|forStream, valueInteger, "reinit_filter drop_changed guess_layout_max")
 	define(forInput|forStream, valueNumber, "itsscale display_rotation")
 	define(forInput|forStream, valueNone, "autorotate display_hflip display_vflip fix_sub_duration")
@@ -465,6 +466,22 @@ func (f *fileOptions) privateFor(d *avformat.Descriptor, general []string) map[s
 	return selected
 }
 
+// protocolOptions selects the options of the protocol that opens the file.
+//
+// Parameters:
+//   - d: the format. If it does not use a file, it can open addresses with all protocols.
+func (f *fileOptions) protocolOptions(d *avformat.MuxerDescriptor) map[string]string {
+	selected := map[string]string{}
+	protocol, err := avformat.ProtocolOf(f.path)
+	for name, value := range f.private {
+		if err == nil && protocol.HasOption(name) || d.NoFile && avformat.IsProtocolOption(name) {
+			selected[name] = value
+			f.usedPrivate[name] = true
+		}
+	}
+	return selected
+}
+
 // checkPrivate returns an error if a private option is not for one of the components of the file.
 func (f *fileOptions) checkPrivate() error {
 	for _, name := range slices.Sorted(maps.Keys(f.private)) {
@@ -499,6 +516,9 @@ func (f *fileOptions) addOther(name, value string) error {
 //   - name: the name of the option.
 func isFormatOption(name string) bool {
 	if slices.Contains(avformat.InputOptionNames, name) || slices.Contains(avformat.OutputOptionNames, name) {
+		return true
+	}
+	if avformat.IsProtocolOption(name) {
 		return true
 	}
 	for d := range avformat.Demuxers() {

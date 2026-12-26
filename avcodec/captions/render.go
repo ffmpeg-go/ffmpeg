@@ -77,8 +77,7 @@ func (w *window) position(columns int) string {
 
 // text returns the text of a window, or empty if all characters are spaces.
 func (w *window) text() string {
-	var b strings.Builder
-	last := defaultPen
+	text := ass.NewText(defaultPen.look())
 	first, end := w.lines()
 	for row := first; row < end; row++ {
 		cells := w.cells[row][:]
@@ -89,21 +88,17 @@ func (w *window) text() string {
 		if from == to {
 			continue
 		}
-		if b.Len() > 0 {
-			b.WriteString(lineBreak)
-		}
+		text.NewLine()
 		for start := from; start < to; {
 			stop := start + 1
 			for stop < to && cells[stop].pen == cells[start].pen {
 				stop++
 			}
-			b.WriteString(cells[start].pen.markup(last))
-			last = cells[start].pen
-			writeCells(&b, cells[start:stop])
+			text.Add(characters(cells[start:stop]), cells[start].pen.look())
 			start = stop
 		}
 	}
-	return b.String()
+	return text.String()
 }
 
 // isBlank tells if a character is not visible.
@@ -112,54 +107,26 @@ func (w *window) text() string {
 //   - c: the character.
 func isBlank(c cell) bool { return c.character == 0 || c.character == ' ' || c.character == '\u00A0' }
 
-// writeCells adds the characters of a part of a row to a text.
+// characters returns the characters of a part of a row.
 //
 // Parameters:
-//   - b: the text.
-//   - cells: the characters.
-func writeCells(b *strings.Builder, cells []cell) {
+//   - cells: the part.
+func characters(cells []cell) string {
 	var plain strings.Builder
 	for _, c := range cells {
 		plain.WriteRune(max(c.character, ' '))
 	}
-	b.WriteString(ass.Escape(plain.String(), "", false))
+	return plain.String()
 }
 
-// markup returns the ASS codes that change one pen to another pen, or empty if they are equal.
-//
-// Parameters:
-//   - before: the pen of the text before this text.
-func (p pen) markup(before pen) string {
-	var b strings.Builder
-	// change adds a code if a property is different.
-	change := func(isDifferent bool, format string, values ...any) {
-		if isDifferent {
-			fmt.Fprintf(&b, format, values...)
-		}
-	}
-	change(p.italic != before.italic, `\i%d`, digit(p.italic))
-	change(p.underline != before.underline, `\u%d`, digit(p.underline))
-	change(p.fontName() != before.fontName(), `\fn%s`, p.fontName())
-	change(p.fontSize() != before.fontSize(), `\fs%d`, p.fontSize())
-	change(p.foreground.color != before.foreground.color, `\1c&H%06X&`, color(p.foreground.color))
-	change(p.foreground.alpha() != before.foreground.alpha(), `\1a&H%02X&`, p.foreground.alpha())
-	change(p.background.color != before.background.color, `\3c&H%06X&`, color(p.background.color))
-	change(p.background.alpha() != before.background.alpha(), `\3a&H%02X&`, p.background.alpha())
-	if b.Len() == 0 {
-		return ""
-	}
-	return "{" + b.String() + "}"
-}
-
-// digit returns the value of a code that is on or off.
-//
-// Parameters:
-//   - on: true for 1.
-func digit(on bool) int {
-	if on {
-		return 1
-	}
-	return 0
+// look returns the properties of the pen in ASS markup. The border style of the events shows the color of the outline as a
+// rectangle behind the text.
+func (p pen) look() ass.Look {
+	look := ass.NewLook()
+	look.Italic, look.Underline = p.italic, p.underline
+	look.Font, look.Size = p.fontName(), p.fontSize()
+	look.Color, look.Outline = p.foreground.look(), p.background.look()
+	return look
 }
 
 // fontName returns the name of a font that is similar to the font of the pen.
@@ -181,6 +148,9 @@ func (p pen) fontSize() int {
 	}
 	return fontSize
 }
+
+// look returns the color in the format of ASS.
+func (i ink) look() uint32 { return uint32(i.alpha())<<24 | color(i.color) }
 
 // alpha returns how much of the image is visible through the color, from 0 (nothing) to 255.
 func (i ink) alpha() int {

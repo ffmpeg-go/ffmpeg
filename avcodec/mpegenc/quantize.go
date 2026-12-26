@@ -105,6 +105,7 @@ func (*runLengths) bits(table *lengthTable, run, level, escape int) int {
 // codeLengths has the lengths of the codes for the coefficients.
 type codeLengths struct {
 	intra, inter runLengths
+	intraChroma  *runLengths // For the chroma of intra macroblocks. Nil if the lengths are the same as for the luma.
 	lumaDC       *[512]uint8 // For the first coefficient of an intra block. The index is the coefficient plus 256.
 	escape       int         // The length of a coefficient that is not in the tables.
 }
@@ -120,8 +121,22 @@ type quantizerTables struct {
 	nonLinear                  bool          // Use the non-linear scale of MPEG-2.
 	intraFactors, interFactors [32][64]int32 // The factor for each quantizer and coefficient.
 	intraBias, interBias       int           // The value to add before the bits are removed, multiplied by 1<<biasShift.
+	chroma                     *chromaTables // For the chroma of intra macroblocks. Nil if the matrix is the same as for the luma.
 	scales                     [32]int       // Two times the quantizer, or the value of the non-linear scale.
 	minLevel, maxLevel         int           // The limits of the coefficients.
+}
+
+// setFlatMatrices writes the matrices for a quantizer with the same step for all coefficients.
+func (t *quantizerTables) setFlatMatrices() {
+	for i := range t.intraMatrix {
+		t.intraMatrix[i], t.interMatrix[i] = 16, 16
+	}
+}
+
+// chromaTables has the matrix and the factors for the chroma.
+type chromaTables struct {
+	matrix  [64]uint16
+	factors [32][64]int32
 }
 
 // prepare calculates the scales and the factors.
@@ -137,10 +152,19 @@ func (t *quantizerTables) prepare(first int) {
 	}
 	for q := first; q < len(t.scales); q++ {
 		for i := range 64 {
-			t.intraFactors[q][i] = int32((2 << factorShift) / (int64(t.scales[q]) * int64(t.intraMatrix[i])))
-			t.interFactors[q][i] = int32((2 << factorShift) / (int64(t.scales[q]) * int64(t.interMatrix[i])))
+			t.intraFactors[q][i] = quantizerFactor(t.scales[q], t.intraMatrix[i])
+			t.interFactors[q][i] = quantizerFactor(t.scales[q], t.interMatrix[i])
 		}
 	}
+}
+
+// quantizerFactor returns the factor that replaces the division by the step of a coefficient.
+//
+// Parameters:
+//   - scale: refer to [quantizerTables].
+//   - value: the value in the matrix.
+func quantizerFactor(scale int, value uint16) int32 {
+	return int32((2 << factorShift) / (int64(scale) * int64(value)))
 }
 
 // denoiser decreases small coefficients. It measures the noise of each coefficient.
@@ -178,6 +202,7 @@ func (d *denoiser) apply(b *block, intra bool) {
 // blockPlan has the values that the quantizers need for a block.
 type blockPlan struct {
 	first   int        // The first position in the scan that is not the mean value of an intra block.
+	scan    *scanOrder // The order of the coefficients.
 	factors *[64]int32 // The factors for the coefficients.
 	matrix  *[64]uint16
 	bias    int64
@@ -192,16 +217,31 @@ func (s *slice) begin(b *block, n, qscale int) blockPlan {
 	s.noise.apply(b, s.intra)
 	if !s.intra {
 		return blockPlan{
-			factors: &s.tables.interFactors[qscale], matrix: &s.tables.interMatrix,
+			scan: s.interScan, factors: &s.tables.interFactors[qscale], matrix: &s.tables.interMatrix,
 			bias: int64(s.tables.interBias) << (factorShift - biasShift), lengths: &s.lengths.inter,
 		}
 	}
-	scale := s.meanScale(n) << 3
+	scale := s.codedMeanScale(n) << 3
 	b[0] = int16((int(b[0]) + scale>>1) / scale)
-	return blockPlan{
-		first: 1, factors: &s.tables.intraFactors[qscale], matrix: &s.tables.intraMatrix,
-		bias: int64(s.tables.intraBias) << (factorShift - biasShift), lengths: &s.lengths.intra,
+	plan := blockPlan{
+		first: 1, scan: s.scan, factors: &s.tables.intraFactors[qscale], matrix: &s.tables.intraMatrix,
+		bias: int64(s.tables.intraBias) << (factorShift - biasShift), lengths: s.intraLengths(n),
 	}
+	if chroma := s.tables.chroma; chroma != nil && n > 3 {
+		plan.factors, plan.matrix = &chroma.factors[qscale], &chroma.matrix
+	}
+	return plan
+}
+
+// intraLengths returns the lengths of the codes for an intra block.
+//
+// Parameters:
+//   - n: the number of the block.
+func (s *slice) intraLengths(n int) *runLengths {
+	if n > 3 && s.lengths.intraChroma != nil {
+		return s.lengths.intraChroma
+	}
+	return &s.lengths.intra
 }
 
 // quantizeBlock is the usual [quantizer].
@@ -211,7 +251,7 @@ func quantizeBlock(s *slice, b *block, n, qscale int) (last int, overflow bool) 
 	if plan.first > 0 {
 		b[0] = 0
 	}
-	rank, all := quantizeLevels.Best(b, plan.factors, plan.bias, &s.scan.rank)
+	rank, all := quantizeLevels.Best(b, plan.factors, plan.bias, &plan.scan.rank)
 	if plan.first > 0 {
 		b[0] = mean
 	}
@@ -266,6 +306,17 @@ func (s *slice) meanScale(n int) int {
 		return s.lumaScale
 	}
 	return s.chromaScale
+}
+
+// codedMeanScale returns the scale that the quantizer uses for the mean value of an intra block.
+//
+// Parameters:
+//   - n: the number of the block.
+func (s *slice) codedMeanScale(n int) int {
+	if s.advancedIntra {
+		return 1 // The encoder divides the value after the prediction.
+	}
+	return s.meanScale(n)
 }
 
 // linearUnquantizer makes a function for the formats that multiply each coefficient by a value in a matrix.
@@ -345,14 +396,18 @@ var (
 
 // unquantizeH263Intra is the [unquantizeFunc] of H.263 and MPEG-4 for intra blocks.
 func unquantizeH263Intra(s *slice, b *block, n, qscale int) {
-	b[0] *= int16(s.meanScale(n))
+	b[0] *= int16(s.codedMeanScale(n))
 	end := 63 // The prediction can add coefficients after the last one.
 	if !s.acPrediction {
 		end = int(s.scan.end[s.lastIndex[n]])
 	}
+	offset := (qscale - 1) | 1
+	if s.advancedIntra {
+		offset = 0
+	}
 	mean := b[0]
 	b[0] = 0
-	stepLevels.Best(b, end, qscale)
+	stepLevels.Best(b, end, qscale, offset)
 	b[0] = mean
 }
 
@@ -361,7 +416,7 @@ func unquantizeH263Inter(s *slice, b *block, n, qscale int) {
 	if s.lastIndex[n] < 0 {
 		return
 	}
-	stepLevels.Best(b, int(s.scan.end[s.lastIndex[n]]), qscale)
+	stepLevels.Best(b, int(s.interScan.end[s.lastIndex[n]]), qscale, (qscale-1)|1)
 }
 
 // unquantizeSteps multiplies the coefficients by two times the quantizer and moves them away from zero.
@@ -370,8 +425,9 @@ func unquantizeH263Inter(s *slice, b *block, n, qscale int) {
 //   - b: the coefficients.
 //   - last: the last index that can have a coefficient. All coefficients after it must be zero.
 //   - qscale: the quantizer.
-func unquantizeSteps(b *block, last, qscale int) {
-	multiplier, offset := int16(qscale*2), int16((qscale-1)|1)
+//   - distance: the distance to move.
+func unquantizeSteps(b *block, last, qscale, distance int) {
+	multiplier, offset := int16(qscale*2), int16(distance)
 	for i, v := range b[:last+1] {
 		if v > 0 {
 			b[i] = v*multiplier + offset

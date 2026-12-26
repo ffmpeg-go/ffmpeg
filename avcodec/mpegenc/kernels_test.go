@@ -74,8 +74,8 @@ func kernelCases() (cases []kerneltest.Case) {
 				}))
 		}
 		cases = append(cases, kerneltest.NewCase(fmt.Sprint("quantizer steps ", qscale), stepLevels,
-			func(f func(b *block, last, qscale int)) kerneltest.Call {
-				return func(_, _, _ []byte, words *block) int { clear(words[40:]); f(words, 39, qscale); return 0 }
+			func(f func(b *block, last, qscale, distance int)) kerneltest.Call {
+				return func(_, _, _ []byte, words *block) int { clear(words[40:]); f(words, 39, qscale, qscale%4); return 0 }
 			}))
 	}
 	return cases
