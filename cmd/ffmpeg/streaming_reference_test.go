@@ -92,7 +92,9 @@ func TestHLSMuxerAgainstFFmpeg(t *testing.T) {
 func TestDASHMuxerAgainstFFmpeg(t *testing.T) {
 	var all []comparison
 	add := func(streams, options string, failure bool) {
-		all = append(all, comparison{args: "-i in.mp4 " + streams + " -c copy -bitexact " + options + " OUT/o.mpd", out: ".", failure: failure})
+		// The two programs can start in different seconds, thus the dates are not equal.
+		all = append(all, comparison{args: "-i in.mp4 " + streams + " -c copy -bitexact " + options + " OUT/o.mpd", out: ".", failure: failure,
+			ignore: "#EXT-X-PROGRAM-DATE-TIME"})
 	}
 	for _, options := range []string{
 		"", "-seg_duration 2 -use_template 0", "-seg_duration 2 -use_timeline 0 -index_correction 1", "-seg_duration 2 -single_file 1",
