@@ -48,5 +48,8 @@ autoreconf --install
 ./configure --prefix="$output" --disable-shared --disable-openmp --without-libltdl --without-magic --without-png \
     --without-fftw --without-ladspa --without-ffmpeg --without-ebur128 --without-speexdsp \
     CFLAGS="-O2 -ffp-contract=off"
+
+# CI keeps only the program, and not the library libgsm. Thus the program must contain the library.
+sed -i 's/ -lgsm\b/ -l:libgsm.a/' src/Makefile
 make -j"$(nproc)" SUBDIRS="libdolbyb lpc10 src"
 install -D src/sox_ng "$output/bin/sox_ng"
