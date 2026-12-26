@@ -311,17 +311,18 @@ func bridge(ctx context.Context, a, b connection) {
 	var workers sync.WaitGroup
 	forward := func(from, to connection) {
 		workers.Go(func() {
-			// The streams must keep their order.
+			// The streams must keep their order. The package for WebTransport can give them in a different order.
 			waiting, next := map[uint64]receivingStream{}, uint64(0)
+			if !from.needsAddress() {
+				next = 1 // The first stream of a client with WebTransport is the control stream of HTTP/3.
+			}
 			for {
 				in, err := from.acceptData(ctx)
 				if err != nil {
 					to.close(noError, "")
 					return
 				}
-				if waiting[in.place] = in; next == 0 {
-					next = in.place
-				}
+				waiting[in.place] = in
 				for first, found := waiting[next]; found; first, found = waiting[next] {
 					delete(waiting, next)
 					next++
