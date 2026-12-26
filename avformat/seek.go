@@ -229,6 +229,9 @@ func (in *Input) seek(s *Stream, time int64, flags SeekFlags) error {
 // Parameters: refer to [TimeReader].
 func timeAt(d TimeReader, s *Stream, position, limit int64) (at, time int64) {
 	at, time = d.ReadTime(s, position, limit)
+	if s == nil {
+		return at, time
+	}
 	return at, s.unwrap(time)
 }
 
@@ -292,6 +295,21 @@ func (in *Input) FindLastTime(d TimeReader, s *Stream) (position, time int64) {
 			return position, time
 		}
 	}
+}
+
+// SearchBetween finds a time between two known positions. Demuxers can use it to search for a different value than the
+// times of a stream.
+//
+// Parameters:
+//   - d: finds the values. The function calls it without a stream.
+//   - time: the time.
+//   - low, high: the positions before and after the time. If a time is avutil.NoTimestamp, the position is not known.
+//   - flags: they tell which position to use if no position has exactly this time.
+//
+// The result is the position.
+func (in *Input) SearchBetween(d TimeReader, time int64, low, high IndexEntry, flags SeekFlags) (int64, error) {
+	found, err := in.search(d, nil, time, place{low.Position, low.Time}, place{high.Position, high.Time}, high.Position, flags)
+	return found.position, err
 }
 
 // search finds a time between two places.

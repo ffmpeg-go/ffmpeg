@@ -150,3 +150,34 @@ func TestCAFAgainstFFmpeg(t *testing.T) {
 	)
 	compareAll(t, input, all)
 }
+
+// TestNUTAgainstFFmpeg compares the files that the NUT muxer writes, and the packets that the demuxer finds in files of the C
+// version.
+func TestNUTAgainstFFmpeg(t *testing.T) {
+	input := t.TempDir()
+	in := func(name string) string { return filepath.Join(input, name) }
+	write(t, input, "tags.txt", []byte(";FFMETADATA1\ntitle=T\nartist=A\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=0\nEND=500\ntitle=One\n"))
+	var all []comparison
+	for _, file := range []struct{ name, options string }{
+		{"mpeg4", "-c:v mpeg4 -bf 2 -c:a mp2 -disposition:a dub"},
+		{"many", "-map 0 -map 1 -map 1 -c:v ffv1 -c:a:0 flac -c:a:1 pcm_s24le"},
+		{"raw", "-c:v rawvideo -pix_fmt yuv422p10le -c:a vorbis -ac 2 -strict -2"},
+		{"none", "-c:v mpeg4 -c:a pcm_s16le -syncpoints none -strict -2"},
+		{"noindex", "-c:v mpeg4 -c:a ac3 -write_index 0"},
+		{"timestamped", "-c:v mjpeg -c:a adpcm_ms -syncpoints timestamped -strict -2"},
+	} {
+		name := file.name + ".nut"
+		arguments := []string{"-f", "lavfi", "-i", "testsrc2=s=128x96:r=25:d=2", "-f", "lavfi", "-i", "sine=440:d=2:r=48000", "-i", in("tags.txt"),
+			"-map_metadata", "2", "-map_chapters", "2"}
+		reftest.FFmpeg(t, append(append(arguments, strings.Fields(file.options)...), in(name))...)
+		for _, options := range []string{"", "-write_index 0", "-syncpoints none -strict -2", "-t 1.3 -bitexact"} {
+			all = append(all, comparison{args: "-i " + name + " -map 0 -c copy " + options + " OUT/out.nut", out: "out.nut"})
+		}
+		for _, options := range []string{"", "-ss 0.3", "-ss 1.9"} {
+			all = append(all, comparison{args: options + " -i " + name + " -map 0 -c copy -f framecrc -"})
+		}
+		all = append(all, comparison{args: "-i pipe: -map 0 -c copy -f framecrc -", stdin: name})
+	}
+	all = append(all, comparison{args: "-i raw.nut -c copy -syncpoints none OUT/out.nut", out: "out.nut", failure: true})
+	compareAll(t, input, all)
+}

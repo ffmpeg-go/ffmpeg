@@ -939,7 +939,7 @@ demuxer,boa,core,yes,todo,,libavformat/boadec.c,
 demuxer,bonk,core,yes,todo,,libavformat/bonk.c libavformat/rawdec.c,
 demuxer,brstm,core,yes,todo,,libavformat/brstm.c,
 demuxer,c93,core,yes,todo,,libavformat/c93.c libavformat/voc_packet.c libavformat/voc.c,
-demuxer,caf,core,yes,todo,,libavformat/cafdec.c libavformat/caf.c libavformat/mov_chan.c libavformat/mov_esds.c,iso_media
+demuxer,caf,core,yes,done,avformat/caf,libavformat/cafdec.c libavformat/caf.c libavformat/mov_chan.c libavformat/mov_esds.c,iso_media
 demuxer,cavsvideo,core,yes,todo,,libavformat/cavsvideodec.c libavformat/rawdec.c,
 demuxer,cdg,core,yes,todo,,libavformat/cdg.c,
 demuxer,cdxl,core,yes,todo,,libavformat/cdxl.c,
@@ -1119,7 +1119,7 @@ demuxer,nc,core,yes,todo,,libavformat/ncdec.c,
 demuxer,nistsphere,core,yes,todo,,libavformat/nistspheredec.c libavformat/pcm.c,
 demuxer,nsp,core,yes,todo,,libavformat/nspdec.c libavformat/pcm.c,
 demuxer,nsv,core,yes,todo,,libavformat/nsvdec.c,
-demuxer,nut,core,yes,todo,,libavformat/nutdec.c libavformat/nut.c,
+demuxer,nut,core,yes,done,avformat/nut,libavformat/nutdec.c libavformat/nut.c,
 demuxer,nuv,core,yes,todo,,libavformat/nuv.c,riffdec
 demuxer,obu,core,yes,done,avformat/elementary,libavformat/av1dec.c,av1_frame_merge_bsf av1_parser
 demuxer,ogg,core,yes,done,avformat/ogg,libavformat/oggdec.c libavformat/oggparsedirac.c libavformat/oggparseflac.c libavformat/oggparseogm.c libavformat/oggparseopus.c libavformat/oggparseskeleton.c libavformat/oggparsespeex.c libavformat/oggparsetheora.c libavformat/oggparsevorbis.c libavformat/oggparsevp8.c libavformat/replaygain.c libavformat/vorbiscomment.c libavformat/flac_picture.c,dirac_parse
@@ -1281,7 +1281,7 @@ muxer,avm2,core,yes,todo,,libavformat/swfenc.c libavformat/swf.c,
 muxer,avs2,core,yes,in_progress,avformat/elementary,libavformat/rawenc.c,
 muxer,avs3,core,yes,in_progress,avformat/elementary,libavformat/rawenc.c,
 muxer,bit,core,yes,todo,,libavformat/bit.c,
-muxer,caf,core,yes,todo,,libavformat/cafenc.c libavformat/caf.c libavformat/riff.c,iso_media
+muxer,caf,core,yes,done,avformat/caf,libavformat/cafenc.c libavformat/caf.c libavformat/riff.c,iso_media
 muxer,cavsvideo,core,yes,in_progress,avformat/elementary,libavformat/rawenc.c,
 muxer,chromaprint,wrappers,no,todo,,libavformat/chromaprint.c,chromaprint
 muxer,codec2,core,yes,todo,,libavformat/codec2.c libavformat/rawenc.c,
@@ -1365,7 +1365,7 @@ muxer,mxf,core,yes,todo,,libavformat/mxfenc.c libavformat/mxf.c libavformat/golo
 muxer,mxf_d10,core,yes,todo,,,mxf_muxer
 muxer,mxf_opatom,core,yes,todo,,,mxf_muxer
 muxer,null,core,yes,done,avformat/null,libavformat/nullenc.c,
-muxer,nut,core,yes,todo,,libavformat/nutenc.c libavformat/nut.c libavformat/mpegaudiotabs.c,riffenc
+muxer,nut,core,yes,done,avformat/nut,libavformat/nutenc.c libavformat/nut.c libavformat/mpegaudiotabs.c,riffenc
 muxer,obu,core,yes,done,avformat/elementary,libavformat/rawenc.c,av1_metadata_bsf
 muxer,oga,core,yes,done,avformat/ogg,libavformat/oggenc.c libavformat/vorbiscomment.c,ogg_muxer
 muxer,ogg,core,yes,done,avformat/ogg,libavformat/oggenc.c libavformat/vorbiscomment.c,
