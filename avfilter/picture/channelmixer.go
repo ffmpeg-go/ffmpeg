@@ -131,9 +131,7 @@ func mixChannels[T uint8 | uint16](m *channelMixer, frame *avutil.Frame) {
 					clipped[j] = min(max(v, 0), float32(limit))
 				}
 				after = m.preserve(before, after, clipped, float32(limit))
-				r = int32(math.RoundToEven(float64(after[0])))
-				g = int32(math.RoundToEven(float64(after[1])))
-				b = int32(math.RoundToEven(float64(after[2])))
+				r, g, b = roundEven(after[0]), roundEven(after[1]), roundEven(after[2])
 			}
 			row.r[i] = T(min(max(r, 0), limit))
 			row.g[i] = T(min(max(g, 0), limit))

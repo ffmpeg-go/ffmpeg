@@ -28,8 +28,23 @@ const (
 		"yuvj444p yuvj422p yuvj420p yuvj440p "
 	yuvFormats16 = "yuv444p9 yuv422p9 yuv420p9 yuv444p10 yuv422p10 yuv420p10 yuv440p10 yuv444p12 yuv422p12 yuv420p12 yuv440p12 " +
 		"yuv444p14 yuv422p14 yuv420p14 yuv444p16 yuv422p16 yuv420p16 "
+	// yuvAlphaFormats16 are the formats with transparency.
+	yuvAlphaFormats16 = "yuva420p9 yuva422p9 yuva444p9 yuva420p10 yuva422p10 yuva444p10 yuva422p12 yuva444p12 " +
+		"yuva420p16 yuva422p16 yuva444p16 "
 	grayFormats = "gray gray9 gray10 gray12 gray14 gray16 "
 )
+
+// formatFilter is the common part of the filters that support a fixed list of pixel formats.
+type formatFilter struct {
+	context *avfilter.Context
+	formats string // The names of the formats, with spaces between them.
+}
+
+// Negotiate implements [avfilter.Negotiator].
+func (f *formatFilter) Negotiate() error {
+	f.context.SetCommon(avfilter.Formats{PixelFormats: avfilter.NewList(avfilter.PixelFormatsByName(f.formats)...)})
+	return nil
+}
 
 // edit changes the pixels of a frame and sends the frame to the output.
 //

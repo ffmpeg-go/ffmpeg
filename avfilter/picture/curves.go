@@ -65,7 +65,7 @@ func init() {
 			for i, preset := range curvePresets {
 				presets[preset.name] = i
 			}
-			f := &curves{context: c, plot: o.String("plot", ""), interpolate: naturalCurve}
+			f := &curves{formatFilter: formatFilter{c, rgbFormats}, plot: o.String("plot", ""), interpolate: naturalCurve}
 			if o.NamedInt("interp", 0, 0, 1, map[string]int{"natural": 0, "pchip": 1}) == 1 {
 				f.interpolate = monotonicCurve
 			}
@@ -93,7 +93,7 @@ func init() {
 
 // curves changes each color with a table. The tables come from curves through the points of the user.
 type curves struct {
-	context     *avfilter.Context
+	formatFilter
 	points      [4]string // The points of each curve, as text.
 	plot        string    // The name of the file for Gnuplot, or an empty string.
 	interpolate interpolation
@@ -111,12 +111,6 @@ type point struct{ x, y float64 }
 //
 // The result has the value for each position. The values can be out of the permitted range.
 type interpolation func(points []point, size int) []float64
-
-// Negotiate implements [avfilter.Negotiator].
-func (f *curves) Negotiate() error {
-	f.context.SetCommon(avfilter.Formats{PixelFormats: avfilter.NewList(avfilter.PixelFormatsByName(rgbFormats)...)})
-	return nil
-}
 
 // ConfigureInput implements [avfilter.InputConfigurer].
 func (f *curves) ConfigureInput(in *avfilter.Link) error {
