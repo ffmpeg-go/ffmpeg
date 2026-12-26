@@ -18,6 +18,7 @@ import (
 	"bytes"
 	"testing"
 
+	"github.com/ffmpeg-go/ffmpeg/avcodec"
 	"github.com/ffmpeg-go/ffmpeg/avutil"
 )
 
@@ -113,4 +114,27 @@ func FuzzParse(f *testing.F) {
 			d.Append(nil, Format(format))
 		}
 	})
+}
+
+// TestAttach makes sure that the orientation becomes a display matrix, and that the frame keeps the other properties.
+func TestAttach(t *testing.T) {
+	d := sample()
+	d.Remove(Orientation)
+	d.Entries = append(d.Entries, Entry{Tag: Orientation, Type: Short, Data: []byte{6, 0}})
+	var f avutil.Frame
+	var metadata avutil.Dict
+	if err := Attach(&f, &metadata, d.Append(nil, TIFF), TIFF); err != nil {
+		t.Fatal(err)
+	}
+	if len(f.SideData) != 2 || metadata.Len() == 0 {
+		t.Fatalf("the frame has %d properties and %d tags", len(f.SideData), metadata.Len())
+	}
+	m := f.SideData[0].(avcodec.FrameDisplayMatrix).DisplayMatrix
+	if got := OrientationOf(&m); got != 6 {
+		t.Errorf("the orientation is %d", got)
+	}
+	kept, err := Parse([]byte(f.SideData[1].(avcodec.FrameEXIF).Data), TIFF)
+	if err != nil || kept.Get(Orientation) != nil {
+		t.Errorf("the data still has the orientation (error %v)", err)
+	}
 }
