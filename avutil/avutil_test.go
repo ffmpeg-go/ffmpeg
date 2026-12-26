@@ -305,3 +305,20 @@ func TestTimecode(t *testing.T) {
 		t.Error("an incomplete timecode must be an error")
 	}
 }
+
+// TestReduce makes sure that only the numerator of a fraction has a sign, as in FFmpeg.
+func TestReduce(t *testing.T) {
+	const limit = math.MaxInt32
+	for _, c := range []struct {
+		num, den int64
+		want     Rational
+		exact    bool
+	}{
+		{6, 4, Rational{3, 2}, true}, {-6, 4, Rational{-3, 2}, true}, {6, -4, Rational{-3, 2}, true}, {-6, -4, Rational{3, 2}, true},
+		{0, -5, Rational{0, 1}, true}, {math.MinInt64, 1, Rational{-limit, 1}, false}, {1 << 33, 3, Rational{limit, 1}, false},
+	} {
+		if got, exact := Reduce(c.num, c.den, limit); got != c.want || exact != c.exact {
+			t.Errorf("Reduce(%d, %d) is %v, %t, want %v, %t", c.num, c.den, got, exact, c.want, c.exact)
+		}
+	}
+}

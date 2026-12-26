@@ -272,11 +272,12 @@ func TestDamaged(t *testing.T) {
 		formattest.Damage(t, "mov", formattest.Load(t, name), nil)
 	}
 	formattest.Damage(t, "mov", describedFile(), nil)
+	formattest.Damage(t, "mov", pictureFile(), nil)
 }
 
 // FuzzDemuxer reads files that the fuzzer makes.
 func FuzzDemuxer(f *testing.F) {
-	files := [][]byte{describedFile()}
+	files := [][]byte{describedFile(), pictureFile()}
 	for _, name := range []string{"movie.mp4", "fragments.mp4", "cmaf.mp4", "encrypted.mp4"} {
 		files = append(files, formattest.Load(f, name))
 	}

@@ -223,6 +223,7 @@ type program struct {
 	code     int
 	pids     []int // The numbers of the packets. The first number is for the table of the program.
 	streams  []component
+	groups   []*layerGroup
 	hasTable bool
 }
 
@@ -351,6 +352,7 @@ func (d *demuxer) readProgram(f *filter, h header, body fields, _ []byte) {
 	}
 	p.clear()
 	p.add(d.now)
+	defer t.addGroups()
 
 	clock := body.big16()
 	if clock < 0 {

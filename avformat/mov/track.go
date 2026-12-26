@@ -168,10 +168,13 @@ func (d *demuxer) last() *track {
 	return d.tracks[len(d.tracks)-1]
 }
 
-// described returns the track that the file describes at present. It is nil if there is none.
+// described returns the track that the file describes at present. It is nil if there is none. The track of a still picture is not
+// always the last one.
 func (d *demuxer) described() *track {
 	switch {
-	case len(d.tracks) == 0:
+	case d.pictures.edited != nil:
+		return d.pictures.edited.track
+	case len(d.tracks) == 0 || d.pictures.editing:
 		return nil
 	case d.present < 0:
 		d.warn("Sample description atom outside TRAK")

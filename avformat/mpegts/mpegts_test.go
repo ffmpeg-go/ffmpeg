@@ -227,6 +227,39 @@ func repair(data []byte) {
 	}
 }
 
+// TestGroups reads tables with descriptors that connect two streams.
+func TestGroups(t *testing.T) {
+	// section returns a packet with a section.
+	section := func(pid uint16, table byte, body []byte) []byte {
+		p := append([]byte{0x47, 0x40 | byte(pid>>8), byte(pid), 0x10, 0, table, 0xB0, byte(len(body) + 9), 0, 1, 0xC1, 0, 0}, body...)
+		p = append(p, bytes.Repeat([]byte{0xFF}, 188-len(p))...)
+		return p
+	}
+	for _, c := range []struct{ program, streams, want string }{
+		{ // The streams 0x100 and 0x101 have the LCEVC number 9.
+			"", "\x1B\xE1\x00\xF0\x05\x3F\x03\x18\x01\x09" + "\x36\xE1\x01\xF0\x04\x3F\x02\x17\x09",
+			"9 LCEVC (Split video and enhancement) {Kind:0 Enhancement:1 Width:0 Height:0}, disposition 0, entries 256 257\n",
+		},
+		{ // The enhancement layer of Dolby Vision refers to the stream 0x100.
+			"", "\x06\xE1\x01\xF0\x0F\x05\x04HEVC\xB0\x07\x01\x00\x0E\x0E\x08\x00\x00" + "\x24\xE1\x00\xF0\x00",
+			"257 Dolby Vision (Split base and enhancement layer) {Kind:1 Enhancement:1 Width:0 Height:0}, disposition 0, entries 256 257\n",
+		},
+		{ // A Blu-ray disc has constant numbers for the layers.
+			"\x05\x04HDMV", "\x24\xF0\x15\xF0\x00" + "\x24\xF0\x11\xF0\x00",
+			"4117 Dolby Vision (Split base and enhancement layer) {Kind:1 Enhancement:1 Width:0 Height:0}, disposition 0, entries 4113 4117\n",
+		},
+	} {
+		programs := section(0, 0, []byte{0, 1, 0xFF, 0})
+		table := append([]byte{0xE1, 0, 0xF0, byte(len(c.program))}, c.program+c.streams...)
+		file := bytes.Repeat(append(programs, section(0x1F00, 2, table)...), 4)
+		repair(file)
+		in, _ := formattest.Read(t, "mpegts", file, nil)
+		if got := formattest.DescribeGroups(in); got != c.want {
+			t.Errorf("got\n%swant\n%s", got, c.want)
+		}
+	}
+}
+
 // TestDamaged reads files with errors.
 func TestDamaged(t *testing.T) {
 	formattest.Damage(t, "mpegts", formattest.Load(t, "programs.ts"), repair)

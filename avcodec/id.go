@@ -61,6 +61,7 @@ const (
 	H263       ID = "h263"
 	H264       ID = "h264"
 	HEVC       ID = "hevc"
+	LCEVC      ID = "lcevc"
 	VVC        ID = "vvc"
 	EVC        ID = "evc"
 	AV1        ID = "av1"

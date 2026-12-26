@@ -106,7 +106,11 @@ func (c *commandLine) probe(w *textformat.Writer, log *cmdutil.Logger) (err erro
 			return err
 		}
 	}
-	p.showEmpty(w, "stream_groups")
+	if c.selection.section("stream_groups") {
+		if err := p.showGroups(w); err != nil {
+			return err
+		}
+	}
 	if showStreams {
 		w.Begin("streams")
 		for i, s := range p.streams {
@@ -127,18 +131,6 @@ func (c *commandLine) probe(w *textformat.Writer, log *cmdutil.Logger) (err erro
 		return p.showFormat(w)
 	}
 	return nil
-}
-
-// showEmpty writes a section for something that the demuxers of the port do not find yet.
-//
-// Parameters:
-//   - w: the output.
-//   - name: the name of the section.
-func (p *probe) showEmpty(w *textformat.Writer, name string) {
-	if p.selection.section(name) {
-		w.Begin(name)
-		w.End()
-	}
 }
 
 // open opens the input and the decoders.

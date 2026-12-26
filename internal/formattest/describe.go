@@ -112,3 +112,27 @@ func number(time int64) string {
 	}
 	return fmt.Sprint(time)
 }
+
+// DescribeGroups returns the groups of streams as text.
+//
+// Parameters:
+//   - in: the input.
+func DescribeGroups(in *avformat.Input) string {
+	var out strings.Builder
+	for _, g := range in.Groups {
+		values := strings.TrimPrefix(fmt.Sprintf("%+v", g.Parameters), "&")
+		fmt.Fprintf(&out, "%d %s %s, disposition %d, entries", g.Code, g.Parameters.GroupName(), values, g.Disposition)
+		for _, e := range g.Entries {
+			if e.Stream != nil {
+				fmt.Fprintf(&out, " %d", e.Stream.Code)
+			} else {
+				fmt.Fprintf(&out, " group %d", e.Group.Code)
+			}
+		}
+		for _, s := range g.SideData {
+			fmt.Fprintf(&out, ", %s (%d)", s.Type, len(s.Data))
+		}
+		out.WriteString("\n")
+	}
+	return out.String()
+}

@@ -249,6 +249,7 @@ type Contents struct {
 	Streams  []*Stream
 	Chapters []*Chapter
 	Programs []*Program
+	Groups   []*StreamGroup
 	Metadata avutil.Dict
 }
 
