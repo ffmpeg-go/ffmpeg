@@ -1,5 +1,12 @@
 # ffmpeg-go
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="branding/logo-dark.svg">
+  <img src="branding/logo-light.svg" alt="ffmpeg-go logo" width="420">
+</picture>
+
+<img src="branding/gopher.svg" alt="The ffmpeg-go gopher, with headphones and a play button" width="150" align="right">
+
 ffmpeg-go is a port of [FFmpeg](https://ffmpeg.org) to the Go language. Its goal is the full FFmpeg feature set in one program that needs no C compiler and no separate libraries.
 
 **This is not the official FFmpeg project.** The FFmpeg project does not make or endorse it. FFmpeg is a trademark of Fabrice Bellard.
@@ -50,6 +57,8 @@ Show information about a file, as text or as JSON:
 ## Licence
 
 The licence is the same as FFmpeg's: LGPL 2.1 or later. Some optional parts use the GPL. [LICENSING.md](LICENSING.md) tells you what this means for your product.
+
+The gopher is based on the Go gopher by [Renee French](https://reneefrench.blogspot.com/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The [branding](branding/README.md) page has the logo files.
 
 ## More information
 
