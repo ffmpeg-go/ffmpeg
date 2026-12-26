@@ -20,6 +20,7 @@ package mov
 
 import (
 	"encoding/binary"
+	"fmt"
 	"io"
 	"math"
 	"strings"
@@ -277,7 +278,7 @@ func (d *demuxer) readAudioDescription(t *track) error {
 			r.Skip(4)
 			rate := math.Float64frombits(r.Big64())
 			if !(rate >= 0 && rate <= math.MaxInt32) {
-				return damaged("the sample rate %g is not correct", rate)
+				return damaged("Invalid sample rate %s", strings.ToLower(fmt.Sprintf("%.6g", rate))) // FATE examines this message.
 			}
 			s.SampleRate = int(rate)
 			s.Layout = avutil.ChannelLayout{Channels: int(int32(r.Big32()))}
