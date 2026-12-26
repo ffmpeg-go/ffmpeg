@@ -163,8 +163,9 @@ func (s *slice) setLimits() {
 //   - i: the index of the macroblock or the block.
 //   - stride: the distance between two rows.
 //   - right: the distance from the block above to the block above and right.
-func (s *slice) readNeighbors(table []vector, i, stride, right int) (n predictors) {
-	low, high, shift := s.motion.limits.low, s.motion.limits.high, s.vectorShift
+//   - shift: the number of bits for the parts of a pixel in the limits.
+func (s *slice) readNeighbors(table []vector, i, stride, right int, shift uint) (n predictors) {
+	low, high := s.motion.limits.low, s.motion.limits.high
 	n.left = table[i-1].point()
 	n.left.x = min(n.left.x, high.x<<shift)
 	if s.firstLine {
@@ -192,7 +193,7 @@ func (s *slice) estimateInter() {
 
 	p := s.newProbe(size16, 16, 0, 0)
 	if s.options.method != methodZero {
-		n := s.readNeighbors(s.current.vectors, s.blocks[0], s.blockStride, 2)
+		n := s.readNeighbors(s.current.vectors, s.blocks[0], s.blockStride, 2, s.vectorShift)
 		m.predicted = n.left
 		if !s.firstLine && s.h263 {
 			m.predicted = n.median
@@ -457,7 +458,7 @@ func (s *slice) searchFields(target int, tables *fieldVectors, selections *[2][]
 		best, bestField := noScore, 0
 		for reference := range 2 {
 			table := tables[field][reference]
-			n := s.readNeighbors(table, xy, s.mbStride, 1)
+			n := s.readNeighbors(table, xy, s.mbStride, 1, 1) // FFmpeg also uses one bit for quarter pixels.
 			if !s.firstLine {
 				n.topRight.x = min(n.topRight.x, m.limits.high.x<<1)
 				n.median = medianPoint(n.left, n.top, n.topRight)
@@ -540,7 +541,7 @@ func (s *slice) estimateDirection(table []vector, target, code, scale int) int {
 	s.setLimits()
 	p := s.newProbe(size16, 16, 0, target)
 	if s.options.method != methodZero {
-		n := s.readNeighbors(table, s.xy, s.mbStride, 1)
+		n := s.readNeighbors(table, s.xy, s.mbStride, 1, s.vectorShift)
 		m.predicted = n.left
 		p.search(&n, s.vectors.inter, scale)
 	}

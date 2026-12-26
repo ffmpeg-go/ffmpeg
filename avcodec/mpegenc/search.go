@@ -384,10 +384,13 @@ func (p *probe) searchSmall() {
 	if !p.isKnown(p.best) {
 		p.measure(p.best)
 	}
+	low, high := p.m.limits.low, p.m.limits.high
 	for direction := -1; ; {
 		start, next := p.best, -1
+		// The start can be out of the limits. Then, the steps in the direction of the area are possible.
+		free := [4]bool{start.x > low.x, start.y > low.y, start.x < high.x, start.y < high.y}
 		for i, step := range neighbors {
-			if v := start.add(step); direction != i^2 && v.inside(p.m.limits.low, p.m.limits.high) && p.try(v) {
+			if free[i] && direction != i^2 && p.try(start.add(step)) {
 				next = i
 			}
 		}
