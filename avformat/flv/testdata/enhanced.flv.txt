@@ -13,5 +13,5 @@
 2,none,unknown,-99,,0/0,0/0,1/1000,90,N/A,0,,
 3,aac,LC,-99,,44100,2,stereo,0/0,0/0,1/1000,20,N/A,2,,
 4,opus,unknown,-99,,48000,2,stereo,0/0,0/0,1/1000,26,N/A,0,,
-5,flashsv2,unknown,-99,,0,0,0,N/A,none,unknown,unspecified,unknown,1000/1,25/1,1/1000,60,N/A,0,,
+5,flashsv2,unknown,-99,,0,0,0,N/A,bgr24,unknown,unspecified,unknown,1000/1,25/1,1/1000,60,N/A,0,,
 6,none,unknown,-99,0x1,0,0,0,N/A,none,unknown,unspecified,unknown,1000/1,0/0,1/1000,60,N/A,0,,

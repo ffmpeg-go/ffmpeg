@@ -101,6 +101,15 @@ func TestParserHeaders(t *testing.T) {
 	}
 }
 
+// TestParserFlush makes sure that the parser can continue after the end of data without a start code.
+func TestParserFlush(t *testing.T) {
+	stream := avcodec.Parameters{ID: avcodec.VC1, Type: avcodec.Video}
+	p := avcodec.NewParser(avcodec.VC1)
+	for _, data := range []string{"no start code", "", "", "more", ""} {
+		p.Parse(&stream, []byte(data), 0, 0, 0)
+	}
+}
+
 // FuzzParser gives damaged streams to the parser. The parser must not fail with a panic, and it must not lose data.
 func FuzzParser(f *testing.F) {
 	for seed := range uint64(4) {

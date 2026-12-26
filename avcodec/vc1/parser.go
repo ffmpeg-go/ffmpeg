@@ -71,7 +71,10 @@ func (m *parser) Parse(p *avcodec.Parser, stream *avcodec.Parameters, data []byt
 		m.skipped = 0
 		return nil, len(data)
 	}
-	m.skipped = codeSize + min(next, 0)
+	m.skipped = codeSize
+	if next != avcodec.NotFound {
+		m.skipped += min(next, 0) // The start code began in the data of the last call.
+	}
 	return frame, next
 }
 
