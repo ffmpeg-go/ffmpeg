@@ -184,7 +184,7 @@ decoder,eightsvx_exp,core,yes,todo,,libavcodec/8svx.c,
 decoder,eightsvx_fib,core,yes,todo,,libavcodec/8svx.c,
 decoder,escape124,core,yes,todo,,libavcodec/escape124.c,
 decoder,escape130,core,yes,todo,,libavcodec/escape130.c,
-decoder,evrc,core,yes,todo,,libavcodec/evrcdec.c libavcodec/acelp_vectors.c libavcodec/lsp.c,
+decoder,evrc,core,yes,done,avcodec/evrc,libavcodec/evrcdec.c libavcodec/acelp_vectors.c libavcodec/lsp.c,
 decoder,exr,core,yes,todo,,libavcodec/exr.c libavcodec/exrdsp.c libavcodec/half2float.c libavcodec/float2half.c,zlib bswapdsp
 decoder,fastaudio,core,yes,todo,,libavcodec/fastaudio.c,
 decoder,ffv1,core,yes,todo,,libavcodec/ffv1dec.c libavcodec/ffv1_parse.c libavcodec/ffv1.c,rangecoder
@@ -248,7 +248,7 @@ decoder,iac,core,yes,todo,,,imc_decoder
 decoder,idcin,core,yes,todo,,libavcodec/idcinvideo.c,
 decoder,idf,core,yes,todo,,libavcodec/bintext.c libavcodec/cga_data.c,
 decoder,iff_ilbm,core,yes,todo,,libavcodec/iff.c,
-decoder,ilbc,core,yes,todo,,libavcodec/ilbcdec.c,
+decoder,ilbc,core,yes,done,avcodec/ilbc,libavcodec/ilbcdec.c,
 decoder,ilbc_at,gpu,no,todo,,libavcodec/audiotoolboxdec.c,audiotoolbox
 decoder,imc,core,yes,todo,,libavcodec/imc.c,bswapdsp sinewin
 decoder,imm4,core,yes,todo,,libavcodec/imm4.c,bswapdsp idctdsp
@@ -438,7 +438,7 @@ decoder,prores_raw,core,yes,todo,,libavcodec/prores_raw.c libavcodec/proresdsp.c
 decoder,prosumer,core,yes,todo,,libavcodec/prosumer.c,
 decoder,psd,core,yes,todo,,libavcodec/psd.c,
 decoder,ptx,core,yes,todo,,libavcodec/ptx.c,
-decoder,qcelp,core,yes,todo,,libavcodec/qcelpdec.c libavcodec/celp_filters.c libavcodec/acelp_vectors.c libavcodec/acelp_filters.c,lsp
+decoder,qcelp,core,yes,done,avcodec/qcelp,libavcodec/qcelpdec.c libavcodec/celp_filters.c libavcodec/acelp_vectors.c libavcodec/acelp_filters.c,lsp
 decoder,qdm2,core,yes,todo,,libavcodec/qdm2.c,mpegaudiodsp
 decoder,qdm2_at,gpu,no,todo,,libavcodec/audiotoolboxdec.c,audiotoolbox
 decoder,qdmc,core,yes,todo,,libavcodec/qdmc.c,
