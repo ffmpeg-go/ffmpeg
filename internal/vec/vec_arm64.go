@@ -1107,6 +1107,11 @@ func (x Uint16x8) AddSaturated(y Uint16x8) Uint16x8 {
 	return Uint16x8{x.v.AddSaturated(y.v)}
 }
 
+// AsInt8x16 is the method of the vectors for amd64.
+func (x Uint16x8) AsInt8x16() Int8x16 {
+	return Int8x16{x.v.ReshapeToUint8s().BitsToInt8()}
+}
+
 // AsUint32x4 is the method of the vectors for amd64.
 func (x Uint16x8) AsUint32x4() Uint32x4 {
 	return Uint32x4{x.v.ReshapeToUint32s()}
@@ -1326,6 +1331,11 @@ func (x Uint64x2) AsInt32x4() Int32x4 {
 // AsUint16x8 is the method of the vectors for amd64.
 func (x Uint64x2) AsUint16x8() Uint16x8 {
 	return Uint16x8{x.v.ReshapeToUint16s()}
+}
+
+// AsUint32x4 is the method of the vectors for amd64.
+func (x Uint64x2) AsUint32x4() Uint32x4 {
+	return Uint32x4{x.v.ReshapeToUint32s()}
 }
 
 // AsUint8x16 is the method of the vectors for amd64.
@@ -1720,6 +1730,11 @@ func (x Int16x16) AndNot(y Int16x16) Int16x16 {
 // AsInt32x8 is the method of the vectors for amd64.
 func (x Int16x16) AsInt32x8() Int32x8 {
 	return Int32x8{x.lo.ToBits().ReshapeToUint32s().BitsToInt32(), x.hi.ToBits().ReshapeToUint32s().BitsToInt32()}
+}
+
+// AsInt64x4 is the method of the vectors for amd64.
+func (x Int16x16) AsInt64x4() Int64x4 {
+	return Int64x4{x.lo.ToBits().ReshapeToUint64s().BitsToInt64(), x.hi.ToBits().ReshapeToUint64s().BitsToInt64()}
 }
 
 // AsInt8x32 is the method of the vectors for amd64.
@@ -2146,6 +2161,11 @@ func (x Int64x4) Add(y Int64x4) Int64x4 {
 	return Int64x4{x.lo.Add(y.lo), x.hi.Add(y.hi)}
 }
 
+// AsInt16x16 is the method of the vectors for amd64.
+func (x Int64x4) AsInt16x16() Int16x16 {
+	return Int16x16{x.lo.ToBits().ReshapeToUint16s().BitsToInt16(), x.hi.ToBits().ReshapeToUint16s().BitsToInt16()}
+}
+
 // AsInt32x8 is the method of the vectors for amd64.
 func (x Int64x4) AsInt32x8() Int32x8 {
 	return Int32x8{x.lo.ToBits().ReshapeToUint32s().BitsToInt32(), x.hi.ToBits().ReshapeToUint32s().BitsToInt32()}
@@ -2443,6 +2463,11 @@ func (x Uint16x16) AsUint8x32() Uint8x32 {
 	return Uint8x32{x.lo.ReshapeToUint8s(), x.hi.ReshapeToUint8s()}
 }
 
+// Average is the method of the vectors for amd64.
+func (x Uint16x16) Average(y Uint16x16) Uint16x16 {
+	return Uint16x16{x.lo.Average(y.lo), x.hi.Average(y.hi)}
+}
+
 // BitsToInt16 is the method of the vectors for amd64.
 func (x Uint16x16) BitsToInt16() Int16x16 {
 	return Int16x16{x.lo.BitsToInt16(), x.hi.BitsToInt16()}
@@ -2559,6 +2584,11 @@ func (x Uint32x8) Add(y Uint32x8) Uint32x8 {
 // And is the method of the vectors for amd64.
 func (x Uint32x8) And(y Uint32x8) Uint32x8 {
 	return Uint32x8{x.lo.And(y.lo), x.hi.And(y.hi)}
+}
+
+// AsInt16x16 is the method of the vectors for amd64.
+func (x Uint32x8) AsInt16x16() Int16x16 {
+	return Int16x16{x.lo.ReshapeToUint16s().BitsToInt16(), x.hi.ReshapeToUint16s().BitsToInt16()}
 }
 
 // AsInt32x8 is the method of the vectors for amd64.

@@ -12,7 +12,7 @@ One repository contains several Go modules. The file `go.work` connects them.
 | `gpl` | Components that need `--enable-gpl` in FFmpeg | GPL 2 or later |
 | `sox` | Go port of SoX. Refer to [sox/DETAILS.md](sox/DETAILS.md) | GPL 2 or later |
 | `sox/dolby` | The SoX effects for Dolby noise reduction | GPL 2 only |
-| `x264` | Go port of x264, which registers as `libx264` | GPL 2 or later |
+| `x264` | Go port of x264, which registers as `libx264`. Refer to [x264/DETAILS.md](x264/DETAILS.md) | GPL 2 or later |
 | `wrappers/*` | Connections to external libraries. One module for each library | Depends on the library |
 | `gpu/*` | Hardware acceleration. One module for each GPU interface | LGPL 2.1 or later |
 | `tools` | Programs for development and CI | LGPL 2.1 or later |
@@ -33,6 +33,7 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `make test` | Examine and test all modules |
 | `make test-reference` | Test all modules and compare them with the C version |
 | `make test-sox` | Compare the SoX effects with the C version of SoX |
+| `make test-x264` | Compare the H.264 encoder with the C version of x264 |
 | `make bench` | Run the benchmarks |
 | `make parity` | Check the parity ledger and show the report |
 
@@ -174,7 +175,9 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `internal/nettest` | The parts that the tests of the network protocols have in common |
 | `internal/cmdutil` | The parts that the commands have in common, such as stream specifiers and messages |
 | `internal/components` | Imports all components, so that a command has them |
-| `cmd/ffmpeg`, `cmd/ffprobe` | The commands |
+| `internal/ffmpeg` | The code of the `ffmpeg` command. [The command](#the-command) describes its parts |
+| `cmd/ffmpeg`, `cmd/ffprobe` | The commands, with the core module only |
+| `gpl/cmd/ffmpeg` | The `ffmpeg` command with the components of the core module and of the modules `gpl` and `x264` |
 | `internal/codectest` | Functions that encode and decode in the tests of the audio codecs, and comparisons with lists of results from FFmpeg |
 | `internal/picturetest` | Functions that compare the decoders of pictures with FFmpeg. The pictures are in a ZIP archive |
 | `internal/filtertest` | Functions that compare a filter graph with FFmpeg |
@@ -192,7 +195,7 @@ A component registers itself in an `init` function. A program gets the component
 1. Make a package below `avcodec` or `avformat`, and write its `Descriptor`.
 2. Use the common types where possible. A raw audio format embeds `avformat.PCMDemuxer`. A format without a header embeds `avformat.RawMuxer`. A new PCM codec is one more row in the `formats` table.
 3. Import the package in `internal/components/components.go`.
-4. Add comparisons to `cmd/ffmpeg/reference_test.go`, and a fuzz test for each demuxer and decoder.
+4. Add comparisons to `internal/ffmpeg/reference_test.go`, and a fuzz test for each demuxer and decoder.
 5. Change the row in the parity ledger.
 
 ### Add a file format
@@ -297,7 +300,7 @@ A filter with more than one input embeds `avfilter.Synchronizer`. It collects th
 
 A filter with more than one output uses `Context.Distribute` to send each frame to all outputs, or `Context.Route` to select one output for each frame. A picture filter that changes each value independently of its position uses `pixels.Table`. The filters `lut` and `negate` are examples.
 
-If FFmpeg needs `--enable-gpl` for a filter, put the filter in `gpl/picture`, and put its graphs in `gpl/picture/reference_test.go`. A program gets these filters when it imports `github.com/avsuite-go/ffmpeg/gpl/picture`. The command `ffmpeg` of this repository does not have them, because the core module must not import a GPL module.
+If FFmpeg needs `--enable-gpl` for a filter, put the filter in `gpl/picture`, and put its graphs in `gpl/picture/reference_test.go`. A program gets these filters when it imports `github.com/avsuite-go/ffmpeg/gpl/picture`. The command `gpl/cmd/ffmpeg` has them. The command `cmd/ffmpeg` does not, because the core module must not import a GPL module.
 
 These common parts are for more picture filters. The parts whose names start with `pixels` are in `internal/pixels`, and the GPL module can also use them:
 
@@ -331,6 +334,10 @@ A filter that shows measurements uses `Context.Log`. The program gets the messag
 To add a transition to the filter `xfade`, write its name in `transitionNames`. If the transition mixes the pictures with a factor for each position, add it to `mixtures`. If it shows a picture in a rectangle, add it to `layouts`.
 
 ### The command
+
+The code is in `internal/ffmpeg`. Two commands use it, and the only difference is the list of modules that they import. `cmd/ffmpeg` has the licence LGPL, and `gpl/cmd/ffmpeg` has the licence GPL. To make a command with other components, import their packages and call `ffmpeg.Main`.
+
+If a program has an encoder for H.264, the muxers for MP4, MOV, PSP and Matroska select H.264 as the usual codec. If not, they select MPEG-4. This is the same as in FFmpeg. Refer to `PreferredVideoCodec` in `avformat.MuxerDescriptor`.
 
 The command sends all frames through a filter graph, also if the user gives no filter. The graph then changes the rate, the size and the format for the encoder. Only `-c copy` sends the packets directly to the output.
 
@@ -498,7 +505,7 @@ To add a type of device, make a module in `gpu`:
 3. For an encoder, set the field `Devices` of its descriptor. It gets the pool of the frames in `Parameters.Pool`.
 4. If a codec has a session in the device, give it the method `Close`.
 
-`internal/hardwaretest` is a small example. Its device is a part of the memory of the program. The tests in `cmd/ffmpeg/device_test.go` use it to count the copies. They show that no download occurs between the decoder and the encoder, and that nothing stays open at the end. These tests need no graphics card.
+`internal/hardwaretest` is a small example. Its device is a part of the memory of the program. The tests in `internal/ffmpeg/device_test.go` use it to count the copies. They show that no download occurs between the decoder and the encoder, and that nothing stays open at the end. These tests need no graphics card.
 
 ## Acceleration levels
 
@@ -1458,7 +1465,7 @@ These parts of the picture scaler have a different behaviour:
 
 A test calls `reftest.FFmpeg` to run the C program and get its output. `reftest.Probe` prepares the C version of `ffprobe`. The variable `FFMPEG_REFERENCE` gives the path of the program. If the variable is not set, the test is skipped. CI always sets it for these tests.
 
-The tests in `cmd/ffmpeg` and `cmd/ffprobe` run the port and the C program with the same arguments and compare all output bytes. The tests also contain checksums from FATE, so a test without the C program is still useful. For example, `avfilter/testdata/pixfmt.txt` has all 1132 checksums of the FATE group `pixfmt`.
+The tests in `internal/ffmpeg` and `cmd/ffprobe` run the port and the C program with the same arguments and compare all output bytes. The tests also contain checksums from FATE, so a test without the C program is still useful. For example, `avfilter/testdata/pixfmt.txt` has all 1132 checksums of the FATE group `pixfmt`.
 
 `scripts/fate.sh` runs the tests of FATE with the commands of the port. For example: `scripts/fate.sh ffmpeg-9.1 fate-suite work fate-mp3`. Some of these tests start small C programs. The packages in `internal/fate` and the program `tools/cmd/fatetest` do the same work with the port. `internal/fate/seek` tests the seeks of a demuxer, and `internal/fate/streammeta` shows the metadata of each packet and frame. Not all tests are possible now, because many of them use formats and options that are not in the port yet.
 
@@ -1474,11 +1481,13 @@ A decoder for video has the test streams in its directory `testdata`, and the fi
 
 The decoders for pictures have one archive for each package, `testdata/pictures.zip`. The directory of a file in the archive is the name of the decoder. The file `pictures.txt` has the result for each picture. `internal/picturetest` examines them, compares the frames with the reference program, and starts the fuzz tests with these pictures.
 
-An encoder for video has the checksums of its streams in the package. The tests in `cmd/ffmpeg/encoder_reference_test.go` compare its packets with the C version for approximately 250 groups of options, and compare full files and the statistics of the first pass. These tests use one thread and the C code of FFmpeg. The options of the FATE group `vsynth` are in this list.
+An encoder for video has the checksums of its streams in the package. The tests in `internal/ffmpeg/encoder_reference_test.go` compare its packets with the C version for approximately 250 groups of options, and compare full files and the statistics of the first pass. These tests use one thread and the C code of FFmpeg. The options of the FATE group `vsynth` are in this list.
 
 To look for bad input that causes a failure, run a fuzz test. For example: `go test ./avformat/wav -fuzz FuzzDemuxer -fuzztime 1m -fuzzminimizetime 1x`. Without the last option, the fuzzer uses most of the time to make its files smaller.
 
 `scripts/build-reference.sh` downloads the FFmpeg source, checks its SHA-256 value and builds it. The build includes GPL parts. Use it only for tests, and do not distribute it.
+
+This build does not contain x264, because x264 changes the usual codec of some formats. `scripts/build-x264-reference.sh` makes a different, small build for the tests of the module `x264`.
 
 This build does not contain LAME. Thus the comparison test for `libmp3lame` is skipped. To run it, build LAME 3.100 with `CFLAGS="-O2 -ffp-contract=off"`, and add `--enable-libmp3lame` to the configuration of FFmpeg. The checksums in the tests of `avcodec/lame` come from such a build.
 
@@ -1511,6 +1520,6 @@ To move to a new FFmpeg release, build that release and run `go run ./tools/cmd/
 - **Fused operations:** On arm64, Go can join a multiplication and an addition to one operation that rounds only one time. The result can then have a different last bit. CI runs `tools/cmd/fused`, which finds these operations. To prevent one, use an explicit conversion for the product, such as `float64(a*b) + c`.
 - **AVX-512 instructions:** A method of `simd/archsimd` can need AVX-512 although its vectors have only 256 bits. A processor that has only AVX2 stops the program at such an instruction. CI runs `tools/cmd/avx2`, which finds these instructions in AVX2 code.
 - **Main branch:** CI builds and tests all modules on amd64 and arm64, at both levels. It also builds them for Windows and macOS.
-- **Caches:** CI keeps the Go build output and the C versions of FFmpeg and SoX. It builds a C version again only when its script `scripts/build-reference.sh` or `scripts/build-sox-reference.sh` changes.
+- **Caches:** CI keeps the Go build output and the C versions of FFmpeg, SoX and x264. It builds a C version again only when its script `scripts/build-*reference.sh` changes.
 
 A change to `go.work` affects all packages, because it can change the Go version.

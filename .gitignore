@@ -1,5 +1,6 @@
 /.reference/
 /.reference-sox/
+/.reference-x264/
 *.test
 *.out
 /ffmpeg

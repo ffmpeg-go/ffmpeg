@@ -747,8 +747,8 @@ encoder,libvvenc,wrappers,no,todo,,libavcodec/libvvenc.c,libvvenc
 encoder,libwebp,wrappers,no,todo,,libavcodec/libwebpenc_common.c libavcodec/libwebpenc.c,libwebp
 encoder,libwebp_anim,wrappers,no,todo,,libavcodec/libwebpenc_common.c libavcodec/libwebpenc_animencoder.c,libwebp
 encoder,libx262,wrappers,no,todo,,libavcodec/libx264.c,libx262
-encoder,libx264,x264,no,todo,,libavcodec/libx264.c,libx264 atsc_a53 golomb
-encoder,libx264rgb,x264,no,todo,,,libx264 libx264_encoder
+encoder,libx264,x264,no,done,x264/libx264,libavcodec/libx264.c,libx264 atsc_a53 golomb
+encoder,libx264rgb,x264,no,done,x264/libx264,,libx264 libx264_encoder
 encoder,libx265,wrappers,no,todo,,libavcodec/libx265.c,libx265 atsc_a53 dovi_rpuenc
 encoder,libxavs,wrappers,no,todo,,libavcodec/libxavs.c,libxavs
 encoder,libxavs2,wrappers,no,todo,,libavcodec/libxavs2.c,libxavs2
