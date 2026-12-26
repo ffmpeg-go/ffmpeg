@@ -19,6 +19,7 @@ package picture
 
 import (
 	"errors"
+	"math"
 
 	"github.com/ffmpeg-go/ffmpeg/avfilter"
 	"github.com/ffmpeg-go/ffmpeg/avutil"
@@ -199,12 +200,21 @@ func (d *cosineDenoiser) denoise(plane []float32) {
 // Parameters:
 //   - coefficients: the coefficients.
 func (d *cosineDenoiser) reduce(coefficients []float32) {
-	for i, v := range coefficients {
-		size := max(v, -v)
-		if d.factor != nil {
-			coefficients[i] = float32(float64(v) * d.factor.Eval([]float64{float64(size)}))
-		} else if size < d.threshold {
-			coefficients[i] = 0
+	if d.factor != nil {
+		for i, v := range coefficients {
+			coefficients[i] = float32(float64(v) * d.factor.Eval([]float64{float64(max(v, -v))}))
 		}
+		return
+	}
+	// The order of positive numbers is the same for their bits. A comparison of integers does not need a jump, which is important because
+	// the result is not predictable.
+	const withoutSign = 1<<31 - 1
+	threshold := math.Float32bits(d.threshold)
+	for i, v := range coefficients {
+		bits := math.Float32bits(v)
+		if bits&withoutSign < threshold {
+			bits = 0
+		}
+		coefficients[i] = math.Float32frombits(bits)
 	}
 }
