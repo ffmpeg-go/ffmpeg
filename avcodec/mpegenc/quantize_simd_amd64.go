@@ -22,12 +22,7 @@ package mpegenc
 
 import "simd/archsimd"
 
-func init() {
-	hasAVX2 := archsimd.X86.AVX2()
-	quantizeLevels.Add("avx2", quantizeAllAVX2, hasAVX2)
-	scaleLevels.Add("avx2", scaleByMatrixAVX2, hasAVX2)
-	stepLevels.Add("avx2", unquantizeStepsAVX2, hasAVX2)
-}
+func init() { quantizeLevels.Add("avx2", quantizeAllAVX2, archsimd.X86.AVX2()) }
 
 // quantizeWide quantizes eight coefficients.
 //
@@ -85,58 +80,4 @@ func quantizeVectors(b *block, factors *[64]int32, bias int64, ranks *[64]uint8)
 	most = most.Max(most.AsUint64x2().InterleaveHi(most.AsUint64x2()).AsUint16x8())
 	four := most.AsUint64x2().GetElem(0)
 	return int(max(four&0xFF, four>>16&0xFF, four>>32&0xFF, four>>48)), int(uint32(pair) | uint32(pair>>32))
-}
-
-// scaleByMatrixAVX2 is [scaleByMatrix] with vectors.
-//
-// Parameters: refer to scaleByMatrix.
-func scaleByMatrixAVX2(b *block, matrix *[64]uint16, scale, bias int32, last int, odd bool) (parity int) {
-	parity = scaleVectors(b, matrix, scale, bias, last, odd)
-	archsimd.ClearAVXUpperBits()
-	return parity
-}
-
-// scaleVectors does the work of [scaleByMatrixAVX2]. It leaves data in the upper halves of the vectors.
-//
-// Parameters: refer to scaleByMatrix.
-//
-//go:noinline
-func scaleVectors(b *block, matrix *[64]uint16, scale, bias int32, last int, odd bool) (parity int) {
-	scales, biases := archsimd.BroadcastInt32x8(scale), archsimd.BroadcastInt32x8(bias)
-	low, sum, one := archsimd.BroadcastInt32x8(0xFFFF), archsimd.BroadcastInt32x8(0), archsimd.BroadcastInt32x8(1)
-	// These values change (level-1)|1 to level|0 if the results can be even.
-	less, bit := archsimd.BroadcastInt32x8(0), archsimd.BroadcastInt32x8(0)
-	if odd {
-		less, bit = one, one
-	}
-	for i := 0; i <= last; i += 16 {
-		to := (*[16]int16)(b[i:])
-		words, factors := archsimd.LoadInt16x16Array(to), archsimd.LoadUint16x16Array((*[16]uint16)(matrix[i:]))
-		half := func(v archsimd.Int32x8, factors archsimd.Int32x8) archsimd.Int32x8 {
-			size := v.Abs()
-			level := size.Add(size).Add(biases).Mul(scales).Mul(factors).ShiftAllRight(5).Sub(less).Or(bit)
-			return level.MulSign(v)
-		}
-		p := half(words.GetLo().ExtendToInt32(), factors.GetLo().ExtendToUint32().BitsToInt32())
-		q := half(words.GetHi().ExtendToInt32(), factors.GetHi().ExtendToUint32().BitsToInt32())
-		sum = sum.Xor(p).Xor(q)
-		p, q = p.And(low), q.And(low)
-		p.ConcatPermute128Scalars(0, 2, q).SaturateToUint16ConcatGrouped(p.ConcatPermute128Scalars(1, 3, q)).BitsToInt16().StoreArray(to)
-	}
-	four := sum.GetLo().Xor(sum.GetHi()).AsUint64x2()
-	two := four.GetElem(0) ^ four.GetElem(1)
-	return int((two ^ two>>32) & 1)
-}
-
-// unquantizeStepsAVX2 is [unquantizeSteps] with vectors.
-//
-// Parameters: refer to unquantizeSteps.
-func unquantizeStepsAVX2(b *block, last, qscale int) {
-	multiplier, offset := archsimd.BroadcastInt16x16(int16(qscale*2)), archsimd.BroadcastInt16x16(int16((qscale-1)|1))
-	for i := 0; i <= last; i += 16 {
-		to := (*[16]int16)(b[i:])
-		v := archsimd.LoadInt16x16Array(to)
-		v.Mul(multiplier).Add(offset.MulSign(v)).StoreArray(to)
-	}
-	archsimd.ClearAVXUpperBits()
 }

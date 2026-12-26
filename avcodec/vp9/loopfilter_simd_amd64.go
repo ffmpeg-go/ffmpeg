@@ -100,7 +100,7 @@ func storeColumns(pix []uint8, stride int, columns []archsimd.Uint8x16) {
 // filterEdgeAVX2 is [filterEdge] with vectors.
 //
 // Parameters: refer to edgeKernel.
-func filterEdgeAVX2(pix []uint8, at, across, along int, widths [2]uint8, limits [2]thresholds, shift uint) {
+func filterEdgeAVX2(pix []uint8, at, across, along int, widths *[2]uint8, limits *[2]thresholds, shift uint) {
 	reach := 4
 	if max(widths[0], widths[1]) == 16 {
 		reach = 8
@@ -123,7 +123,7 @@ func filterEdgeAVX2(pix []uint8, at, across, along int, widths [2]uint8, limits 
 			v[i] = archsimd.LoadUint8x16(pix[at+(i-8)*across:])
 		}
 	}
-	changed := filterLines(&v, &widths, &limits)
+	changed := filterLines(&v, widths, limits)
 	switch {
 	case changed == 0:
 	case across != 1:

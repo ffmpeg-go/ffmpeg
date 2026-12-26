@@ -125,6 +125,7 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `internal/adpcm` | The ADPCM decoder without the details of the formats, the steps of a sample, and the trellis search of the encoders |
 | `internal/audiodsp` | The windows and the functions for groups of samples that several audio codecs use |
 | `internal/lfg` | The random numbers of FFmpeg, which the decoders use as noise |
+| `internal/elbg` | The search for the best small set of vectors, for a list of colors or for the codebook of an encoder |
 | `internal/lpc` | Linear prediction: the search for the coefficients that predict the next sample |
 | `internal/avsort` | The sort function of FFmpeg, for lists where the order of equal elements has an effect on the output |
 | `internal/window` | The window functions for transforms and filters |
@@ -271,6 +272,7 @@ These common parts are for more picture filters. The parts whose names start wit
 - `colorMap`: a table with a number for each color of a video. The filters `palettegen` and `paletteuse` use it.
 - `neighborhood`: a filter that calculates each value from the values near it. It converts the rows to 16 bits, and it adds the values outside the picture. The filters `convolution` and `erosion` are examples. A new edge filter supplies only an `edgeDetector`.
 - `deinterlacer`: a filter that makes a full picture from each field. A new filter supplies only `rowFilter`, which calculates one row.
+- `enlarger`: a filter that replaces each pixel with a square of pixels. A new filter supplies only a `blockMaker`. The filters `epx`, `xbr` and `hqx` are examples.
 
 These common parts are for more audio filters:
 
@@ -462,11 +464,10 @@ Write assembly only if a benchmark of the full command shows that the vector cod
 
 1. Put the assembly in `*_asm_amd64.s`, with the build constraint `ffasm && goexperiment.simd`. Write the name of the FFmpeg file at its start. Make sure that the license of this file is the LGPL. Some files are only for the GPL.
 2. Declare the functions in `*_asm_amd64.go`, and write a Go function that examines the sizes. The assembly does not examine them.
-3. Add the functions to the tables in a function such as `addAssembly`. The `init` function of the vector code calls it last, thus the assembly becomes the best version. A second file with an empty `addAssembly` is for programs without assembly.
+3. Add the functions to the tables in `addAssembly`. The `init` function of the vector code calls it last, thus the assembly becomes the best version. A second file with an empty `addAssembly` is for programs without assembly.
 4. End each function with `VZEROUPPER`. The Go code that calls it has SSE instructions.
 5. Put all macros before the first function. If you do not, `go vet` reports errors that are not correct. A `TEXT` line cannot be in a macro.
-6. If a function gets a pointer to a local variable, call the assembly directly and use `//go:noescape`. A call through a variable puts the local variable on the heap. This made the trial for H.264 slower. For the same reason, a function in a table must not have pointers to small local variables as parameters. Use values.
-7. Two packages cannot share the macros of an assembly file. If two packages need the same assembly, put it in one package and export a Go function.
+6. If a function gets a pointer to a local variable, call the assembly directly and use `//go:noescape`. A call through a variable puts the local variable on the heap. This made the trial for H.264 slower.
 
 `avutil/adler32` is a complete example of vector code. These are the median speeds of three methods for one CIF video frame of 152,064 bytes. The test used Go 1.27.5 on one core of a 2.1 GHz Intel Xeon with AVX-512.
 
@@ -712,6 +713,10 @@ These are the times of some picture filters for one second of 1280x720 video in 
 | `drawgrid` | 79 | 9 |
 | `yadif` | 36 | 62 |
 | `bwdif` (50 frames) | 22 | 95 |
+| `w3fdif` (50 frames) | 22 | 78 |
+| `w3fdif` (50 frames), `yuv420p10` | 124 | 48 |
+| `estdif` (50 frames) | 1550 | 1440 |
+| `estdif=rslope=5:redge=5` (50 frames) | 9170 | 5300 |
 | `curves=vintage`, `gbrp` | 26 | 23 |
 | `chromakey`, `yuva420p` | 600 | 280 |
 | `colorkey`, `rgba` | 86 | 174 |
@@ -827,6 +832,16 @@ These are the times of some picture filters for one second of 1280x720 video in 
 | `huesaturation=30` | 252 | 408 |
 | `despill` | 117 | 268 |
 | `epx` | 139 | 289 |
+| `xbr=2` | 446 | 380 |
+| `xbr=4` | 511 | 796 |
+| `xbr=2` with much noise | 2700 | 5030 |
+| `hqx=2` | 1080 | 495 |
+| `hqx=4` | 1960 | 891 |
+| `hqx=2` with much noise | 2110 | 2950 |
+| `multiply` | 32 | 58 |
+| `corr` | 68 | 131 |
+| `vmafmotion` | 147 | 40 |
+| `colordetect` | less than 1 | 26 |
 | `entropy` | 43 | 62 |
 | `floodfill` | 38 | 182 |
 | `selectivecolor` with two ranges | 212 | 348 |
@@ -839,6 +854,10 @@ For a format with 16 bits, FFmpeg examines all possible values for each value in
 For one picture, `nlmeans` needs 377 ms in the C version and 401 ms in the port. For each position in the research window, FFmpeg calculates the sum of the squared differences from the corner of the picture to each pixel. The port keeps only one row of sums and moves it down. Thus it needs less memory.
 
 The filter `median` has three algorithms. For 25 values or less, it uses a sorting network that operates on full rows. For formats with more than 12 bits, and for 5 rows or less, it moves one histogram along the row. In the other cases, it keeps a histogram for each column, and the time does not depend on the radius. The benchmark `BenchmarkMedian` compares them.
+
+The filter `estdif` compares the pixels near each pair of rows along many slopes. FFmpeg calculates the cost of each slope again for each pixel. The port calculates the costs of a full row for each slope and adds the adjacent costs. Thus the time increases less when the search is larger.
+
+For five pictures with 640x360 pixels, `elbg` needs 470 ms in the C version and 628 ms in the port. The benchmark `BenchmarkFind` in `internal/elbg` measures the algorithm.
 
 This table shows the processor time for audio filters. The input is 10 minutes of 48 kHz stereo audio with 16 bits, except for `loudnorm`. The times contain the conversion of the sample format.
 
@@ -949,24 +968,17 @@ The benchmark `BenchmarkKernels` measures each function that has vector code.
 
 If the upper half of a vector register contains data, each change between SSE and AVX instructions is very slow. On a 2.1 GHz Intel Xeon (Emerald Rapids), it needs approximately 50 ns. Go uses SSE instructions to clear and to copy arrays. Go also restores the full registers after it stops a goroutine, and it does not clear the upper halves. Thus a function with only 128-bit vectors can be slow too. [Add an accelerated function](#add-an-accelerated-function) has the rules that prevent this. They made the MPEG-4 encoder 1.4 times faster.
 
-This table compares the vector code with the assembly code. It shows the CPU time of the full command on one core of a 2.1 GHz Intel Xeon, in milliseconds. The values are the median of 5 runs for the encoders and 9 runs for the decoders. The results of the decoders change by up to 10% between runs.
+This table compares the vector code with the first assembly code. It shows the CPU time of the full command on one core of a 2.1 GHz Intel Xeon, in milliseconds. The values are the median of 5 runs for the encoders and 9 runs for the decoders. The results of the decoders change by up to 10% between runs.
 
 | Command | C version, assembly code | Port, vector code | Port, assembly |
 | --- | ---: | ---: | ---: |
-| Encode `mpeg2video` | 172 | 450 | 359 |
-| Encode `mpeg4 -bf 2` | 280 | 872 | 603 |
-| Encode `mpeg4 -bf 2 -flags +qpel` | 1100 | 3124 | 2278 |
+| Encode `mpeg2video` | 171 | 444 | 441 |
+| Encode `mpeg4 -bf 2` | 290 | 871 | 685 |
+| Encode `mpeg4 -bf 2 -flags +qpel` | 1162 | 2926 | 2569 |
 | Decode H.264, 720p, 12 Mbit/s | 553 | 1048 | 970 |
-| Decode VP9, 1080p | 358 | 737 | 564 |
+| Decode VP9, 1080p | 358 | 811 | 843 |
 
-The assembly functions are up to 3 times faster than the vector functions.
-
-These measurements show why the port is slower than FFmpeg with its assembly code:
-
-- Checks of the bounds of slices do not have an effect that is possible to measure. A build without them (`-gcflags=-B`) was not more than 6% faster, which is less than the difference between runs. Thus more `unsafe` code does not help.
-- Without assembly code, FFmpeg needs approximately the same time as the port.
-- In H.264, the largest part of the difference is the control code, such as the decisions about the edges. In VP9 and in the encoders, it is the code for samples and transforms.
-- The Go runtime needs approximately 1% of the time. But an allocation for each block needed 20% of the time of the VP9 decoder.
+The assembly functions were up to 3 times faster than the vector functions, but the effect on the VP9 decoder was too small to measure.
 
 A vector shift by a variable number of bits is very slow in Go 1.27, because it mixes SSE and AVX instructions. Use `ShiftRight` with a vector of shifts. This change made the scaler 3 to 7 times faster.
 
@@ -1079,6 +1091,7 @@ These parts have a different behaviour:
 - The filters `alphaextract` and `extractplanes` read the correct alpha of the format `ya8`. FFmpeg reads the alpha of the next pixel.
 - For 14-bit formats, the filter `yadif` gives the same result as the C code of FFmpeg. The x86 assembly code of FFmpeg has an overflow and gives a different result.
 - The filters `yadif` and `bwdif` copy closed captions from the source frame. FFmpeg divides the captions between the output frames.
+- The filters `w3fdif` and `estdif` also copy closed captions from the source frame.
 - The filter `haldclut` reads the correct colors from a table in a planar format with integers. FFmpeg exchanges the three colors.
 - With a negative input limit, the filter `colorlevels` finds the limits of each channel in planar formats. FFmpeg uses the values of the green channel for all channels.
 - The automatic modes of `colorcorrect` give the same result as FFmpeg with one filter thread. The result of FFmpeg depends on the number of threads.
@@ -1096,6 +1109,7 @@ These parts have a different behaviour:
 - For formats with more than 12 bits, the filter `phase` calculates its sums without an overflow.
 - The filter `lumakey` has no integer overflow for formats with 16 bits.
 - The filter `paletteuse` does not have the option `debug_kdtree`. It accepts a palette without opaque colors, which stops FFmpeg with a crash.
+- With the option `pal8`, the filter `elbg` sets the entries of the palette that it does not use to zero. FFmpeg does not write them. For formats without alpha, the option `use_alpha` has no effect. FFmpeg reads the byte of a different pixel.
 - In the filter `geq`, an expression can use the sums of any plane, such as `lumsum`. In FFmpeg, the sums of a plane that has not had its turn stop the program with a crash.
 - If an expression of the filter `geq` or `lut2` gives a negative value or a value that is too large, the port gives the result of FFmpeg on x86 on all processors. The result of FFmpeg is different on ARM.
 - With the option `block_size`, the filter `crossfeed` does not send an empty frame before the first block. It fills a short last block with silence. FFmpeg uses samples of an older block and sends too many samples.
@@ -1116,6 +1130,7 @@ These parts have a different behaviour:
 - The filter `blurdetect` finds no edges at the borders of a plane. If the planes have different sizes, FFmpeg uses old values from the previous plane there.
 - For the formats `0rgb` and `rgb0`, and the similar formats, the filter `displace` moves all the colors. FFmpeg moves the first three bytes only.
 - The filter `idet` shows its results one time. FFmpeg makes each graph two times and also shows results without frames for the other one.
+- The filter `corr` gives the same result as FFmpeg with one filter thread. With more threads, FFmpeg adds the sums in a different order, and the last digits can change.
 - The filter `zoompan` gives the same result as the C code of FFmpeg (`-cpuflags 0`). The x86 assembly code of the scaler rounds some values differently.
 - The source `smptehdbars` marks its frames as BT.709, which is correct for its colors. FFmpeg marks them as BT.470 BG, because it compares the wrong name.
 - FFmpeg 9.1 stops with a failed assertion if `streamselect` or `astreamselect` has more than one output. Here, these filters can have several outputs.

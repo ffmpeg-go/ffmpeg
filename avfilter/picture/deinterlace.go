@@ -36,10 +36,7 @@ func init() {
 			Inputs: avfilter.VideoPads, Outputs: avfilter.VideoPads, Timeline: avfilter.InternalTimeline,
 			New: func(c *avfilter.Context, o *avutil.Options) (avfilter.Filter, error) {
 				mode := o.NamedInt("mode", mode, 0, len(modes)-1, modes)
-				d := &deinterlacer{context: c, rowFilter: create(mode), eachField: mode&1 != 0}
-				d.parity = o.NamedInt("parity", -1, -1, 1, map[string]int{"tff": 0, "bff": 1, "auto": -1})
-				d.onlyInterlaced = o.NamedInt("deint", 0, 0, 1, map[string]int{"all": 0, "interlaced": 1}) == 1
-				return d, nil
+				return &deinterlacer{fieldSettings: newFieldSettings(c, o, adaptiveFormats, mode&1 != 0), rowFilter: create(mode), scalesDurations: true}, nil
 			},
 		})
 	}
@@ -49,14 +46,76 @@ func init() {
 	register("bwdif", map[string]int{"send_frame": 0, "send_field": 1}, 1, func(int) rowFilter { return bwdif{} })
 }
 
-// deinterlacer is the common part of the filters. It keeps three pictures and calculates the missing rows of the one in
-// the middle. The two filters are different only in the calculation for a row.
-type deinterlacer struct {
-	rowFilter
-	context        *avfilter.Context
+// adaptiveFormats are the pixel formats of the filters yadif and bwdif.
+const adaptiveFormats = pixels.YUVFormats8 + "yuvj411p " + pixels.YUVFormats16 + "yuva420p9 yuva422p9 yuva444p9 yuva420p10 yuva422p10 yuva444p10 " +
+	"yuva420p16 yuva422p16 yuva444p16 gbrp gbrp9 gbrp10 gbrp12 gbrp14 gbrp16 gbrap gbrap16 gray gray16"
+
+// fieldSettings has the options that all filters for interlaced pictures have.
+type fieldSettings struct {
+	pixels.FormatFilter
 	eachField      bool // Send a frame for each field, not for each frame.
 	parity         int  // The first field: 0 for the top field, 1 for the bottom field, and -1 if the frame tells it.
 	onlyInterlaced bool // Do not change the frames without the mark for interlaced pictures.
+}
+
+// newFieldSettings reads the options.
+//
+// Parameters:
+//   - c: the context of the filter.
+//   - o: the options.
+//   - formats: the names of the pixel formats, with spaces between them.
+//   - eachField: refer to [fieldSettings].
+func newFieldSettings(c *avfilter.Context, o *avutil.Options, formats string, eachField bool) fieldSettings {
+	return fieldSettings{
+		FormatFilter: pixels.NewFormatFilter(c, formats), eachField: eachField,
+		parity:         o.NamedInt("parity", -1, -1, 1, map[string]int{"tff": 0, "bff": 1, "auto": -1}),
+		onlyInterlaced: o.NamedInt("deint", 0, 0, 1, map[string]int{"all": 0, "interlaced": 1}) == 1,
+	}
+}
+
+// configureTimes sets the time base and the frame rate of the output. The times of the output have two times the resolution
+// of the input, because a field can be between two frames.
+//
+// Parameters:
+//   - out: the output.
+func (f *fieldSettings) configureTimes(out *avfilter.Link) {
+	in := f.Context.Inputs[0]
+	out.TimeBase = in.TimeBase.Mul(avutil.Rational{Num: 1, Den: 2})
+	if f.eachField {
+		out.FrameRate = in.FrameRate.Mul(avutil.Rational{Num: 2, Den: 1})
+	}
+}
+
+// passes tells if the filter must not change a frame.
+//
+// Parameters:
+//   - frame: the frame.
+func (f *fieldSettings) passes(frame *avutil.Frame) bool {
+	return f.Context.Disabled || f.onlyInterlaced && !frame.Interlaced
+}
+
+// firstRow returns the index of the first row of a field. The result is 0 for the top field and 1 for the bottom field.
+//
+// Parameters:
+//   - frame: the picture that has the field.
+//   - second: use the second field, not the first one.
+func (f *fieldSettings) firstRow(frame *avutil.Frame, second bool) int {
+	topFirst := f.parity == 0
+	if f.parity < 0 {
+		topFirst = !frame.Interlaced || frame.TopFieldFirst
+	}
+	if topFirst == second {
+		return 1
+	}
+	return 0
+}
+
+// deinterlacer is the common part of the filters. It keeps three pictures and calculates the missing rows of the one in
+// the middle. The filters are different only in the calculation for a row.
+type deinterlacer struct {
+	fieldSettings
+	rowFilter
+	scalesDurations bool // Convert the duration of a frame to the time base of the output. Only w3fdif does not do this.
 
 	previous, current, next *avutil.Frame
 	pending                 bool // The filter must send the second field of the current picture.
@@ -89,22 +148,10 @@ type fieldRows struct {
 	farAbove, farBelow []uint16
 }
 
-// Negotiate implements [avfilter.Negotiator].
-func (d *deinterlacer) Negotiate() error {
-	d.context.SetCommon(avfilter.Formats{PixelFormats: avfilter.NewList(avfilter.PixelFormatsByName(
-		pixels.YUVFormats8 + "yuvj411p " + pixels.YUVFormats16 + "yuva420p9 yuva422p9 yuva444p9 yuva420p10 yuva422p10 yuva444p10 " +
-			"yuva420p16 yuva422p16 yuva444p16 gbrp gbrp9 gbrp10 gbrp12 gbrp14 gbrp16 gbrap gbrap16 gray gray16")...)})
-	return nil
-}
-
-// ConfigureOutput implements [avfilter.OutputConfigurer]. The times of the output have two times the resolution of the
-// input, because a field can be between two frames.
+// ConfigureOutput implements [avfilter.OutputConfigurer].
 func (d *deinterlacer) ConfigureOutput(out *avfilter.Link) error {
-	in := d.context.Inputs[0]
-	out.TimeBase = in.TimeBase.Mul(avutil.Rational{Num: 1, Den: 2})
-	if d.eachField {
-		out.FrameRate = in.FrameRate.Mul(avutil.Rational{Num: 2, Den: 1})
-	}
+	in := d.Context.Inputs[0]
+	d.configureTimes(out)
 	d.buffer = make([]uint16, fieldRowCount*in.Width)
 	return d.checkSize(in)
 }
@@ -138,7 +185,7 @@ func (d *deinterlacer) FilterFrame(_ *avfilter.Link, frame *avutil.Frame) error 
 	if d.previous == nil {
 		return nil
 	}
-	if !d.context.Disabled && (!d.onlyInterlaced || d.current.Interlaced) {
+	if !d.passes(d.current) {
 		return d.send(false)
 	}
 	d.previous.Release()
@@ -147,8 +194,10 @@ func (d *deinterlacer) FilterFrame(_ *avfilter.Link, frame *avutil.Frame) error 
 	if out.PTS != avutil.NoTimestamp {
 		out.PTS *= 2
 	}
-	out.Duration *= 2
-	return d.context.Outputs[0].Push(out)
+	if d.scalesDurations {
+		out.Duration *= 2
+	}
+	return d.Context.Outputs[0].Push(out)
 }
 
 // RequestFrame implements [avfilter.Requester].
@@ -159,7 +208,7 @@ func (d *deinterlacer) RequestFrame(*avfilter.Link) error {
 	if d.ending {
 		return io.EOF
 	}
-	in := d.context.Inputs[0]
+	in := d.Context.Inputs[0]
 	err := in.RequestFrame()
 	if err != io.EOF || d.current == nil {
 		return err
@@ -178,7 +227,7 @@ func (d *deinterlacer) RequestFrame(*avfilter.Link) error {
 // Parameters:
 //   - second: use the second field, not the first one.
 func (d *deinterlacer) send(second bool) error {
-	out, err := d.context.Outputs[0].NewVideoFrame()
+	out, err := d.Context.Outputs[0].NewVideoFrame()
 	if err != nil {
 		return err
 	}
@@ -187,7 +236,7 @@ func (d *deinterlacer) send(second bool) error {
 	if out.PTS != avutil.NoTimestamp {
 		out.PTS *= 2
 	}
-	if !d.eachField {
+	if !d.eachField && d.scalesDurations {
 		out.Duration *= 2
 	}
 	if second {
@@ -197,27 +246,19 @@ func (d *deinterlacer) send(second bool) error {
 		}
 		d.rows.last = d.rows.last || d.ending
 	}
-	topFirst := d.parity == 0
-	if d.parity < 0 {
-		topFirst = !d.current.Interlaced || d.current.TopFieldFirst
-	}
-	d.draw(out, topFirst == second, second)
+	d.draw(out, d.firstRow(d.current, second), second)
 	d.rows.last = false
 	d.pending = d.eachField && !second
-	return d.context.Outputs[0].Push(out)
+	return d.Context.Outputs[0].Push(out)
 }
 
 // draw writes the picture. It copies the rows of one field and calculates the other rows.
 //
 // Parameters:
 //   - out: receives the picture.
-//   - bottom: copy the bottom field, which has the rows 1, 3, 5 and so on.
+//   - copied: the first row to copy. It is 0 for the top field and 1 for the bottom field.
 //   - second: the field is the second one of the current picture.
-func (d *deinterlacer) draw(out *avutil.Frame, bottom, second bool) {
-	copied := 0
-	if bottom {
-		copied = 1
-	}
+func (d *deinterlacer) draw(out *avutil.Frame, copied int, second bool) {
 	depth := out.PixelFormat.Descriptor().Component[0].Depth
 	for plane := range out.Data {
 		width, height := pixels.PlaneSize(out, plane)
