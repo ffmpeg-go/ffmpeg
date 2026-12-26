@@ -315,6 +315,9 @@ func (s *encodedStream) open(p avfilter.Properties, first *avutil.Frame) error {
 	tag := s.target.Tag
 	s.target.Parameters = *s.encoder.Parameters()
 	s.target.Pool, s.target.Device = nil, nil
+	if p.Type == avcodec.Video {
+		s.target.SideData.AddFrameData(first.SideData)
+	}
 	if s.target.AverageRate = s.target.FrameRate; tag != 0 {
 		s.target.Tag = tag
 	}
