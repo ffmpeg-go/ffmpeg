@@ -16,7 +16,11 @@
 
 package picture
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/ffmpeg-go/ffmpeg/internal/kernel"
+)
 
 // rowBytes returns the low bytes of rows.
 //
@@ -100,6 +104,24 @@ func TestFieldMatchKernels(t *testing.T) {
 		sameRows(t, findCombs, func(f func([]uint8, *[5][]uint8, int), rows [][]uint16, _ int) []uint8 {
 			in, dst := rowBytes(rows), make([]uint8, len(rows[0]))
 			f(dst, (*[5][]uint8)(in[:5]), threshold)
+			return dst
+		})
+	}
+}
+
+// TestChooseKernels compares the versions with vectors of the functions of the filter morpho with the plain versions.
+func TestChooseKernels(t *testing.T) {
+	for _, table := range []*kernel.Table[chooseFunction[uint8]]{lowerBytes, higherBytes} {
+		sameRows(t, table, func(f chooseFunction[uint8], rows [][]uint16, _ int) []uint8 {
+			in := rowBytes(rows)
+			f(in[0], in[0], in[1])
+			return in[0]
+		})
+	}
+	for _, table := range []*kernel.Table[chooseFunction[uint16]]{lowerWords, higherWords} {
+		sameRows(t, table, func(f chooseFunction[uint16], rows [][]uint16, _ int) []uint16 {
+			dst := make([]uint16, len(rows[0]))
+			f(dst, rows[0], rows[1])
 			return dst
 		})
 	}

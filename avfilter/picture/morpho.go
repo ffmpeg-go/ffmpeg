@@ -146,8 +146,12 @@ func (s *shapeFilter) change(plane int, dst, src pixels.RowSet) {
 	if s.mode > shapeDilate {
 		temporary.Data = make([]byte, dst.Width*dst.Height)
 	}
-	erode := func(dst, src pixels.RowSet) { area.apply(dst, src, smallest, 1<<((s.depth+7)&^7)-1, s.depth) }
-	dilate := func(dst, src pixels.RowSet) { area.apply(dst, src, largest, 0, s.depth) }
+	erode := func(dst, src pixels.RowSet) { applyShape(area, dst, src, lowerBytes, 0xFF) }
+	dilate := func(dst, src pixels.RowSet) { applyShape(area, dst, src, higherBytes, 0) }
+	if s.depth > 8 {
+		erode = func(dst, src pixels.RowSet) { applyShape(area, dst, src, lowerWords, 0xFFFF) }
+		dilate = func(dst, src pixels.RowSet) { applyShape(area, dst, src, higherWords, 0) }
+	}
 	switch s.mode {
 	case shapeErode:
 		erode(dst, src)
@@ -174,27 +178,27 @@ func (s *shapeFilter) change(plane int, dst, src pixels.RowSet) {
 	}
 }
 
-// apply finds the smallest or the largest value of each area. For each row of the input and for each length, it calculates a list with the
-// result for the line that starts at each position. Then it combines the lists for the lines of the shape. The time does not depend on the
-// lengths of the lines. This is the algorithm of Urbach and Wilkinson.
+// applyShape finds the smallest or the largest value of each area. For each row of the input and for each length, it calculates a list with
+// the result for the line that starts at each position. Then it combines the lists for the lines of the shape. The time does not depend on
+// the lengths of the lines. This is the algorithm of Urbach and Wilkinson.
 //
 // Parameters:
+//   - s: the shape of the area.
 //   - dst: receives the results.
 //   - src: the plane.
-//   - choose: selects the smallest or the largest value.
+//   - choose: selects the smaller or the larger value.
 //   - outside: replaces the values outside the plane. It has no effect on the result.
-//   - depth: the number of bits in a value.
-func (s *shape) apply(dst, src pixels.RowSet, choose *kernel.Table[neighborFunction], outside uint16, depth int) {
-	wide := (depth + 7) / 8
-	width, left, count := src.Width/wide, max(0, -s.minX), s.maxY-s.minY+1
+func applyShape[T uint8 | uint16](s *shape, dst, src pixels.RowSet, choose *kernel.Table[chooseFunction[T]], outside T) {
+	width := len(avutil.View[T](src.Row(0)))
+	left, count := max(0, -s.minX), s.maxY-s.minY+1
 	size := left + width + max(0, s.maxX)
 
 	// The lists of a row stay in memory until the last output row that needs them is complete.
-	lists := make([][][]uint16, count)
+	lists := make([][][]T, count)
 	for i := range lists {
-		lists[i] = make([][]uint16, len(s.lengths))
+		lists[i] = make([][]T, len(s.lengths))
 		for level := range lists[i] {
-			lists[i][level] = make([]uint16, size)
+			lists[i][level] = make([]T, size)
 		}
 	}
 	load := func(y int) {
@@ -203,49 +207,61 @@ func (s *shape) apply(dst, src pixels.RowSet, choose *kernel.Table[neighborFunct
 			levels[0][i] = outside
 		}
 		if y >= 0 && y < src.Height {
-			loadIntegers(levels[0][left:][:width], src.Row(y), depth)
+			copy(levels[0][left:], avutil.View[T](src.Row(y)))
 		}
 		for i := 1; i < len(levels); i++ {
 			step := s.lengths[i] - s.lengths[i-1]
 			before, row := levels[i-1], levels[i]
 			known := max(size-step, 0) // After this position, the added part of the line is outside the plane.
-			choose.Best(row[:known], before[:known], [][]uint16{before[min(step, size):]}, 0xFFFF, 0xFFFF)
+			choose.Best(row[:known], before[:known], before[min(step, size):])
 			copy(row[known:], before[known:])
 		}
 	}
 	for y := s.minY; y < s.maxY; y++ {
 		load(y)
 	}
-	result := make([]uint16, width)
 	for y := range dst.Height {
 		load(y + s.maxY)
+		result := avutil.View[T](dst.Row(y))
 		for i, line := range s.lines {
 			row := lists[(y+line.y-s.minY)%count][line.level][left+line.x:][:width]
 			if i == 0 {
 				copy(result, row)
 			} else {
-				choose.Best(result, result, [][]uint16{row}, 0xFFFF, 0xFFFF)
+				choose.Best(result, result, row)
 			}
-		}
-		if depth > 8 {
-			copy(avutil.View[uint16](dst.Row(y)), result)
-		} else {
-			narrow.Best(dst.Row(y), result)
 		}
 	}
 }
 
-// loadIntegers converts a row to values with 16 bits.
+// chooseFunction selects one of two values for each position.
 //
 // Parameters:
-//   - dst: receives the values.
-//   - row: the values of a picture.
-//   - depth: the number of bits in a value.
-func loadIntegers(dst []uint16, row []byte, depth int) {
-	if depth > 8 {
-		copy(dst, avutil.View[uint16](row))
-	} else {
-		widen.Best(dst, row)
+//   - dst: receives the values. It can be one of the other rows.
+//   - a, b: the rows. They have the length of dst.
+type chooseFunction[T uint8 | uint16] = func(dst, a, b []T)
+
+// These functions have versions with vectors.
+var (
+	lowerBytes  = kernel.New(chooseLower[uint8])
+	lowerWords  = kernel.New(chooseLower[uint16])
+	higherBytes = kernel.New(chooseHigher[uint8])
+	higherWords = kernel.New(chooseHigher[uint16])
+)
+
+// chooseLower selects the smaller value. Refer to [chooseFunction].
+func chooseLower[T uint8 | uint16](dst, a, b []T) {
+	a, b = a[:len(dst)], b[:len(dst)]
+	for x := range dst {
+		dst[x] = min(a[x], b[x])
+	}
+}
+
+// chooseHigher selects the larger value. Refer to [chooseFunction].
+func chooseHigher[T uint8 | uint16](dst, a, b []T) {
+	a, b = a[:len(dst)], b[:len(dst)]
+	for x := range dst {
+		dst[x] = max(a[x], b[x])
 	}
 }
 
