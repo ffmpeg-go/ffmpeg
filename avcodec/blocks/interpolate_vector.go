@@ -28,9 +28,9 @@ import (
 
 func init() { Interpolator.Add(vec.NameAVX2, interpolateAVX2, vec.HasAVX2()) }
 
-// The sum of the products is from -32*255 to 160*255. A bias makes the numbers positive, and then they fit in 16 bits.
+// The sum of the products is from -40*255 to 168*255. A bias makes the numbers positive, and then they fit in 16 bits.
 const (
-	interpolateBias  = 1 << 13
+	interpolateBias  = 1 << 14
 	interpolateShift = 7
 )
 

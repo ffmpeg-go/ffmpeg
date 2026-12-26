@@ -27,7 +27,7 @@ import (
 	"github.com/avsuite-go/ffmpeg/avutil"
 )
 
-// AppendImage adds the visible rows of all planes to data. The raw video of FFmpeg has the same order.
+// AppendImage adds the visible rows of all planes to data, and the palette if there is one. The raw video of FFmpeg has the same order.
 //
 // Parameters:
 //   - data: the memory that the function extends.
@@ -42,6 +42,10 @@ func AppendImage(data []byte, f *avutil.Frame) []byte {
 		for y := range descriptor.PlaneHeight(plane, f.Height) {
 			data = append(data, f.Data[plane][y*f.Linesize[plane]:][:sizes[plane]]...)
 		}
+	}
+	if f.PixelFormat == avutil.PixelFormatPAL8 {
+		const paletteSize = 1024
+		data = append(data, f.Data[1][:paletteSize]...)
 	}
 	return data
 }

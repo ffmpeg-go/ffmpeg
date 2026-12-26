@@ -91,6 +91,7 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avcodec/blocks` | The operations on blocks of pixels that many video codecs have in common: the transform with 8x8 coefficients, the inverse transforms for 10 and 12 bits, the movement of blocks by half and quarter pixels, and the interpolation with six pixels. It also has the transforms and the filters of WMV 8, the transforms of ProRes, and the transform for two fields of DV |
 | `avcodec/mpegenc` | The encoders for MPEG-1, MPEG-2 and MPEG-4 video, and for the formats with the same structure: H.261, H.263, Flash video, RealVideo 1 and 2, the MPEG-4 versions of Microsoft, WMV 1 and 2, motion JPEG, AMV and SpeedHQ. [The MPEG video encoders](#the-mpeg-video-encoders) describes their parts |
 | `avcodec/mpegdec` | The decoders for MPEG-4 part 2 and for the formats with the same structure: H.261, H.263, Flash video, RealVideo 1 and 2, the MPEG-4 versions of Microsoft, and WMV 7 and 8. The interface `format` has the steps that are different for each format |
+| `avcodec/rv34`, `avcodec/rv60` | The decoders for RealVideo 3 and 4, and for RealVideo 6. The package `avcodec/realvideo` has the codes that they have in common. The tests make random streams and compare them with FFmpeg |
 | `avcodec/intrax8` | The decoder for the J-pictures of WMV 8 and 9. These are intra pictures with a prediction from the adjacent pixels |
 | `avcodec/vc1` | The decoders for VC-1 and WMV 9, and for the two versions of Windows Media Image, which move and mix pictures. It also has the parser for VC-1. The type `header` has the properties of a picture, and the type `decoder` embeds it. If a picture is damaged, `avcodec/conceal` makes the macroblocks that are absent |
 | `avcodec/mpegtables` | The tables that the encoders and the decoders of the MPEG video family have in common: the variable-length codes, the matrices and the orders of the coefficients |
@@ -120,6 +121,10 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avcodec/still` | The decoders for BMP, PCX, QOI, SGI, Sun Raster, Targa, WBMP, XBM and XWD pictures |
 | `avcodec/pnm` | The decoders for PBM, PGM, PGMYUV, PPM, PAM, PFM and PHM pictures |
 | `avcodec/png`, `avcodec/gif` | The decoders for PNG and APNG, and for GIF |
+| `avcodec/tiff` | TIFF pictures with all types of compression that FFmpeg supports without LZMA, and DNG pictures from camera sensors. As in FFmpeg, usual TIFF files with tiles or with JPEG data give an empty picture. Unlike FFmpeg, the decoder keeps no tags from the file before, and it decodes Deflate data with 12 bits. The tests make random files and compare them with FFmpeg. |
+| `internal/fax` | Decompresses the formats of facsimile machines (ITU-T T.4 and T.6), which TIFF files contain |
+| `avcodec/webp` | The decoders for WebP pictures and animations. The pictures with loss are frames of VP8, which `avcodec/vp8` decodes. The tests make random pictures without loss and random animations, and compare them with FFmpeg |
+| `avcodec/jpeg2000` | JPEG 2000 pictures, also with the fast code blocks of part 15 of the standard (HTJ2K). All goroutines decode the code blocks of a picture at the same time. The tests make pictures with random data in the code blocks and compare them with FFmpeg |
 | `avcodec/jpegls` | The prediction and the codes of JPEG-LS. `avcodec/mjpeg` reads the pictures |
 | `avcodec/msrle` | The decoders for Microsoft RLE and Autodesk RLE. BMP pictures also use it |
 | `avcodec/cinepak`, `avcodec/msvideo1` | The decoders for Cinepak and Microsoft Video 1 |

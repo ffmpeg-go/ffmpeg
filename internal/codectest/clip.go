@@ -28,6 +28,10 @@ import (
 type Clip struct {
 	avcodec.Parameters
 	Packets [][]byte
+	// HasIndex tells the decoder that only the first packet is a key frame. If it is false, the C version gets key frames only.
+	HasIndex bool
+	// Options are the options of the decoder.
+	Options map[string]string
 }
 
 // NewClip makes a stream without packets.
@@ -72,8 +76,23 @@ func (c *Clip) AVI() []byte {
 	for _, p := range c.Packets {
 		packets = append(packets, chunk("00dc", p))
 	}
+	var index []byte
+	if c.HasIndex {
+		const keyFrame = 0x10
+		at := len(packets[0]) // The position of the packet in the list.
+		for i, p := range packets[1:] {
+			flags := 0
+			if i == 0 {
+				flags = keyFrame
+			}
+			index = append(index, "00dc"...)
+			index = append(index, words(flags, at, len(c.Packets[i]))...)
+			at += len(p)
+		}
+		index = chunk("idx1", index)
+	}
 	return chunk("RIFF", []byte("AVI "),
-		chunk("LIST", []byte("hdrl"), header, chunk("LIST", []byte("strl"), stream, format)), chunk("LIST", packets...))
+		chunk("LIST", []byte("hdrl"), header, chunk("LIST", []byte("strl"), stream, format)), chunk("LIST", packets...), index)
 }
 
 // Decode decodes the stream. Refer to [DecodeVideo].
@@ -98,14 +117,14 @@ func (c *Clip) decode(tb testing.TB, properties avcodec.Packet, emit func(*avuti
 		tb.Fatal(err)
 	}
 	stream := c.Parameters
-	decoder, err := avcodec.OpenDecoder(descriptor, &stream, avutil.Rational{Num: 1, Den: 25}, avutil.NewOptions(nil))
+	decoder, err := avcodec.OpenDecoder(descriptor, &stream, avutil.Rational{Num: 1, Den: 25}, avutil.NewOptions(c.Options))
 	if err != nil {
 		tb.Fatal(err)
 	}
 	defer avcodec.Close(decoder)
-	for _, p := range c.Packets {
+	for i, p := range c.Packets {
 		packet := properties
-		packet.Data = p
+		packet.Data, packet.Key = p, c.HasIndex && i == 0
 		if decoder.Decode(&packet, emit) != nil {
 			failed++
 		}

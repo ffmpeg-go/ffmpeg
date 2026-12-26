@@ -233,7 +233,7 @@ func (e *Entry) text() string {
 		}
 	case Float, Double:
 		for _, v := range e.floats() {
-			fields = append(fields, fmt.Sprintf("%.15g", v))
+			fields = append(fields, avutil.Format("%.15g", v))
 		}
 	default:
 		width := 7

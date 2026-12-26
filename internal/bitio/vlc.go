@@ -240,20 +240,39 @@ func (r *Reader) VLC(v *VLC) int32 {
 	return symbol
 }
 
+// FindLittle is [VLC.Find] for a table from [NewLittleVLC] or [NewSwappedVLC].
+//
+// Parameters:
+//   - window: the bits from [LittleReader.Window]. The first bit is the lowest one.
+func (v *VLC) FindLittle(window uint64) (symbol int32, length int) {
+	e := v.entries[window&(1<<uint(v.bits)-1)]
+	if e.length >= 0 {
+		return e.symbol, int(e.length)
+	}
+	return v.findLongLittle(e, window)
+}
+
+// findLongLittle is [VLC.FindLittle] for a code that needs more than one level.
+//
+// Parameters:
+//   - e: the entry of the first level.
+//   - window: the bits.
+func (v *VLC) findLongLittle(e vlcEntry, window uint64) (symbol int32, length int) {
+	for used := uint(v.bits); e.length < 0; {
+		window >>= used
+		length += int(used)
+		used = uint(-e.length)
+		e = v.entries[uint64(e.symbol)+window&(1<<used-1)]
+	}
+	return e.symbol, length + int(e.length)
+}
+
 // VLC reads one code and returns its symbol. If the code does not exist, the result is -1.
 //
 // Parameters:
 //   - v: the table from [NewLittleVLC] or [NewSwappedVLC].
 func (r *LittleReader) VLC(v *VLC) int32 {
-	window := r.window()
-	used := uint(v.bits)
-	e := v.entries[window&(1<<used-1)]
-	for e.length < 0 {
-		window >>= used
-		r.pos += int(used)
-		used = uint(-e.length)
-		e = v.entries[uint64(e.symbol)+window&(1<<used-1)]
-	}
-	r.pos += int(e.length)
-	return e.symbol
+	symbol, length := v.FindLittle(r.window())
+	r.pos += length
+	return symbol
 }

@@ -23,8 +23,6 @@
 package vp8
 
 import (
-	"runtime"
-
 	"github.com/avsuite-go/ffmpeg/avcodec"
 	"github.com/avsuite-go/ffmpeg/avcodec/blocks"
 	"github.com/avsuite-go/ffmpeg/avcodec/picture"
@@ -45,15 +43,46 @@ func init() {
 func register(name, longName string, v version) {
 	picture.Register(avcodec.Descriptor{Name: name, LongName: longName, Options: []string{"threads"}},
 		func(stream *avcodec.Parameters, options *avutil.Options) (picture.Reader, error) {
-			threads := options.NamedInt("threads", 0, 0, 1<<16, map[string]int{"auto": 0})
-			if threads == 0 {
-				threads = runtime.GOMAXPROCS(0)
-			}
-			d := &decoder{Base: picture.NewBase(stream), version: v, rules: v.rules(), parallel: threads > 1}
-			d.Stream.PixelFormat = avutil.PixelFormatYUV420P
-			d.model.order = zigzag
-			return d, nil
+			return newDecoder(stream, options, v), nil
 		})
+}
+
+// newDecoder makes a decoder.
+//
+// Parameters:
+//   - stream: the format of the stream.
+//   - options: the options of the decoder.
+//   - v: the rules of the format.
+func newDecoder(stream *avcodec.Parameters, options *avutil.Options, v version) *decoder {
+	d := &decoder{Base: picture.NewBase(stream), version: v, rules: v.rules(), parallel: picture.ReadThreads(options) > 1}
+	d.Stream.PixelFormat = avutil.PixelFormatYUV420P
+	d.model.order = zigzag
+	return d
+}
+
+// StillReader reads the VP8 pictures in other formats, such as WebP. All these pictures are key frames.
+type StillReader struct{ *decoder }
+
+// NewStillReader makes a reader. The caller can change the pixel format in its parameters to one with an alpha plane. The reader
+// does not change this plane.
+//
+// Parameters:
+//   - stream: the format of the stream.
+//   - options: the options of the decoder.
+func NewStillReader(stream *avcodec.Parameters, options *avutil.Options) StillReader {
+	return StillReader{newDecoder(stream, options, vp8{})}
+}
+
+// ReadPicture implements [picture.Reader].
+func (s StillReader) ReadPicture(packet *avcodec.Packet) (*avutil.Frame, error) {
+	if len(packet.Data) > 0 && packet.Data[0]&1 != 0 {
+		return nil, picture.Invalid("type of the frame")
+	}
+	f, err := s.decoder.ReadPicture(packet)
+	if f == nil && err == nil {
+		err = picture.Invalid("frame, it is hidden")
+	}
+	return f, err
 }
 
 // version has the parts that are different in the two formats.

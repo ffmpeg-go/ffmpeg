@@ -32,31 +32,15 @@ import (
 //   - down: 1 if the prediction rounds down, and 0 if not.
 type longMove func(dst, src []byte, stride, x, y, down int)
 
-// chromaMove copies a square block that moves by eighths of a pixel. Each pixel is a weighted mean of four pixels.
-//
-// Parameters:
-//   - dst: gets the block.
-//   - src: the pixels.
-//   - stride: the distance between two rows in dst and src.
-//   - x, y: the eighths of a pixel.
-//   - round: the number to add before the shift.
-type chromaMove func(dst, src []byte, stride, x, y, round int)
-
-// These functions predict blocks. The first index is 1 for the average with the pixels that are already there. The second index is
-// 1 for the smaller size: 8 for luma, and 4 for chroma.
-var (
-	longMoves   [2][2]*kernel.Table[longMove]
-	chromaMoves [2][2]*kernel.Table[chromaMove]
-)
+// longMoves has the functions that predict blocks of luma. The first index is 1 for the average with the pixels that are already
+// there. The second index is 1 for a size of 8 pixels, and 0 for 16 pixels.
+var longMoves [2][2]*kernel.Table[longMove]
 
 func init() {
 	for average := range 2 {
 		for i, size := range []int{16, 8} {
 			longMoves[average][i] = kernel.New[longMove](func(dst, src []byte, stride, x, y, down int) {
 				moveLong(dst, src, stride, size, x, y, down, average != 0)
-			})
-			chromaMoves[average][i] = kernel.New[chromaMove](func(dst, src []byte, stride, x, y, round int) {
-				moveChroma(dst, src, stride, size/2, x, y, round, average != 0)
 			})
 		}
 	}
@@ -115,27 +99,6 @@ func moveLong(dst, src []byte, stride, size, x, y, down int, average bool) {
 				pixel = byte((uint32(out[i]) + uint32(pixel) + 1) >> 1)
 			}
 			out[i] = pixel
-		}
-	}
-}
-
-// moveChroma is the plain version of the functions in chromaMoves.
-//
-// Parameters:
-//   - dst, src, stride, x, y, round: refer to chromaMove.
-//   - size: the number of columns and rows.
-//   - average: true for the average with the pixels in dst.
-func moveChroma(dst, src []byte, stride, size, x, y, round int, average bool) {
-	a, b, c, d := uint32((8-x)*(8-y)), uint32(x*(8-y)), uint32((8-x)*y), uint32(x*y)
-	for row := range size {
-		in, below := src[row*stride:][:size+1], src[(row+1)*stride:][:size+1]
-		out := dst[row*stride:][:size]
-		for i := range out {
-			pixel := (a*uint32(in[i]) + b*uint32(in[i+1]) + c*uint32(below[i]) + d*uint32(below[i+1]) + uint32(round)) >> 6
-			if average {
-				pixel = (uint32(out[i]) + pixel + 1) >> 1
-			}
-			out[i] = byte(pixel)
 		}
 	}
 }

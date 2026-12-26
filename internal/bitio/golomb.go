@@ -150,12 +150,11 @@ func (r *Reader) Interleaved() uint32 {
 	}
 }
 
-// SignedInterleaved is [Reader.Interleaved] for the signed numbers 0, 1, -1, 2, -2 and so on. The result is false if the code has
-// more than 32 bits.
+// SignedInterleaved is [Reader.Interleaved] for the signed numbers 0, 1, -1, 2, -2 and so on. The result is false, and
+// the position does not change, if the code has more than 32 bits.
 func (r *Reader) SignedInterleaved() (v int, ok bool) {
 	const ends = 0xaaaaaaaa // The bits that can end the code.
 	if r.Peek(32)&ends == 0 {
-		r.pos += 8
 		return 0, false
 	}
 	return -int(Unzigzag(r.Interleaved())), true

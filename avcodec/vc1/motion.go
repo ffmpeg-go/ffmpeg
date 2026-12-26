@@ -249,7 +249,7 @@ func (d *decoder) moveChroma(m *movement, x, y int, at, v point, size int) {
 		}
 		t := &d.targets[i]
 		stride := a.plane.Stride * a.step
-		chromaMoves[average][small].Best(t.pix[y*t.stride+x:], d.fetch(&a, size+1), stride, v.x&3*2, v.y&3*2, round)
+		blocks.EighthPels[average][small].Best(t.pix[y*t.stride+x:], d.fetch(&a, size+1), stride, v.x&3*2, v.y&3*2, round)
 	}
 }
 

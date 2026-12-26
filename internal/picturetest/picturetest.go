@@ -202,24 +202,11 @@ func (s Stream) Summary(tb testing.TB) string {
 	)
 	failed := s.Decode(tb, func(f *avutil.Frame) error {
 		format = fmt.Sprintf("%s %dx%d", f.PixelFormat, f.Width, f.Height)
-		sum = crc32.Update(sum, crc32.IEEETable, image(f))
+		sum = crc32.Update(sum, crc32.IEEETable, codectest.AppendImage(nil, f))
 		frames++
 		return nil
 	})
 	return fmt.Sprintf("%s %d %08x %d", format, frames, sum, failed)
-}
-
-// image returns the raw video of a frame.
-//
-// Parameters:
-//   - f: the frame.
-func image(f *avutil.Frame) []byte {
-	const paletteSize = 1024
-	data := codectest.AppendImage(nil, f)
-	if f.PixelFormat == avutil.PixelFormatPAL8 {
-		data = append(data[:f.Width*f.Height], f.Data[1][:paletteSize]...)
-	}
-	return data
 }
 
 // Check decodes the files of an archive and compares each result with a line of a list. If there is a C version, the function
@@ -276,7 +263,7 @@ func compare(t *testing.T, name string, file []byte) {
 	want := reftest.FFmpeg(t, arguments...)
 	var got []byte
 	NewStream(t, name, file).Decode(t, func(f *avutil.Frame) error {
-		got = append(got, image(f)...)
+		got = codectest.AppendImage(got, f)
 		return nil
 	})
 	if !bytes.Equal(got, want) {

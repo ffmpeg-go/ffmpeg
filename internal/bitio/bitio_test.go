@@ -344,7 +344,7 @@ func TestInterleaved(t *testing.T) {
 		}
 	}
 	r := NewReader(make([]byte, 9))
-	if _, ok := r.SignedInterleaved(); ok || r.Position() != 8 {
+	if _, ok := r.SignedInterleaved(); ok || r.Position() != 0 {
 		t.Errorf("a code without an end: %v at %d", ok, r.Position())
 	}
 }
