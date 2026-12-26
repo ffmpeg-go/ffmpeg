@@ -466,6 +466,13 @@ func (s *inputStream) filterPacket(p *avcodec.Packet) error {
 		sendErr = s.send(p, dts)
 		return sendErr
 	})
+	if err == io.EOF {
+		// The filter needs no more packets. As in FFmpeg, this stops the file.
+		if p == nil {
+			return nil
+		}
+		return s.file.end()
+	}
 	if err != nil && sendErr == nil {
 		s.file.conversion.log.Print(cmdutil.LogError, "stream #%d:%d: Error applying bitstream filters to a packet: %v", s.file.index, s.index, err)
 		if !s.file.conversion.command.flag("xerror", false) {

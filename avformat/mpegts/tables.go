@@ -179,7 +179,7 @@ var (
 		typeMPEG1Video: avcodec.MPEG2Video, typeMPEG2Video: avcodec.MPEG2Video, typeMPEG1Audio: avcodec.MP3,
 		typeMPEG2Audio: avcodec.MP3, typeAAC: avcodec.AAC, typeMPEG4Video: avcodec.MPEG4, typeH264: avcodec.H264,
 		typeMPEG4Audio: avcodec.AAC, typeMVC: avcodec.H264, typeJPEG2000: avcodec.JPEG2000, typeHEVC: avcodec.HEVC,
-		typeJPEGXS: "jpegxs", typeLCEVC: "lcevc", typeVVC: avcodec.VVC, typeCAVS: "cavs", typeDirac: "dirac",
+		typeJPEGXS: "jpegxs", typeLCEVC: avcodec.LCEVC, typeVVC: avcodec.VVC, typeCAVS: "cavs", typeDirac: "dirac",
 		typeAVS2: "avs2", typeAVS3: "avs3", typeVC1: avcodec.VC1,
 		// Some programs use the type LATM for AAC with ADTS headers. Thus the data gives the codec for that type.
 	}
@@ -212,7 +212,7 @@ var (
 var (
 	broadcastTypes = map[avcodec.ID]byte{
 		avcodec.MPEG1Video: typeMPEG2Video, avcodec.MPEG2Video: typeMPEG2Video, avcodec.MPEG4: typeMPEG4Video,
-		avcodec.H264: typeH264, avcodec.HEVC: typeHEVC, avcodec.VVC: typeVVC, "lcevc": typeLCEVC, "cavs": typeCAVS,
+		avcodec.H264: typeH264, avcodec.HEVC: typeHEVC, avcodec.VVC: typeVVC, avcodec.LCEVC: typeLCEVC, "cavs": typeCAVS,
 		"avs2": typeAVS2, "avs3": typeAVS3, "dirac": typeDirac, avcodec.VC1: typeVC1, avcodec.MP2: typeMPEG1Audio,
 		avcodec.MP3: typeMPEG1Audio, avcodec.AAC: typeAAC, "aac_latm": typeLATM, avcodec.AC3: typeAC3, avcodec.EAC3: typeEAC3,
 		avcodec.DTS: typeDiscDTS, avcodec.TrueHD: typeDiscTrueHD, avcodec.Opus: typePrivate, "timed_id3": typeMetadata,
@@ -221,7 +221,7 @@ var (
 	}
 	discTypes = map[avcodec.ID]byte{
 		avcodec.MPEG2Video: typeMPEG2Video, avcodec.H264: typeH264, avcodec.VC1: typeVC1, avcodec.HEVC: typeHEVC,
-		"lcevc": typeLCEVC, "pcm_bluray": typeDiscPCM, avcodec.AC3: typeAC3, avcodec.DTS: typeDiscDTS,
+		avcodec.LCEVC: typeLCEVC, "pcm_bluray": typeDiscPCM, avcodec.AC3: typeAC3, avcodec.DTS: typeDiscDTS,
 		avcodec.TrueHD: typeDiscTrueHD, avcodec.EAC3: typeDiscEAC3, avcodec.PGSSubtitle: typeDiscGraphics,
 		"hdmv_text_subtitle": typeDiscText,
 	}
