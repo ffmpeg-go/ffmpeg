@@ -271,7 +271,8 @@ func noisePackets(p *avcodec.Parameters, count, size int, correct func(p *avcode
 
 // CheckList calls [CheckSummary] for each line of a list, with random packets. A line has the decoder, the number of channels, the
 // bits for each sample, the size of a block or zero, the header of the stream as hexadecimal digits or "-", the size of a packet,
-// and options such as bits_per_codeword=7. The result follows after " = ".
+// and options such as bits_per_codeword=7. The option rate=8000 is the sample rate, which is usually 44100. The result follows after
+// " = ".
 //
 // Parameters:
 //   - t: the test.
@@ -318,6 +319,13 @@ func parseCase(tb testing.TB, line string) (c decoderCase) {
 	p.ID, p.Layout = d.ID, avutil.DefaultLayout(channels)
 	p.Extradata, _ = hex.DecodeString(strings.TrimPrefix(header, "-"))
 	c.options = parseOptions(strings.Fields(arguments)[6:])
+	if rate, ok := c.options["rate"]; ok {
+		delete(c.options, "rate")
+		var err error
+		if p.SampleRate, err = strconv.Atoi(rate); err != nil {
+			tb.Fatalf("%q: %v", line, err)
+		}
+	}
 	return c
 }
 

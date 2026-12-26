@@ -580,7 +580,7 @@ decoder,wmalossless,core,yes,done,avcodec/wma,libavcodec/wmalosslessdec.c libavc
 decoder,wmapro,core,yes,done,avcodec/wma,libavcodec/wmaprodec.c libavcodec/wma.c libavcodec/wma_common.c,sinewin wma_freqs
 decoder,wmav1,core,yes,done,avcodec/wma,libavcodec/wmadec.c libavcodec/wma.c libavcodec/wma_common.c libavcodec/aactab.c,sinewin wma_freqs
 decoder,wmav2,core,yes,done,avcodec/wma,libavcodec/wmadec.c libavcodec/wma.c libavcodec/wma_common.c libavcodec/aactab.c,sinewin wma_freqs
-decoder,wmavoice,core,yes,todo,,libavcodec/wmavoice.c libavcodec/celp_filters.c libavcodec/acelp_vectors.c libavcodec/acelp_filters.c,lsp sinewin
+decoder,wmavoice,core,yes,done,avcodec/wmavoice,libavcodec/wmavoice.c libavcodec/celp_filters.c libavcodec/acelp_vectors.c libavcodec/acelp_filters.c,lsp sinewin
 decoder,wmv1,core,yes,todo,,,msmpeg4dec
 decoder,wmv2,core,yes,todo,,libavcodec/wmv2dec.c libavcodec/wmv2data.c,blockdsp error_resilience idctdsp intrax8 msmpeg4dec qpeldsp videodsp wmv2dsp
 decoder,wmv3,core,yes,todo,,,vc1_decoder
