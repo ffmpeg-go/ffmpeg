@@ -88,7 +88,7 @@ func filterPlaneEdge(pixels []byte, at, stride, qscale int, down bool) {
 		case change >= strength:
 			change = 2*strength - change
 		}
-		p[across], p[2*across] = clipByte(int32(b+change)), clipByte(int32(c-change))
+		p[across], p[2*across] = byte(min(max(b+change, 0), 255)), byte(min(max(c-change, 0), 255))
 		limit := absolute(change) >> 1
 		change = min(max((a-d)/4, -limit), limit)
 		p[0], p[3*across] = byte(a-change), byte(d+change)

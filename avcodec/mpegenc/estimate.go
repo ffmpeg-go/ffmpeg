@@ -19,9 +19,10 @@
 package mpegenc
 
 import (
-	"github.com/ffmpeg-go/ffmpeg/avcodec"
 	"math"
 
+	"github.com/ffmpeg-go/ffmpeg/avcodec"
+	"github.com/ffmpeg-go/ffmpeg/avcodec/blocks"
 	"github.com/ffmpeg-go/ffmpeg/avutil"
 )
 
@@ -194,7 +195,7 @@ func (s *slice) estimateInter() {
 	sum := addPixels16.Best(block, stride)
 	variance := s.measureVariance(block, sum)
 
-	p := s.newProbe(size16, 16, 0, 0)
+	p := s.newProbe(blocks.Size16, 16, 0, 0)
 	if s.options.method != methodZero {
 		n := s.readNeighbors(s.current.vectors, s.blocks[0], s.blockStride, 2, s.vectorShift)
 		m.predicted = n.left
@@ -269,7 +270,7 @@ func (s *slice) scoreIntra(block []byte, sum, variance int) int {
 				row[x] = mean
 			}
 		}
-		score = s.compareFinal.functions[size16](s, s.motion.scratch, block, stride, 16)
+		score = s.compareFinal.functions[blocks.Size16](s, s.motion.scratch, block, stride, 16)
 	}
 	return score + s.motion.penalty.final*16 + s.options.intraPenalty
 }
@@ -353,13 +354,13 @@ func (s *slice) searchBlocks(v point) int {
 			}
 		}
 		predicted := m.predicted
-		p := s.newProbe(size8, 8, i, i)
+		p := s.newProbe(blocks.Size8, 8, i, i)
 		p.searchPart(&n, s.vectors.inter, 1<<16>>shift)
 		p.finish()
 		if measureAgain {
 			mask := 1<<shift - 1
 			full := p.best.shift(shift)
-			s.moveBlock(m.pixelMode, m.scratch[8*(i&1)+8*(i>>1)*stride:], m.target[i].pixels(0, full.x+full.y*stride), stride, size8, 8,
+			s.moveBlock(m.pixelMode, m.scratch[8*(i&1)+8*(i>>1)*stride:], m.target[i].pixels(0, full.x+full.y*stride), stride, blocks.Size8, 8,
 				point{p.best.x & mask, p.best.y & mask})
 			m.predicted = predicted
 			total += m.cost(p.best, m.penalty.final)
@@ -378,16 +379,16 @@ func (s *slice) searchBlocks(v point) int {
 		return noScore
 	}
 	if measureAgain {
-		total += s.compareFinal.functions[size16](s, m.source[0].pixels(0, 0), m.scratch, stride, 16)
+		total += s.compareFinal.functions[blocks.Size16](s, m.source[0].pixels(0, 0), m.scratch, stride, 16)
 	}
 	if s.compareFinal.chroma {
 		chroma := point{roundChroma(sum.x), roundChroma(sum.y)}
 		full, stride := chroma.shift(1), m.stride[1]
 		for i := range 2 {
-			halfPels[m.pixelMode][size8][chroma.x&1+chroma.y&1*2].Best(m.scratch[8*i:], m.target[0].pixels(1+i, full.x+full.y*stride), stride, 8)
+			blocks.HalfPels[m.pixelMode][blocks.Size8][chroma.x&1+chroma.y&1*2].Best(m.scratch[8*i:], m.target[0].pixels(1+i, full.x+full.y*stride), stride, 8)
 		}
 		for i := range 2 {
-			total += s.compareFinal.functions[size8](s, m.source[0].pixels(1+i, 0), m.scratch[8*i:], stride, 8)
+			total += s.compareFinal.functions[blocks.Size8](s, m.source[0].pixels(1+i, 0), m.scratch[8*i:], stride, 8)
 		}
 	}
 	m.predicted = v
@@ -468,15 +469,15 @@ func (s *slice) searchFields(target int, tables *fieldVectors, selections *[2][]
 			}
 			m.predicted = n.left
 			n.previous = point{v.x, v.y / 2}
-			p := s.newProbe(size16, 8, field, target+reference)
+			p := s.newProbe(blocks.Size16, 8, field, target+reference)
 			p.searchPart(&n, table, 1<<15)
 			p.finish()
 			table[xy] = p.best.vector()
 			score := p.score + m.penalty.final
 			if s.compareSub.method.method() != s.compareFinal.method.method() {
 				full := p.best.shift(1)
-				halfPels[m.pixelMode][size16][p.best.x&1+p.best.y&1*2].Best(m.scratch, m.target[target+reference].pixels(0, full.x+full.y*stride), stride, 8)
-				score = s.compareFinal.functions[size16](s, m.source[field].pixels(0, 0), m.scratch, stride, 8)
+				blocks.HalfPels[m.pixelMode][blocks.Size16][p.best.x&1+p.best.y&1*2].Best(m.scratch, m.target[target+reference].pixels(0, full.x+full.y*stride), stride, 8)
+				score = s.compareFinal.functions[blocks.Size16](s, m.source[field].pixels(0, 0), m.scratch, stride, 8)
 				score += m.cost(p.best, m.penalty.final) + m.penalty.final
 			}
 			if field != reference {
@@ -523,7 +524,7 @@ func (s *slice) estimateFirst() {
 		n.median = medianPoint(n.left, n.top, n.topRight)
 		m.predicted = n.median
 	}
-	p := s.newProbe(size16, 16, 0, 0)
+	p := s.newProbe(blocks.Size16, 16, 0, 0)
 	p.search(&n, table, 1<<16>>shift)
 	table[xy] = p.best.scale(1 << shift).vector()
 }
@@ -542,7 +543,7 @@ func (s *slice) estimateDirection(table []vector, target, code, scale int) int {
 	m.still = false
 	m.costs = &s.vectorCosts[code]
 	s.setLimits()
-	p := s.newProbe(size16, 16, 0, target)
+	p := s.newProbe(blocks.Size16, 16, 0, target)
 	if s.options.method != methodZero {
 		n := s.readNeighbors(table, s.xy, s.mbStride, 1, s.vectorShift)
 		m.predicted = n.left
@@ -582,19 +583,19 @@ func (v vectorPair) hash() int {
 func (s *slice) measurePair(v, predicted vectorPair) int {
 	m, stride, mask := &s.motion, s.motion.stride[0], 1<<s.vectorShift-1
 	for i, vector := range [2]point{v.forward, v.backward} {
-		mode := movePut
+		mode := blocks.Put
 		if i == 1 {
-			mode = moveAverage
+			mode = blocks.Average
 		}
 		full := vector.shift(s.vectorShift)
-		s.moveBlock(mode, m.scratch, m.target[2*i].pixels(0, full.x+full.y*stride), stride, size16, 16, point{vector.x & mask, vector.y & mask})
+		s.moveBlock(mode, m.scratch, m.target[2*i].pixels(0, full.x+full.y*stride), stride, blocks.Size16, 16, point{vector.x & mask, vector.y & mask})
 	}
 	cost := func(costs *[2*maxDistance + 1]uint8, d point) int {
 		return (int(costs[d.x+maxDistance]) + int(costs[d.y+maxDistance])) * m.penalty.final
 	}
 	return cost(&s.vectorCosts[s.searchCodes[0]], v.forward.sub(predicted.forward)) +
 		cost(&s.vectorCosts[s.searchCodes[1]], v.backward.sub(predicted.backward)) +
-		s.compareFinal.functions[size16](s, m.source[0].pixels(0, 0), m.scratch, stride, 16)
+		s.compareFinal.functions[blocks.Size16](s, m.source[0].pixels(0, 0), m.scratch, stride, 16)
 }
 
 // pairSteps has the small changes to try for the vectors of two pictures. Each second step is the opposite of the step before
@@ -717,7 +718,7 @@ func (s *slice) estimateDirect() int {
 		n.top, n.topRight = clip(table[xy-s.mbStride]), clip(table[xy-s.mbStride+1])
 		n.median = medianPoint(n.left, n.top, n.topRight)
 	}
-	p := s.newProbe(size16, 16, 0, 0)
+	p := s.newProbe(blocks.Size16, 16, 0, 0)
 	p.search(&n, table, 1<<16>>shift)
 	if m.still {
 		p.best = point{}

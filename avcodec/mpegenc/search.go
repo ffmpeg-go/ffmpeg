@@ -22,6 +22,7 @@ import (
 	"cmp"
 	"math"
 
+	"github.com/ffmpeg-go/ffmpeg/avcodec/blocks"
 	"github.com/ffmpeg-go/ffmpeg/avutil"
 	"github.com/ffmpeg-go/ffmpeg/internal/avsort"
 )
@@ -88,7 +89,7 @@ func medianPoint(a, b, c point) point { return point{median(a.x, b.x, c.x), medi
 // comparer is a method to compare blocks with its options.
 type comparer struct {
 	method    comparison
-	functions [blockSizes]compareFunc
+	functions [blocks.Sizes]compareFunc
 	chroma    bool // Also compare the chroma.
 }
 
@@ -160,7 +161,7 @@ type motionSearch struct {
 	varianceSum     int // The sum of the variances of the macroblocks.
 	differenceSum   int // The same sum for the differences after the motion.
 	sceneChange     int
-	pixelMode       moveMode // How to round if there is only one block.
+	pixelMode       blocks.Mode // How to round if there is only one block.
 	halfPelFunction func(p *probe)
 }
 
@@ -180,7 +181,7 @@ type probe struct {
 	m              *motionSearch
 	full           *comparer
 	factor         int // The cost of a bit.
-	size, height   int // Refer to [blockSizes].
+	size, height   int // Refer to [blocks.Sizes].
 	source, target int // The indexes of the windows.
 	shift          uint
 
@@ -191,7 +192,7 @@ type probe struct {
 // newProbe starts a search for a block.
 //
 // Parameters:
-//   - size, height: the size of the block. Refer to [blockSizes].
+//   - size, height: the size of the block. Refer to [blocks.Sizes].
 //   - source, target: the indexes of the windows for the block and for the picture to search.
 func (s *slice) newProbe(size, height, source, target int) probe {
 	s.motion.generation += 1 << (2 * mapBits)
@@ -232,14 +233,14 @@ func (p *probe) compare(c *comparer, v, part point) int {
 		}
 		score = c.functions[p.size](p.slice, m.scratch, block, stride, p.height)
 	}
-	if c.chroma && p.size == size16 {
+	if c.chroma && p.size == blocks.Size16 {
 		scratch, stride := m.scratch[16*stride:], m.stride[1]
 		offset := v.x>>1 + (v.y>>1)*stride
 		for i := range 2 {
-			halfPels[m.pixelMode][size8][chroma.x+chroma.y*2].Best(scratch[8*i:], target.pixels(1+i, offset), stride, p.height>>1)
+			blocks.HalfPels[m.pixelMode][blocks.Size8][chroma.x+chroma.y*2].Best(scratch[8*i:], target.pixels(1+i, offset), stride, p.height>>1)
 		}
 		for i := range 2 {
-			score += c.functions[size8](p.slice, scratch[8*i:], source.pixels(1+i, 0), stride, p.height>>1)
+			score += c.functions[blocks.Size8](p.slice, scratch[8*i:], source.pixels(1+i, 0), stride, p.height>>1)
 		}
 	}
 	return score
@@ -249,17 +250,17 @@ func (p *probe) compare(c *comparer, v, part point) int {
 //
 // Parameters:
 //   - mode, dst, src, stride: refer to [quarterFilter.move].
-//   - size, height: refer to [blockSizes].
+//   - size, height: refer to [blocks.Sizes].
 //   - part: the part of a pixel.
-func (s *slice) moveBlock(mode moveMode, dst, src []byte, stride, size, height int, part point) {
+func (s *slice) moveBlock(mode blocks.Mode, dst, src []byte, stride, size, height int, part point) {
 	if !s.quarter {
-		halfPels[mode][size][part.x+part.y*2].Best(dst, src, stride, height)
+		blocks.HalfPels[mode][size][part.x+part.y*2].Best(dst, src, stride, height)
 		return
 	}
 	width := 16 >> size
-	s.quarterFilter.move(mode, dst, src, stride, min(width, height), part.x+part.y*4)
+	s.quarterFilter.Move(mode, dst, src, stride, min(width, height), part.x+part.y*4)
 	if height < width { // This is a field. It has two squares.
-		s.quarterFilter.move(mode, dst[8:], src[8:], stride, height, part.x+part.y*4)
+		s.quarterFilter.Move(mode, dst[8:], src[8:], stride, height, part.x+part.y*4)
 	}
 }
 
@@ -273,9 +274,9 @@ func (p *probe) compareDirect(c *comparer, v, part point) int {
 		return impossible
 	}
 	stride, mask := m.stride[0], 1<<p.shift-1
-	count, size, height := 1, size16, 16
+	count, size, height := 1, blocks.Size16, 16
 	if p.vectorType == motion8x8 {
-		count, size, height = 4, size8, 8
+		count, size, height = 4, blocks.Size8, 8
 	}
 	for i := range count {
 		forward := m.directBasis[i].add(correction)
@@ -291,7 +292,7 @@ func (p *probe) compareDirect(c *comparer, v, part point) int {
 		for j, move := range [2]point{forward, backward} {
 			mode, target := m.pixelMode, &m.target[2*j]
 			if j == 1 {
-				mode = moveAverage
+				mode = blocks.Average
 			}
 			full, rest := move.shift(p.shift), point{move.x & mask, move.y & mask}
 			src := target.pixels(0, full.x+full.y*stride)
@@ -300,14 +301,14 @@ func (p *probe) compareDirect(c *comparer, v, part point) int {
 				// FFmpeg moves four small blocks in this mode. The filter then has a mirror in the middle.
 				for k := range 4 {
 					offset := 8*(k&1) + 8*stride*(k>>1)
-					p.moveBlock(mode, dst[offset:], src[offset:], stride, size8, 8, rest)
+					p.moveBlock(mode, dst[offset:], src[offset:], stride, blocks.Size8, 8, rest)
 				}
 				continue
 			}
 			p.moveBlock(mode, dst, src, stride, size, height, rest)
 		}
 	}
-	return c.functions[size16](p.slice, m.scratch, m.source[p.source].pixels(0, 0), stride, 16)
+	return c.functions[blocks.Size16](p.slice, m.scratch, m.source[p.source].pixels(0, 0), stride, 16)
 }
 
 // measure compares a position if it is not in the map. The result is the score with the cost of the vector.

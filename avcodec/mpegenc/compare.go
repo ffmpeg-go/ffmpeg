@@ -21,6 +21,7 @@ package mpegenc
 import (
 	"math/bits"
 
+	"github.com/ffmpeg-go/ffmpeg/avcodec/blocks"
 	"github.com/ffmpeg-go/ffmpeg/internal/kernel"
 )
 
@@ -66,8 +67,8 @@ type compareFunc func(s *slice, a, b []byte, stride, height int) int
 
 // compareSet has the functions of one method: for blocks with 16 and 8 columns, and the same for the pixels of one block.
 type compareSet struct {
-	difference [blockSizes]compareFunc
-	single     [blockSizes]compareFunc // They are nil if the method compares only two blocks.
+	difference [blocks.Sizes]compareFunc
+	single     [blocks.Sizes]compareFunc // They are nil if the method compares only two blocks.
 }
 
 // These are the functions that use most of the time.
@@ -125,8 +126,8 @@ func square(v int) int { return v * v }
 //
 // Parameters:
 //   - f: compares two squares. The parameters are the same as for [compareFunc].
-func squares(f func(s *slice, a, b []byte, stride int) int) [blockSizes]compareFunc {
-	return [blockSizes]compareFunc{
+func squares(f func(s *slice, a, b []byte, stride int) int) [blocks.Sizes]compareFunc {
+	return [blocks.Sizes]compareFunc{
 		func(s *slice, a, b []byte, stride, height int) int {
 			score := 0
 			for y := 0; y < height&^7; y += 8 {
@@ -181,8 +182,8 @@ func sse[B [16]byte | [8]byte](a, b []byte, stride, height int) int {
 //   - height: the number of rows.
 type halfSAD func(a, b []byte, stride, height int) int
 
-// newHalfSADs makes the table of the functions for each block size and position. Refer to [halfPels].
-func newHalfSADs() (table [blockSizes][4]*kernel.Table[halfSAD]) {
+// newHalfSADs makes the table of the functions for each block size and position. Refer to [blocks.HalfPels].
+func newHalfSADs() (table [blocks.Sizes][4]*kernel.Table[halfSAD]) {
 	for size, width := range []int{16, 8} {
 		for position := range 4 {
 			table[size][position] = kernel.New(newHalfSAD(width, position))
@@ -195,7 +196,7 @@ func newHalfSADs() (table [blockSizes][4]*kernel.Table[halfSAD]) {
 //
 // Parameters:
 //   - width: the number of columns.
-//   - position: refer to [halfPels].
+//   - position: refer to [blocks.HalfPels].
 func newHalfSAD(width, position int) halfSAD {
 	right, down := position&1, position>>1
 	return func(a, b []byte, stride, height int) int {
@@ -276,7 +277,7 @@ func newNoiseSSE(width int) compareFunc {
 // Parameters:
 //   - f: changes a difference before the sum.
 //   - single: true to compare the rows of the first block, and false to compare the rows of the difference.
-func rowDifferences(f func(int) int, single bool) (functions [blockSizes]compareFunc) {
+func rowDifferences(f func(int) int, single bool) (functions [blocks.Sizes]compareFunc) {
 	for i, width := range []int{16, 8} {
 		functions[i] = func(_ *slice, a, b []byte, stride, height int) int {
 			sum := 0
@@ -398,8 +399,8 @@ func sumSquares(src []byte, stride int) int {
 //   - a, b: the squares.
 //   - stride: the distance between two rows.
 func transformDifference(a, b []byte, stride int) (d block) {
-	subtractBlocks.Best(&d, a, b, stride)
-	forwardTransform.Best(&d)
+	blocks.Subtract.Best(&d, a, b, stride)
+	blocks.Forward.Best(&d)
 	return d
 }
 
@@ -408,11 +409,14 @@ func transformDifference(a, b []byte, stride int) (d block) {
 // Parameters: refer to [transformDifference].
 func (s *slice) compareTransform(a, b []byte, stride int) (sum int) {
 	d := transformDifference(a, b, stride)
-	return d.sumAbsolute()
+	return sumAbsolute(&d)
 }
 
 // sumAbsolute adds the absolute values in a block.
-func (b *block) sumAbsolute() (sum int) {
+//
+// Parameters:
+//   - b: the block.
+func sumAbsolute(b *block) (sum int) {
 	for _, v := range b {
 		sum += absolute(int(v))
 	}
@@ -436,7 +440,7 @@ func (s *slice) compareLargest(a, b []byte, stride int) (largest int) {
 func (s *slice) compareQuantizer(a, b []byte, stride int) (sum int) {
 	s.intra = false
 	var d block
-	subtractBlocks.Best(&d, a, b, stride)
+	blocks.Subtract.Best(&d, a, b, stride)
 	exact := d
 	last, _ := s.quantize(s, &d, 0, s.qscale)
 	s.lastIndex[0] = last
@@ -467,7 +471,7 @@ func (s *slice) compareRate(a, b []byte, stride int) int {
 		copy(result[y*8:][:8], b[y*stride:])
 		copy(original[y*8:][:8], a[y*stride:])
 	}
-	addBlock.Best(result[:], 8, &d)
+	blocks.Add.Best(result[:], 8, &d)
 	return sse8.Best(result[:], original[:], 8, 8) + (bits*s.qscale*s.qscale*109+64)>>7
 }
 
@@ -485,7 +489,7 @@ func (s *slice) compareBits(a, b []byte, stride int) int {
 //   - d: gets the coefficients.
 //   - a, b, stride: refer to [transformDifference].
 func (s *slice) countBits(d *block, a, b []byte, stride int) (count int) {
-	subtractBlocks.Best(d, a, b, stride)
+	blocks.Subtract.Best(d, a, b, stride)
 	last, _ := s.quantize(s, d, 0, s.qscale)
 	s.lastIndex[0] = last
 	first, lengths := 0, &s.lengths.inter

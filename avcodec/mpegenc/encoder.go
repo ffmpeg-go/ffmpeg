@@ -28,6 +28,7 @@ import (
 	"sync"
 
 	"github.com/ffmpeg-go/ffmpeg/avcodec"
+	"github.com/ffmpeg-go/ffmpeg/avcodec/blocks"
 	"github.com/ffmpeg-go/ffmpeg/avutil"
 	"github.com/ffmpeg-go/ffmpeg/internal/bitio"
 	"github.com/ffmpeg-go/ffmpeg/internal/kernel"
@@ -145,7 +146,7 @@ type properties struct {
 	interScan        *scanOrder // The order for the blocks that are not intra blocks. It is the same as scan if it is nil.
 	lengths          codeLengths
 	unquantize       unquantizer
-	inverse          *kernel.Table[func(*block)] // The inverse transform. It is inverseTransform if it is nil.
+	inverse          *kernel.Table[func(*block)] // The inverse transform. It is blocks.Inverse if it is nil.
 	changePrediction func(*slice)                // Changes the prediction of a macroblock before the encoder uses it. It can be nil.
 	usualBuffer      func(rate int64) int        // Returns the size of the buffer of a decoder for a bit rate. It can be nil.
 }
@@ -299,7 +300,7 @@ type slice struct {
 	mbX, mbY, xy           int    // The position and the index of the macroblock.
 	blocks                 [6]int // The indexes of the blocks.
 	firstLine              bool   // The macroblocks above are not in the same packet.
-	quarterFilter          quarterFilter
+	quarterFilter          blocks.QuarterFilter
 	fieldSelect            [2][2]int
 	lastDirections         directions
 	packetX, packetY       int // The first macroblock of the packet.

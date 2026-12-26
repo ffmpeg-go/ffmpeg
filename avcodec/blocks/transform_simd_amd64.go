@@ -14,18 +14,28 @@
 // MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
 // Lesser General Public License for more details.
 
-// Ported to Go from libavcodec/jfdctint_template.c and libavcodec/simple_idct_template.c in FFmpeg 9.1.
+// Ported to Go from libavcodec/jfdctint_template.c, libavcodec/simple_idct_template.c, libavcodec/pixblockdsp.c and
+// libavcodec/idctdsp.c in FFmpeg 9.1.
 
 //go:build goexperiment.simd
 
-package mpegenc
+package blocks
 
-import "simd/archsimd"
+import (
+	"simd/archsimd"
+
+	"github.com/ffmpeg-go/ffmpeg/internal/pixels"
+)
 
 func init() {
 	hasAVX2 := archsimd.X86.AVX2()
-	forwardTransform.Add("avx2", forwardDCTAVX2, hasAVX2)
-	inverseTransform.Add("avx2", inverseDCTAVX2, hasAVX2)
+	Forward.Add("avx2", forwardDCTAVX2, hasAVX2)
+	Inverse.Add("avx2", inverseDCTAVX2, hasAVX2)
+	Read.Add("avx2", readPixelsAVX2, hasAVX2)
+	Subtract.Add("avx2", subtractPixelsAVX2, hasAVX2)
+	Add.Add("avx2", addPixelsAVX2, hasAVX2)
+	Write.Add("avx2", writePixelsAVX2, hasAVX2)
+	AddMean.Add("avx2", addMeanAVX2, hasAVX2)
 }
 
 // wideRows has the rows of a block. The values have 32 bits, because the transforms need them for the products.
@@ -35,7 +45,7 @@ type wideRows [8]archsimd.Int32x8
 //
 // Parameters:
 //   - b: the block.
-func (r *wideRows) load(b *block) {
+func (r *wideRows) load(b *Block) {
 	for y := 0; y < 8; y += 2 {
 		pair := archsimd.LoadInt16x16(b[y*8:])
 		r[y], r[y+1] = pair.GetLo().ExtendToInt32(), pair.GetHi().ExtendToInt32()
@@ -46,7 +56,7 @@ func (r *wideRows) load(b *block) {
 //
 // Parameters:
 //   - b: gets the rows.
-func (r *wideRows) store(b *block) {
+func (r *wideRows) store(b *Block) {
 	for y := 0; y < 8; y += 2 {
 		left, right := r[y].ConcatPermute128Scalars(0, 2, r[y+1]), r[y].ConcatPermute128Scalars(1, 3, r[y+1])
 		left.SaturateToInt16ConcatGrouped(right).Store(b[y*8:])
@@ -112,7 +122,7 @@ func times(v archsimd.Int32x8, factor int32) archsimd.Int32x8 {
 // forwardDCTAVX2 is [forwardDCT] with vectors.
 //
 // Parameters: refer to forwardDCT.
-func forwardDCTAVX2(b *block) {
+func forwardDCTAVX2(b *Block) {
 	var r wideRows
 	r.load(b)
 	r.transpose()
@@ -160,7 +170,7 @@ func (r *wideRows) forward(isLast bool) {
 // inverseDCTAVX2 is [inverseDCT] with vectors.
 //
 // Parameters: refer to inverseDCT.
-func inverseDCTAVX2(b *block) {
+func inverseDCTAVX2(b *Block) {
 	var r wideRows
 	r.load(b)
 	r.transpose()
@@ -200,4 +210,63 @@ func (r *wideRows) inverse(isLast bool) {
 	r[1], r[6] = endInverse(a1.Add(b1), isLast), endInverse(a1.Sub(b1), isLast)
 	r[2], r[5] = endInverse(a2.Add(b2), isLast), endInverse(a2.Sub(b2), isLast)
 	r[3], r[4] = endInverse(a3.Add(b3), isLast), endInverse(a3.Sub(b3), isLast)
+}
+
+// readPixelsAVX2 is [readPixels] with vectors.
+//
+// Parameters: refer to readPixels.
+func readPixelsAVX2(b *Block, src []byte, stride int) {
+	in := pixels.NewView(src, stride, 8, 8)
+	for y := 0; y < 8; y += 2 {
+		in.LoadPair8(y*stride, (y+1)*stride).ExtendToUint16().AsInt16x16().StoreArray((*[16]int16)(b[y*8:]))
+	}
+	archsimd.ClearAVXUpperBits()
+}
+
+// subtractPixelsAVX2 is [subtractPixels] with vectors.
+//
+// Parameters: refer to subtractPixels.
+func subtractPixelsAVX2(d *Block, a, b []byte, stride int) {
+	p, q := pixels.NewView(a, stride, 8, 8), pixels.NewView(b, stride, 8, 8)
+	for y := 0; y < 8; y += 2 {
+		v := p.LoadPair8(y*stride, (y+1)*stride).ExtendToUint16().Sub(q.LoadPair8(y*stride, (y+1)*stride).ExtendToUint16())
+		v.AsInt16x16().StoreArray((*[16]int16)(d[y*8:]))
+	}
+	archsimd.ClearAVXUpperBits()
+}
+
+// addPixelsAVX2 is [addPixels] with vectors.
+//
+// Parameters: refer to addPixels.
+func addPixelsAVX2(dst []byte, stride int, b *Block) {
+	out := pixels.NewView(dst, stride, 8, 8)
+	for y := 0; y < 8; y += 2 {
+		v := out.LoadPair8(y*stride, (y+1)*stride).ExtendToUint16().AsInt16x16().AddSaturated(archsimd.LoadInt16x16Array((*[16]int16)(b[y*8:])))
+		out.StorePair8(y*stride, (y+1)*stride, pixels.LimitToBytes(v))
+	}
+	archsimd.ClearAVXUpperBits()
+}
+
+// writePixelsAVX2 is [writePixels] with vectors.
+//
+// Parameters: refer to writePixels.
+func writePixelsAVX2(dst []byte, stride int, b *Block) {
+	out := pixels.NewView(dst, stride, 8, 8)
+	for y := 0; y < 8; y += 2 {
+		out.StorePair8(y*stride, (y+1)*stride, pixels.LimitToBytes(archsimd.LoadInt16x16Array((*[16]int16)(b[y*8:]))))
+	}
+	archsimd.ClearAVXUpperBits()
+}
+
+// addMeanAVX2 is [addMean] with vectors.
+//
+// Parameters: refer to addMean.
+func addMeanAVX2(dst []byte, stride int, mean int16) {
+	pixels.PrepareSmallVectors()
+	v, out := inverseMean(mean), pixels.NewView(dst, stride, 8, 8)
+	more, less := archsimd.BroadcastUint8x16(clipByte(v)), archsimd.BroadcastUint8x16(clipByte(-v))
+	for y := 0; y < 8; y += 2 {
+		first, second := y*stride, (y+1)*stride
+		out.StorePair8(first, second, out.LoadPair8(first, second).AddSaturated(more).SubSaturated(less))
+	}
 }

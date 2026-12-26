@@ -18,6 +18,8 @@
 
 package mpegenc
 
+import "github.com/ffmpeg-go/ffmpeg/avcodec/blocks"
+
 // These are the indexes of the predictions that [slice.overlapBlock] mixes.
 const (
 	overlapMiddle = iota // With the vector of the block.
@@ -53,8 +55,8 @@ var overlapWeights = [overlapCount][64]uint16{
 // overlapBlocks predicts a macroblock with its vectors and the vectors of the blocks near it.
 //
 // Parameters:
-//   - mode: refer to [moveMode].
-func (s *slice) overlapBlocks(mode moveMode) {
+//   - mode: refer to [blocks.Mode].
+func (s *slice) overlapBlocks(mode blocks.Mode) {
 	table, picture := s.current.vectors, s.current
 	read := func(block, offset int) point { return table[s.blocks[block]+offset].point() }
 	// near has the vectors of the four blocks in the middle, and the vectors around them. A macroblock at the edge of the picture
@@ -93,10 +95,10 @@ func (s *slice) overlapBlocks(mode moveMode) {
 // overlapBlock predicts one block with 8 rows of the luma.
 //
 // Parameters:
-//   - mode: refer to [moveMode].
+//   - mode: refer to [blocks.Mode].
 //   - n: the number of the block.
 //   - vectors: the vectors for each prediction.
-func (s *slice) overlapBlock(mode moveMode, n int, vectors [overlapCount]point) {
+func (s *slice) overlapBlock(mode blocks.Mode, n int, vectors [overlapCount]point) {
 	var sums [64]uint16
 	stride, scratch := s.stride, s.motion.scratch
 	for i, v := range vectors {
@@ -104,7 +106,7 @@ func (s *slice) overlapBlock(mode moveMode, n int, vectors [overlapCount]point) 
 			at, part := s.limitPosition(point{16*s.mbX + 8*(n&1), 16*s.mbY + 8*(n>>1)}.add(v.shift(1)), point{v.x & 1, v.y & 1}, 16)
 			// The prediction in the middle stays in the first columns, because other vectors can be the same.
 			target := scratch[8*min(i, 1):]
-			halfPels[mode][size8][part.x+2*part.y].Best(target, s.fetch(&s.previous.planes[0], at.x, at.y, 9, 9), stride, 8)
+			blocks.HalfPels[mode][blocks.Size8][part.x+2*part.y].Best(target, s.fetch(&s.previous.planes[0], at.x, at.y, 9, 9), stride, 8)
 			s.addWeighted(&sums, target, &overlapWeights[i])
 			continue
 		}
