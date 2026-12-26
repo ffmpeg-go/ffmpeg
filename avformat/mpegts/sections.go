@@ -636,7 +636,7 @@ func (d *demuxer) readSplice(f *filter, _ header, _ fields, section []byte) {
 // Parameters:
 //   - p: the program.
 func (d *demuxer) clockOf(p *avformat.Program) *filter {
-	if p.PMTVersion == -1 || p.Discard == avformat.DiscardAll {
+	if p.PMTVersion == -1 || p.Discard == avcodec.DiscardAll {
 		return nil
 	}
 	return d.filters[p.PCRPID]
@@ -649,7 +649,7 @@ func (d *demuxer) readGuide(_ *filter, h header, _ fields, section []byte) {
 		d.guide.Type, d.guide.ID = avcodec.Data, "epg"
 	}
 	const scrambled = 0xFFFF
-	if d.guide.Discard == avformat.DiscardAll || h.table < tableEITFirst || h.table > tableEITLast || h.id == scrambled || d.out == nil {
+	if d.guide.Discard == avcodec.DiscardAll || h.table < tableEITFirst || h.table > tableEITLast || h.id == scrambled || d.out == nil {
 		return
 	}
 	d.sendSection(d.guide, section)

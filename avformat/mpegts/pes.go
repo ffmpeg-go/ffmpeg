@@ -252,7 +252,7 @@ func (d *demuxer) readStart(e *elementary) state {
 		return skipping
 	}
 	e.id = e.header[3]
-	unwanted := func(s *avformat.Stream) bool { return s == nil || s.Discard == avformat.DiscardAll }
+	unwanted := func(s *avformat.Stream) bool { return s == nil || s.Discard == avcodec.DiscardAll }
 	if e.stream != nil && unwanted(e.stream) && unwanted(e.core) || e.id == streamPadding {
 		return skipping
 	}

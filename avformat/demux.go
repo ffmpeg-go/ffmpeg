@@ -1037,7 +1037,7 @@ func (in *Input) readFrame(p *avcodec.Packet) error {
 			}
 			return in.finishFrame(p)
 		}
-		if s.Discard >= DiscardAll {
+		if s.Discard >= avcodec.DiscardAll {
 			p.Release()
 		} else {
 			in.parse(s, p)
@@ -1164,7 +1164,7 @@ func (in *Input) readWithPTS(p *avcodec.Packet) error {
 					next.PTS = last + next.Duration
 				}
 			}
-			if atEnd || next.PTS != avutil.NoTimestamp || s.Discard >= DiscardAll || next.DTS == avutil.NoTimestamp {
+			if atEnd || next.PTS != avutil.NoTimestamp || s.Discard >= avcodec.DiscardAll || next.DTS == avutil.NoTimestamp {
 				*p, in.ahead = *next, in.ahead[1:]
 				return nil
 			}
@@ -1184,7 +1184,7 @@ func (in *Input) readWithPTS(p *avcodec.Packet) error {
 // queuePictures puts the attached pictures into the queue, because they come before the other packets.
 func (in *Input) queuePictures() {
 	for _, s := range in.Streams {
-		if !s.Attached() || s.Discard >= DiscardAll {
+		if !s.Attached() || s.Discard >= avcodec.DiscardAll {
 			continue
 		}
 		if s.Picture == nil || len(s.Picture.Data) == 0 {

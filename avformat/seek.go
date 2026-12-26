@@ -129,7 +129,7 @@ func (in *Input) defaultStream() int {
 		if s.read.infoPackets > 0 {
 			score += 12
 		}
-		if s.Discard != DiscardAll {
+		if s.Discard != avcodec.DiscardAll {
 			score += 200
 		}
 		if score > bestScore {

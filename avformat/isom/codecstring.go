@@ -14,14 +14,19 @@
 
 // Ported to Go from libavformat/codecstring.c in FFmpeg 9.1.
 
-package avformat
+package isom
 
 import (
 	"encoding/binary"
 	"fmt"
+	"math/bits"
 
 	"github.com/ffmpeg-go/ffmpeg/avcodec"
+	"github.com/ffmpeg-go/ffmpeg/avcodec/av1"
 	"github.com/ffmpeg-go/ffmpeg/avcodec/lcevc"
+	"github.com/ffmpeg-go/ffmpeg/avcodec/nal"
+	"github.com/ffmpeg-go/ffmpeg/avformat"
+	"github.com/ffmpeg-go/ffmpeg/avutil"
 )
 
 // simpleCodecStrings contains the names of the codecs that have only one name.
@@ -33,6 +38,8 @@ var simpleCodecStrings = map[avcodec.ID]string{
 // codecStrings contains the functions for the codecs whose name depends on the extradata.
 var codecStrings = map[avcodec.ID]func(p *avcodec.Parameters) string{
 	avcodec.H264: h264String,
+	avcodec.HEVC: hevcString,
+	avcodec.AV1:  av1String,
 	avcodec.AAC:  aacString,
 	"lcevc":      lcevcString,
 }
@@ -42,7 +49,15 @@ var codecStrings = map[avcodec.ID]func(p *avcodec.Parameters) string{
 //
 // Parameters:
 //   - p: the format of the stream.
-func CodecString(p *avcodec.Parameters) string {
+//   - frameRate: the frame rate, or zero if it is not known.
+func CodecString(p *avcodec.Parameters, frameRate avutil.Rational) string {
+	if p.ID == avcodec.VP9 {
+		f, err := FindVP9Features(p, nil, frameRate)
+		if err != nil {
+			return "vp9"
+		}
+		return fmt.Sprintf("vp09.%02d.%02d.%02d", f.Profile, f.Level, f.BitDepth)
+	}
 	if name := codecStrings[p.ID]; name != nil {
 		return name(p)
 	}
@@ -67,6 +82,62 @@ func h264String(p *avcodec.Parameters) string {
 		return ""
 	}
 	return fmt.Sprintf("avc1.%02x%02x%02x", data[0], data[1], data[2])
+}
+
+// hevcString returns the name for HEVC. As in FFmpeg, there is a name only for a file with the tag hvc1 and an extradata
+// with start codes. For the parameter, refer to CodecString.
+func hevcString(p *avcodec.Parameters) string {
+	const sequenceParameters, headerSize = 33, 2
+	if p.Tag != avformat.MakeTag("hvc1") {
+		return ""
+	}
+	for unit := range nal.Units(p.Extradata) {
+		if len(unit) < headerSize || unit[0]>>1&0x3F != sequenceParameters {
+			continue
+		}
+		data := nal.Payload(unit, headerSize)[headerSize:]
+		if len(data) < 13 {
+			return ""
+		}
+		tier := 'L'
+		if data[1]&0x20 != 0 {
+			tier = 'H'
+		}
+		// The name has the bits of the compatible profiles from the last to the first.
+		compatible := bits.Reverse32(binary.BigEndian.Uint32(data[2:]))
+		name := fmt.Sprintf("hvc1.%d.%x.%c%d.%02x", data[1]&0x1F, compatible, tier, data[12], data[6])
+		if constraints := data[7] >> 4; constraints != 0 {
+			name += fmt.Sprintf(".%x", constraints)
+		}
+		return name
+	}
+	return ""
+}
+
+// av1String returns the name for AV1. For the parameter, refer to CodecString.
+func av1String(p *avcodec.Parameters) string {
+	data := p.Extradata
+	if len(data) > 4 && data[0] == 0x81 {
+		data = data[4:] // The units are after the first bytes of the configuration record.
+	}
+	s, err := av1.FindSequence(data)
+	if err != nil {
+		return ""
+	}
+	name := fmt.Sprintf("av01.%d.%02d%c.%02d", s.Profile, s.Level, "MH"[s.Tier], s.BitDepth)
+	if s.HasColor {
+		name += fmt.Sprintf(".%d.%d%d%d.%02d.%02d.%02d.%d", number(s.Monochrome), number(s.HalfWidth), number(s.HalfHeight),
+			s.SamplePosition, avutil.ColorCode(s.Primaries), avutil.ColorCode(s.Transfer), avutil.ColorCode(s.Space), number(s.FullRange))
+	}
+	return name
+}
+
+// number returns 1 for true and 0 for false.
+func number(flag bool) int {
+	if flag {
+		return 1
+	}
+	return 0
 }
 
 // lcevcString returns the name for LCEVC. For the parameter, refer to CodecString.

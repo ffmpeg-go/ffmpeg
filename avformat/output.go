@@ -357,7 +357,7 @@ func (out *Output) NextQueued(stream int) *avcodec.Packet {
 //   - name: the name of the filter.
 //   - options: the options of the filter. The map can be nil.
 func (out *Output) AddFilter(s *Stream, name string, options map[string]string) error {
-	format := avcodec.BitstreamFormat{Parameters: s.Parameters, TimeBase: s.TimeBase}
+	format := avcodec.BitstreamFormat{Parameters: s.Parameters, TimeBase: s.TimeBase, Warn: out.Warn}
 	filter, err := avcodec.NewBitstreamFilter(name, &format, options)
 	if err == nil {
 		s.write.filter, s.write.filterBase = filter, format.TimeBase

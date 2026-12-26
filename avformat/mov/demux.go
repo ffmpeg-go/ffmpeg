@@ -367,7 +367,7 @@ func (d *demuxer) ReadPacket(p *avcodec.Packet) error {
 		}
 
 		s := t.stream
-		if s.Discard == avformat.DiscardAll && t.immersive == nil {
+		if s.Discard == avcodec.DiscardAll && t.immersive == nil {
 			t.finishPacket(p, sample, d.fragment.found)
 			p.Release()
 			d.resetPacket(p)
@@ -377,7 +377,7 @@ func (d *demuxer) ReadPacket(p *avcodec.Packet) error {
 			t.sample = sample
 			return damaged("stream %d, offset 0x%x: partial file", s.Index, entry.Position)
 		}
-		if s.Discard == avformat.DiscardNonKey && !entry.Key {
+		if s.Discard == avcodec.DiscardNonKey && !entry.Key {
 			continue
 		}
 		if t.immersive != nil {
@@ -519,7 +519,7 @@ func (t *track) finishPacket(p *avcodec.Packet, sample int, fragmented bool) {
 	}
 	if i := t.runs[t.runIndex].description - 1; i >= 0 && i < t.descriptionCount && i != t.description {
 		t.description = i
-		if extradata := t.extradataAt(i); len(extradata) > 0 && s.Discard != avformat.DiscardAll {
+		if extradata := t.extradataAt(i); len(extradata) > 0 && s.Discard != avcodec.DiscardAll {
 			p.SideData.Set(avcodec.SideNewExtradata, extradata)
 		}
 	}
