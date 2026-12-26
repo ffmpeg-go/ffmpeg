@@ -135,17 +135,29 @@ func (s optionSet) forDecoder(d *avcodec.Descriptor, file *fileOptions) *avutil.
 	if slices.Contains(d.Options, "apply_cropping") {
 		values["apply_cropping"] = "0" // The program removes the invisible parts.
 	}
+	if d.Type == avcodec.Subtitle {
+		s.copyTo(values, avcodec.SubtitleOptions)
+	}
 	return avutil.NewOptions(values)
+}
+
+// copyTo copies the options that the user gave.
+//
+// Parameters:
+//   - values: gets the values.
+//   - names: the names of the options.
+func (s optionSet) copyTo(values map[string]string, names []string) {
+	for _, name := range names {
+		if value, given := s.text(name); given {
+			values[name] = value
+		}
+	}
 }
 
 // codecValues returns the values of the options that a codec reads. The parameters are those of forCodec.
 func (s optionSet) codecValues(d *avcodec.Descriptor, file *fileOptions) map[string]string {
 	values := map[string]string{}
-	for _, name := range d.Options {
-		if value, given := s.text(name); given {
-			values[name] = value
-		}
-	}
+	s.copyTo(values, d.Options)
 	if _, given := s.text("flags"); (given || file.flag("bitexact", false)) && slices.Contains(d.Options, "bitexact") {
 		values["bitexact"] = "1" // The output must not depend on the version of the program.
 	}
@@ -172,6 +184,8 @@ func init() {
 	define(forInput, valueNone, "accurate_seek find_stream_info")
 	define(forInput|forStream, valueInteger, "reinit_filter drop_changed guess_layout_max")
 	define(forInput|forStream, valueNumber, "itsscale")
+	define(forInput|forStream, valueNone, "fix_sub_duration")
+	define(forInput|forStream, valueText, strings.Join(avcodec.SubtitleOptions, " "))
 	define(forInput|forStream, valueText, "hwaccel hwaccel_device hwaccel_output_format discard")
 
 	define(forOutput, valueText, "map attach program stream_group streamid")

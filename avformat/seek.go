@@ -38,6 +38,17 @@ type Seeker interface {
 	Seek(s *Stream, time int64, flags SeekFlags) error
 }
 
+// RangeSeeker is a demuxer that can go to a time in a range. The program then uses no other method.
+type RangeSeeker interface {
+	// SeekRange goes to a time.
+	//
+	// Parameters:
+	//   - s: the stream that has the times. If it is nil, the file has several streams, and the times are in microseconds.
+	//   - low, time, high: the range, and the best time in it.
+	//   - flags: SeekAny and SeekByte.
+	SeekRange(s *Stream, low, time, high int64, flags SeekFlags) error
+}
+
 // Repositioner is a demuxer with data that belongs to its position in the file.
 type Repositioner interface {
 	// Repositioned tells the demuxer that the program changed the position of the reader.
@@ -160,6 +171,9 @@ func (in *Input) SeekRange(s *Stream, low, time, high int64, flags SeekFlags) er
 	if flags &^= SeekBackward; in.options.seekAny {
 		flags |= SeekAny
 	}
+	if d, ok := in.demuxer.(RangeSeeker); ok {
+		return in.seekInRange(d, s, low, time, high, flags)
+	}
 	direction := SeekFlags(0)
 	if uint64(time)-uint64(low) > uint64(high)-uint64(time) {
 		direction = SeekBackward
@@ -177,6 +191,30 @@ func (in *Input) SeekRange(s *Stream, low, time, high int64, flags SeekFlags) er
 	return err
 }
 
+// seekInRange goes to a time with the method of the demuxer.
+//
+// Parameters:
+//   - d: the demuxer.
+//   - s, low, time, high, flags: refer to SeekRange.
+func (in *Input) seekInRange(d RangeSeeker, s *Stream, low, time, high int64, flags SeekFlags) error {
+	in.Flush()
+	if s == nil && len(in.Streams) == 1 {
+		s = in.Streams[0]
+		time = avutil.RescaleTime(time, avutil.Microseconds, s.TimeBase)
+		if low != math.MinInt64 {
+			low = avutil.RescaleTimeRounded(low, avutil.Microseconds, s.TimeBase, avutil.RoundUp)
+		}
+		if high != math.MaxInt64 {
+			high = avutil.RescaleTimeRounded(high, avutil.Microseconds, s.TimeBase, avutil.RoundDown)
+		}
+	}
+	if err := d.SeekRange(s, low, time, high, flags); err != nil {
+		return fmt.Errorf("seek in format %s: %w", in.Format.Name, err)
+	}
+	in.queuePictures()
+	return nil
+}
+
 // Seek goes to a time.
 //
 // Parameters:
@@ -184,6 +222,13 @@ func (in *Input) SeekRange(s *Stream, low, time, high int64, flags SeekFlags) er
 //   - time: the time, or a position in the file.
 //   - flags: they tell how to find the position.
 func (in *Input) Seek(s *Stream, time int64, flags SeekFlags) error {
+	if d, ok := in.demuxer.(RangeSeeker); ok {
+		low, high := time, int64(math.MaxInt64)
+		if flags&SeekBackward != 0 {
+			low, high = math.MinInt64, time
+		}
+		return in.seekInRange(d, s, low, time, high, flags&^SeekBackward)
+	}
 	if err := in.seek(s, time, flags); err != nil {
 		return fmt.Errorf("seek in format %s: %w", in.Format.Name, err)
 	}

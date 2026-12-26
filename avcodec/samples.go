@@ -312,7 +312,8 @@ type DelayFinder interface {
 }
 
 // OpenDecoder makes a decoder. An audio decoder obeys the fields SkipStart, SkipEnd and Discard of the packets. If the option
-// "skip_manual" is on, it only adds [avutil.SkipSamples] to the frames.
+// "skip_manual" is on, it only adds [avutil.SkipSamples] to the frames. A subtitle decoder gives frames that have their times in
+// [avutil.Microseconds], and it also reads the options in [SubtitleOptions].
 //
 // Parameters:
 //   - d: the type of the decoder.
@@ -321,12 +322,23 @@ type DelayFinder interface {
 //   - options: the options of the decoder.
 func OpenDecoder(d *DecoderDescriptor, stream *Parameters, base avutil.Rational, options *avutil.Options) (Decoder, error) {
 	manual := d.Type == Audio && options.Bool("skip_manual", false)
+	var recoding recoding
+	if d.Type == Subtitle {
+		recoding = readRecoding(options)
+	}
 	decoder, err := d.New(stream, options)
 	if optionErr := options.Err(); optionErr != nil {
 		return nil, optionErr
 	}
-	if err != nil || d.Type != Audio {
-		return decoder, err
+	if err != nil {
+		return nil, err
+	}
+	switch d.Type {
+	case Audio:
+	case Subtitle:
+		return newSubtitleDecoder(decoder, d.ID, base, recoding)
+	default:
+		return decoder, nil
 	}
 	t := &trimmer{Decoder: decoder, base: base, manual: manual}
 	if delayer, ok := decoder.(Delayer); ok {

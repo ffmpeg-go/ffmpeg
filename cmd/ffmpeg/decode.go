@@ -56,6 +56,7 @@ type decoder struct {
 	length     int64
 	sampleRate int
 	rescaler   avutil.DeltaRescaler
+	subtitles  durationLimiter
 
 	frames, errors int
 }
@@ -66,6 +67,7 @@ type decoder struct {
 //   - s: the stream.
 func newDecoder(s *inputStream) (*decoder, error) {
 	d := &decoder{stream: s, last: noInstant, rescaler: avutil.DeltaRescaler{Next: avutil.NoTimestamp}}
+	d.subtitles.enabled = s.options.flag("fix_sub_duration", false)
 	var err error
 	if name, given := s.options.text("c"); given {
 		d.descriptor, err = cmdutil.FindDecoder(name)
@@ -175,12 +177,18 @@ func (d *decoder) decode(p *avcodec.Packet) error {
 //   - frame: the frame. It belongs to the function.
 func (d *decoder) emit(frame *avutil.Frame) error {
 	var base avutil.Rational
-	if d.stream.Type == avcodec.Audio {
+	d.frames++
+	switch d.stream.Type {
+	case avcodec.Audio:
 		base = d.setAudioTime(frame)
-	} else {
+	case avcodec.Subtitle:
+		base = avutil.Microseconds
+		if frame = d.subtitles.next(frame); frame == nil {
+			return nil
+		}
+	default:
 		base = d.setVideoTime(frame)
 	}
-	d.frames++
 	live := slices.DeleteFunc(slices.Clone(d.receivers), func(r frameReceiver) bool { return !r.live() })
 	if len(live) == 0 {
 		frame.Release()

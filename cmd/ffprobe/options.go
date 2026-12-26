@@ -293,7 +293,7 @@ func isInputOption(name string) bool {
 // Parameters:
 //   - name: the name of the option.
 func isCodecOption(name string) bool {
-	if slices.Contains(cmdutil.CommonCodecOptions, name) {
+	if slices.Contains(cmdutil.CommonCodecOptions, name) || slices.Contains(avcodec.SubtitleOptions, name) {
 		return true
 	}
 	for d := range avcodec.Decoders() {

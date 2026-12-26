@@ -71,11 +71,14 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avcodec/prores`, `avcodec/hap`, `avcodec/dv` | The bitstream filters `prores_metadata`, `hapqa_extract` and `dv_error_marker`. The decoders are not in the port yet |
 | `avcodec/smpte436` | Ancillary data in the form of SMPTE 436M, and the bitstream filters `eia608_to_smpte436m` and `smpte436m_to_eia608` for closed captions |
 | `avcodec/dvbsub` | The parser for DVB subtitles |
+| `avcodec/ass` | The scripts and the events of ASS and SSA. All decoders for text subtitles give such events, and all encoders read them |
+| `avcodec/textsub` | The codecs SubRip, WebVTT and plain text, and the decoders for PJS, SubViewer 1, VPlayer and Spruce STL |
 | `avcodec/exif` | The EXIF metadata of pictures: it reads and writes the directories, and finds the rotation of a picture |
 | `avcodec/xiph` | The three headers of Vorbis and Theora in the global header of a stream |
 | `avcodec/wrapped` | A codec that sends a frame through the packet functions without a copy |
 | `avformat` | The interfaces for demuxers, muxers and protocols, the work that all formats have in common, and buffered input and output |
 | `avformat/wav`, `avformat/flac`, `avformat/mp3`, `avformat/ac3`, `avformat/dts`, `avformat/aac`, `avformat/pcm`, `avformat/rawvideo` | The file formats |
+| `avformat/textsub` | The demuxers and the muxers for ASS, SRT and WebVTT files, and the demuxers for PJS, SubViewer 1, VPlayer and Spruce STL files |
 | `avformat/rawaudio` | Files that contain only ADX, G.722 or G.726 packets |
 | `avformat/apetag` | The APE tags at the end of audio files |
 | `avformat/ogg` | Ogg files with Vorbis, Opus, FLAC, Speex, Theora, VP8, Dirac and OGM streams |
@@ -115,7 +118,8 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `internal/lpc` | Linear prediction: the search for the coefficients that predict the next sample |
 | `internal/avsort` | The sort function of FFmpeg, for lists where the order of equal elements has an effect on the output |
 | `internal/libm` | Sine, cosine, exponential and Bessel functions that give the same result on all processors |
-| `internal/charset` | Conversion of the text in broadcast tables to UTF-8. It uses the package `golang.org/x/text`, because the standard library does not have these tables of characters |
+| `internal/cscan` | Reads numbers and words from text by the rules of the C function `sscanf`. Subtitle files with errors thus give the same result as in FFmpeg |
+| `internal/charset` | Conversion of the text in broadcast tables and in subtitles to UTF-8. It uses the package `golang.org/x/text`, because the standard library does not have these tables of characters |
 | `internal/textformat` | The output formats of `ffprobe`: default, compact, CSV, flat, INI, JSON and XML |
 | `internal/cmdutil` | The parts that the commands have in common, such as stream specifiers and messages |
 | `internal/components` | Imports all components, so that a command has them |
@@ -124,6 +128,7 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `internal/filtertest` | Functions that compare a filter graph with FFmpeg |
 | `internal/testmedia` | Sounds and files for tests |
 | `internal/formattest` | Tests that all containers have in common: write and read again, damaged files, random files and benchmarks |
+| `internal/subtest` | Small subtitle files for tests |
 | `internal/fate` | The programs that FFmpeg's test suite runs in addition to the commands |
 | `internal/mpegtest` | MPEG audio for tests |
 | `internal/hardwaretest` | A device in the memory of the program, for the tests of frames in a device |
@@ -173,6 +178,18 @@ The type `avformat.Output` has the work that all muxers have in common. It puts 
 6. If more than one decoder can decode a codec, set `Preferred` for the decoder that FFmpeg uses by default.
 
 A demuxer for a format with ID3v2 tags uses `id3.WithTags`. A muxer that writes pictures before the audio embeds `cover.Queue`, which keeps the audio until all pictures are there.
+
+### Add a subtitle codec
+
+A decoder for subtitles gives frames with the field `Subtitle`. The field contains regions, and each region is an image or an ASS event. The times of these frames are always in microseconds.
+
+1. For text, call `ass.NewDecoder` with a function that converts one packet to an ASS text. It supplies the header with the styles, the numbers of the events and the frames. Use `ass.Escape` for the characters that have a special function in ASS.
+2. For images, put the pixels and the colors in the region. Set `Start` and `End` in milliseconds.
+3. If the time of a frame is not the time of its packet, set `PTS`. If not, use `avutil.NoTimestamp`. `avcodec.OpenDecoder` then sets the time, and also the duration if `End` is zero. It also converts the character set.
+4. An encoder for text gets the styles from the field `SubtitleHeader`. Give the text of the event and an `ass.Receiver` to `ass.Read`. The receiver gets the text and the commands. Embed `ass.Ignorer` to ignore the commands that the format does not have.
+5. Embed `ass.Format` for the method `Parameters`.
+
+A demuxer for a text file reads the full file into the type `queue` in `avformat/textsub`. This type puts the subtitles in the order of time and supplies the seek functions. If each line has one subtitle, add only a `lineFormat`.
 
 ### Add a parser or a bitstream filter
 
@@ -805,6 +822,8 @@ The benchmark of the MP4 demuxer reads a file with 100 000 samples of 1000 bytes
 
 The benchmark of the IAMF demuxer reads 8,000 packets in 9 ms. The benchmark of the muxer writes them in 8 ms.
 
+The demuxers for text subtitles read 65 MB (SRT) to 90 MB (ASS) in each second. The decoders read 15 MB (WebVTT) to 60 MB (ASS) in each second. A subtitle file usually has less than 100 KB.
+
 The video parsers read 320 MB (H.261) to 1450 MB in each second on one core. The H.264 parser reads 400 MB in each second.
 
 The headers of AV1 have many elements. The benchmark reads the headers of 60 000 temporal units in each second, and writes those of 140 000. For H.264, it reads the headers of 230 000 pictures in each second, and writes those of 340 000. For HEVC, it reads 48 000 and writes 76 000. For VVC, it reads 51 000 and writes 115 000. For MPEG-2, it reads 170 000 and writes 300 000. For VP9, it reads 860 000 frames and writes 3 000 000.
@@ -813,7 +832,9 @@ The headers of AV1 have many elements. The benchmark reads the headers of 60 000
 
 These parts give an error:
 
-- Options for components that are not in the port yet, such as subtitles.
+- Options for components that are not in the port yet.
+- Subtitle codecs that are not in the port yet, such as MOV text, and the conversion of images to text. The port can copy these streams.
+- Subtitles in a filter graph.
 - The types of devices, because their modules are not in the port yet. The options and the filters for devices are ready.
 - The hash functions MurmurHash3 and RIPEMD in the checksum muxers.
 - The options `-stereo3d` and `-dump_attachment` of `ffmpeg`.
@@ -826,6 +847,8 @@ These parts have a different behaviour:
 
 - The command does not ask before it replaces a file. It stops, unless you use `-y`.
 - The messages on the terminal are shorter.
+- In a UTF-16 subtitle file, FFmpeg removes a part of a character that is not ASCII if it comes directly after a line break. The port keeps the character.
+- With `-stream_loop`, FFmpeg cannot go to the start of a text subtitle file, and stops with an error. The port reads the file again.
 - The command does not show the chapters and the ID3 tags of a WAV file.
 - The command does not find the size of a PNG picture in an audio file, because the decoder for this format is not in the port yet. FLAC files contain the size. For MP3 files, copy only the audio (`-map 0:a`).
 - H.264 streams with flexible macroblock order, which FFmpeg cannot decode, can have a different number of delayed frames (`has_b_frames`).

@@ -35,9 +35,9 @@ func init() {
 		{MP1, "MP1 (MPEG audio layer 1)"}, {MP2, "MP2 (MPEG audio layer 2)"}, {MP3, "MP3 (MPEG audio layer 3)"},
 		{MP3ADU, "ADU (Application Data Unit) MP3 (MPEG audio layer 3)"},
 	} {
-		d := avcodec.Descriptor{Name: string(c.id) + "float", LongName: c.name, ID: c.id, Type: avcodec.Audio}
-		avcodec.RegisterDecoder(&avcodec.DecoderDescriptor{Descriptor: d, Preferred: c.id == MP3 || c.id == MP3ADU, New: newDecoder(&floatFunctions)})
-		d.Name = string(c.id)
+		d := avcodec.Descriptor{Name: string(c.id) + "float", LongName: c.name, ID: c.id, Type: avcodec.Audio, Preferred: c.id == MP3 || c.id == MP3ADU}
+		avcodec.RegisterDecoder(&avcodec.DecoderDescriptor{Descriptor: d, New: newDecoder(&floatFunctions)})
+		d.Name, d.Preferred = string(c.id), false
 		avcodec.RegisterDecoder(&avcodec.DecoderDescriptor{Descriptor: d, New: newDecoder(&fixedFunctions)})
 	}
 }

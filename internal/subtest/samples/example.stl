@@ -1,0 +1,5 @@
+//Font select and font size
+$FontName = Arial
+
+00:00:01:00 , 00:00:02:50 , The first|subtitle
+00:00:03:00 , 00:00:04:00 , The {second} one

@@ -69,7 +69,7 @@ func newEncodedStream(base streamBase, codec string, input *inputStream, graph *
 		return nil, err
 	}
 	s := &encodedStream{streamBase: base, output: graph, descriptor: descriptor}
-	s.setEncoderTag()
+	s.setEncoderTag(descriptor)
 	options, err := s.graphOptions(input)
 	if err != nil {
 		return nil, err
@@ -99,12 +99,15 @@ func newEncodedStream(base streamBase, codec string, input *inputStream, graph *
 }
 
 // setEncoderTag adds the metadata that shows which encoder made the stream.
-func (s *encodedStream) setEncoderTag() {
+//
+// Parameters:
+//   - d: the encoder.
+func (s *streamBase) setEncoderTag(d *avcodec.EncoderDescriptor) {
 	program := avcodec.Version
 	if _, given := s.options.text("flags"); given || s.file.options.bitExact() {
 		program = "Lavc"
 	}
-	s.target.Metadata.Set("encoder", program+" "+s.descriptor.Name)
+	s.target.Metadata.Set("encoder", program+" "+d.Name)
 }
 
 // findEncoder selects an encoder.
@@ -312,17 +315,29 @@ func (s *encodedStream) open(p avfilter.Properties, first *avutil.Frame) error {
 	for _, message := range options.Warnings {
 		s.file.conversion.log.Print(cmdutil.LogWarning, "encoder %s: %s", s.descriptor.Name, message)
 	}
-	tag := s.target.Tag
-	s.target.Parameters = *s.encoder.Parameters()
-	s.target.Pool, s.target.Device = nil, nil
-	if s.target.AverageRate = s.target.FrameRate; tag != 0 {
-		s.target.Tag = tag
-	}
+	s.useEncoder(s.encoder)
+	s.target.AverageRate = s.target.FrameRate
 	if size := s.target.FrameSize; size > 0 && s.file.frames != nil {
 		s.file.frames.streams[s.frameQueue].store = &sampleStore{size: size}
 	}
 	return s.setReady(p.TimeBase)
 }
+
+// useEncoder gives the format of the packets from the encoder to the stream. The code from the option -tag does not change.
+//
+// Parameters:
+//   - encoder: the encoder.
+func (s *streamBase) useEncoder(encoder avcodec.Encoder) {
+	tag := s.target.Tag
+	s.target.Parameters = *encoder.Parameters()
+	s.target.Pool, s.target.Device = nil, nil
+	if tag != 0 {
+		s.target.Tag = tag
+	}
+}
+
+// close implements [outputStream].
+func (s *encodedStream) close() { avcodec.Close(s.encoder) }
 
 // fieldOrder returns the order of the fields that FFmpeg writes for an encoder.
 //
