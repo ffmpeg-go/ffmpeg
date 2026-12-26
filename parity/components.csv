@@ -1173,7 +1173,7 @@ demuxer,s337m,core,yes,done,avformat/rareaudio,libavformat/s337m.c libavformat/s
 demuxer,sami,core,yes,todo,,libavformat/samidec.c libavformat/subtitles.c,
 demuxer,sap,core,yes,todo,,libavformat/sapdec.c,sdp_demuxer
 demuxer,sbc,core,yes,done,avformat/rawaudio,libavformat/sbcdec.c libavformat/rawdec.c,
-demuxer,sbg,core,yes,todo,,libavformat/sbgdec.c,
+demuxer,sbg,core,yes,done,avformat/sbg,libavformat/sbgdec.c,
 demuxer,scc,core,yes,done,avformat/textsub,libavformat/sccdec.c libavformat/subtitles.c,
 demuxer,scd,core,yes,done,avformat/rareaudio,libavformat/scd.c,
 demuxer,sdns,core,yes,done,avformat/gameaudio,libavformat/sdns.c,

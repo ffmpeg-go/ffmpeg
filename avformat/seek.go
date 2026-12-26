@@ -195,6 +195,22 @@ func (in *Input) SeekRange(s *Stream, low, time, high int64, flags SeekFlags) er
 	return err
 }
 
+// RescaleRange converts a time and its limits to a different time base.
+//
+// Parameters:
+//   - from, to: the time bases.
+//   - low, time, high: the time and its limits.
+func RescaleRange(from, to avutil.Rational, low, time, high int64) (int64, int64, int64) {
+	time = avutil.RescaleTime(time, from, to)
+	if low != math.MinInt64 {
+		low = avutil.RescaleTimeRounded(low, from, to, avutil.RoundUp)
+	}
+	if high != math.MaxInt64 {
+		high = avutil.RescaleTimeRounded(high, from, to, avutil.RoundDown)
+	}
+	return low, max(min(time, high), low), high // The rounding of the time can be different.
+}
+
 // seekInRange goes to a time with the method of the demuxer.
 //
 // Parameters:
@@ -204,13 +220,7 @@ func (in *Input) seekInRange(d RangeSeeker, s *Stream, low, time, high int64, fl
 	in.Flush()
 	if s == nil && len(in.Streams) == 1 {
 		s = in.Streams[0]
-		time = avutil.RescaleTime(time, avutil.Microseconds, s.TimeBase)
-		if low != math.MinInt64 {
-			low = avutil.RescaleTimeRounded(low, avutil.Microseconds, s.TimeBase, avutil.RoundUp)
-		}
-		if high != math.MaxInt64 {
-			high = avutil.RescaleTimeRounded(high, avutil.Microseconds, s.TimeBase, avutil.RoundDown)
-		}
+		low, time, high = RescaleRange(avutil.Microseconds, s.TimeBase, low, time, high)
 	}
 	if err := d.SeekRange(s, low, time, high, flags); err != nil {
 		return fmt.Errorf("seek in format %s: %w", in.Format.Name, err)

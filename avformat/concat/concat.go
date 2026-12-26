@@ -439,7 +439,7 @@ func (d *demuxer) SeekRange(s *avformat.Stream, low, time, high int64, flags avf
 	stream := -1
 	if s != nil {
 		stream = s.Index
-		low, time, high = rescaleRange(s.TimeBase, avutil.Microseconds, low, time, high)
+		low, time, high = avformat.RescaleRange(s.TimeBase, avutil.Microseconds, low, time, high)
 	}
 	// The program closes the present file only if the seek operation is successful.
 	saved, savedNumber := d.inner, d.present
@@ -456,22 +456,6 @@ func (d *demuxer) SeekRange(s *avformat.Stream, low, time, high int64, flags avf
 		return saved.Close()
 	}
 	return nil
-}
-
-// rescaleRange converts a time and its limits to a different time base.
-//
-// Parameters:
-//   - from, to: the time bases.
-//   - low, time, high: the time and its limits.
-func rescaleRange(from, to avutil.Rational, low, time, high int64) (int64, int64, int64) {
-	time = avutil.RescaleTime(time, from, to)
-	if low != math.MinInt64 {
-		low = avutil.RescaleTimeRounded(low, from, to, avutil.RoundUp)
-	}
-	if high != math.MaxInt64 {
-		high = avutil.RescaleTimeRounded(high, from, to, avutil.RoundDown)
-	}
-	return low, max(min(time, high), low), high // The rounding of the time can be different.
 }
 
 // seek finds the file with a time and goes to the time in it.
@@ -532,7 +516,7 @@ func (d *demuxer) seekInFile(stream int, low, time, high int64, flags avformat.S
 			return fmt.Errorf("the file has no stream %d", stream)
 		}
 		s = d.inner.Streams[stream]
-		low, time, high = rescaleRange(avutil.Microseconds, s.TimeBase, low, time, high)
+		low, time, high = avformat.RescaleRange(avutil.Microseconds, s.TimeBase, low, time, high)
 	}
 	return d.inner.SeekRange(s, low, time, high, flags)
 }
