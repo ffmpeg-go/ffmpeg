@@ -2050,7 +2050,7 @@ filter,sidechaingate,core,yes,done,avfilter/sound,libavfilter/af_agate.c,
 filter,sidedata,core,yes,done,avfilter/picture,libavfilter/f_sidedata.c,
 filter,sierpinski,core,yes,done,avfilter/source,libavfilter/vsrc_sierpinski.c,
 filter,signalstats,core,yes,done,avfilter/picture,libavfilter/vf_signalstats.c,
-filter,signature,gpl,yes,todo,,libavfilter/vf_signature.c,gpl avcodec
+filter,signature,gpl,yes,done,gpl/picture,libavfilter/vf_signature.c,gpl avcodec
 filter,silencedetect,core,yes,done,avfilter/sound,libavfilter/af_silencedetect.c,
 filter,silenceremove,core,yes,done,avfilter/sound,libavfilter/af_silenceremove.c,
 filter,sinc,core,yes,done,avfilter/source,libavfilter/asrc_sinc.c,

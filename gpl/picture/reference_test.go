@@ -13,7 +13,10 @@
 package picture_test
 
 import (
+	"bytes"
 	"encoding/binary"
+	"errors"
+	"fmt"
 	"math"
 	"math/rand/v2"
 	"os"
@@ -21,8 +24,8 @@ import (
 	"strings"
 	"testing"
 
-	_ "github.com/avsuite-go/ffmpeg/avcodec/mjpeg"
 	_ "github.com/avsuite-go/ffmpeg/avcodec/png"
+	_ "github.com/avsuite-go/ffmpeg/avcodec/rawvideo"
 	"github.com/avsuite-go/ffmpeg/avfilter"
 	_ "github.com/avsuite-go/ffmpeg/avfilter/flow"
 	_ "github.com/avsuite-go/ffmpeg/avfilter/picture"
@@ -242,21 +245,21 @@ func TestNeuralDeinterlacerReference(t *testing.T) {
 	}
 }
 
-// TestObjectReference compares the filters find_rect and cover_rect. FFmpeg reads only picture files. The port reads the same data from
+// TestObjectReference compares the filters find_rect and cover_rect. FFmpeg reads only picture files. The port reads the same pictures from
 // Matroska files.
 func TestObjectReference(t *testing.T) {
 	directory := t.TempDir()
-	write := func(name, size, filter string) string {
+	write := func(name, size, codec, filter string) string {
 		name = filepath.Join(directory, name)
 		reftest.FFmpeg(t, "-f", "lavfi", "-i", "color=red:s="+size+","+filter, "-frames:v", "1", name)
-		reftest.FFmpeg(t, "-i", name, "-c", "copy", name+".mkv")
+		reftest.FFmpeg(t, "-i", name, "-c:v", codec, name+".mkv")
 		return name
 	}
 	for _, object := range []struct{ size, options string }{
 		{"21x21", "threshold=0.6"}, {"24x17", "mipmaps=1:threshold=0.8:xmin=30:ymax=70"}, {"40x32", "mipmaps=4:discard=1:threshold=0.55"},
 	} {
-		picture := write("object"+object.size+".png", object.size, "format=gray,geq='if(eq(X,Y)+eq(X,H-1-Y)+eq(floor(X*3/W),1),220,30+X)'")
-		cover := write("cover"+object.size+".jpg", object.size, "format=yuvj420p")
+		picture := write("object"+object.size+".png", object.size, "png", "format=gray,geq='if(eq(X,Y)+eq(X,H-1-Y)+eq(floor(X*3/W),1),220,30+X)'")
+		cover := write("cover"+object.size+".jpg", object.size, "rawvideo", "format=yuvj420p")
 		for _, options := range []string{"", "=mode=cover:cover=" + cover} {
 			graph := "testsrc2=d=0.6:s=160x121:r=10,format=yuv420p,find_rect=" + picture + ":" + object.options + ",cover_rect" + options
 			want := filtertest.Reference(t, graph)
@@ -265,5 +268,34 @@ func TestObjectReference(t *testing.T) {
 				t.Errorf("%s: got\n%s\nwant\n%s", graph, got, want)
 			}
 		}
+	}
+}
+
+// TestSignatureReference compares the files and the messages of the filter signature.
+func TestSignatureReference(t *testing.T) {
+	directory := t.TempDir()
+	for i, test := range []struct{ graph, options string }{
+		{"testsrc2=d=10:s=161x121", "format=xml"}, {"testsrc2=d=7:s=320x128,format=gray", "format=binary"}, {"mandelbrot=s=33x47,format=nv12,trim=end_frame=3", "format=xml"},
+		{"color=red:s=8192x4320:r=1:d=3,format=yuv420p,noise=alls=40:all_seed=3", "format=binary"},
+	} {
+		want, got := filepath.Join(directory, fmt.Sprint("want", i)), filepath.Join(directory, fmt.Sprint("got", i))
+		filtertest.Reference(t, test.graph+",signature=filename="+want+":"+test.options)
+		filtertest.Run(t, test.graph+",signature=filename="+got+":"+test.options, avfilter.Formats{})
+		wantData, wantError := os.ReadFile(want)
+		gotData, gotError := os.ReadFile(got)
+		if err := errors.Join(wantError, gotError); err != nil {
+			t.Fatal(err)
+		}
+		if !bytes.Equal(wantData, gotData) {
+			t.Errorf("%s: the files are different", test.graph)
+		}
+	}
+	const start = "testsrc2=d=20:s=160x120,split[a][b];[b]"
+	for _, graph := range []string{
+		"trim=start=3,setpts=PTS-STARTPTS,eq=1.1[c];[a][c]signature=nb_inputs=2:detectmode=full", "setpts=PTS/2,fps=25,noise=alls=9:all_seed=1[c];[a][c]signature=nb_inputs=2:detectmode=2",
+		"negate[c];[a][c]signature=nb_inputs=2:detectmode=full",
+		"tpad=start=60:start_mode=add,trim=end=20[c];[a][c]signature=nb_inputs=2:detectmode=full:th_di=30:th_d=20000:th_dc=90000",
+	} {
+		filtertest.CompareMessages(t, start+graph, nil)
 	}
 }
