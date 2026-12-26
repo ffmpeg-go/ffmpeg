@@ -118,6 +118,16 @@ func testKernels[P sample](t *testing.T, all func(func(string, kernels[P]) bool)
 			check("average", func(k *kernels[P], pix []P) {
 				k.average(area[P]{pix[at:], kernelStride}, a, b, width, height, 15-depth, int32(most))
 			})
+			w := pairWeights{first: int32(random.IntN(384) - 128), second: int32(random.IntN(384) - 128), shift: uint(1 + random.IntN(14))}
+			w.offset = int32(random.IntN(256<<w.shift) - 128<<w.shift)
+			check("weights", func(k *kernels[P], pix []P) {
+				k.mixWeighted(area[P]{pix[at:], kernelStride}, a, b, width, height, w, int32(most))
+			})
+			adjacent := (*border[P])(randomSamples[P](random, 2*corner+1, most))
+			bits := uint(2 + random.IntN(4))
+			check("plane", func(k *kernels[P], pix []P) {
+				k.fillPlane(area[P]{pix[at:], kernelStride}, adjacent, bits)
+			})
 			size := 4 << random.IntN(4)
 			residual := (*[32 * 32]int16)(a[:])
 			check("residual", func(k *kernels[P], pix []P) {
@@ -200,6 +210,8 @@ func benchmarkKernels[P sample](b *testing.B, all func(func(string, kernels[P]) 
 			{"filter chroma 8x8", func() { k.interpolate(parts, src, 8, 8, chroma, chroma, depth, rows) }},
 			{"round 16x16", func() { k.round(dst, parts, 16, 16, 14-depth, int32(most)) }},
 			{"average 16x16", func() { k.average(dst, parts, parts, 16, 16, 15-depth, int32(most)) }},
+			{"weights 16x16", func() { k.mixWeighted(dst, parts, parts, 16, 16, pairWeights{60, 70, 1 << 13, 13}, int32(most)) }},
+			{"plane 8x8", func() { k.fillPlane(dst, (*border[P])(src.pix), 3) }},
 			{"residual 8x8", func() { k.addResidual(dst, (*[32 * 32]int16)(parts[:]), 8, int32(most)) }},
 			{"offset of bands 64x64", func() { k.offsetBands(dst, src, 64, 64, &bands, depth) }},
 			{"offset of edges 64x64", func() { k.offsetEdges(dst, src, 64, 64, -1, &values, int32(most)) }},

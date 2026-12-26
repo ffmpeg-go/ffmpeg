@@ -45,16 +45,18 @@ type samplePainter[P sample] struct {
 	// The positions in the lists of row.
 	nextResidue, nextPalette, nextIndex, nextAdjacent, nextWarp int
 
-	edge        edge[P]
-	outside     [outsideStride * (2*128 + 16)]P
-	mixed       [128 * 128]P
-	prepared    [2][128 * 128]int16
-	weights     [128 * 128]uint8
-	differences [32 * 32]int16
-	middle      middle
-	warped      [15 * 8]int16
-	scaledRows  []int16
-	transforms  transformBuffer
+	interpolation interpolation[P]
+	mixture       mixture[P]
+	edge          edge[P]
+	outside       [outsideStride * (2*128 + 16)]P
+	mixed         [128 * 128]P
+	prepared      [2][128 * 128]int16
+	weights       [128 * 128]uint8
+	differences   [32 * 32]int16
+	middle        middle
+	warped        [15 * 8]int16
+	scaledRows    []int16
+	transforms    transformBuffer
 }
 
 // paintRow implements [painter].
@@ -148,7 +150,7 @@ func (p *samplePainter[P]) addResidue(to target[P], size uint8) {
 	}
 	d := &transformDimensions[size]
 	coefficients := p.row.coefficients.next(16 << (min(d.log2Width, size32x32) + min(d.log2Height, size32x32)))
-	addTransform(to.pix, to.stride, coefficients, int(r.last), int(size), int(r.kind), p.most, &p.transforms)
+	p.kernels.addTransform(to.pix, to.stride, coefficients, int(r.last), int(size), int(r.kind), p.most, &p.transforms)
 }
 
 // paintIntra makes the samples of a block without motion.

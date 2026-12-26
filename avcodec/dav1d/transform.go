@@ -21,6 +21,7 @@ const (
 	sine
 	flippedSine
 	identity
+	transformKinds
 )
 
 // transformFuncs has the functions for each size and type.
@@ -101,14 +102,7 @@ func addTransform[P sample](dst []P, stride int, coefficients []int32, last, siz
 	round := int32(1) << shift >> 1
 	isHalf := width == 2*height || height == 2*width
 	if last == 0 && kind == cosineCosine {
-		mean := coefficients[0]
-		coefficients[0] = 0
-		if isHalf {
-			mean = (mean*181 + 128) >> 8
-		}
-		mean = (mean*181 + 128) >> 8
-		mean = (mean + round) >> shift
-		addMean(dst, stride, width, height, (mean*181+128+2048)>>12, most)
+		addMean(dst, stride, width, height, takeMean(coefficients, size), most)
 		return
 	}
 
@@ -147,6 +141,23 @@ func addTransform[P sample](dst []P, stride int, coefficients []int32, last, siz
 			row[x] = P(clip(int32(row[x])+(v+8)>>4, 0, most))
 		}
 	}
+}
+
+// takeMean returns the value to add to all samples if only the first coefficient is not zero. It then sets this coefficient to zero.
+//
+// Parameters:
+//   - coefficients: the coefficients.
+//   - size: the size of the transform.
+func takeMean(coefficients []int32, size int) int32 {
+	d := &transformDimensions[size]
+	mean, shift := coefficients[0], transformShifts[size]
+	coefficients[0] = 0
+	if d.width == 2*d.height || d.height == 2*d.width {
+		mean = (mean*181 + 128) >> 8
+	}
+	mean = (mean*181 + 128) >> 8
+	mean = (mean + int32(1)<<shift>>1) >> shift
+	return (mean*181 + 128 + 2048) >> 12
 }
 
 // usedRows returns the number of rows that can have coefficients that are not zero.

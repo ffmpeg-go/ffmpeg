@@ -108,7 +108,7 @@ func (p *samplePainter[P]) predictPlane(t *tree, plane int, b *predictionBlock, 
 		first, second := s.weight(0, m.references[0], plane), s.weight(1, m.references[1], plane)
 		both := pairWeights{first: first.factor, second: second.factor, shift: shift + s.weightShift(plane) + 1}
 		both.offset = (first.offset + second.offset + 1) << (both.shift - 1)
-		mixWeighted(dst, &p.parts[0], &p.parts[1], width, height, both, most)
+		p.kernels.mixWeighted(dst, &p.parts[0], &p.parts[1], width, height, both, most)
 		return
 	}
 	list := 0
@@ -129,7 +129,9 @@ func (p *samplePainter[P]) predictPlane(t *tree, plane int, b *predictionBlock, 
 		return
 	}
 	w := s.weight(list, m.references[list], plane)
-	applyWeight(dst, &p.parts[0], width, height, w, shift+s.weightShift(plane), most)
+	shift += s.weightShift(plane)
+	one := pairWeights{first: w.factor, offset: 1<<shift>>1 + w.offset<<shift, shift: shift}
+	p.kernels.mixWeighted(dst, &p.parts[0], &p.parts[0], width, height, one, most)
 }
 
 // locate finds the samples for the prediction of a block. It copies them if some of them are not in the picture. The output starts
@@ -302,21 +304,6 @@ func averageBlocks[P sample](dst area[P], a, b *predicted, width, height int, sh
 		out, other := dst.pix[y*dst.stride:][:width], b[y*partStride:][:width]
 		for x, v := range a[y*partStride:][:width] {
 			out[x] = limit[P]((int32(v)+int32(other[x])+half)>>shift, most)
-		}
-	}
-}
-
-// applyWeight changes a predicted block to samples with a different brightness.
-//
-// Parameters:
-//   - dst, src, width, height, shift, most: refer to [roundBlock].
-//   - w: the parameters.
-func applyWeight[P sample](dst area[P], src *predicted, width, height int, w weights, shift uint, most int32) {
-	half := int32(1) << shift >> 1
-	for y := range height {
-		out := dst.pix[y*dst.stride:][:width]
-		for x, v := range src[y*partStride:][:width] {
-			out[x] = limit[P]((int32(v)*w.factor+half)>>shift+w.offset, most)
 		}
 	}
 }

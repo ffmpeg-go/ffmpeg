@@ -24,6 +24,7 @@ type sampleFilter[P sample] struct {
 
 	strips   [3]strip
 	hasStrip [3]bool // The strip contains the row above the next strip.
+	block    directionalBlock[P]
 
 	widenings [2]widening // For luma, and for chroma with half of the columns.
 	borders   [3][]P      // 4 rows for each border between two stripes.
