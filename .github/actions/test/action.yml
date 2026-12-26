@@ -1,11 +1,14 @@
 name: Test packages
-description: Examine and test Go packages, and compare them with the C version of FFmpeg.
+description: Examine and test Go packages, and compare them with the C versions of FFmpeg and SoX.
 inputs:
   packages:
     description: The packages to test, with a space between them.
     required: true
   reference:
     description: Set to "true" if a test needs the C version of FFmpeg.
+    required: true
+  sox-reference:
+    description: Set to "true" if a test needs the C version of SoX.
     required: true
 runs:
   using: composite
@@ -22,10 +25,23 @@ runs:
         sudo apt-get update
         sudo apt-get install --yes --no-install-recommends nasm zlib1g-dev libbz2-dev
         scripts/build-reference.sh .reference
+    - if: inputs.sox-reference == 'true'
+      id: sox-reference
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: .reference-sox
+        key: reference-sox-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/build-sox-reference.sh') }}
+    - if: inputs.sox-reference == 'true' && steps.sox-reference.outputs.cache-hit != 'true'
+      shell: bash
+      run: |
+        sudo apt-get update
+        sudo apt-get install --yes --no-install-recommends autoconf automake libtool libgsm1-dev
+        scripts/build-sox-reference.sh .reference-sox
     - shell: bash
       env:
         PACKAGES: ${{ inputs.packages }}
         FFMPEG_REFERENCE: ${{ inputs.reference == 'true' && format('{0}/.reference/bin/ffmpeg', github.workspace) || '' }}
+        SOX_REFERENCE: ${{ inputs.sox-reference == 'true' && format('{0}/.reference-sox/bin/sox_ng', github.workspace) || '' }}
       run: |
         read -ra packages <<< "$PACKAGES"
         go vet "${packages[@]}"

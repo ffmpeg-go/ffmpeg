@@ -10,6 +10,7 @@ One repository contains several Go modules. The file `go.work` connects them.
 | --- | --- | --- |
 | `.` | Core: all LGPL components | LGPL 2.1 or later |
 | `gpl` | Components that need `--enable-gpl` in FFmpeg | GPL 2 or later |
+| `sox` | Go port of SoX. Refer to [sox/DETAILS.md](sox/DETAILS.md) | GPL 2 or later |
 | `x264` | Go port of x264, which registers as `libx264` | GPL 2 or later |
 | `wrappers/*` | Connections to external libraries. One module for each library | Depends on the library |
 | `gpu/*` | Hardware acceleration. One module for each GPU interface | LGPL 2.1 or later |
@@ -30,6 +31,7 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `make build` | Build all modules |
 | `make test` | Examine and test all modules |
 | `make test-reference` | Test all modules and compare them with the C version |
+| `make test-sox` | Compare the SoX effects with the C version of SoX |
 | `make bench` | Run the benchmarks |
 | `make parity` | Update the parity report |
 
@@ -315,7 +317,7 @@ The order of the additions changes the last bits of a floating-point result. The
 
 The option `-cpuflags` has no effect, because the versions of a function give the same results.
 
-For tables, use `internal/libm` and not `math`. The functions of `math` are different from the C library for up to 25% of the values. The functions of `internal/libm` are different for 0.2%.
+For tables, use `internal/libm` and not `math`. The functions of `math` are different from the C library for up to 25% of the values. The functions of `internal/libm` are different for 0.2%. For the exponential of each sample, use `libm.FastExp`. It is faster than `math.Exp` and has almost the same accuracy as the C library.
 
 ## Speed
 
@@ -641,6 +643,6 @@ To move to a new FFmpeg release, build that release and run `go run ./tools/cmd/
 - **Pull requests:** `tools/cmd/affected` finds the changed packages and all packages that import them. CI tests only those packages on amd64 and arm64, with vector code and with plain Go code.
 - **Fused operations:** On arm64, Go can join a multiplication and an addition to one operation that rounds only one time. The result can then have a different last bit. CI runs `tools/cmd/fused`, which finds these operations. To prevent one, use an explicit conversion for the product, such as `float64(a*b) + c`.
 - **Main branch:** CI builds and tests all modules on amd64 and arm64, at both levels. It also builds them for Windows and macOS.
-- **Caches:** CI keeps the Go build output and the C version of FFmpeg. It builds the C version again only when `scripts/build-reference.sh` changes.
+- **Caches:** CI keeps the Go build output and the C versions of FFmpeg and SoX. It builds a C version again only when its script `scripts/build-reference.sh` or `scripts/build-sox-reference.sh` changes.
 
 A change to `go.work` affects all packages, because it can change the Go version.
