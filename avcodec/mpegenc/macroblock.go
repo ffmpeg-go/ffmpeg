@@ -612,7 +612,7 @@ func (s *slice) updateMotion() {
 		s.setBlockVectors(s.mv[0][0].vector())
 	default:
 		sum := s.mv[0][0].add(s.mv[0][1])
-		s.setBlockVectors(point{sum.x>>1 | sum.x&1, sum.y>>1 | sum.y&1}.vector())
+		s.setBlockVectors(point{sum.x>>1 | sum.x&1, sum.y}.vector()) // The unit of y is one row of a field.
 		for i := range 2 {
 			s.vectors.interFields[i][0][xy] = s.mv[0][i].vector()
 		}

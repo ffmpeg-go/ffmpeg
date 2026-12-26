@@ -302,6 +302,9 @@ func unquantizeH263Intra(s *slice, b *block, n, qscale int) {
 
 // unquantizeH263Inter is the [unquantizeFunc] of H.263 and MPEG-4 for inter blocks.
 func unquantizeH263Inter(s *slice, b *block, n, qscale int) {
+	if s.lastIndex[n] < 0 {
+		return
+	}
 	unquantizeSteps(b[:s.scan.end[s.lastIndex[n]]+1], qscale)
 }
 

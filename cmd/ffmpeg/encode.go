@@ -301,6 +301,7 @@ func (s *encodedStream) open(p avfilter.Properties, first *avutil.Frame) error {
 		PixelFormat: p.PixelFormat, Width: p.Width, Height: p.Height, SampleAspect: p.SampleAspect,
 		FrameRate: p.FrameRate, Color: p.Color, BitsPerRawSample: rawBits,
 	}
+	s.setAspect(&frames)
 	if p.Type == avcodec.Video {
 		usesFields := first.Interlaced || s.options.codecFlags()&(avcodec.FlagFieldTransform|avcodec.FlagFieldMotion) != 0
 		frames.FieldOrder = fieldOrder(s.descriptor.ID, usesFields, first.TopFieldFirst)

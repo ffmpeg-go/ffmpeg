@@ -36,6 +36,8 @@ type pipeline struct {
 	reordered [maxBCount + 1]*picture // The pictures with a type, in the order of the bitstream.
 	unused    []*picture
 
+	smallFrames []*avutil.Frame // The copies of the pictures for [encoder.countBest].
+
 	inputCount, codedCount int
 	groupPosition          int   // The number of pictures after the last I-picture.
 	lastTime               int64 // The time of the last frame from the user.
@@ -349,18 +351,22 @@ func (e *encoder) countBest() (int, error) {
 		bLambda = pLambda
 	}
 	lambda2 := (bLambda*bLambda + lambdaScale/2) >> lambdaShift
-	frames := make([]*avutil.Frame, limit+2)
-	for i := range frames {
-		f := &avutil.Frame{PixelFormat: avutil.PixelFormatYUV420P, Width: e.width >> o.bScale, Height: e.height >> o.bScale, PTS: avutil.NoTimestamp}
-		if err := f.AllocateImage(); err != nil {
-			return 0, err
+	if e.smallFrames == nil {
+		e.smallFrames = make([]*avutil.Frame, limit+2)
+		for i := range e.smallFrames {
+			f := &avutil.Frame{PixelFormat: avutil.PixelFormatYUV420P, Width: e.width >> o.bScale, Height: e.height >> o.bScale, PTS: avutil.NoTimestamp}
+			if err := f.AllocateImage(); err != nil {
+				return 0, err
+			}
+			e.smallFrames[i] = f
 		}
-		frames[i] = f
-		if i == 0 {
-			shrink(f, &e.next.planes, o.bScale)
-		} else if p := e.inputs[i-1]; p != nil {
+	}
+	frames := e.smallFrames
+	shrink(frames[0], &e.next.planes, o.bScale)
+	for i, f := range frames[1:] {
+		if p := e.inputs[i]; p != nil {
 			shrink(f, &p.source, o.bScale)
-		}
+		} // As in FFmpeg, the frame keeps the pixels of the last call after the end of the video.
 	}
 
 	best, bestScore := -1, int64(math.MaxInt64)
