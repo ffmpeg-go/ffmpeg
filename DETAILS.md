@@ -1283,6 +1283,7 @@ These parts have a different behaviour:
 - If the option `ry` of the filter `deshake` is zero, the search `less` finds only horizontal movements. FFmpeg can count a vertical movement in the wrong position of its list.
 - With the option `dither`, the result of the filter `colorspace` in FFmpeg depends on the number of threads. The port gives the result of FFmpeg with one thread.
 - For more than 8 bits, the filter `xpsnr` of FFmpeg gives an incorrect result if the rows in the memory have unused bytes. The port always reads the correct rows.
+- The messages of the filters in a `lavfi` input are warnings. In FFmpeg, most of them have the level `info`.
 - The filters that show sound as pictures use the time base of the video for the end time of their output. FFmpeg uses the time base of the sound, and a subsequent filter such as `fps` can then make thousands of frames.
 - The filters `showcqt`, `showcwt`, `showfreqs`, `showspatial`, `showspectrum` and `showspectrumpic`, and the option `phase` of the source `sinc`, agree with the C code of FFmpeg (`-cpuflags 0`). The assembly code of FFmpeg rounds the transforms differently.
 - If the option `channels` of the filter `showfreqs` hides a channel in the mode `separate`, FFmpeg can stop with a crash. The port shows the other channels without a space between them.
