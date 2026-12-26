@@ -13,6 +13,11 @@
 package picture_test
 
 import (
+	"encoding/binary"
+	"math"
+	"math/rand/v2"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -202,5 +207,32 @@ func TestCodecTesterReference(t *testing.T) {
 	filtertest.Compare(t, "mptestsrc=r=10:d=0.95:t=ring1:m=300", avfilter.Formats{})
 	for _, name := range []string{"dc_luma", "freq_chroma", "amp_luma", "cbp", "mv", "ring2"} {
 		filtertest.Compare(t, "mptestsrc=t="+name+",trim=end_frame=33", avfilter.Formats{})
+	}
+}
+
+// writeNeuralWeights writes a file with pseudorandom weights for the filter nnedi, and returns its name.
+func writeNeuralWeights(t *testing.T) string {
+	const size = 13574928
+	random := rand.New(rand.NewPCG(1, 2))
+	data := make([]byte, 0, size)
+	for len(data) < size {
+		data = binary.LittleEndian.AppendUint32(data, math.Float32bits(float32(random.NormFloat64()*0.2)))
+	}
+	name := filepath.Join(t.TempDir(), "weights")
+	if err := os.WriteFile(name, data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return name
+}
+
+// TestNeuralDeinterlacerReference compares the filter nnedi. The weights are not the usual ones, which FFmpeg does not contain.
+func TestNeuralDeinterlacerReference(t *testing.T) {
+	weights := writeNeuralWeights(t)
+	for _, options := range []string{
+		"yuv420p,nnedi=W", "gray10,nnedi=W:field=bf:pscrn=none:nsize=s8x4:nns=n16", "yuv444p,nnedi=W:field=tf:nsize=s8x6:planes=5",
+		"yuv420p,setfield=bff,nnedi=W:field=af:pscrn=new2:qual=slow:nns=n64:nsize=s16x4", "yuv410p,nnedi=W:pscrn=new3:etype=s:nns=n256:nsize=s48x6:field=b",
+		"yuv420p16,setfield=tff,nnedi=W:nsize=s16x6:nns=n128:qual=slow:deint=interlaced", "gray,nnedi=W:deint=interlaced", "gray,crop=9:1,nnedi=W:field=bf",
+	} {
+		filtertest.Compare(t, source+strings.Replace(options, "W", "weights="+weights, 1), avfilter.Formats{}, "-cpuflags", "0")
 	}
 }

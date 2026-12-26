@@ -1936,7 +1936,7 @@ filter,negate,core,yes,done,avfilter/picture,libavfilter/vf_negate.c,lut_filter
 filter,nlmeans,core,yes,done,avfilter/picture,libavfilter/vf_nlmeans.c,
 filter,nlmeans_opencl,gpu,no,todo,,libavfilter/vf_nlmeans_opencl.c libavfilter/opencl.c,opencl
 filter,nlmeans_vulkan,gpu,no,todo,,libavfilter/vf_nlmeans_vulkan.c libavfilter/vulkan.c libavfilter/vulkan_filter.c,vulkan spirv_compiler
-filter,nnedi,gpl,yes,todo,,libavfilter/vf_nnedi.c,gpl
+filter,nnedi,gpl,yes,done,gpl/picture,libavfilter/vf_nnedi.c,gpl
 filter,noformat,core,yes,done,avfilter/flow,libavfilter/vf_format.c,
 filter,noise,core,yes,done,avfilter/picture,libavfilter/vf_noise.c,
 filter,normalize,core,yes,done,avfilter/picture,libavfilter/vf_normalize.c,
