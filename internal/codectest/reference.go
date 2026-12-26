@@ -18,6 +18,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"hash/fnv"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -92,6 +93,10 @@ func CheckSummary(t *testing.T, want, decoder string, stream *avcodec.Parameters
 	program := os.Getenv("DECODE_REFERENCE")
 	if program == "" {
 		return
+	}
+	if stream.Tag != 0 {
+		options = maps.Clone(options)
+		options["tag"] = strconv.Itoa(int(stream.Tag))
 	}
 	var records []byte
 	for _, p := range packets {
@@ -271,8 +276,8 @@ func noisePackets(p *avcodec.Parameters, count, size int, correct func(p *avcode
 
 // CheckList calls [CheckSummary] for each line of a list, with random packets. A line has the decoder, the number of channels, the
 // bits for each sample, the size of a block or zero, the header of the stream as hexadecimal digits or "-", the size of a packet,
-// and options such as bits_per_codeword=7. The option rate=8000 is the sample rate, which is usually 44100. The result follows after
-// " = ".
+// and options such as bits_per_codeword=7. The option rate=8000 is the sample rate, which is usually 44100. The option
+// tag=2 is the code of the codec in the file. The result follows after " = ".
 //
 // Parameters:
 //   - t: the test.
@@ -319,13 +324,19 @@ func parseCase(tb testing.TB, line string) (c decoderCase) {
 	p.ID, p.Layout = d.ID, avutil.DefaultLayout(channels)
 	p.Extradata, _ = hex.DecodeString(strings.TrimPrefix(header, "-"))
 	c.options = parseOptions(strings.Fields(arguments)[6:])
-	if rate, ok := c.options["rate"]; ok {
-		delete(c.options, "rate")
-		var err error
-		if p.SampleRate, err = strconv.Atoi(rate); err != nil {
-			tb.Fatalf("%q: %v", line, err)
+	// number removes an option with a number and calls a function with this number.
+	number := func(name string, set func(v int)) {
+		if text, ok := c.options[name]; ok {
+			delete(c.options, name)
+			v, err := strconv.Atoi(text)
+			if err != nil {
+				tb.Fatalf("%q: %v", line, err)
+			}
+			set(v)
 		}
 	}
+	number("rate", func(v int) { p.SampleRate = v })
+	number("tag", func(v int) { p.Tag = uint32(v) })
 	return c
 }
 

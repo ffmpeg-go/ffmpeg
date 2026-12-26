@@ -1,0 +1,39 @@
+cbd2_dpcm 1 0 0 - 511 = s16 40 20440 0 3604819c2e5bc810
+cbd2_dpcm 2 0 0 - 1024 = s16 40 20480 0 a6037c9a0bfcd0e6
+derf_dpcm 1 0 0 - 511 = s16 40 20440 0 97595e1dad74743d
+derf_dpcm 2 0 0 - 1024 = s16 40 20480 0 4b9d49f4fe518a05
+gremlin_dpcm 1 0 0 - 511 = s16 40 20440 0 7ecb5c14572cd8b3
+gremlin_dpcm 2 0 0 - 1024 = s16 40 20480 0 f2919dcb3511319d
+interplay_dpcm 1 0 0 - 511 = s16 40 20160 0 0fa3b29fea496a28
+interplay_dpcm 2 0 0 - 1024 = s16 40 20320 0 2b26ae9470de8177
+roq_dpcm 1 0 0 - 511 = s16 40 20120 0 45c62fd2ea0ebee5
+roq_dpcm 2 0 0 - 1024 = s16 40 20320 0 daaed0d655caa8fc
+sdx2_dpcm 1 0 0 - 511 = s16 40 20440 0 fc4adee29ecab82f
+sdx2_dpcm 2 0 0 - 1024 = s16 40 20480 0 e7ee2399414e04fa
+xan_dpcm 1 0 0 - 511 = s16 40 20360 0 11a35cca38728bac
+xan_dpcm 2 0 0 - 1024 = s16 40 20400 0 10b55c149efb7c69
+roq_dpcm 2 0 0 - 8 = s16 0 0 40 cbf29ce484222325
+interplay_dpcm 1 0 0 - 7 = s16 0 0 40 cbf29ce484222325
+interplay_dpcm 1 0 0 - 8 = s16 40 40 0 6cc9dcdb524e3464
+xan_dpcm 1 0 0 - 2 = s16 0 0 40 cbf29ce484222325
+wady_dpcm 1 0 0 - 511 = s16 40 20440 0 39932dd3b54ea6c6
+wady_dpcm 2 0 0 03 1024 = s16 40 20480 0 817f73b6b6745092
+sol_dpcm 1 0 0 - 511 tag=1 = u8 40 40880 0 3110cd314a2c028a
+sol_dpcm 2 0 0 - 1025 tag=1 = u8 40 40960 0 f4a364514027bdbb
+sol_dpcm 1 0 0 - 511 tag=2 = u8 40 40880 0 47b6c0cdd845d891
+sol_dpcm 2 0 0 - 1025 tag=2 = u8 40 40960 0 691522873c3dc77f
+sol_dpcm 1 0 0 - 511 tag=3 = s16 40 20440 0 277ce60603a60ac2
+sol_dpcm 2 0 0 - 1025 tag=3 = s16 40 20480 0 3a85e5e86b4162bd
+vmdaudio 1 8 100 - 916 = u8 40 57100 0 f649b70933cb88e9
+vmdaudio 2 8 100 - 936 = u8 40 17800 0 72570a0370ebb340
+vmdaudio 1 16 100 - 916 = s16 40 56200 0 9f78d862eeb2b54b
+vmdaudio 2 16 100 - 936 = s16 40 17350 0 ef07162681a874b0
+vmdaudio 2 16 100 - 15 = s16 0 0 0 cbf29ce484222325
+vmdaudio 1 16 100 - 17 = s16 0 0 40 cbf29ce484222325
+dsicinaudio 1 0 0 - 500 rate=0 = s16 40 19999 0 3243f14270b998d0
+dsicinaudio 1 0 0 - 1 = s16 0 0 40 cbf29ce484222325
+8svx_fib 1 0 0 - 9999 = u8p 5 19994 0 9be593942be77122
+8svx_fib 2 0 0 - 9999 = u8p 3 9994 0 9495d44f560fce2f
+8svx_exp 1 0 0 - 9999 = u8p 5 19994 0 15c57aa618a0ae3a
+8svx_exp 2 0 0 - 9999 = u8p 3 9994 0 2850c4047ada9306
+8svx_exp 2 0 0 - 5 = u8p 0 0 40 cbf29ce484222325
