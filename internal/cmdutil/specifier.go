@@ -196,6 +196,27 @@ func (s *StreamSpecifier) Matches(file *avformat.Contents, stream int) bool {
 	return false
 }
 
+// HasGroup tells if the file contains the group that the specifier names. It is true if the specifier does not name a group.
+//
+// Parameters:
+//   - file: the contents of the file.
+func (s *StreamSpecifier) HasGroup(file *avformat.Contents) bool {
+	return s.list != listGroup && s.list != listGroupIdentifier || s.group(file) != nil
+}
+
+// group returns the group that the specifier names, or nil if the file does not contain it.
+//
+// Parameters:
+//   - file: the contents of the file.
+func (s *StreamSpecifier) group(file *avformat.Contents) *avformat.StreamGroup {
+	for i, g := range file.Groups {
+		if s.list == listGroup && int64(i) == s.number || s.list == listGroupIdentifier && int64(g.Code) == s.number {
+			return g
+		}
+	}
+	return nil
+}
+
 // candidates returns the positions of the streams in the list of the specifier.
 //
 // Parameters:
@@ -210,10 +231,8 @@ func (s *StreamSpecifier) candidates(file *avformat.Contents) []int {
 		}
 		return nil
 	case listGroup, listGroupIdentifier:
-		for i, g := range file.Groups {
-			if s.list == listGroup && int64(i) == s.number || s.list == listGroupIdentifier && int64(g.Code) == s.number {
-				return g.Streams()
-			}
+		if g := s.group(file); g != nil {
+			return g.Streams()
 		}
 		return nil
 	}

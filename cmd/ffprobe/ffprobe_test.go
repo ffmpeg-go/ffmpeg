@@ -150,7 +150,10 @@ FAIL -show_entries stream=index -select_streams disp:default chapters.ogg
 -show_entries stream=index -select_streams g:0 groups.mov
 -show_entries stream=index -select_streams g:0:1 groups.mov
 -show_entries stream=index -select_streams g:0:v groups.mov
--show_entries stream=index -select_streams g:#0 groups.mov
+-show_entries stream=index -select_streams g:#5 groups.mov
+-show_entries stream=index -select_streams g:i:0x5:v groups.mov
+FAIL -show_entries stream=index -select_streams g:#7 groups.mov
+FAIL -show_entries stream=index -select_streams g:9 groups.mov
 -sections`), "\n")
 	for _, format := range []string{"default", "compact", "csv", "flat", "ini", "json", "xml"} {
 		tests = append(tests, "-show_format -show_streams -show_packets -show_frames tags.wav -of "+format,

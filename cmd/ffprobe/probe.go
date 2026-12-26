@@ -151,6 +151,9 @@ func (p *probe) open() (err error) {
 			warn(fmt.Sprintf("Option %s skipped - not known to demuxer.", name))
 		}
 	}
+	if selected := p.commandLine.streams; selected != nil && !selected.HasGroup(&p.in.Contents) {
+		return errors.Join(errors.New("the stream specifier names a group that is not in the file"), p.in.Close())
+	}
 	for i, s := range p.in.Streams {
 		p.log.Print(cmdutil.LogInfo, "  Stream #0:%d: %s", i, cmdutil.Describe(&s.Parameters))
 		own := &stream{Stream: s, descriptor: p.decoders[s.Type], options: p.codec}
