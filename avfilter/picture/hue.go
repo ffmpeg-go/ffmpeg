@@ -32,7 +32,8 @@ import (
 func init() {
 	avfilter.Register(&avfilter.Descriptor{
 		Name: "hue", Description: "Adjust the hue and saturation of the input video.", Options: []string{"h", "s", "H", "b"},
-		Inputs: avfilter.VideoPads, Outputs: avfilter.VideoPads, Timeline: avfilter.GenericTimeline,
+		Commands: avfilter.AllOptions,
+		Inputs:   avfilter.VideoPads, Outputs: avfilter.VideoPads, Timeline: avfilter.GenericTimeline,
 		New: newHue,
 	})
 }

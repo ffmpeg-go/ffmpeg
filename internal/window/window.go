@@ -73,6 +73,16 @@ var cosines = map[Function][]float64{
 	},
 }
 
+// overlaps has the recommended overlap for each function.
+var overlaps = map[Function]float32{
+	Bartlett: .5, Hann: .5, Hamming: .5, Blackman: .661, Welch: .293, FlatTop: .841, BlackmanHarris: .661, BlackmanNuttall: .661,
+	BartlettHann: .5, Sine: .75, Nuttall: .663, Lanczos: .75, Gauss: .75, Tukey: .33, Dolph: .5, Cauchy: .75, Parzen: .75,
+	Poisson: .75, Bohman: .75, Kaiser: .75,
+}
+
+// Overlap returns the recommended overlap between two windows, from 0 to 1.
+func (f Function) Overlap() float32 { return overlaps[f] }
+
 // New returns the values of a window function.
 //
 // Parameters:

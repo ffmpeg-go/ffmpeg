@@ -26,7 +26,11 @@
 
 package adler32
 
-import "simd"
+import (
+	"simd"
+
+	"github.com/avsuite-go/ffmpeg/internal/kernel"
+)
 
 func init() {
 	updates.Add("vector", updateVector, !simd.Emulated())
@@ -73,5 +77,6 @@ func updateVector(adler uint32, buf []byte) uint32 {
 		s2 = (s2 + s1*uint64(n) + uint64(width)*prefix + weighted) % base
 		s1 = (s1 + sum) % base
 	}
+	kernel.FinishVectors()
 	return updatePlain(uint32(s2<<16|s1), buf)
 }

@@ -116,6 +116,7 @@ import (
 	_ "github.com/avsuite-go/ffmpeg/avfilter/picture"
 	_ "github.com/avsuite-go/ffmpeg/avfilter/sound"
 	_ "github.com/avsuite-go/ffmpeg/avfilter/source"
+	_ "github.com/avsuite-go/ffmpeg/avfilter/visual"
 	_ "github.com/avsuite-go/ffmpeg/avformat/aac"
 	_ "github.com/avsuite-go/ffmpeg/avformat/ac3"
 	_ "github.com/avsuite-go/ffmpeg/avformat/avi"

@@ -14,7 +14,11 @@
 
 package flac
 
-import "simd"
+import (
+	"simd"
+
+	"github.com/avsuite-go/ffmpeg/internal/kernel"
+)
 
 func init() {
 	hardware := !simd.Emulated()
@@ -43,6 +47,7 @@ func subtract16Vector(dst, src, filter []int32, shift int) {
 		simd.LoadInt32s(now).Sub(first.ShiftAllRight(uint64(shift))).Store(dst[i:])
 		simd.LoadInt32s(now[width:]).Sub(second.ShiftAllRight(uint64(shift))).Store(dst[i+width:])
 	}
+	kernel.FinishVectors()
 	subtract16Rest(dst, src, filter, shift, i)
 }
 
@@ -93,7 +98,9 @@ func sumZigzagVector(residual []int32) uint64 {
 		sum.add(v.ShiftAllLeft(1).Xor(v.ShiftAllRight(31)).ToBits())
 		residual = residual[width:]
 	}
-	return sum.total() + sumZigzagPlain(residual)
+	total := sum.total()
+	kernel.FinishVectors()
+	return total + sumZigzagPlain(residual)
 }
 
 // secondDifference returns the second differences of the samples from index 2.
@@ -120,9 +127,12 @@ func sumDifferencesVector(left, right []int32) (sums [4]uint64) {
 		totals[3].add(l.Sub(r).Abs().ToBits())
 		left, right = left[width:], right[width:]
 	}
-	sums = sumDifferencesPlain(left, right)
 	for i := range totals {
-		sums[i] += totals[i].total()
+		sums[i] = totals[i].total()
+	}
+	kernel.FinishVectors()
+	for i, v := range sumDifferencesPlain(left, right) {
+		sums[i] += v
 	}
 	return sums
 }

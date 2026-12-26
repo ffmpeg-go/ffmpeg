@@ -28,6 +28,7 @@ import (
 func init() {
 	registerEffects(effectKind{
 		name: "asubboost", description: "Boost subwoofer frequencies.",
+		commands: avfilter.Except("delay"),
 		options:  []string{"dry", "wet", "boost", "decay", "feedback", "cutoff", "slope", "delay", "channels"},
 		timeline: avfilter.InternalTimeline, formats: []avutil.SampleFormat{avutil.SampleDoublePlanar},
 		make: func(o *avutil.Options) (processor, error) {
@@ -40,7 +41,8 @@ func init() {
 	})
 	avfilter.Register(&avfilter.Descriptor{
 		Name: "virtualbass", Description: "Audio Virtual Bass.", Options: []string{"cutoff", "strength"},
-		Inputs: avfilter.AudioPads, Outputs: avfilter.AudioPads, Timeline: avfilter.InternalTimeline,
+		Commands: avfilter.Only("strength"),
+		Inputs:   avfilter.AudioPads, Outputs: avfilter.AudioPads, Timeline: avfilter.InternalTimeline,
 		New: func(c *avfilter.Context, o *avutil.Options) (avfilter.Filter, error) {
 			return &virtualBass{
 				upmixer:   upmixer{context: c, layout: "2.1", formats: realFormats[1:]},
@@ -84,6 +86,14 @@ func (b *bassBooster) configure(in *avfilter.Link) error {
 		b.channels = append(b.channels, boosterChannel{selected: s, ring: make([]float64, size)})
 	}
 	return nil
+}
+
+// inherit implements [heir].
+func (b *bassBooster) inherit(previous any) {
+	for i, old := range previous.(*bassBooster).channels {
+		old.selected = b.channels[i].selected
+		b.channels[i] = old
+	}
 }
 
 // process implements [processor].
@@ -163,6 +173,11 @@ func (v *virtualBass) ConfigureInput(in *avfilter.Link) error {
 	v.a[1] = float64(g * v.a[0])
 	v.a[2] = float64(g * v.a[1])
 	return nil
+}
+
+// Succeed implements [avfilter.Successor].
+func (v *virtualBass) Succeed(previous avfilter.Filter) {
+	v.state = previous.(*virtualBass).state
 }
 
 // FilterFrame implements [avfilter.FrameFilter].

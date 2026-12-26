@@ -34,7 +34,7 @@ func init() {
 			inputs = []avfilter.Pad{{Name: "main", Type: avutil.MediaAudio}, {Name: "sidechain", Type: avutil.MediaAudio}}
 		}
 		avfilter.Register(&avfilter.Descriptor{
-			Name: name, Description: description, Options: options,
+			Name: name, Description: description, Options: options, Commands: avfilter.AllOptions,
 			Inputs: inputs, Outputs: avfilter.AudioPads, Timeline: timeline,
 			New: func(c *avfilter.Context, o *avutil.Options) (avfilter.Filter, error) {
 				if d := newDynamics(c, o, make(o), limits); side {
@@ -120,6 +120,11 @@ func (d *dynamics) ConfigureOutput(out *avfilter.Link) error {
 	d.rising, d.falling = speed(d.attack), speed(d.release)
 	d.curve.prepare(d)
 	return nil
+}
+
+// Succeed implements [avfilter.Successor].
+func (d *dynamics) Succeed(previous avfilter.Filter) {
+	d.level = previous.(*dynamics).level
 }
 
 // FilterFrame implements [avfilter.FrameFilter].
@@ -304,6 +309,13 @@ type sideDynamics struct {
 func (s *sideDynamics) Negotiate() error {
 	s.context.Inputs[1].To.Layouts = avfilter.AnyLayout()
 	return s.dynamics.Negotiate()
+}
+
+// Succeed implements [avfilter.Successor].
+func (s *sideDynamics) Succeed(previous avfilter.Filter) {
+	old := previous.(*sideDynamics)
+	s.dynamics.Succeed(old.dynamics)
+	s.queues, s.next = old.queues, old.next
 }
 
 // Activate implements [avfilter.Activator].

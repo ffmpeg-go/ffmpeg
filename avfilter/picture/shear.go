@@ -29,7 +29,8 @@ import (
 func init() {
 	avfilter.Register(&avfilter.Descriptor{
 		Name: "shear", Description: "Shear transform the input image.",
-		Options: []string{"shx", "shy", "fillcolor", "interp"}, Aliases: map[string]string{"c": "fillcolor"},
+		Commands: avfilter.AllOptions,
+		Options:  []string{"shx", "shy", "fillcolor", "interp"}, Aliases: map[string]string{"c": "fillcolor"},
 		Inputs: avfilter.VideoPads, Outputs: avfilter.VideoPads, Timeline: avfilter.GenericTimeline,
 		New: func(c *avfilter.Context, o *avutil.Options) (avfilter.Filter, error) {
 			s := &shear{

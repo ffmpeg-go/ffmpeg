@@ -29,7 +29,8 @@ import (
 func init() {
 	avfilter.Register(&avfilter.Descriptor{
 		Name: "vectorscope", Description: "Video vectorscope.",
-		Options: []string{"mode", "x", "y", "intensity", "envelope", "graticule", "opacity", "flags", "bgopacity", "lthreshold", "hthreshold", "colorspace", "tint0", "tint1"},
+		Commands: avfilter.Except("mode", "x", "y", "graticule", "lthreshold", "hthreshold", "colorspace"),
+		Options:  []string{"mode", "x", "y", "intensity", "envelope", "graticule", "opacity", "flags", "bgopacity", "lthreshold", "hthreshold", "colorspace", "tint0", "tint1"},
 		Aliases: map[string]string{
 			"m": "mode", "i": "intensity", "e": "envelope", "g": "graticule", "o": "opacity", "f": "flags", "b": "bgopacity", "l": "lthreshold",
 			"h": "hthreshold", "c": "colorspace", "t0": "tint0", "t1": "tint1",
@@ -126,6 +127,11 @@ func (v *vectorscope) ConfigureOutput(out *avfilter.Link) error {
 	out.Width, out.Height, out.SampleAspect = v.size, v.size, avutil.Rational{Num: 1, Den: 1}
 	v.peak = make([]bool, v.size*v.size)
 	return nil
+}
+
+// Succeed implements [avfilter.Successor].
+func (v *vectorscope) Succeed(previous avfilter.Filter) {
+	v.peak = previous.(*vectorscope).peak
 }
 
 // FilterFrame implements [avfilter.FrameFilter].

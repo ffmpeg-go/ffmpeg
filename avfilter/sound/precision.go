@@ -76,8 +76,8 @@ func (r *realProcessor) process(frame *avutil.Frame, disabled bool) {
 // realMath contains mathematical functions for one precision. Single precision has its own functions, because the last bit of
 // their results is different.
 type realMath[F real] struct {
-	sqrt, sin, cos, tan, atan, tanh, erf, exp, exp2, exp10, log2, log10 func(F) F
-	pow                                                                 func(x, y F) F
+	sqrt, sin, cos, tan, atan, tanh, erf, exp, exp2, exp10, log, log2, log10 func(F) F
+	pow                                                                      func(x, y F) F
 }
 
 // These variables contain the functions for the two precisions.
@@ -85,12 +85,12 @@ var (
 	singleMath = &realMath[float32]{
 		sqrt: func(x float32) float32 { return float32(math.Sqrt(float64(x))) },
 		sin:  libm.Sin32, cos: libm.Cos32, tan: libm.Tan32, atan: libm.Atan32, tanh: libm.Tanh32, erf: libm.Erf32,
-		exp: libm.Exp32, exp2: libm.Exp232, log2: libm.Log232, log10: libm.Log1032, pow: libm.Pow32,
-		exp10: func(x float32) float32 { return libm.Exp232(float32(math.Ln10 / math.Ln2 * float64(x))) },
+		exp: libm.Exp32, exp2: libm.Exp232, log: libm.Log32, log2: libm.Log232, log10: libm.Log1032, pow: libm.Pow32,
+		exp10: libm.Exp1032,
 	}
 	doubleMath = &realMath[float64]{
 		sqrt: math.Sqrt, sin: libm.Sin, cos: libm.Cos, tan: libm.Tan, tanh: libm.Tanh, erf: libm.Erf,
-		atan: libm.FastAtan, exp: libm.FastExp, exp2: libm.FastExp2, log2: libm.FastLog2, log10: libm.Log10, pow: libm.FastPow,
+		atan: libm.FastAtan, exp: libm.FastExp, exp2: libm.FastExp2, log: libm.FastLog, log2: libm.FastLog2, log10: libm.Log10, pow: libm.FastPow,
 		exp10: func(x float64) float64 { return libm.FastExp2(float64(math.Ln10 / math.Ln2 * x)) },
 	}
 )

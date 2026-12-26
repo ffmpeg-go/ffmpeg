@@ -31,6 +31,7 @@ import (
 func init() {
 	avfilter.Register(&avfilter.Descriptor{
 		Name: "waveform", Description: "Video waveform monitor.",
+		Commands: avfilter.Only("bgopacity", "envelope", "flags", "intensity", "opacity", "tint0", "tint1"),
 		Options: []string{"mode", "intensity", "mirror", "display", "components", "envelope", "filter", "graticule", "opacity", "flags", "scale", "bgopacity",
 			"tint0", "tint1", "fitmode", "input"},
 		Aliases: map[string]string{
@@ -265,6 +266,11 @@ func (w *waveform) offsets(graph, length int) (value, position int) {
 		position = graph * length
 	}
 	return value, position
+}
+
+// Succeed implements [avfilter.Successor].
+func (w *waveform) Succeed(previous avfilter.Filter) {
+	w.peaks = previous.(*waveform).peaks
 }
 
 // FilterFrame implements [avfilter.FrameFilter].

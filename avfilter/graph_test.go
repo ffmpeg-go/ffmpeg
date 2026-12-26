@@ -14,6 +14,7 @@
 package avfilter_test
 
 import (
+	"errors"
 	"io"
 	"strings"
 	"testing"
@@ -138,6 +139,35 @@ func TestSourceSink(t *testing.T) {
 	}
 	if _, err := sink.Read(); err != io.EOF {
 		t.Errorf("Read at the end: error %v, want io.EOF", err)
+	}
+}
+
+// TestCommand sends commands to the filters of a graph.
+func TestCommand(t *testing.T) {
+	g, _, err := filtertest.NewGraph("color=s=8x8:d=1,hue=h=20,scale=8:8", avfilter.Formats{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer g.Close()
+	for _, test := range []struct {
+		target, name, value string
+		ok, unknown         bool
+	}{
+		{"hue", "h", "30", true, false},
+		{"hue", "ping", "", true, false},
+		{"hue", "enable", "0", true, false},
+		{"all", "s", "2", true, false},
+		{"hue", "s", "(", false, false},
+		{"hue", "enable", "(", false, false},
+		{"scale", "enable", "0", false, false},
+		{"scale", "w", "4", false, true},
+		{"hue", "x", "1", false, true},
+		{"negate", "enable", "0", false, true},
+	} {
+		err := g.Command(test.target, test.name, test.value)
+		if (err == nil) != test.ok || errors.Is(err, avfilter.ErrNoCommand) != test.unknown {
+			t.Errorf("%s %s %q: %v", test.target, test.name, test.value, err)
+		}
 	}
 }
 

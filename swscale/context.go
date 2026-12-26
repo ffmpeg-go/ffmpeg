@@ -228,7 +228,8 @@ func newPipeline(from, to description, options Options) (*pipeline, error) {
 	inferLocation(&from, &to)
 	inferLocation(&to, &from)
 	inferColors(&from, &to)
-	if from == to {
+	filtered := len(options.LumaFilter) > 1
+	if from == to && !filtered {
 		p.stages = []stage{{copyStep(describe(from.pixels)), to.pixels, to.width, to.height}}
 		return p, nil
 	}
@@ -238,7 +239,7 @@ func newPipeline(from, to description, options Options) (*pipeline, error) {
 			return nil, err
 		}
 	}
-	if from != to {
+	if from != to || filtered {
 		j := job{from.side(options.InputChroma), to.side(options.OutputChroma), noAdjustment, options}
 		if err := b.build(j); err != nil {
 			return nil, err

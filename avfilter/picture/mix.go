@@ -31,7 +31,8 @@ import (
 func init() {
 	avfilter.Register(&avfilter.Descriptor{
 		Name: "mix", Description: "Mix video inputs.", Timeline: avfilter.InternalTimeline,
-		Options: []string{"inputs", "weights", "scale", "planes", "duration"}, Outputs: avfilter.VideoPads,
+		Commands: avfilter.Except("inputs", "duration"),
+		Options:  []string{"inputs", "weights", "scale", "planes", "duration"}, Outputs: avfilter.VideoPads,
 		New: func(c *avfilter.Context, o *avutil.Options) (avfilter.Filter, error) {
 			count := o.Int("inputs", 2, 2, math.MaxInt16)
 			c.SetInputs(avfilter.NumberedPads("input", avutil.MediaVideo, count))
@@ -43,7 +44,8 @@ func init() {
 	})
 	avfilter.Register(&avfilter.Descriptor{
 		Name: "tmix", Description: "Mix successive video frames.", Timeline: avfilter.InternalTimeline,
-		Options: []string{"frames", "weights", "scale", "planes"}, Inputs: avfilter.VideoPads, Outputs: avfilter.VideoPads,
+		Commands: avfilter.Except("frames"),
+		Options:  []string{"frames", "weights", "scale", "planes"}, Inputs: avfilter.VideoPads, Outputs: avfilter.VideoPads,
 		New: func(c *avfilter.Context, o *avutil.Options) (avfilter.Filter, error) {
 			count := o.Int("frames", 3, 1, 1024)
 			mixer, err := newFrameMixer(c, o, count, "1 1 1")
@@ -222,6 +224,11 @@ type mixFrames struct {
 	frameMixer
 	frames []*avutil.Frame // The last frames, from the oldest one to the newest one.
 	means  []any           // For each plane, the type runningMean calculates the mean value of the frames.
+}
+
+// Succeed implements [avfilter.Successor].
+func (m *mixFrames) Succeed(previous avfilter.Filter) {
+	m.frames = previous.(*mixFrames).frames
 }
 
 // Close implements [avfilter.Closer].

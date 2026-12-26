@@ -42,6 +42,10 @@ func TestDescribe(t *testing.T) {
 		{data: FrameMasteringDisplay{MasteringDisplay: display}, want: "has_primaries:0 has_luminance:1 r(0.0000,0.0000) g(0.0000,0.0000) " +
 			"b(0.1500 0.0000) wp(0.0000,   nan) min_luminance=0.000100, max_luminance=1000.000000"},
 		{data: FrameContentLight{ContentLight: ContentLight{1000, 400}}, want: "MaxCLL=1000, MaxFALL=400"},
+		{data: FrameGainMap{GainMap: GainMap{ChannelCount: 1, BaseRoom: SideRational{0, 1}, AlternateRoom: SideRational{5, 2}, Channels: [3]GainMapChannel{
+			{SideRational{-1, 1}, SideRational{3, 2}, SideRational{1, 1}, SideRational{1, 64}, SideRational{1, 8}}}}},
+			want: "version=0, nb_channels=1, use_base_color_space=0, base_hdr_headroom=0.000000, alternate_hdr_headroom=2.500000, channels={ " +
+				"{ gain_map_min=-1.000000, gain_map_max=1.500000, gamma=1.000000, base_offset=0.015625, alternate_offset=0.125000 } }"},
 		{data: FrameActiveFormat{Format: 8}, want: "value of 8"},
 		{data: FrameCaptions{Data: "123456"}, want: "(6 bytes)"},
 		{data: FrameEnhancement{Data: "1234"}, want: "(4 bytes)"},

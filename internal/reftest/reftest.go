@@ -41,11 +41,16 @@ func Command(tb testing.TB, args ...string) *exec.Cmd {
 	tb.Helper()
 	program := reference(tb)
 	general := []string{"-nostdin", "-hide_banner", "-loglevel", "error"}
-	vectors := strings.Contains(runtime.Version(), "simd") // The version contains the experiments of the build.
-	if runtime.GOARCH == "arm64" || !vectors {
+	if !UsesAssembly() {
 		general = append(general, "-cpuflags", "0")
 	}
 	return exec.CommandContext(tb.Context(), program, append(general, args...)...)
+}
+
+// UsesAssembly tells if [Command] permits the assembly code of the C ffmpeg program. A test can skip a filter if the C code of the
+// filter is incorrect.
+func UsesAssembly() bool {
+	return runtime.GOARCH != "arm64" && strings.Contains(runtime.Version(), "simd") // The version contains the experiments of the build.
 }
 
 // Probe prepares the C ffprobe program, which is in the same directory. Refer to [Command].

@@ -553,6 +553,9 @@ func (s *scaler) convert(in *avutil.Frame) (*avutil.Frame, error) {
 	}
 	out := &avutil.Frame{PixelFormat: link.PixelFormat, Width: link.Width, Height: link.Height}
 	out.CopyProperties(in)
+	if out.Width != in.Width || out.Height != in.Height {
+		out.SideData = out.SideData.WithoutSize()
+	}
 	out.Color.Range, out.Color.Space, out.Color.Alpha = link.Color.Range, link.Color.Space, link.Color.Alpha
 	if link.Color.Location != avutil.ChromaUnspecified {
 		out.Color.Location = link.Color.Location
@@ -560,6 +563,9 @@ func (s *scaler) convert(in *avutil.Frame) (*avutil.Frame, error) {
 	replace(&out.Color.Location, s.out.location)
 	replace(&out.Color.Primaries, s.out.primaries)
 	replace(&out.Color.Transfer, s.out.transfer)
+	if out.Color.Primaries != in.Color.Primaries || out.Color.Transfer != in.Color.Transfer {
+		out.SideData = out.SideData.WithoutColor()
+	}
 	if s.resetAspect {
 		out.SampleAspect = link.SampleAspect
 	} else if in.SampleAspect.Num != 0 {

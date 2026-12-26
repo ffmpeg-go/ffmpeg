@@ -27,6 +27,7 @@ import (
 	"github.com/avsuite-go/ffmpeg/avfilter"
 	"github.com/avsuite-go/ffmpeg/avutil"
 	"github.com/avsuite-go/ffmpeg/avutil/eval"
+	"github.com/avsuite-go/ffmpeg/internal/captions"
 )
 
 func init() {
@@ -55,6 +56,7 @@ type fps struct {
 	lastTrimmed bool // The last frame ended before the start time.
 	status      error
 	end         int64
+	captions    *captions.Queue
 }
 
 // noStart shows that the user gave no start time.
@@ -82,6 +84,7 @@ func (f *fps) ConfigureOutput(out *avfilter.Link) error {
 	}
 	out.FrameRate = avutil.FromFloat(v, math.MaxInt32)
 	out.TimeBase = out.FrameRate.Inverse()
+	f.captions = captions.NewQueue(out.FrameRate)
 	if f.startTime != noStart {
 		start := int64(f.startTime * 1000000)
 		f.inputOffset = rescale(start, avutil.Microseconds, in.TimeBase, f.rounding)
@@ -131,6 +134,7 @@ func (f *fps) Activate() error {
 			frame := in.Next()
 			f.lastInput = frame.PTS
 			frame.PTS = f.outputOffset + rescale(frame.PTS-f.inputOffset, in.TimeBase, out.TimeBase, f.rounding)
+			f.captions.Take(frame)
 			f.frames = append(f.frames, frame)
 		}
 		if len(f.frames) < 2 {
@@ -188,6 +192,7 @@ func (f *fps) write(out *avfilter.Link) error {
 		return nil
 	}
 	frame := first.Share()
+	f.captions.Give(frame)
 	frame.PTS, frame.Duration = f.next, 1
 	f.next++
 	f.repeated++

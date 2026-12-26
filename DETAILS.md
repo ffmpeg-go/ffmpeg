@@ -145,7 +145,8 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avfilter` | The filter graph: its description, the selection of formats, and the links between the filters |
 | `avfilter/flow`, `avfilter/picture`, `avfilter/sound`, `avfilter/source` | The filters for times and formats, for pictures and for audio, and the sources |
 | `avfilter/movie` | The filters that open a media file and decode its streams |
-| `avfilter/draw` | Rectangles, masks and text in all pixel formats |
+| `avfilter/visual` | The filters that show sound, measurements or the condition of the graph as pictures, such as `showwaves` and `drawgraph` |
+| `avfilter/draw` | Rectangles, lines, masks and text in all pixel formats |
 | `gpl/picture` | The filters for pictures that need the GPL, such as `eq` |
 | `gpl/ahx` | The decoder, the parser and the bitstream filter `ahx_to_mp2` for CRI AHX, the sound of some games. It uses the decoder of `avcodec/mpegaudio` |
 | `avutil/tx` | The transforms: FFT, MDCT, and the transforms for real numbers |
@@ -153,6 +154,7 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avutil/eval` | The expressions in the options of the filters |
 | `avutil/crc` | The cyclic redundancy checks |
 | `internal/pixels` | The parts that picture filters have in common: rows, fields, tables of values, and lists of formats |
+| `internal/stillimage` | The first picture of a file, for filter options that name an image file |
 | `internal/bitio` | Readers and writers for single bits, tables for variable-length codes, and Golomb codes |
 | `internal/inflate`, `internal/lzw` | Decoders for data that is compressed with Deflate or LZW. They write directly to a picture, and they keep the correct part of damaged data as FFmpeg does |
 | `internal/half` | Changes 16-bit floating-point numbers to 32-bit numbers |
@@ -300,6 +302,11 @@ A filter with more than one input embeds `avfilter.Synchronizer`. It collects th
 
 A filter with more than one output uses `Context.Distribute` to send each frame to all outputs, or `Context.Route` to select one output for each frame. A picture filter that changes each value independently of its position uses `pixels.Table`. The filters `lut` and `negate` are examples.
 
+The filters `sendcmd` and `asendcmd` change the options of other filters during a run. To permit this for a filter:
+
+- Set the field `Commands` of the descriptor to `avfilter.AllOptions`, `avfilter.Only("x", "y")` or `avfilter.Except("size")`. A command for a different option has no effect.
+- After a command, the library makes a new filter with the new options. If the filter has a state, add the method `Succeed`, which gets the state from the previous filter. A processor in `avfilter/sound` has the method `inherit` for this. A filter that contains `avfilter.Synchronizer` gets the method from it.
+
 If FFmpeg needs `--enable-gpl` for a filter, put the filter in `gpl/picture`, and put its graphs in `gpl/picture/reference_test.go`. A program gets these filters when it imports `github.com/avsuite-go/ffmpeg/gpl/picture`. The command `gpl/cmd/ffmpeg` has them. The command `cmd/ffmpeg` does not, because the core module must not import a GPL module.
 
 These common parts are for more picture filters. The parts whose names start with `pixels` are in `internal/pixels`, and the GPL module can also use them:
@@ -313,10 +320,25 @@ These common parts are for more picture filters. The parts whose names start wit
 - `pixels.AnyFormat`: a filter that supports all pixel formats, but not the ones with some flags.
 - `planeCombiner`: a filter that calculates each value from the values at the same position in several pictures. A new filter supplies only a function for one row. The filter `maskedmerge` is an example.
 - `comparison`: a filter that compares two videos and shows the result for each component, such as `psnr`.
+- `sphereView`: the projection of a sphere on a picture. The filter `ssim360` uses it.
+- `projections`: the table of the 25 projections of the filter `v360`. A new projection supplies a function from the picture to a direction, and a function from a direction to the picture. The functions `radial`, `cylinder` and `cubeProjection` make the projections that have a common method.
+- `pairFilter`: a filter with a second video that can have a different size. A new filter supplies only a `pairMethod`. The filters `convolve` and `morpho` are examples.
+- `spectrumTransform`: the two-dimensional Fourier transform of a plane. The filters `convolve`, `fftfilt` and `fftdnoiz` use it.
+- `motionSearch`: the search for the movement of a block, with nine methods. The filters `mestimate` and `minterpolate` use it. A filter can supply its own function for the difference between two blocks.
+- `blockMixer`: a picture from blocks that move between two pictures. The filter `minterpolate` uses it.
+- `sceneMeter`: tells if a new scene starts between two frames. The filters `framerate` and `minterpolate` use it.
+- `mixWords`: calculates one color component from three components with integers. The filter `colorspace` uses it for all its matrices.
+- `postProcessor`, in the GPL module: a filter that removes the block edges of a video codec. A new filter supplies only the function for one plane. The filters `spp`, `pp7` and `fspp` use it.
+- `captions.Queue`, in `internal/captions`: a filter that changes the frame rate of a video with closed captions. The filters `fps` and `yadif` are examples.
+- `matrix`: a matrix with 3x3 numbers of 32 or 64 bits, for the conversion between color spaces. The filter `ciescope` uses it.
+- `draw.Line` and `draw.SmoothLine`: a line between two points. The filters `avectorscope` and `ciescope` use them.
+- `stillimage.Load` and `stillimage.Scale`: the picture for an option that names an image file. The filter `removelogo` is an example.
 - `avfilter.OpenReport` and `avfilter.TimeText`: the file for the text of a filter, and the text of a time.
 - `pixels.PlaneRows` and `pixels.RowSet`: a filter that moves rows or fields and does not read the values. The filters `weave` and `telecine` are examples.
 - `pixels.Edit`, `pixels.Draw` and `pixels.Replace`: a filter that changes a picture in its memory, or that makes a new one. `pixels.Draw` does not copy the pixels first.
 - `colorMap`: a table with a number for each color of a video. The filters `palettegen` and `paletteuse` use it.
+- `colorPoints`: a set of colors on a lattice, with a function that removes the colors with the smallest effect. The filter `latticepal` uses it.
+- `ditherPatterns` and `errorRows`: two methods that hide the steps between the colors of a palette. The filter `latticepal` uses them.
 - `neighborhood`: a filter that calculates each value from the values near it. It converts the rows to 16 bits, and it adds the values outside the picture. The filters `convolution` and `erosion` are examples. A new edge filter supplies only an `edgeDetector`.
 - `deinterlacer`: a filter that makes a full picture from each field. A new filter supplies only `rowFilter`, which calculates one row.
 - `enlarger`: a filter that replaces each pixel with a square of pixels. A new filter supplies only a `blockMaker`. The filters `epx`, `xbr` and `hqx` are examples.
@@ -326,8 +348,23 @@ These common parts are for more audio filters:
 - `biquad`: a filter with two poles and two zeros. A new type supplies only the functions that calculate the coefficients.
 - `dynamics` and `gainCurve`: a filter that changes the gain with the volume, such as `acompressor`. A new type supplies only the curve.
 - `tail`: a filter that sends more sound after the end of the input. The filters `adelay` and `aecho` are examples.
+- `effect`, with `registerEffects`: a filter that changes the samples of each channel. A new filter supplies only a `processor` for 32-bit or 64-bit samples. If the processor needs a constant number of samples, it has the method `block`. The filter `anlmdn` is an example.
+- `pairedInputs` and `predictor`: a filter that compares two sounds, or that predicts one sound from the other. The filters `axcorrelate` and `aap` are examples.
+- `responseOutput`: a second output with a picture of the gain for each frequency. The filters `anequalizer` and `aiir` use it.
+- `overlapped`: a filter that changes the spectrum of long blocks of sound, where each block starts before the end of the previous one. A new filter supplies only the function that adds its results to the sums. The filters `surround`, `afftfilt`, `adrc` and `apsyclip` are examples.
+- `binauralEngine`: the calculation of the sound for two ears, from impulse responses for each channel. The filter `headphone` has one engine with transforms and one with sums.
+- `internal/gaincurve`: a line or a cubic curve between the points of an equalizer.
+- `coefficients`, in `avfilter/source`: a source that sends the coefficients of a filter as sound. A new source supplies only the numbers. The source `afirsrc` is an example.
 - `selectChannels`: the option `channels`. `channelViews` gives access to the samples of each channel in packed and planar formats.
 - `internal/ebur128`: the measurement of the loudness according to EBU R 128.
+
+These common parts, in `avfilter/visual`, are for more filters that show sound as pictures:
+
+- `painter`: makes one picture for a constant number of samples. A new filter supplies only the two methods of this interface and a `kind`. The filter `ahistogram` is an example.
+- `summary`: a filter that makes one picture for the complete sound. The filters `showwavespic` and `showspectrumpic` use it.
+- `pictureOutput`: the output for the pictures, for a filter that has its own queue or a second output. The filter `aphasemeter` is an example.
+- `spectrum` and `chirpTransform`: the Fourier transform of a part of the sound, for all frequencies or for a range of them.
+- `spectrumColors`: the palettes that convert a level to a color.
 
 A filter that shows measurements uses `Context.Log`. The program gets the messages from the field `Log` of the graph. If the result is ready only at the end, show it in the method `Close`.
 
@@ -529,7 +566,7 @@ With `make ASM=1` or `go build -tags ffasm`, a program also contains assembly co
 
 These rules prevent slow vector code on amd64:
 
-- If a function uses only 128-bit vectors, call `pixels.PrepareSmallVectors` at its start. If it uses 256-bit vectors, call `archsimd.ClearAVXUpperBits` at its end.
+- If a function uses only 128-bit vectors, call `pixels.PrepareSmallVectors` at its start. If it uses 256-bit vectors, call `archsimd.ClearAVXUpperBits` at its end. If it uses the package `simd`, call `kernel.FinishVectors` after its last vector operation.
 - Use a broadcast of zero, and not an empty vector such as `archsimd.Uint8x16{}`. Go makes an empty vector with an SSE instruction.
 - Do not put vectors in an array or in a structure after the first 256-bit instruction. Do not copy arrays there.
 - Use `pixels.View` to read and write the rows of a block. It examines the size of the block one time. A slice needs a check for each row.
@@ -892,10 +929,15 @@ These are the times of some picture filters for one second of 1280x720 video in 
 | `exposure`, `gbrpf32` from `gbrp` | 78 | 593 |
 | `grayworld`, `gbrpf32` from `gbrp` | 560 | 2114 |
 | `convolution`, 3x3 | 35 | 37 |
+| `convolve` with a picture of the same size | 9760 | 8270 |
+| `deconvolve` with a picture of the same size | 11290 | 7430 |
+| `xcorrelate` with a picture of 100x90 | 9830 | 8080 |
 | `sobel` | 21 | 84 |
 | `kirsch` | 273 | 75 |
 | `erosion` | 119 | 31 |
 | `inflate` | 56 | 52 |
+| `morpho=erode` with a structure of 15x15 | 7 | 48 |
+| `morpho=open` with a structure of 15x15 | 63 | 118 |
 | `xfade=fade`, `yuv444p` | 27 | 20 |
 | `xfade=slideleft`, `yuv444p` | 115 | 7 |
 | `xfade=radial`, `yuv444p` | 331 | 702 |
@@ -912,23 +954,44 @@ These are the times of some picture filters for one second of 1280x720 video in 
 | `palettegen`, `rgb32` with much noise | 993 | 2108 |
 | `paletteuse=bayer`, `rgb32` | 221 | 163 |
 | `paletteuse`, `rgb32` with much noise | 1460 | 1886 |
+| `latticepal`, `rgb24` | 431 | 1041 |
 | `eq=1.2:0.1:1.4` | 2 | 5 |
 | `eq` with gamma | 5 | 7 |
 | `boxblur` | 114 | 79 |
 | `boxblur=20:1` | 89 | 38 |
 | `hqdn3d` | 98 | 156 |
+| `smartblur` | 26 | 150 |
+| `sab` | 434 | 677 |
+| `vaguedenoiser` | 538 | 636 |
+| `owdenoise` | 35365 | 23149 |
+| `spp=qp=9` | 460 | 970 |
+| `pp7=9` | 600 | 780 |
+| `fspp=qp=9` | 250 | 1360 |
+| `bm3d`, 3 frames | 1160 | 2720 |
+| `bm3d=group=8`, 3 frames | 22090 | 12500 |
+| `ciescope` | 340 | 622 |
+| `removelogo` with a logo of 200x80 | 819 | 181 |
 | `colormatrix=bt709:bt601` | 44 | 47 |
 | `phase` | 17 | 38 |
 | `interlace=lowpass=complex` | 6 | 28 |
 | `kerndeint` | 45 | 71 |
 | `kerndeint=sharp=1:twoway=1` | 34 | 74 |
+| `pullup` | 24 | 92 |
+| `nnedi` | 7993 | 30204 |
 | `mix` of two videos | 40 | 91 |
 | `tmix` | 58 | 65 |
 | `tmix=weights=1 2 3` | 55 | 104 |
 | `maskedmerge` | 1 | 45 |
 | `maskedmin` | 1 | 67 |
 | `ssim` | 4 | 46 |
+| `ssim360`, 1920x960 | 43 | 119 |
+| `ssim360=use_tape=1`, 1920x960 | 840 | 1300 |
 | `blackdetect` | 2 | 13 |
+| `gainmap` | 1020 | 3200 |
+| `v360=e:c3x2`, 1920x960, 200 frames | 1530 | 3200 |
+| `v360=e:c3x2:cubic`, 1920x960, 200 frames | 6360 | 11540 |
+| `perspective=10:10:W-9:0:3:H:W:H-20` | 122 | 282 |
+| `stereo3d=sbsl:arcg` | 36 | 266 |
 | `median` | 606 | 95 |
 | `median=5` | 615 | 817 |
 | `median=20` | 640 | 1050 |
@@ -979,6 +1042,8 @@ These are the times of some picture filters for one second of 1280x720 video in 
 | `photosensitivity` | 32 | 51 |
 | `tiltandshift` | 141 | 61 |
 | `detelecine` | 7 | 8 |
+| `fieldmatch` | 57 | 97 |
+| `telecine,fieldmatch=combmatch=full` | 193 | 128 |
 | `colormap=nb_patches=24` (`gbrpf32`) | 1608 | 1190 |
 | `gradfun` | 9 | 18 |
 | `dedot` | 54 | 110 |
@@ -994,12 +1059,26 @@ These are the times of some picture filters for one second of 1280x720 video in 
 | `hqx=2` with much noise | 2110 | 2950 |
 | `multiply` | 32 | 58 |
 | `corr` | 68 | 131 |
+| `vif` | 2070 | 1690 |
+| `xpsnr` | 70 | 65 |
 | `vmafmotion` | 147 | 40 |
+| `mestimate` | 670 | 205 |
+| `mestimate=epzs` | 320 | 116 |
+| `minterpolate=fps=50` | 4740 | 360 |
+| `minterpolate=fps=50:me_mode=bidir` | 7620 | 840 |
+| `deshake` | 411 | 111 |
+| `deshake=edge=clamp` | 377 | 313 |
+| `colorspace=all=bt709:iall=bt601-6-625` | 118 | 89 |
+| `colorspace=all=bt709:iall=smpte170m:fast=1` | 9 | 4 |
+| `colorspace=all=bt709:iall=bt2020:dither=fsb` | 260 | 349 |
 | `colordetect` | less than 1 | 26 |
 | `entropy` | 43 | 62 |
 | `floodfill` | 38 | 182 |
 | `selectivecolor` with two ranges | 212 | 348 |
 | `atadenoise` | 55 | 149 |
+| `fftfilt=dc_Y=1` | 1215 | 1420 |
+| `fftdnoiz` | 768 | 2900 |
+| `dctdnoiz=10` (`gbrp`) | 13200 | 24300 |
 | `bilateral` | 153 | 275 |
 | `framerate=60` | 10 | 19 |
 
@@ -1009,9 +1088,42 @@ For one picture, `nlmeans` needs 377 ms in the C version and 401 ms in the port.
 
 The filter `median` has three algorithms. For 25 values or less, it uses a sorting network that operates on full rows. For formats with more than 12 bits, and for 5 rows or less, it moves one histogram along the row. In the other cases, it keeps a histogram for each column, and the time does not depend on the radius. The benchmark `BenchmarkMedian` compares them.
 
+Adjacent blocks of the filter `dctdnoiz` have most of their rows in common. FFmpeg transforms the rows of each block again. The port transforms each part of a row only one time and keeps the results for the next blocks.
+
+For the filter `minterpolate`, FFmpeg writes a list of blocks for each pixel, and reads the lists at the end. The port adds each block immediately to the sum of the pixel, thus it reads and writes much less memory. The search also ignores a movement early if its cost is already larger than the smallest cost.
+
+In a function with vectors, use `ShiftRight` with a vector of equal numbers if the shift is not a constant. `ShiftAllRight` uses an older instruction to move the shift to a vector. With it, the filter `colorspace` was seven times slower.
+
+In a function with vectors, do not copy an array in a loop. The compiler uses older instructions for the copy, and the processor then needs much more time for each change of the instruction type. The filter `xpsnr` became two times faster when its functions did not copy arrays.
+
 The filter `estdif` compares the pixels near each pair of rows along many slopes. FFmpeg calculates the cost of each slope again for each pixel. The port calculates the costs of a full row for each slope and adds the adjacent costs. Thus the time increases less when the search is larger.
 
+The filter `removelogo` replaces each pixel of the logo with the mean value of the pixels in a circle. FFmpeg adds all pixels of the circle again for each pixel of the logo. The port keeps the sums of each row from its start, and thus it needs only two values for each row of the circle.
+
+The filter `v360` calculates the position in the input for each pixel at the start. FFmpeg keeps the coordinates of all pixels that the interpolation uses. The port usually keeps only the first pixel of each square, and a list of pixels for the positions near the borders. For `interp=cubic`, this decreases the size of the map from 96 bytes to 36 bytes for each pixel. The time decreased from 81 ms to 57 ms for each frame.
+
+The filter `bm3d` searches for similar blocks. It stops the comparison of two blocks when the difference is too large for the group. FFmpeg always compares all rows.
+
 For five pictures with 640x360 pixels, `elbg` needs 470 ms in the C version and 628 ms in the port. The benchmark `BenchmarkFind` in `internal/elbg` measures the algorithm.
+
+This table shows the processor time for the filters that show sound as pictures. The input is 20 seconds of stereo noise, and the times contain the generation of the noise. The C version uses its assembly code.
+
+| Filter | C version (ms) | Port (ms) |
+| --- | ---: | ---: |
+| `a3dscope` | 370 | 540 |
+| `abitscope` | 170 | 110 |
+| `ahistogram` | 230 | 430 |
+| `showcqt` | 701 | 1452 |
+| `showcwt` | 235 | 295 |
+| `showfreqs` | 1210 | 670 |
+| `showfreqs=mode=line` | 160 | 250 |
+| `showspatial` | 110 | 180 |
+| `showspectrum` | 84 | 149 |
+| `showspectrum=slide=scroll:overlap=0.8` | 492 | 736 |
+| `showspectrum=start=100:stop=5000` | 154 | 172 |
+| `showspectrumpic` | 455 | 577 |
+
+For the filter `showwaves`, FFmpeg writes each pixel of a line for each sample. The port stores only the start and the end of the line, and adds the values one time for each column. Thus the time does not depend on the height of the lines.
 
 This table shows the processor time for audio filters. The input is 10 minutes of 48 kHz stereo audio with 16 bits, except for `loudnorm`. The times contain the conversion of the sample format.
 
@@ -1042,6 +1154,17 @@ This table shows the processor time for audio filters. The input is 10 minutes o
 | `stereotools` | 483 | 355 |
 | `crossfeed` | 355 | 265 |
 | `earwax` | 630 | 881 |
+| `headphone`, 5.1 channels, 2000 values of response (1 minute) | 330 | 370 |
+| `headphone=type=time`, 5.1 channels, 2000 values of response (1 minute) | 4960 | 3194 |
+| `afwtdn=sigma=0.1` (1 minute) | 690 | 682 |
+| `mcompand` (1 minute) | 700 | 809 |
+| `surround` (1 minute) | 541 | 851 |
+| `afftfilt` (1 minute) | 461 | 516 |
+| `aspectralstats` (1 minute) | 307 | 311 |
+| `adrc` (1 minute) | 873 | 639 |
+| `arnndn` (30 seconds, a network with 168 neurons that have a state) | 946 | 630 |
+| `spectrumsynth` (900 pictures with 128 columns) | 1287 | 431 |
+| `apsyclip` (1 minute) | 2595 | 3700 |
 | `acontrast` | 1052 | 1393 |
 | `deesser=0.5` | 667 | 766 |
 | `aemphasis` | 543 | 448 |
@@ -1068,6 +1191,18 @@ This table shows the processor time for audio filters. The input is 10 minutes o
 | `drmeter` | 291 | 550 |
 | `anlms` (1 minute) | 513 | 1465 |
 | `arls` (1 minute) | 2324 | 2278 |
+| `aap` (1 minute, mono) | 256 | 344 |
+| `anlmdn` (1 minute, mono) | 1902 | 2535 |
+| `adeclick` (1 minute, mono) | 665 | 465 |
+| `adeclip` (2 seconds) | 17150 | 1000 |
+| `afftdn` (mono) | 1704 | 2010 |
+| `afir`, 2 seconds of response, `minp=256` (mono) | 1419 | 1848 |
+| `aiir`, order 2 (mono) | 650 | 287 |
+| `anequalizer`, two bands (mono) | 523 | 596 |
+| `superequalizer` (mono) | 38 | 363 |
+| `firequalizer` (mono) | 192 | 225 |
+
+For the filter `adeclip`, FFmpeg solves the equations for the incorrect samples with all values of a matrix. Most of these values are zero. The port does not calculate with the zeros at the start of each row, and it gives the same result.
 
 These are the times for the table that changes HDR video (`bt2020`, `smpte2084`) to `bt709`. The calculation uses 4 cores, and occurs one time for each stream.
 
@@ -1146,7 +1281,7 @@ The inverse transform of `wmv2` has no vector code. With more than one core, `mj
 
 The benchmark `BenchmarkKernels` measures each function that has vector code.
 
-If the upper half of a vector register contains data, each change between SSE and AVX instructions is very slow. On a 2.1 GHz Intel Xeon (Emerald Rapids), it needs approximately 50 ns. Go uses SSE instructions to clear and to copy arrays. Go also restores the full registers after it stops a goroutine, and it does not clear the upper halves. Thus a function with only 128-bit vectors can be slow too. [Add an accelerated function](#add-an-accelerated-function) has the rules that prevent this. They made the MPEG-4 encoder 1.4 times faster.
+If the upper half of a vector register contains data, each change between SSE and AVX instructions is very slow. On a 2.1 GHz Intel Xeon (Emerald Rapids), it needs approximately 50 ns. Go uses SSE instructions to clear and to copy arrays. Go also restores the full registers after it stops a goroutine, and it does not clear the upper halves. Thus a function with only 128-bit vectors can be slow too. [Add an accelerated function](#add-an-accelerated-function) has the rules that prevent this. They made the MPEG-4 encoder 1.4 times faster, and the filter `mcompand` 6 times faster after a change of the channel layout.
 
 This table compares the vector code with the assembly code. It shows the CPU time of the full command on one core of a 2.1 GHz Intel Xeon, in milliseconds. The values are the median of 5 runs for the encoders and VP9, 15 runs for H.264 and 3 runs for the sizes. The results of the decoders change by up to 10% between runs.
 
@@ -1325,10 +1460,24 @@ These parts have a different behaviour:
 - If the bit rate for AAC is too low for a frame and the option `-bt 0` is set, the encoder writes a larger frame. FFmpeg does not stop its search in this case.
 - In an expression, a minus sign before `while`, `taylor` or `root` changes the sign of the result. FFmpeg ignores it.
 - The functions of an expression use the package `math`. Thus the last bits of a sine can be different.
-- The filter `volume` does not use the replay gain of a file. Filters do not accept commands while they operate.
+- The filter `volume` does not use the replay gain of a file.
 - In the filters `loudnorm` and `dynaudnorm` (with the option `compress`), the last bit of some 64-bit samples can be different, because the C library does not round the power function and the error function in the same way. On ARM, this also occurs without the option `compress`, because the error function there uses fused operations.
 - With 64-bit samples, the last bit of some values from the filters `asoftclip`, `afreqshift`, `dialoguenhance` and `virtualbass` can be different, because the C library rounds its functions differently.
-- The filters `anlms`, `anlmf` and `arls` add the products in the same order as the C code of FFmpeg. The x86 assembly code of FFmpeg uses a different order, and thus its last bits are different.
+- The filters `anlms`, `anlmf`, `arls`, `aap` and `anlmdn` add the values in the same order as the C code of FFmpeg. The x86 assembly code of FFmpeg uses a different order, and thus its last bits are different.
+- The filters `adrc`, `afftdn`, `afftfilt`, `afir`, `apsyclip`, `arnndn`, `firequalizer`, `headphone`, `spectrumsynth`, `superequalizer`, `surround`, `aiir` and `anequalizer`, and the sources `afirsrc` and `afireqsrc`, agree with the C code of FFmpeg (`-cpuflags 0`) for 32-bit samples. For 64-bit samples, the last bit can be different, because the C library rounds the sine and the cosine differently.
+- With the option `curves`, the filter `anequalizer` draws the gain for each frequency. FFmpeg 9.1 stops with an error for this option.
+- For a band at 0 Hz or at half of the sample rate, the filter `anequalizer` uses the correct formula for the types 1 and 2. FFmpeg squares a value two times.
+- If two times the option `taps` is not a power of two, the source `afireqsrc` of FFmpeg gives incorrect coefficients, and most of them are zero. The port gives the correct coefficients.
+- In the filter `afftfilt`, the functions `real` and `imag` always read the spectrum of the input. In FFmpeg, the values of a different channel can be wrong, because the filter writes its result to the same memory.
+- The output of the filter `afwtdn` always has the same length as the input. In FFmpeg, there is no output for some very short inputs, and there are too many samples at the end of some other inputs.
+- In the filter `mcompand`, the delay is correct for more than one channel. The first samples are zeros. In FFmpeg, the channels use the same position in their buffers, and the first samples can contain any data. As in FFmpeg, the gain of a band has no effect.
+- The filter `hdcd` does not show the messages for the level `verbose`.
+- If a part of the mark is out of the picture, the source `avsynctest` of FFmpeg can write it to the next row. The port does not draw this part.
+- The filter `adrc` gives an error if the option `channels` contains an unknown name.
+- The option `map` of the filter `headphone` gives the channel for each input, in any order. In FFmpeg, this is correct only with `type=time`.
+- If the impulse responses for the filter `headphone` have different lengths, the port adds zeros at the end of the short responses. FFmpeg uses old data, or it delays the short responses.
+- With `type=time`, the filter `headphone` uses the correct samples for all lengths of the impulse responses. For some lengths, FFmpeg uses incorrect samples at the end of its ring buffer.
+- The source `afirsrc` must have the same number of frequencies, magnitudes and phases. FFmpeg reads memory after the shorter list.
 - If the order of the filter `arls` is not a multiple of 16, FFmpeg reads bytes that are outside of its memory for the coefficients. The port always reads the correct coefficients.
 - The filter `speechnorm` keeps all frames that it needs. FFmpeg removes frames if more than 1024 frames wait.
 - The filter `volumedetect` does not show `n_samples: 0` before the start. FFmpeg makes each graph two times and shows this message for the first one.
@@ -1339,22 +1488,59 @@ These parts have a different behaviour:
 - The filter `chromakey` gives the same result as FFmpeg with one filter thread. At the edges of the picture, FFmpeg uses values of the pixel before it, and thus its result depends on the number of threads.
 - The filters `alphaextract` and `extractplanes` read the correct alpha of the format `ya8`. FFmpeg reads the alpha of the next pixel.
 - For 14-bit formats, the filter `yadif` gives the same result as the C code of FFmpeg. The x86 assembly code of FFmpeg has an overflow and gives a different result.
-- The filters `yadif` and `bwdif` copy closed captions from the source frame. FFmpeg divides the captions between the output frames.
-- The filters `w3fdif` and `estdif` also copy closed captions from the source frame.
+- The filters `w3fdif` and `estdif` copy closed captions from the source frame.
 - The filter `haldclut` reads the correct colors from a table in a planar format with integers. FFmpeg exchanges the three colors.
 - With a negative input limit, the filter `colorlevels` finds the limits of each channel in planar formats. FFmpeg uses the values of the green channel for all channels.
 - The automatic modes of `colorcorrect` give the same result as FFmpeg with one filter thread. The result of FFmpeg depends on the number of threads.
 - The filter `telecine` sets the marks for interlaced pictures on each frame. FFmpeg can keep an old mark when it uses the memory of a frame again.
 - The filter `fieldorder` always fills its new row from the nearest row of the same field. In FFmpeg, the row depends on whether other filters use the frame.
+- With the option `ppsrc`, the filter `fieldmatch` also sends the last frame. FFmpeg does not send it.
+- For the format `yuv444p`, the memory of the filter `fieldmatch` in FFmpeg is too narrow for the chroma differences, and thus its rows overlap. The port has sufficient memory.
 - The filter `chromashift` keeps alpha. FFmpeg does not write the alpha of the output.
 - With `edge=wrap`, the filter `rgbashift` moves alpha as it moves the colors. FFmpeg uses an incorrect row for alpha.
 - If a picture has an odd number of rows, the filter `il` keeps the last row. FFmpeg does not write this row.
 - If a picture has an odd number of rows, the filter `repeatfields` keeps the last row. FFmpeg does not copy this row.
 - The filter `boxblur` does not support floating-point formats, or formats with the two chroma values in one plane, such as `nv12`. FFmpeg permits these formats, but its result is not correct.
+- The filters `convolve`, `deconvolve`, `xcorrelate`, `fftfilt` and `fftdnoiz` agree with the C code of FFmpeg (`-cpuflags 0`). The assembly code of FFmpeg rounds the transforms differently.
+- The filter `bm3d` agrees with the assembly code of FFmpeg. For some options, such as `estim=final`, FFmpeg uses the same memory for the input and the output of a transform. Its C code, and its assembly code for groups of 64 blocks or more, then give an incorrect result.
+- If a plane has an odd width or height, the filters `convolve` and `deconvolve` repeat the nearest pixel outside the plane. FFmpeg can use old data for one column and one row.
+- Without the options `prev` and `next`, the filter `fftdnoiz` of FFmpeg can change a frame while it reads it. Then the result depends on whether other filters use the frame. The port always reads the original values.
 - In 8-bit formats, the filter `unpremultiply` limits the chroma to zero. In FFmpeg, a chroma value below zero becomes a large value.
 - If the timeline disables the filter `tmix` for some frames, the mean value after them contains only the last frames. In FFmpeg, it also contains a part of older frames.
-- The filter `cropdetect` does not have the mode `mvedges`, because the decoders do not export motion vectors.
-- The filter `tinterlace` copies closed captions from the source frame. FFmpeg changes them to agree with the new frame rate.
+- The filter `cropdetect` does not have the mode `mvedges`.
+- With the option `field=af`, the filter `nnedi` makes one picture from each field. If the top field is first, FFmpeg uses the same field two times.
+- With the option `pscrn=original`, the filter `nnedi` reads the weights of the first layer from the correct positions. FFmpeg reads some of them from incorrect positions.
+- The filter `spp` does not have the options of its transform, such as `dct` and `idct`. For planes with a width of less than approximately 80 pixels, the filter `fspp` of FFmpeg reads memory that it did not set. The port always gives the same result.
+- The filter `pullup` agrees with the C code of FFmpeg (`-cpuflags 0`). The assembly code of FFmpeg calculates the differences between fields in a different way.
+- The filter `vaguedenoiser` gives an error for a picture that is too small for its transform.
+- The filter `find_rect` reads the picture of the object from any file with a video stream that the port can decode, and the filter `cover_rect` does the same with its picture. FFmpeg reads more image formats.
+- If the first input of the filter `signature` ends before the others, the port still compares the videos. FFmpeg stops without the comparison.
+- The option `th_it` of the filter `signature` operates as the FFmpeg manual specifies. In FFmpeg, it has no effect for values such as 0.5.
+- The filter `signature` gives an error for pictures that are smaller than 32x32. FFmpeg stops with a crash.
+- The decoders do not export motion vectors or quantizers. Thus the filter `codecview` shows only the results of the filters `mestimate` and `qp`.
+- The filter `qp` replaces the quantizers of the frame. If a frame already has quantizers, FFmpeg adds a second list, and the other filters continue to use the first one.
+- The filter `deshake` compares blocks that continue below the picture. The port reads zeros there. FFmpeg reads the unused memory after the picture, which usually contains zeros.
+- If the option `ry` of the filter `deshake` is zero, the search `less` finds only horizontal movements. FFmpeg can count a vertical movement in the wrong position of its list.
+- With the option `dither`, the result of the filter `colorspace` in FFmpeg depends on the number of threads. The port gives the result of FFmpeg with one thread.
+- For more than 8 bits, the filter `xpsnr` of FFmpeg gives an incorrect result if the rows in the memory have unused bytes. The port always reads the correct rows.
+- For more than 12 bits, the filter `ssim360` calculates the tape without an integer overflow.
+- For pictures with the two eyes side by side, the filter `ssim360` uses the correct weight for each position. FFmpeg writes the weights in the wrong rows, and it ignores the bottom half of the picture.
+- For two videos with the projection `barrelsplit`, the filter `ssim360` always uses the tape. Without the tape, the result of FFmpeg is not a number, because all its weights are zero.
+- The filter `gainmap` calculates the parameters of the map again for each frame. In FFmpeg, a frame for which the map is empty also removes the values of the options `min` and `max` for the subsequent frames.
+- For 16 bits and `interp=linear`, the filter `v360` limits values that are too large. The assembly code of FFmpeg gives a dark pixel for them.
+- If the options `in_stereo` and `out_stereo` of the filter `v360` give an odd size, the second picture of a small plane starts one pixel earlier. FFmpeg then reads or writes outside the plane.
+- The messages of the filters in a `lavfi` input are warnings. In FFmpeg, most of them have the level `info`.
+- The filters that show sound as pictures use the time base of the video for the end time of their output. FFmpeg uses the time base of the sound, and a subsequent filter such as `fps` can then make thousands of frames.
+- The filters `showcqt`, `showcwt`, `showfreqs`, `showspatial`, `showspectrum` and `showspectrumpic`, and the option `phase` of the source `sinc`, agree with the C code of FFmpeg (`-cpuflags 0`). The assembly code of FFmpeg rounds the transforms differently.
+- If the option `channels` of the filter `showfreqs` hides a channel in the mode `separate`, FFmpeg can stop with a crash. The port shows the other channels without a space between them.
+- The filter `showfreqs` uses zero as the delay before the first frequency. FFmpeg reads the memory before its data. The port also ignores a column that is outside the picture.
+- With the option `data=uphase`, the filter `showspectrum` of FFmpeg reads the memory after its data for the last frequency. The port uses zero.
+- If the height of the spectrum is not a multiple of 16, the zoom of the filter `showspectrum` in FFmpeg can use an incorrect part of its memory. The port always uses the correct part.
+- The filter `showcqt` ignores the options `fontfile` and `font`, because the port has no font library. It shows a message and draws the names of the tones with its own font. The FFmpeg program does the same when it does not have the library.
+- The option `axisfile` of the filter `showcqt` reads any file with a video stream that the port can decode. If the port cannot read the file, it shows a message and draws the names with its own font. FFmpeg does the same, but it reads more image formats.
+- For some options, such as `scale=log`, the filter `showcwt` needs a Fourier transform with more than 131072 values. FFmpeg has no fast function for this length, and one transform can take minutes. The port has a fast function for lengths up to 1048576.
+- The filters that show sound as pictures ignore the part of a text that is outside a small picture. FFmpeg writes outside its memory.
+- On ARM, FFmpeg moves a point of the filter `avectorscope` that is outside the left or top side to the first column or row, and it shows a different color for one channel in the filter `a3dscope`. The port gives the x86 result on all processors.
 - For formats with more than 12 bits, the filter `phase` calculates its sums without an overflow.
 - The filter `lumakey` has no integer overflow for formats with 16 bits.
 - The filter `paletteuse` does not have the option `debug_kdtree`. It accepts a palette without opaque colors, which stops FFmpeg with a crash.
@@ -1366,8 +1552,12 @@ These parts have a different behaviour:
 - The filter `chorus` does not accept negative delays or depths.
 - The filter `framerate` mixes all chroma rows. If the height of the video is odd, FFmpeg does not write the last chroma row of a mixed frame.
 - The filter `thistogram` makes a copy of its picture before it draws again. FFmpeg draws in frames that are already at the output, thus these frames can show later values.
+- The filters `drawgraph` and `adrawgraph` also make a copy of the picture before they draw again. They ignore a curve that has no value yet. FFmpeg writes outside the picture for such a curve.
+- The filters `graphmonitor` and `agraphmonitor` start the difference between two pictures at zero. FFmpeg uses memory that it did not set for the first picture.
 - The filter `waveform` uses the depth and the color model of its input for the output. If the filter before it accepts many formats, as `crop` does, FFmpeg can choose an output with a different depth, and then it writes outside the rows of the picture.
 - The filters `datascope`, `pixscope` and `oscilloscope` show the correct Cr value of formats with two planes, such as `nv12`. FFmpeg shows zero.
+- For the format `xyz12`, the filter `ciescope` uses the correct gamma. FFmpeg writes this value in the wrong format, and thus it shows no colors.
+- The filter `removelogo` reads any file with a video stream that the port can decode. FFmpeg reads more image formats.
 - The filter `oscilloscope` draws correct lines in packed formats with 16 bits. FFmpeg writes them at incorrect positions.
 - If a picture has no edges, the filter `blockdetect` shows `nan`. FFmpeg shows `-nan` on x86 processors.
 - The filter `gradfun` gives the result of the C code of FFmpeg. If the option `strength` is larger than approximately 32, the assembly code of FFmpeg has an overflow, and it makes black dots.
@@ -1382,6 +1572,9 @@ These parts have a different behaviour:
 - The filter `corr` gives the same result as FFmpeg with one filter thread. With more threads, FFmpeg adds the sums in a different order, and the last digits can change.
 - The filter `zoompan` gives the same result as the C code of FFmpeg (`-cpuflags 0`). The x86 assembly code of the scaler rounds some values differently.
 - The source `smptehdbars` marks its frames as BT.709, which is correct for its colors. FFmpeg marks them as BT.470 BG, because it compares the wrong name.
+- The filters `sendcmd` and `asendcmd` can change the options of the most-used filters, but not of all filters that FFmpeg permits. For example, they cannot change the options of `adelay`, `afftdn`, `gblur` and `surround`, or the size of the output of `crop` and `scale`. The field `Commands` of a filter shows the options that can change.
+- In FFmpeg, commands for the options `threshold`, `attack`, `release` and `knee` of `agate` and `sidechaingate` have no effect. In the port, they change the filter.
+- If `tmix` or `mix` gets a second command in FFmpeg, it uses only the first number of the option `weights`. The port uses all numbers.
 - FFmpeg 9.1 stops with a failed assertion if `streamselect` or `astreamselect` has more than one output. Here, these filters can have several outputs.
 - The filter `segment` continues if one of its outputs is closed. In FFmpeg, the other outputs then get no frames, and the program can wait without an end.
 - The mode `ro` of the filter `perms` has no effect. In FFmpeg, it has an effect only on the messages.
@@ -1394,6 +1587,7 @@ These parts have a different behaviour:
 - The resampler corrects two defects of FFmpeg. FFmpeg gives incorrect sound when it mixes three channels or more with 32-bit integers, and when it uses noise shaping for 32-bit output.
 - A float sample that is much too large becomes the largest integer, as in the C code of FFmpeg. The assembly code of FFmpeg gives the lowest integer.
 - A float sample that is exactly between two 16-bit integers becomes the even integer, as in the C code and the x86 assembly code of FFmpeg. The ARM assembly code of FFmpeg rounds it up. Thus the comparison tests on ARM disable that code with `-cpuflags 0`.
+- On ARM, the C library calculates functions such as `atan2f`, `hypotf` and `cbrtf` with fused operations, and their last bits are different from x86. The port gives the x86 result on all processors. Thus the filters `v360`, `ssim360`, `surround`, `deshake` and `ahistogram` can have small differences from FFmpeg on ARM. The tests on ARM permit them with `filtertest.CompareNearly` and similar functions.
 
 These parts of the containers have a different behaviour:
 
@@ -1510,7 +1704,7 @@ To move to a new FFmpeg release, build that release and run `go run ./tools/cmd/
 - **Pull requests:** `tools/cmd/affected` finds the changed packages and all packages that import them. CI tests only those packages on amd64 and arm64, with vector code and with plain Go code.
 - **Required check:** The job `CI passed` gives one result for each pull request. It passes when the other jobs pass, or when no package is affected and thus no test is necessary. Use only this check in the branch rule for `main`.
 - **Fused operations:** On arm64, Go can join a multiplication and an addition to one operation that rounds only one time. The result can then have a different last bit. CI runs `tools/cmd/fused`, which finds these operations. To prevent one, use an explicit conversion for the product, such as `float64(a*b) + c`.
-- **AVX-512 instructions:** A method of `simd/archsimd` can need AVX-512 although its vectors have only 256 bits. A processor that has only AVX2 stops the program at such an instruction. CI runs `tools/cmd/avx2`, which finds these instructions in AVX2 code.
+- **AVX-512 instructions:** A method of `simd/archsimd` can need AVX-512 although its vectors have only 256 bits. A processor that has only AVX2 stops the program at such an instruction. CI runs `tools/cmd/avx2`, which finds these instructions in AVX2 code. It also finds functions that do not call `kernel.FinishVectors`.
 - **Main branch:** CI builds and tests all modules on amd64 and arm64, at both levels. It also builds them for Windows and macOS.
 - **Caches:** CI keeps the Go build output and the C versions of FFmpeg, SoX and x264. It builds a C version again only when its script `scripts/build-*reference.sh` changes.
 

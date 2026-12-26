@@ -61,6 +61,7 @@ func init() {
 		},
 		effectKind{
 			name: "aemphasis", description: "Audio emphasis.", options: []string{"level_in", "level_out", "mode", "type"},
+			commands: avfilter.AllOptions,
 			timeline: avfilter.GenericTimeline, formats: []avutil.SampleFormat{avutil.SampleDoublePlanar},
 			make: func(o *avutil.Options) (processor, error) {
 				return &emphasis{
@@ -274,6 +275,11 @@ func responseAt(c *biquadCoefficients, frequency, rate float64) float64 {
 		return libm.Hypot(c[0]+float64(c[1]*re)+float64(c[2]*square), float64(c[1]*im)+float64(2*c[2]*re*im))
 	}
 	return size(c.b) / size(c.a)
+}
+
+// inherit implements [heir].
+func (e *emphasis) inherit(previous any) {
+	e.states = previous.(*emphasis).states
 }
 
 // process implements [processor].

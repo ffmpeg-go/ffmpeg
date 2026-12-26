@@ -50,7 +50,8 @@ func init() {
 	} {
 		avfilter.Register(&avfilter.Descriptor{
 			Name: v.name, Description: v.description, Options: v.options,
-			Inputs: avfilter.VideoPads, Outputs: avfilter.VideoPads, Timeline: avfilter.GenericTimeline,
+			Commands: avfilter.AllOptions,
+			Inputs:   avfilter.VideoPads, Outputs: avfilter.VideoPads, Timeline: avfilter.GenericTimeline,
 			New: func(c *avfilter.Context, o *avutil.Options) (avfilter.Filter, error) {
 				return &colorFilter{pixels.NewFormatFilter(c, v.formats), v.parse(o)}, nil
 			},

@@ -30,8 +30,9 @@ import (
 func init() {
 	avfilter.Register(&avfilter.Descriptor{
 		Name: "huesaturation", Description: "Apply hue-saturation-intensity adjustments.",
-		Options: []string{"hue", "saturation", "intensity", "colors", "strength", "rw", "gw", "bw", "lightness"},
-		Inputs:  avfilter.VideoPads, Outputs: avfilter.VideoPads, Timeline: avfilter.GenericTimeline,
+		Commands: avfilter.AllOptions,
+		Options:  []string{"hue", "saturation", "intensity", "colors", "strength", "rw", "gw", "bw", "lightness"},
+		Inputs:   avfilter.VideoPads, Outputs: avfilter.VideoPads, Timeline: avfilter.GenericTimeline,
 		New: func(c *avfilter.Context, o *avutil.Options) (avfilter.Filter, error) {
 			number := func(name string, value, low, high float64) float32 { return float32(o.Float(name, value, low, high)) }
 			h := &hueSaturation{
@@ -53,8 +54,9 @@ func init() {
 	})
 	avfilter.Register(&avfilter.Descriptor{
 		Name: "despill", Description: "Despill video.",
-		Options: []string{"type", "mix", "expand", "red", "green", "blue", "brightness", "alpha"},
-		Inputs:  avfilter.VideoPads, Outputs: avfilter.VideoPads, Timeline: avfilter.GenericTimeline,
+		Commands: avfilter.AllOptions,
+		Options:  []string{"type", "mix", "expand", "red", "green", "blue", "brightness", "alpha"},
+		Inputs:   avfilter.VideoPads, Outputs: avfilter.VideoPads, Timeline: avfilter.GenericTimeline,
 		New: func(c *avfilter.Context, o *avutil.Options) (avfilter.Filter, error) {
 			mix := float32(o.Float("mix", 0.5, 0, 1))
 			return &despill{

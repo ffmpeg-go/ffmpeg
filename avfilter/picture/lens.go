@@ -27,7 +27,8 @@ import (
 func init() {
 	avfilter.Register(&avfilter.Descriptor{
 		Name: "lenscorrection", Description: "Rectify the image by correcting for lens distortion.", Options: []string{"cx", "cy", "k1", "k2", "i", "fc"},
-		Inputs: avfilter.VideoPads, Outputs: avfilter.VideoPads, Timeline: avfilter.GenericTimeline,
+		Commands: avfilter.AllOptions,
+		Inputs:   avfilter.VideoPads, Outputs: avfilter.VideoPads, Timeline: avfilter.GenericTimeline,
 		New: func(c *avfilter.Context, o *avutil.Options) (avfilter.Filter, error) {
 			l := &lens{
 				FormatFilter: pixels.NewFormatFilter(c, blurFormats),
