@@ -70,6 +70,12 @@ var (
 	//   - window: the first half of the window, with 2*n numbers.
 	Overlap = kernel.New(overlap)
 
+	// Window multiplies two blocks by the two halves of a symmetrical window. The parameters are:
+	//   - dst: 2*n samples.
+	//   - first, second: the blocks, with n samples each.
+	//   - window: the first half of the window, with n numbers.
+	Window = kernel.New(applyWindow)
+
 	// Scale multiplies the samples in src by a factor and writes them to dst. The slices have the same length.
 	Scale = kernel.New(scale)
 
@@ -115,6 +121,40 @@ func OverlapInt16(dst []int16, last, next, window []int32, bits uint) {
 		b := ((s0*w0+s1*w1+1<<30)>>31 + round) >> bits
 		low[i] = int16(min(max(a, math.MinInt16), math.MaxInt16))
 		high[j] = int16(min(max(b, math.MinInt16), math.MaxInt16))
+	}
+}
+
+// applyWindow is the plain version of [Window].
+func applyWindow(dst, first, second, window []float32) {
+	applyWindowFrom(0, dst, first, second, window)
+}
+
+// applyWindowFrom does a part of [Window].
+//
+// Parameters:
+//   - start: the first sample of each block to use.
+//   - dst, first, second, window: refer to Window.
+func applyWindowFrom(start int, dst, first, second, window []float32) {
+	n := len(window)
+	rising, falling := dst[:n], dst[n:2*n]
+	first, second = first[:n], second[:n]
+	for i := start; i < n; i++ {
+		rising[i] = first[i] * window[i]
+		falling[i] = second[i] * window[n-1-i]
+	}
+}
+
+// WindowInt32 is [Window] for integers. The window has 31 bits after the point.
+//
+// Parameters: refer to Window.
+func WindowInt32(dst, first, second, window []int32) {
+	n := len(window)
+	rising, falling := dst[:n], dst[n:2*n]
+	first, second = first[:n], second[:n]
+	for i, w := range window {
+		j := n - 1 - i
+		rising[i] = int32((int64(first[i])*int64(w) + 1<<30) >> 31)
+		falling[j] = int32((int64(second[j])*int64(w) + 1<<30) >> 31)
 	}
 }
 

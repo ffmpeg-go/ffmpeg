@@ -142,3 +142,23 @@ func TestAC3AgainstFFmpeg(t *testing.T) {
 	}
 	compareAll(t, input, all)
 }
+
+// TestAC3EncodersAgainstFFmpeg compares the encoders for AC-3 and E-AC-3.
+func TestAC3EncodersAgainstFFmpeg(t *testing.T) {
+	input := t.TempDir()
+	writeAudio(t, input)
+	var all []comparison
+	for _, encoder := range []string{"ac3", "ac3_fixed", "eac3"} {
+		output := "a." + strings.TrimSuffix(encoder, "_fixed")
+		for _, options := range []string{
+			"-i sound.wav", "-i many.wav", "-i sound.wav -b:a 128k -stereo_rematrixing 0", "-i sound.wav -b:a 96k -cpl_start_band 5 -cutoff 14000",
+			"-i many.wav -b:a 640k -channel_coupling 0", "-i many.wav -b:a 256k -dmix_mode loro -loro_surmixlev 0.5 -dsurex_mode on",
+			"-i sound.wav -mixing_level 100 -room_type large -dsur_mode on -copyright 1 -audio_service_type ef -dialnorm -20",
+		} {
+			all = append(all, comparison{args: options + " -c:a " + encoder + " OUT/" + output, out: output, plain: true})
+		}
+		all = append(all, comparison{args: "-i sound.wav -c:a " + encoder + " -bitexact -f framecrc -", plain: true})
+	}
+	all = append(all, comparison{args: "-i sound.wav -c:a eac3 -b:a 3000k OUT/short.eac3", out: "short.eac3", plain: true})
+	compareAll(t, input, all)
+}

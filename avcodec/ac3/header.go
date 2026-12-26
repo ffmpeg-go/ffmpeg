@@ -17,7 +17,7 @@
 // Ported to Go from libavcodec/ac3_parser.c, libavcodec/ac3defs.h, libavcodec/ac3tab.c and
 // libavcodec/ac3_channel_layout_tab.h in FFmpeg 9.1.
 
-// Package ac3 contains the decoders and the parser for AC-3 and E-AC-3.
+// Package ac3 contains the decoders, the encoders and the parser for AC-3 and E-AC-3.
 //
 // A frame has from 1 to 6 blocks of 256 samples for each channel. The indexes of the channels in this package are in the
 // order of the stream: 0 is the coupling channel, then come the channels with the full bandwidth, and the low-frequency
