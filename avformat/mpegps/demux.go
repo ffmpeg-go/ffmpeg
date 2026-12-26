@@ -176,6 +176,12 @@ type demuxer struct {
 func open(in *avformat.Input, _ *avutil.Options) (avformat.Demuxer, error) {
 	d := &demuxer{in: in, r: in.Reader}
 	in.NoHeader = true
+	d.readMark()
+	return d, nil
+}
+
+// readMark reads the text at the start of the files of some programs.
+func (d *demuxer) readMark() {
 	switch start := d.r.Peek(6); {
 	case bytes.HasPrefix(start, []byte("IMKH")):
 		d.camera = true
@@ -184,7 +190,6 @@ func open(in *avformat.Input, _ *avutil.Options) (avformat.Demuxer, error) {
 		d.disc = discSofdec
 		d.r.Next(6)
 	}
-	return d, nil
 }
 
 // findStart goes to the byte after the next start code. The error is [avformat.ErrAgain] if there is none in the next bytes.
@@ -271,6 +276,32 @@ type header struct {
 	size     int   // The number of bytes after the header.
 	position int64 // The position of the start code.
 	pts, dts int64
+}
+
+// PacketReader finds the packets of a program stream for a demuxer that uses such a stream for its data.
+type PacketReader struct{ d demuxer }
+
+// NewPacketReader makes a reader.
+//
+// Parameters:
+//   - r: the program stream. The program can change its position.
+//   - warn: gets the messages about problems.
+func NewPacketReader(r *avformat.Reader, warn func(message string)) *PacketReader {
+	p := &PacketReader{demuxer{in: &avformat.Input{Reader: r, Warn: warn}, r: r}}
+	p.d.readMark()
+	return p
+}
+
+// Header describes a packet.
+type Header struct {
+	Code int // The number of the stream.
+	Size int // The number of bytes after the header.
+}
+
+// Next goes to the first byte after the header of the next packet.
+func (p *PacketReader) Next() (Header, error) {
+	h, err := p.d.readHeader()
+	return Header{h.code, h.size}, err
 }
 
 // readTime reads a time. The result is [avutil.NoTimestamp] at the end of the input.

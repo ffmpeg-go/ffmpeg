@@ -29,10 +29,26 @@ import (
 
 func init() {
 	for _, name := range []string{"srt", "subrip"} {
-		registerEncoder(name, "SubRip subtitle", avcodec.SubRip, func() writer { return &subRipWriter{} })
+		registerEncoder(name, "SubRip subtitle", avcodec.SubRip, withoutHeader[subRipWriter])
 	}
-	registerEncoder("text", "Raw text subtitle", avcodec.Text, func() writer { return &plainWriter{} })
-	registerEncoder("webvtt", "WebVTT subtitle", avcodec.WebVTT, func() writer { return &webVTTWriter{} })
+	registerEncoder("text", "Raw text subtitle", avcodec.Text, withoutHeader[plainWriter])
+	registerEncoder("webvtt", "WebVTT subtitle", avcodec.WebVTT, withoutHeader[webVTTWriter])
+}
+
+// newWriter makes the part of an encoder that is different for each codec.
+//
+// Parameters:
+//   - stream: the format of the packets. The function can add a header.
+//   - script: the styles.
+//   - options: the options of the encoder.
+type newWriter func(stream *avcodec.Parameters, script *ass.Script, options *avutil.Options) (writer, error)
+
+// withoutHeader is the function [newWriter] for a codec whose stream has no header. The parameters are those of [newWriter].
+func withoutHeader[T any, P interface {
+	*T
+	writer
+}](*avcodec.Parameters, *ass.Script, *avutil.Options) (writer, error) {
+	return P(new(T)), nil
 }
 
 // registerEncoder adds an encoder.
@@ -40,15 +56,21 @@ func init() {
 // Parameters:
 //   - name, longName: the names of the encoder.
 //   - id: the codec.
-//   - newWriter: makes the part that is different for each codec.
-func registerEncoder(name, longName string, id avcodec.ID, newWriter func() writer) {
+//   - create: makes the part that is different for each codec.
+//   - options: the names of the options.
+func registerEncoder(name, longName string, id avcodec.ID, create newWriter, options ...string) {
 	avcodec.RegisterEncoder(&avcodec.EncoderDescriptor{
-		Descriptor: avcodec.Descriptor{Name: name, LongName: longName, ID: id, Type: avcodec.Subtitle},
-		New: func(frames *avcodec.Parameters, _ *avutil.Options) (avcodec.Encoder, error) {
+		Descriptor: avcodec.Descriptor{Name: name, LongName: longName, ID: id, Type: avcodec.Subtitle, Options: options},
+		New: func(frames *avcodec.Parameters, options *avutil.Options) (avcodec.Encoder, error) {
 			if frames.SubtitleHeader == nil {
 				return nil, fmt.Errorf("the subtitles have no header with their styles: %w", avutil.ErrInvalidData)
 			}
-			return &encoder{Format: ass.NewFormat(frames, id), writer: newWriter(), script: ass.ParseScript(frames.SubtitleHeader)}, nil
+			e := &encoder{Format: ass.NewFormat(frames, id), script: ass.ParseScript(frames.SubtitleHeader)}
+			var err error
+			if e.writer, err = create(&e.Stream, e.script, options); err != nil {
+				return nil, err
+			}
+			return e, nil
 		},
 	})
 }
@@ -62,6 +84,10 @@ type writer interface {
 	startPacket(f *avutil.Frame)
 	// startEvent applies the style of an event.
 	startEvent(script *ass.Script, style string)
+	// endEvent completes an event.
+	endEvent()
+	// endPacket completes the packet.
+	endPacket() error
 }
 
 // encoder is an encoder for text subtitles. It makes one packet from all events of a frame.
@@ -86,6 +112,10 @@ func (e *encoder) Encode(f *avutil.Frame, emit func(*avcodec.Packet) error) erro
 		event := ass.ParseEvent(r.Event)
 		e.writer.startEvent(e.script, event.Style)
 		ass.Read(event.Text, e.writer)
+		e.writer.endEvent()
+	}
+	if err := e.writer.endPacket(); err != nil {
+		return err
 	}
 	return emit(ass.NewPacket(f, bytes.Clone(*buffer)))
 }
@@ -104,6 +134,12 @@ func (w *plainWriter) startPacket(*avutil.Frame) {}
 
 // startEvent implements [writer].
 func (w *plainWriter) startEvent(*ass.Script, string) {}
+
+// endEvent implements [writer].
+func (w *plainWriter) endEvent() {}
+
+// endPacket implements [writer].
+func (w *plainWriter) endPacket() error { return nil }
 
 // Text implements [ass.Receiver].
 func (w *plainWriter) Text(text string) { w.buffer = append(w.buffer, text...) }

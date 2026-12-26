@@ -13,13 +13,14 @@
 // MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
 // Lesser General Public License for more details.
 
-// Ported to Go from libavformat/pjsdec.c, libavformat/stldec.c, libavformat/subviewer1dec.c and libavformat/vplayerdec.c in
-// FFmpeg 9.1.
+// Ported to Go from libavformat/mpl2dec.c, libavformat/pjsdec.c, libavformat/stldec.c, libavformat/subviewer1dec.c and
+// libavformat/vplayerdec.c in FFmpeg 9.1.
 
 package textsub
 
 import (
 	"bytes"
+	"iter"
 	"math"
 	"strings"
 
@@ -37,34 +38,41 @@ type lineEvent struct {
 
 // lineFormat is a format that has one subtitle in each line.
 type lineFormat struct {
-	name, longName, extension string
-	base                      avutil.Rational
-	probe                     func(start []byte) int
-	parse                     func(line string) (e lineEvent, ok bool) // The result ok is false if the line has no subtitle.
+	name, longName string
+	extensions     []string
+	base           avutil.Rational
+	hasMark        bool // The file can start with a byte order mark.
+	probe          func(start []byte) int
+	parse          func(line string) (e lineEvent, ok bool) // The result ok is false if the line has no subtitle.
 }
 
 func init() {
 	for _, f := range []lineFormat{
-		{"pjs", "PJS (Phoenix Japanimation Society) subtitles", "pjs", avutil.Rational{Num: 1, Den: 10}, probePJS, parsePJS},
-		{"stl", "Spruce subtitle format", "stl", centiseconds, probeSpruce, parseSpruce},
-		{"vplayer", "VPlayer subtitles", "txt", centiseconds, probeVPlayer, parseVPlayer},
+		{"mpl2", "MPL2 subtitles", []string{"txt", "mpl2"}, deciseconds, true, probeMPL2, parseMPL2},
+		{"pjs", "PJS (Phoenix Japanimation Society) subtitles", []string{"pjs"}, deciseconds, false, probePJS, parsePJS},
+		{"stl", "Spruce subtitle format", []string{"stl"}, centiseconds, false, probeSpruce, parseSpruce},
+		{"vplayer", "VPlayer subtitles", []string{"txt"}, centiseconds, false, probeVPlayer, parseVPlayer},
 	} {
-		registerLines(f.name, f.longName, f.extension, f.probe, f.open)
+		register(f.name, f.longName, f.extensions, f.probe, f.open)
 	}
-	registerLines("subviewer1", "SubViewer v1 subtitle format", "sub", probeSubViewer1, openSubViewer1)
+	register("subviewer1", "SubViewer v1 subtitle format", []string{"sub"}, probeSubViewer1, openSubViewer1)
 }
 
-// registerLines adds a demuxer to the list of demuxers.
+// register adds a demuxer to the list of demuxers.
 //
 // Parameters:
 //   - name, longName: the names of the format.
-//   - extension: the end of the file names.
+//   - extensions: the ends of the file names, or nil.
 //   - probe, open: the functions of the demuxer.
-func registerLines(name, longName, extension string, probe func([]byte) int, open func(*avformat.Input, *avutil.Options) (avformat.Demuxer, error)) {
+//   - options: the names of the options.
+func register(name, longName string, extensions []string, probe func([]byte) int, open openFunc, options ...string) {
 	avformat.RegisterDemuxer(&avformat.DemuxerDescriptor{
-		Descriptor: avformat.Descriptor{Name: name, LongName: longName, Extensions: []string{extension}}, Probe: probe, Open: open,
+		Descriptor: avformat.Descriptor{Name: name, LongName: longName, Extensions: extensions, Options: options}, Probe: probe, Open: open,
 	})
 }
+
+// openFunc is the Open function of a demuxer.
+type openFunc = func(in *avformat.Input, options *avutil.Options) (avformat.Demuxer, error)
 
 // open reads a file.
 //
@@ -73,12 +81,10 @@ func registerLines(name, longName, extension string, probe func([]byte) int, ope
 func (f lineFormat) open(in *avformat.Input, _ *avutil.Options) (avformat.Demuxer, error) {
 	addStream(in, avcodec.ID(f.name), f.base)
 	q := &queue{}
-	var line []byte
-	for {
-		position := in.Reader.Tell()
-		if line = readLine(in.Reader, line); len(line) == 0 {
-			break
-		}
+	if f.hasMark {
+		skipMark(in.Reader)
+	}
+	for position, line := range lines(in.Reader, longestLine) {
 		if e, ok := f.parse(string(trimBreak(line))); ok {
 			q.add([]byte(e.text), position, e.start, e.duration)
 		}
@@ -87,20 +93,52 @@ func (f lineFormat) open(in *avformat.Input, _ *avutil.Options) (avformat.Demuxe
 	return q, nil
 }
 
+// lines returns the lines of a file and their positions. It stops at the end of the file, or at a line that starts with a zero
+// byte. A line is valid until the next one, and it has one character of its line break.
+//
+// Parameters:
+//   - in: the file.
+//   - most: the largest number of bytes in a line. The function ignores the bytes after them.
+func lines(in *avformat.Reader, most int) iter.Seq2[int64, []byte] {
+	return func(yield func(int64, []byte) bool) {
+		var line []byte
+		for {
+			position := in.Tell()
+			if line = readLine(in, line, most); len(line) == 0 || !yield(position, line) {
+				return
+			}
+		}
+	}
+}
+
+// skipMark goes to the first byte after the byte order mark at the start of a file, if there is one.
+//
+// Parameters:
+//   - in: the file.
+func skipMark(in *avformat.Reader) {
+	if string(in.Peek(len(byteOrderMark))) == byteOrderMark {
+		in.Next(len(byteOrderMark))
+	}
+}
+
+// byteOrderMark is the mark for UTF-8.
+const byteOrderMark = "\uFEFF"
+
 // readLine reads a line with one character of its line break. The function ignores the end of a line that is too long. The result
 // is empty at the end of the file.
 //
 // Parameters:
 //   - in: the file.
 //   - line: the memory for the line.
-func readLine(in *avformat.Reader, line []byte) []byte {
+//   - most: the largest number of bytes in the result.
+func readLine(in *avformat.Reader, line []byte, most int) []byte {
 	line = line[:0]
 	for {
 		c := in.Byte()
 		if c == 0 {
 			return line
 		}
-		if len(line) < longestLine {
+		if len(line) < most {
 			line = append(line, c)
 		}
 		if c == '\r' {
@@ -119,6 +157,53 @@ func readLine(in *avformat.Reader, line []byte) []byte {
 // Parameters:
 //   - line: the line.
 func trimBreak(line []byte) []byte { return bytes.TrimRight(line, "\r\n") }
+
+// probeMPL2 is the Probe function for MPL2. The first two lines must have the times.
+//
+// Parameters:
+//   - start: the first bytes of the file.
+func probeMPL2(start []byte) int {
+	text := string(bytes.TrimPrefix(start, []byte(byteOrderMark)))
+	for range 2 {
+		if _, ok := parseMPL2(text); !ok {
+			return 0
+		}
+		_, rest := cutLine([]byte(text))
+		if text = string(rest); text == "" {
+			return 0
+		}
+	}
+	return avformat.ProbeScoreMax
+}
+
+// parseMPL2 reads a line of an MPL2 file. The end of the subtitle can be empty.
+//
+// Parameters:
+//   - line: the line.
+func parseMPL2(line string) (e lineEvent, ok bool) {
+	var start, end int64
+	var c byte
+	size := 0
+	duration := int64(-1)
+	if cscan.Scan(line, "[%d][]%c%n", &start, &c, &size) < 2 {
+		if cscan.Scan(line, "[%d][%d]%c%n", &start, &end, &c, &size) < 3 {
+			return e, false
+		}
+		duration = difference(start, end)
+	}
+	return lineEvent{start, duration, line[size-1:]}, true
+}
+
+// difference returns the duration between two times. It is -1 if it is negative, or too large for an integer.
+//
+// Parameters:
+//   - start, end: the times.
+func difference(start, end int64) int64 {
+	if end < start || uint64(end)-uint64(start) > math.MaxInt64 {
+		return -1
+	}
+	return end - start
+}
 
 // probePJS is the Probe function for PJS. A line has the times and a text in quotation marks.
 //
@@ -155,7 +240,7 @@ func parsePJS(line string) (e lineEvent, ok bool) {
 // Parameters:
 //   - start: the first bytes of the file.
 func probeSpruce(start []byte) int {
-	start = bytes.TrimPrefix(start, []byte("\uFEFF"))
+	start = bytes.TrimPrefix(start, []byte(byteOrderMark))
 	for len(start) > 0 && (isLineBreak(start[0]) || start[0] == '$' || bytes.HasPrefix(start, []byte("//"))) {
 		_, start = cutLine(start)
 	}
@@ -241,11 +326,11 @@ func openSubViewer1(in *avformat.Input, _ *avutil.Options) (avformat.Demuxer, er
 	var line []byte
 	delay := 0
 	for {
-		if line = readLine(in.Reader, line); len(line) == 0 {
+		if line = readLine(in.Reader, line, longestLine); len(line) == 0 {
 			break
 		}
 		if bytes.HasPrefix(line, []byte("[DELAY]")) {
-			line = readLine(in.Reader, line)
+			line = readLine(in.Reader, line, longestLine)
 			cscan.Scan(string(line), "%d", &delay)
 		}
 		var clock [4]int
@@ -253,7 +338,7 @@ func openSubViewer1(in *avformat.Input, _ *avutil.Options) (avformat.Demuxer, er
 			continue
 		}
 		position, start := in.Reader.Tell(), clockTime(clock, 1)+int64(delay)
-		line = readLine(in.Reader, line)
+		line = readLine(in.Reader, line, longestLine)
 		if text := trimBreak(line); len(text) > 0 {
 			// As in FFmpeg, the packet has a zero character instead of the line break.
 			q.add(append(text, make([]byte, len(line)-len(text))...), position, start, -1)

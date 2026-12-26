@@ -28,7 +28,10 @@ var files embed.FS
 // Samples gives the name of the demuxer for each file whose format FFmpeg can read.
 var Samples = map[string]string{
 	"example.ass": "ass", "example.srt": "srt", "example.vtt": "webvtt", "example.pjs": "pjs", "example.stl": "stl",
-	"example.sub": "subviewer1", "example.txt": "vplayer", "example.scc": "scc",
+	"example.sub": "subviewer1", "example.txt": "vplayer", "example.scc": "scc", "example.aqt": "aqtitle", "example.jss": "jacosub",
+	"example.lrc": "lrc", "example-microdvd.sub": "microdvd", "example-mpl2.txt": "mpl2", "example-mpsub.sub": "mpsub",
+	"example.rcwt": "rcwt", "example.rt": "realtext", "example.smi": "sami", "example-subviewer.sub": "subviewer",
+	"example.json": "tedcaptions", "example.mcc": "mcc",
 }
 
 // Others is similar to Samples, for the formats that FFmpeg cannot read.

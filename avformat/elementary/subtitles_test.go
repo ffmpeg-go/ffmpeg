@@ -16,6 +16,7 @@ package elementary_test
 
 import (
 	"bytes"
+	"os"
 	"testing"
 
 	"github.com/avsuite-go/ffmpeg/avcodec"
@@ -46,4 +47,20 @@ func TestSubtitles(t *testing.T) {
 		}
 		formattest.Damage(t, "", c.data, nil)
 	}
+}
+
+// TestSUP finds the format of a file from a Blu-ray disc, and writes it again.
+func TestSUP(t *testing.T) {
+	data, err := os.ReadFile("../../avcodec/bitmapsub/testdata/pictures.sup")
+	if err != nil {
+		t.Fatal(err)
+	}
+	in, packets := formattest.Read(t, "", data, nil)
+	if in.Streams[0].ID != avcodec.PGSSubtitle || len(packets) != 22 {
+		t.Errorf("got the codec %s and %d packets", in.Streams[0].ID, len(packets))
+	}
+	if got := formattest.Write(t, "sup", formattest.Copy(in, packets, nil)); !bytes.Equal(got, data) {
+		t.Errorf("got %d different bytes, want %d", len(got), len(data))
+	}
+	formattest.Damage(t, "sup", data, nil)
 }

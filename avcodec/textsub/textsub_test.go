@@ -55,7 +55,7 @@ func decode(tb testing.TB, s *avformat.Stream, packets []*avcodec.Packet, option
 		if err := d.Decode(p, func(f *avutil.Frame) error {
 			frames = append(frames, f.Take())
 			return nil
-		}); err != nil {
+		}); err != nil && !errors.Is(err, avutil.ErrInvalidData) { // As in the program, a packet with an error has no effect.
 			tb.Fatal(err)
 		}
 	}
@@ -71,6 +71,15 @@ func decode(tb testing.TB, s *avformat.Stream, packets []*avcodec.Packet, option
 //   - frames: the frames.
 func encode(tb testing.TB, format string, header []byte, frames []*avutil.Frame) []byte {
 	tb.Helper()
+	s, packets := encodePackets(tb, format, header, frames)
+	return formattest.Write(tb, format, formattest.File{
+		Setup: func(out *avformat.Output) { out.AddStream(*s, avutil.Microseconds) }, Packets: packets,
+	})
+}
+
+// encodePackets returns the format of the stream and the packets of an encoder. The parameters are those of encode.
+func encodePackets(tb testing.TB, format string, header []byte, frames []*avutil.Frame) (s *avcodec.Parameters, packets []avcodec.Packet) {
+	tb.Helper()
 	descriptor, err := avcodec.EncoderByName(format)
 	if err != nil {
 		tb.Fatal(err)
@@ -79,16 +88,15 @@ func encode(tb testing.TB, format string, header []byte, frames []*avutil.Frame)
 	if err != nil {
 		tb.Fatal(err)
 	}
-	file := formattest.File{Setup: func(out *avformat.Output) { out.AddStream(*e.Parameters(), avutil.Microseconds) }}
 	for _, f := range frames {
 		if err := e.Encode(f, func(p *avcodec.Packet) error {
-			file.Packets = append(file.Packets, *p.Take())
+			packets = append(packets, *p.Take())
 			return nil
 		}); err != nil {
 			tb.Fatal(err)
 		}
 	}
-	return formattest.Write(tb, format, file)
+	return e.Parameters(), packets
 }
 
 // TestConversion converts each example to all formats. The directory testdata has the files from the C version, and those of
@@ -108,6 +116,32 @@ func TestConversion(t *testing.T) {
 			}
 		}
 	}
+}
+
+// TestTimedText examines the encoders for mov_text and TTML with the example that has the most markup, and the decoder for mov_text.
+// The correct files are from the C version.
+func TestTimedText(t *testing.T) {
+	in, packets := formattest.Read(t, "ass", subtest.Load(t, "example.ass"), nil)
+	frames, header := decode(t, in.Streams[0], packets, nil)
+	// check compares data with a file.
+	check := func(name string, got []byte) {
+		if want := formattest.Load(t, name); !bytes.Equal(got, want) {
+			t.Errorf("%s:\ngot:\n%s\nwant:\n%s", name, got, want)
+		}
+	}
+	check("ass.ttml", encode(t, "ttml", header, frames))
+	s, encoded := encodePackets(t, "mov_text", header, frames)
+	var all []byte
+	packets = nil
+	for i := range encoded {
+		if all = append(all, encoded[i].Data...); i+1 < len(encoded) && encoded[i].PTS == encoded[i+1].PTS {
+			encoded[i].Duration = 0 // An MP4 file cannot show two subtitles at the same time.
+		}
+		packets = append(packets, &encoded[i])
+	}
+	check("ass.mov_text", all)
+	frames, header = decode(t, &avformat.Stream{Parameters: *s, TimeBase: avutil.Microseconds}, packets, nil)
+	check("mov_text.ass", encode(t, "ass", header, frames))
 }
 
 // TestCharacterSet decodes text that is not UTF-8.
@@ -155,7 +189,7 @@ func TestCharacterSet(t *testing.T) {
 
 // TestImages gives an image to the encoders for text.
 func TestImages(t *testing.T) {
-	for _, name := range []string{"ass", "srt", "text", "webvtt"} {
+	for _, name := range []string{"ass", "srt", "text", "webvtt", "mov_text", "ttml"} {
 		descriptor, err := avcodec.EncoderByName(name)
 		if err != nil {
 			t.Fatal(err)
@@ -173,9 +207,11 @@ func TestImages(t *testing.T) {
 
 // FuzzCodecs decodes text from the fuzzer, and encodes the results.
 func FuzzCodecs(f *testing.F) {
-	names := []string{"ass", "subrip", "webvtt", "text", "pjs", "stl", "subviewer1", "vplayer"}
+	names := []string{"ass", "subrip", "webvtt", "text", "pjs", "stl", "subviewer1", "vplayer",
+		"jacosub", "microdvd", "mov_text", "mpl2", "realtext", "sami", "subviewer"}
 	for i := range names {
 		f.Add(i, []byte("<b>a</b> <font color=\"#ff0000\" size=3>{\\an8\\c&HFF&\\k20\\rDefault}<00:01.500>&amp;|\\N\n"))
+		f.Add(i, []byte("0 0 D {a}\\B b\\n~|{y:i}{c:$1234}\x00\x00\x00\x0Astyl\x00\x01"))
 		f.Add(i, []byte("0,0,Default,,0,0,0,,{\\b1}a{\\r}{\\fs30\\fnX}"))
 	}
 	f.Fuzz(func(t *testing.T, codec int, data []byte) {
@@ -194,15 +230,19 @@ func FuzzCodecs(f *testing.F) {
 		}) != nil {
 			return // The text is not UTF-8.
 		}
-		for _, format := range []string{"ass", "srt", "webvtt"} {
-			encode(t, format, d.Parameters().SubtitleHeader, frames)
+		header := d.Parameters().SubtitleHeader
+		if len(header) == 0 {
+			header = ass.NewHeader().Text(true) // Some encoders need the styles.
+		}
+		for _, format := range []string{"ass", "srt", "webvtt", "ttml", "mov_text"} {
+			encodePackets(t, format, header, frames)
 		}
 	})
 }
 
 // BenchmarkDecoders measures the decoders with their examples.
 func BenchmarkDecoders(b *testing.B) {
-	for _, name := range []string{"example.ass", "example.srt", "example.vtt"} {
+	for _, name := range []string{"example.ass", "example.srt", "example.vtt", "example.jss", "example.smi"} {
 		b.Run(name, func(b *testing.B) {
 			in, packets := formattest.Read(b, subtest.All()[name], subtest.Load(b, name), nil)
 			size := 0
@@ -222,11 +262,11 @@ func BenchmarkDecoders(b *testing.B) {
 func BenchmarkEncoders(b *testing.B) {
 	in, packets := formattest.Read(b, "ass", subtest.Load(b, "example.ass"), nil)
 	frames, header := decode(b, in.Streams[0], packets, nil)
-	for _, format := range []string{"ass", "srt", "webvtt"} {
+	for _, format := range []string{"ass", "srt", "webvtt", "ttml", "mov_text"} {
 		b.Run(format, func(b *testing.B) {
 			b.ReportAllocs()
 			for b.Loop() {
-				encode(b, format, header, frames)
+				encodePackets(b, format, header, frames)
 			}
 		})
 	}

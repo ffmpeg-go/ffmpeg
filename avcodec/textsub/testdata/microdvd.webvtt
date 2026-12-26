@@ -1,0 +1,11 @@
+WEBVTT
+
+00:01.000 --> 00:02.000
+<u><i><b>bold italic</b></i></u>
+next line
+
+00:02.000 --> 00:04.000
+until the next one
+
+00:04.000 --> 00:05.000
+color

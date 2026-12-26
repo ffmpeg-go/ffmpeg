@@ -1,0 +1,10 @@
+﻿[ti:Example]
+[ar:Nobody]
+[offset:+20000]
+[xx:unknown]
+
+[00:01.50]First line
+[00:03.00][00:05.25]This line comes two times
+[00:04.12]
+[-00:01.00]Before the start
+no time

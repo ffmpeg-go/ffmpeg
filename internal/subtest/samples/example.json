@@ -1,0 +1,4 @@
+{"captions":[
+{"duration":2500,"content":"First line","startOfParagraph":true,"startTime":0},
+{"duration":1500,"content":"A \u00e9 and a \"quote\"\n","startOfParagraph":false,"startTime":2500},
+{"content":"last","startTime":4000,"duration":1000,"startOfParagraph":false}]}

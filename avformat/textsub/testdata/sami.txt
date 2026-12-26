@@ -1,0 +1,13 @@
+0,1000,1000,1500,63,109,K__
+0,2500,2500,1500,38,172,K__
+0,4000,4000,-1,98,210,K__
+0,sami,unknown,-99,,0/0,0/0,1/1000,1000,N/A,109,,
+<SYNC Start=1000><P Class=ENCC>First<br>line &amp; <b>bold</b>
+
+--
+<SYNC Start=2500><P Class=ENCC>&nbsp;
+
+--
+<SYNC Start="4000"><P ID=Source>Speaker<P Class=ENCC><font color="#ff0000">red</font> <i>text</i>
+
+--

@@ -1,0 +1,11 @@
+[INFORMATION]
+[TITLE] Example
+[END INFORMATION]
+[SUBTITLE]
+[COLF]&HFFFFFF,[SIZE]12,[FONT]Times New Roman
+00:00:01.10,00:00:02.20
+First[br]line
+
+00:00:03.00,00:00:04.50
+{Second}
+line

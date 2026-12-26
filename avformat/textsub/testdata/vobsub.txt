@@ -1,0 +1,6 @@
+format vobsub 
+0,1000,1000,0,53,0,K__
+0,4500,4500,0,463,2048,K__
+0,8500,8500,0,47,4096,K__
+0,dvd_subtitle,unknown,-99,,0/0,0/0,1/1000,1000,N/A,150,default,language=en title=Pictures
+seek error: seek in format vobsub: no subtitle has a time in the range
