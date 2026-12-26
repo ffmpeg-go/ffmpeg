@@ -306,7 +306,7 @@ func TestVideoReference(t *testing.T) {
 		"testsrc2=d=0.4,format=yuv420p10,lutyuv='y=maxval+minval-val:u=(val-512)*2+512:v=(val-512)*2+512'",
 		"testsrc2=d=0.4,lutrgb='r=gammaval709(2):g=negval:b=val/2',format=bgr24",
 		"testsrc2=d=0.4,format=rgba64,lutrgb='r=gammaval709(2):g=negval:b=val/2'",
-		"testsrc2=d=0.4,format=gbrap12,lut='r=gammaval709(2):g=negval:b=val/2:a=1/0'",
+		"testsrc2=d=0.4,format=gbrap12,lut='r=gammaval709(2):g=negval:b=val/2:a=val/3'",
 		"testsrc2=d=0.4,format=gray,lut=bitand(val\\,240)",
 
 		"testsrc2=d=0.4,setparams=colorspace=bt709:range=pc,scale=100:100,format=rgb24",
