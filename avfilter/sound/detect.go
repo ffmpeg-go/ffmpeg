@@ -22,7 +22,6 @@ import (
 	"math"
 	"math/bits"
 	"strconv"
-	"strings"
 
 	"github.com/ffmpeg-go/ffmpeg/avfilter"
 	"github.com/ffmpeg-go/ffmpeg/avutil"
@@ -253,7 +252,7 @@ func (d *silenceDetector) finish(run *silentRun, channel int, end int64, frame *
 //   - key: the name of the time.
 //   - pts: the time.
 func (d *silenceDetector) note(frame *avutil.Frame, channel int, key string, pts int64) string {
-	text := d.seconds(pts)
+	text := avfilter.TimeText(pts, d.context.Inputs[0].TimeBase)
 	if d.mono {
 		key += "." + strconv.Itoa(channel+1)
 	}
@@ -273,20 +272,6 @@ func (d *silenceDetector) log(channel int, text string) {
 		text = "channel: " + strconv.Itoa(channel) + " | " + text
 	}
 	d.context.Log("%s", text)
-}
-
-// seconds returns the text for a time. It has a minimum of six digits after the first digit that is not zero.
-//
-// Parameters:
-//   - pts: the time in the time base of the input.
-func (d *silenceDetector) seconds(pts int64) string {
-	base := d.context.Inputs[0].TimeBase
-	value := float64(base.Num) / float64(base.Den) * float64(pts)
-	digits := 6
-	if size := math.Abs(value); size > 0 && size < 1 {
-		digits = 5 - int(math.Floor(libm.Log10(size)))
-	}
-	return strings.TrimSuffix(strings.TrimRight(strconv.FormatFloat(value, 'f', digits, 64), "0"), ".")
 }
 
 // FilterFrame implements [avfilter.FrameFilter].

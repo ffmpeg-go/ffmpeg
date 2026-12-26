@@ -61,7 +61,15 @@ func FrameBytes(t *testing.T, f *avutil.Frame) []byte {
 //   - text: the description.
 //   - formats: the formats that the sink permits.
 func NewGraph(text string, formats avfilter.Formats) (*avfilter.Graph, *avfilter.Sink, error) {
-	g := &avfilter.Graph{}
+	return newGraph(&avfilter.Graph{}, text, formats)
+}
+
+// newGraph is [NewGraph] for a graph that already has its settings.
+//
+// Parameters:
+//   - g: the empty graph.
+//   - text, formats: refer to NewGraph.
+func newGraph(g *avfilter.Graph, text string, formats avfilter.Formats) (*avfilter.Graph, *avfilter.Sink, error) {
 	_, outputs, err := g.Parse(text)
 	if err != nil {
 		return g, nil, err
@@ -177,12 +185,13 @@ func CompareMessages(t *testing.T, text string, ignored *regexp.Regexp) {
 			want = ignored.ReplaceAllString(want, "")
 		}
 
-		g, sink, err := NewGraph(text, avfilter.Formats{})
+		var messages []string
+		g, sink, err := newGraph(&avfilter.Graph{
+			Log: func(c *avfilter.Context, text string) { messages = append(messages, "["+c.Name+"] "+text+"\n") },
+		}, text, avfilter.Formats{})
 		if err != nil {
 			t.Fatal(err)
 		}
-		var messages []string
-		g.Log = func(c *avfilter.Context, text string) { messages = append(messages, "["+c.Name+"] "+text+"\n") }
 		for err == nil {
 			var frame *avutil.Frame
 			if frame, err = sink.Read(); err == nil {

@@ -933,3 +933,93 @@ func TestSelectReference(t *testing.T) {
 		filtertest.Compare(t, "testsrc2=s=161x121:r=10:d=2.3,format="+format+",thumbnail=7", avfilter.Formats{})
 	}
 }
+
+// inputs returns the description of several videos that are the inputs of a filter.
+//
+// Parameters:
+//   - format: the pixel format.
+//   - count: the number of videos.
+func inputs(format string, count int) string {
+	sources := []string{
+		"testsrc2=d=0.5:s=162x122:r=10,format=%s[i0];", "testsrc2=d=0.7:s=162x122:r=15,format=%s,vflip[i1];",
+		"testsrc2=d=0.5:s=162x122:r=5,format=%s,hflip[i2];", "testsrc2=d=0.4:s=162x122:r=10,format=%s,hflip,vflip[i3];",
+	}
+	var text, labels strings.Builder
+	for i, source := range sources[:count] {
+		text.WriteString(fmt.Sprintf(source, format))
+		labels.WriteString(fmt.Sprintf("[i%d]", i))
+	}
+	return text.String() + labels.String()
+}
+
+// TestCombineReference compares the filters that calculate each value from the values of several pictures.
+func TestCombineReference(t *testing.T) {
+	for _, text := range []string{
+		inputs("yuv444p", 3) + "maskedmerge", inputs("yuv444p10", 3) + "maskedmerge=planes=5", inputs("yuv444p16", 3) + "maskedmerge",
+		inputs("yuv420p", 3) + "maskedmerge=enable=gt(t\\,0.2)",
+		inputs("yuv444p", 3) + "maskedclamp", inputs("yuv422p10", 3) + "maskedclamp=undershoot=100:overshoot=30",
+		inputs("yuv440p", 3) + "maskedmin", inputs("yuv444p12", 3) + "maskedmax", inputs("yuv444p", 3) + "maskedmax=2",
+		inputs("yuv444p", 2) + "maskedthreshold=20", inputs("yuv420p10", 2) + "maskedthreshold=70:mode=diff", inputs("yuv444p", 2) + "maskedthreshold=planes=2:mode=1",
+		inputs("yuv444p", 4) + "threshold", inputs("yuv420p16", 4) + "threshold=planes=6",
+		inputs("yuv420p", 2) + "mix", inputs("yuv444p10", 3) + "mix=3:1 -2 3", inputs("yuv422p", 4) + "mix=inputs=4:weights=1|2:scale=0.2:duration=shortest",
+		inputs("yuv444p", 2) + "mix=duration=first:planes=3", inputs("yuv444p", 3) + "mix=3:enable=lt(t\\,0.3)",
+		"testsrc2=d=0.8,format=yuv420p,tmix", "testsrc2=d=0.8,format=yuv444p10,tmix=5", "testsrc2=d=0.8,format=gbrpf32,tmix=4",
+		"testsrc2=d=0.8,format=yuv420p,tmix=4:1 2 3 4:planes=1", "testsrc2=d=0.3,format=rgb24,tmix=3:1 1 1:0.5", "testsrc2=d=0.3,format=gbrpf32,tmix=weights=1 2",
+		"testsrc2=d=0.3,format=rgb24,tmix=1",
+		inputs("yuv444p", 2) + "premultiply", inputs("yuv444p", 2) + "unpremultiply", inputs("yuv444p16", 2) + "premultiply=planes=3",
+		inputs("yuv444p10", 2) + "unpremultiply", inputs("gray", 2) + "premultiply", inputs("yuv444p,setrange=full", 2) + "unpremultiply",
+	} {
+		filtertest.Compare(t, text, avfilter.Formats{})
+	}
+	for _, format := range []string{"yuva444p", "yuva444p12", "gbrap", "gbrap16", "gbrapf32"} {
+		const source = "testsrc2=d=0.3:s=162x122:alpha=70,format="
+		filtertest.Compare(t, source+format+",premultiply=inplace=1", avfilter.Formats{})
+		filtertest.Compare(t, source+format+",setparams=alpha_mode=premultiplied,unpremultiply=inplace=1:planes=9", avfilter.Formats{})
+	}
+}
+
+// TestMeasureReference compares the results of the filters that measure videos. The filter metadata shows them.
+func TestMeasureReference(t *testing.T) {
+	const still = "testsrc2=d=3:s=162x122:r=1,format=yuv422p,fps=10,"
+	for _, text := range []string{
+		inputs("yuv420p", 2) + "psnr", inputs("yuv444p10", 2) + "psnr=shortest=1", inputs("gbrp", 2) + "psnr", inputs("gbrap12", 2) + "psnr",
+		inputs("yuv420p", 2) + "ssim", inputs("yuv444p10", 2) + "ssim", inputs("gbrp", 2) + "ssim", inputs("gray", 2) + "ssim",
+		inputs("yuv422p", 2) + "identity", inputs("yuv444p16", 2) + "identity", inputs("yuv422p", 2) + "msad", inputs("gbrp10", 2) + "msad",
+		"testsrc2=d=0.2:s=162x122,format=yuv420p,split,psnr", "testsrc2=d=0.2:s=162x122,format=yuv420p,split,ssim",
+		"color=black:d=1:s=99x99:r=10,format=yuv420p[a];" + inputs("yuv420p", 1) + "null,fps=10,scale=99:99:flags=neighbor,setsar=1[b];[b][a]concat,blackdetect=d=0.3",
+		"color=black:d=1:s=99x99:r=10,format=yuv444p10,blackdetect=0.5:0:0.4", "color=white:d=1:s=99x99:r=10,format=yuv444p,setrange=full,blackdetect=0.5:pix_th=1",
+		still + "freezedetect=d=0.4", still + "freezedetect=d=0.4:n=0.5", still + "format=yuv420p10,freezedetect=d=0:n=0",
+		still + "metadata=add:a:12,metadata=add:b:x,metadata=modify:a:7,metadata=delete:b:y", still + "metadata=add:a:12,metadata=delete,metadata=add:c:1",
+		still + "metadata=add:a:12x,metadata=select:A:13:less,metadata=select:a:12:equal,metadata=select:a:1:starts_with",
+		still + "metadata=add:a:1.5,metadata=select:a:2:expr:expr=gte(VALUE1+0.5\\,USERVAL),metadata=print:a:.5:ends_with",
+	} {
+		filtertest.CompareMessages(t, text+",metadata=print", nil)
+	}
+}
+
+// TestReportReference compares the files that the filters write.
+func TestReportReference(t *testing.T) {
+	directory := t.TempDir()
+	for number, text := range []string{
+		inputs("yuv420p", 2) + "psnr=FILE", inputs("gbrap", 2) + "psnr=FILE:2:1", inputs("yuv420p", 2) + "ssim=f=FILE",
+		"testsrc2=d=0.2:s=162x122,format=yuv420p,split,psnr=FILE", "testsrc2=d=0.3,metadata=add:a:b,metadata=print:file=FILE",
+	} {
+		t.Run(text, func(t *testing.T) {
+			t.Parallel()
+			var files [2][]byte
+			for i, run := range []func(text string){
+				func(text string) { filtertest.Reference(t, text) }, func(text string) { filtertest.Run(t, text, avfilter.Formats{}) },
+			} {
+				name := filepath.Join(directory, fmt.Sprintf("report%d_%d", number, i))
+				run(strings.Replace(text, "FILE", name, 1))
+				var err error
+				if files[i], err = os.ReadFile(name); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if want, got := string(files[0]), string(files[1]); got != want || want == "" {
+				t.Fatalf("got\n%s\nwant\n%s", got, want)
+			}
+		})
+	}
+}
