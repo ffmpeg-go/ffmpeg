@@ -10,6 +10,7 @@ One repository contains several Go modules. The file `go.work` connects them.
 | --- | --- | --- |
 | `.` | Core: all LGPL components | LGPL 2.1 or later |
 | `gpl` | Components that need `--enable-gpl` in FFmpeg | GPL 2 or later |
+| `sox` | Go port of SoX. Refer to [sox/DETAILS.md](sox/DETAILS.md) | GPL 2 or later |
 | `x264` | Go port of x264, which registers as `libx264` | GPL 2 or later |
 | `wrappers/*` | Connections to external libraries. One module for each library | Depends on the library |
 | `gpu/*` | Hardware acceleration. One module for each GPU interface | LGPL 2.1 or later |
@@ -30,6 +31,7 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `make build` | Build all modules |
 | `make test` | Examine and test all modules |
 | `make test-reference` | Test all modules and compare them with the C version |
+| `make test-sox` | Compare the SoX effects with the C version of SoX |
 | `make bench` | Run the benchmarks |
 | `make parity` | Update the parity report |
 
@@ -202,6 +204,8 @@ A filter that needs its own queue has the method `Activate`. The graph calls it 
 
 A filter with more than one input embeds `avfilter.Synchronizer`. It collects the frames with the same time from all inputs, and it repeats a frame when an input has a lower frame rate. The filter `scale` is an example.
 
+A filter with more than one output uses `Context.Distribute` to send each frame to all outputs, or `Context.Route` to select one output for each frame. A picture filter that changes each value independently of its position embeds `table` in `avfilter/picture`. The filters `lut` and `negate` are examples.
+
 ### The command
 
 The command sends all frames through a filter graph, also if the user gives no filter. The graph then changes the rate, the size and the format for the encoder. Only `-c copy` sends the packets directly to the output.
@@ -317,7 +321,7 @@ The order of the additions changes the last bits of a floating-point result. The
 
 The option `-cpuflags` has no effect, because the versions of a function give the same results.
 
-For tables, use `internal/libm` and not `math`. The functions of `math` are different from the C library for up to 25% of the values. The functions of `internal/libm` are different for 0.2%.
+For tables, use `internal/libm` and not `math`. The functions of `math` are different from the C library for up to 25% of the values. The functions of `internal/libm` are different for 0.2%. For the exponential of each sample, use `libm.FastExp`. It is faster than `math.Exp` and has almost the same accuracy as the C library.
 
 ## Speed
 
@@ -491,6 +495,19 @@ These are the approximate times to convert one frame on one core. The source is 
 | `rgb24` to `bgra`, same size | 9 | 7 |
 | `yuv420p` to `nv12`, same size | 1 | 1 |
 
+These are the times of some picture filters for one second of 1280x720 video in `yuv420p` (25 frames) on one core. The C version uses its assembly code. The times include the source, which uses less than 1 ms.
+
+| Filter | C version (ms) | Port (ms) |
+| --- | ---: | ---: |
+| `overlay` of a full picture with alpha | 50 | 76 |
+| `transpose` | 5 | 23 |
+| `fade` | 19 | 11 |
+| `negate` | 2 | 4 |
+| `lutyuv` | 9 | 11 |
+| `select` with `scene` | 0.4 | 1 |
+| `drawbox` of 900x500, not filled | 24 | 4 |
+| `drawgrid` | 79 | 9 |
+
 These are the times for the table that changes HDR video (`bt2020`, `smpte2084`) to `bt709`. The calculation uses 4 cores, and occurs one time for each stream.
 
 | Method | Time (ms) |
@@ -542,6 +559,9 @@ These parts have a different behaviour:
 - In an expression, a minus sign before `while`, `taylor` or `root` changes the sign of the result. FFmpeg ignores it.
 - The functions of an expression use the package `math`. Thus the last bits of a sine can be different.
 - The filter `volume` does not use the replay gain of a file. Filters do not accept commands while they operate.
+- The filter `overlay` gives the same result as FFmpeg with one filter thread (`-filter_complex_threads 1`). With more threads, FFmpeg gives a different result each time when the main picture has transparency and colors at a lower resolution, because two threads use the same rows.
+- If the overlay picture is premultiplied, the filter `overlay` uses the formula in the C code of FFmpeg. The x86 assembly code of FFmpeg uses the formula for straight alpha for some formats.
+- The filters `drawbox` and `drawgrid` do not have the option `box_source`.
 - The resampler corrects two defects of FFmpeg. FFmpeg gives incorrect sound when it mixes three channels or more with 32-bit integers, and when it uses noise shaping for 32-bit output.
 - A float sample that is much too large becomes the largest integer, as in the C code of FFmpeg. The assembly code of FFmpeg gives the lowest integer.
 - A float sample that is exactly between two 16-bit integers becomes the even integer, as in the C code and the x86 assembly code of FFmpeg. The ARM assembly code of FFmpeg rounds it up. Thus the comparison tests on ARM disable that code with `-cpuflags 0`.
@@ -644,6 +664,6 @@ To move to a new FFmpeg release, build that release and run `go run ./tools/cmd/
 - **Pull requests:** `tools/cmd/affected` finds the changed packages and all packages that import them. CI tests only those packages on amd64 and arm64, with vector code and with plain Go code.
 - **Fused operations:** On arm64, Go can join a multiplication and an addition to one operation that rounds only one time. The result can then have a different last bit. CI runs `tools/cmd/fused`, which finds these operations. To prevent one, use an explicit conversion for the product, such as `float64(a*b) + c`.
 - **Main branch:** CI builds and tests all modules on amd64 and arm64, at both levels. It also builds them for Windows and macOS.
-- **Caches:** CI keeps the Go build output and the C version of FFmpeg. It builds the C version again only when `scripts/build-reference.sh` changes.
+- **Caches:** CI keeps the Go build output and the C versions of FFmpeg and SoX. It builds a C version again only when its script `scripts/build-reference.sh` or `scripts/build-sox-reference.sh` changes.
 
 A change to `go.work` affects all packages, because it can change the Go version.

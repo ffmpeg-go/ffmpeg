@@ -24,7 +24,6 @@ import (
 	"fmt"
 	"io"
 	"math"
-	"strings"
 
 	"github.com/ffmpeg-go/ffmpeg/avfilter"
 	"github.com/ffmpeg-go/ffmpeg/avfilter/draw"
@@ -91,7 +90,7 @@ func init() {
 			return &uniform{rgba: avutil.Option(o, "color", [4]uint8{3: 255}, avutil.ParseColor)}
 		})
 	register("testsrc", "Generate test pattern.", nil, []string{"decimals"}, map[string]string{"n": "decimals"},
-		formatsByName("rgb24"), false, func(o *avutil.Options) painter {
+		avfilter.PixelFormatsByName("rgb24"), false, func(o *avutil.Options) painter {
 			return &counter{decimals: o.Int("decimals", 0, 0, 17)}
 		})
 	register("testsrc2", "Generate another test pattern.", nil, []string{"alpha"}, nil,
@@ -200,24 +199,9 @@ func (u *uniform) paint(g *generator, frame *avutil.Frame) {
 type ramp struct{ complement bool }
 
 // rampFormats are the formats of rgbtestsrc.
-var rampFormats = formatsByName("rgba argb bgra abgr bgr24 rgb24 rgb444le bgr444le rgb565le bgr565le rgb555le bgr555le " +
+var rampFormats = avfilter.PixelFormatsByName("rgba argb bgra abgr bgr24 rgb24 rgb444le bgr444le rgb565le bgr565le rgb555le bgr555le " +
 	"rgb48le bgr48le rgba64le bgra64le gbrp gbrp9le gbrp10le gbrp12le gbrp14le gbrp16le gbrap gbrap10le gbrap12le " +
 	"gbrap14le gbrap16le x2rgb10le x2bgr10le")
-
-// formatsByName returns the pixel formats in a list.
-//
-// Parameters:
-//   - names: the names with spaces between them. An unknown name is an error in the program.
-func formatsByName(names string) (formats []avutil.PixelFormat) {
-	for name := range strings.FieldsSeq(names) {
-		format, err := avutil.ParsePixelFormat(name)
-		if err != nil {
-			panic(err)
-		}
-		formats = append(formats, format)
-	}
-	return formats
-}
 
 // configure implements [painter].
 func (*ramp) configure(*generator, *avfilter.Link) error { return nil }
@@ -284,7 +268,7 @@ func put(frame *avutil.Frame, c avutil.PixelComponent, x, y, v int) {
 }
 
 // yuvRampFormats are the formats of yuvtestsrc.
-var yuvRampFormats = formatsByName("yuv444p yuvj444p yuv444p9 yuv444p10 yuv444p12 yuv444p14 yuv444p16 vyu444 yuva444p " +
+var yuvRampFormats = avfilter.PixelFormatsByName("yuv444p yuvj444p yuv444p9 yuv444p10 yuv444p12 yuv444p14 yuv444p16 vyu444 yuva444p " +
 	"yuva444p9 yuva444p10 yuva444p12 yuva444p16 yuv444p10msb yuv444p12msb ayuv uyva ayuv64 vuya vuyx xv48 xv30le v30xle " +
 	"xv36 nv24 nv42 p410 p412 p416")
 
