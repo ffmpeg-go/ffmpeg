@@ -330,7 +330,8 @@ func (h *RawReferences) codeModifications(c *cbs.Coder, mostNumber, mostLongTerm
 //   - names: the names of the elements.
 //   - hasChroma: true if there are weights for the colors.
 func (h *RawReferences) codeWeights(c *cbs.Coder, names *referenceNames, hasChroma bool) {
-	if c.Reading() {
+	if c.Reading() || len(h.Weights) == 0 {
+		// A slice can come from a stream without weights. Then the writer gives usual weights.
 		h.Weights = make([]RawWeight, h.NumRefIdxActiveMinus1+1)
 	}
 	for i := range h.Weights {

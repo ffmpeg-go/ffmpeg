@@ -365,6 +365,7 @@ func (m *muxer) describe(s *muxStream, kind byte, space int) (list []byte, compl
 		case typeCAVS, typeAVS2, typeAVS3:
 			list = appendRegistration(nil, "AVSV")
 		}
+		list = append(list, describeLayers(s)...)
 	case avcodec.Data:
 		switch s.ID {
 		case "klv":

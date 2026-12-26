@@ -18,8 +18,10 @@
 package main
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"slices"
 	"strconv"
@@ -389,6 +391,9 @@ func (s *streamBase) send(p *avcodec.Packet) error {
 	})
 	if writeErr != nil {
 		return writeErr
+	}
+	if err == io.EOF {
+		return cmp.Or(s.submit(nil), errFinished)
 	}
 	if err != nil {
 		// The packet is probably damaged. The other packets can be good.

@@ -36,8 +36,11 @@ const (
 	markerArithmetic = 0xCC
 	markerStart      = 0xD8
 	markerScan       = 0xDA
+	markerQuantizer  = 0xDB
 	markerJFIF       = 0xE0
+	markerAPP1       = 0xE1
 	markerAdobe      = 0xEE
+	markerAPP15      = 0xEF
 )
 
 // header contains the properties of a picture.
