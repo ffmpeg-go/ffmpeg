@@ -26,6 +26,7 @@ import (
 	"github.com/ffmpeg-go/ffmpeg/internal/kernel"
 	"github.com/ffmpeg-go/ffmpeg/internal/lfg"
 	"github.com/ffmpeg-go/ffmpeg/internal/libm"
+	"github.com/ffmpeg-go/ffmpeg/internal/pixels"
 )
 
 // noiseFlags selects the properties of the noise.
@@ -99,8 +100,8 @@ func (n *noiseFilter) Negotiate() error {
 
 // FilterFrame implements [avfilter.FrameFilter].
 func (n *noiseFilter) FilterFrame(_ *avfilter.Link, frame *avutil.Frame) error {
-	return edit(n.context, frame, func(frame *avutil.Frame) {
-		planes := planeRows(frame)
+	return pixels.Edit(n.context, frame, func(frame *avutil.Frame) {
+		planes := pixels.PlaneRows(frame)
 		for i, p := range n.planes {
 			if p == nil {
 				continue
@@ -221,11 +222,11 @@ func (p *planeNoise) nextFrame() {
 //
 // Parameters:
 //   - plane: the plane.
-func (p *planeNoise) add(plane rowSet) {
-	for y := range plane.height {
+func (p *planeNoise) add(plane pixels.RowSet) {
+	for y := range plane.Height {
 		index := y & (noiseSpan - 1)
 		position, previous := p.positions[index], &p.previous[index]
-		for row := plane.row(y); len(row) > 0; {
+		for row := plane.Row(y); len(row) > 0; {
 			part := row[:min(len(row), noiseSpan)]
 			row = row[len(part):]
 			if p.flags&noiseAveraged == 0 {
@@ -248,7 +249,7 @@ var addNoise = kernel.New(addNoisePlain)
 //   - noise: the noise. It has the same length.
 func addNoisePlain(row []uint8, noise []int8) {
 	for x, v := range noise[:len(row)] {
-		row[x] = clipUint8(int(row[x]) + int(v))
+		row[x] = pixels.ClipUint8(int(row[x]) + int(v))
 	}
 }
 

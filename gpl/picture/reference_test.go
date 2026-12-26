@@ -1,0 +1,107 @@
+// This file is part of ffmpeg-go.
+//
+// ffmpeg-go is free software; you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation; either version 2 of the License, or
+// (at your option) any later version.
+//
+// ffmpeg-go is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+
+package picture_test
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/ffmpeg-go/ffmpeg/avfilter"
+	_ "github.com/ffmpeg-go/ffmpeg/avfilter/flow"
+	_ "github.com/ffmpeg-go/ffmpeg/avfilter/picture"
+	_ "github.com/ffmpeg-go/ffmpeg/avfilter/source"
+	_ "github.com/ffmpeg-go/ffmpeg/gpl/picture"
+	"github.com/ffmpeg-go/ffmpeg/internal/filtertest"
+)
+
+// source is the start of most graphs in the tests. A pixel format must follow it.
+const source = "testsrc2=d=0.3:s=161x121:r=10,format="
+
+// TestColorReference compares the filters that change the colors.
+func TestColorReference(t *testing.T) {
+	for _, text := range []string{
+		"yuv420p,eq=contrast=1.7:brightness=0.1", "yuv444p,eq=-3:-0.2:2.5", "yuva422p,eq=gamma=2:gamma_weight=0.4", "gray,eq=9:0.3",
+		"yuv410p,eq=saturation=1.4:gamma_r=0.6:gamma_g=1.9:gamma_b=3", "yuv411p,eq=eval=frame:contrast=n/2+r/10:brightness=t:gamma=1+t",
+		"yuva420p,eq=0/0:gamma=0/0", "yuv420p,eq",
+		"yuv420p,colormatrix=bt709:bt601", "yuv444p,colormatrix=fcc:bt2020", "yuv422p,colormatrix=smpte240m:bt709",
+		"yuv422p,format=uyvy422,colormatrix=bt470bg:fcc", "yuv444p,setparams=colorspace=bt2020c,colormatrix=dst=smpte240m",
+		"yuv420p,delogo=20:30:40:50", "yuv422p,delogo=x=21+n:y=1+10*t:w=33:h=17:show=1", "yuv410p,setsar=16/11,delogo=90:71:69:48",
+		"yuva420p,delogo=n*10+1:n*60+1:70:47:enable=gt(n\\,0)", "gray,delogo=1:1:5:7",
+	} {
+		filtertest.Compare(t, source+text, avfilter.Formats{})
+	}
+}
+
+// TestBlurReference compares the filters that make a picture smooth.
+func TestBlurReference(t *testing.T) {
+	for _, text := range []string{
+		"yuv420p,boxblur", "yuv422p,boxblur=20:1:cr=5:cp=3", "yuva444p,boxblur=3:4:ar=min(w\\,h)/4:ap=1", "gbrp10,boxblur=59:1",
+		"yuv444p16,boxblur=9:5", "yuv440p,boxblur=lr=vsub:lp=3:cr=hsub+cw/20:cp=0", "gray16,boxblur=0", "gray,boxblur=2:7",
+		"yuv420p,hqdn3d", "yuv422p,hqdn3d=1:20:3:9", "yuv444p9,hqdn3d", "yuv440p10,hqdn3d=30", "yuv420p12,hqdn3d=chroma_tmp=4",
+		"yuv444p14,hqdn3d=300", "yuv422p16,hqdn3d=8", "yuv410p,noise=alls=30:allf=t,hqdn3d=enable=gt(n\\,1)",
+	} {
+		filtertest.Compare(t, source+text, avfilter.Formats{})
+	}
+}
+
+// TestMessageReference compares the messages of the filters that measure the video.
+func TestMessageReference(t *testing.T) {
+	const bordered = "testsrc2=d=1:s=161x121:r=10,pad=211:175:23:31,format="
+	for _, text := range []string{
+		"yuv420p,cropdetect", "yuv444p,cropdetect=round=1:skip=0", "yuv422p10,cropdetect=0.2:7:reset=3", "gray,cropdetect=100:2:0:max_outliers=20",
+		"rgb24,cropdetect=skip=8", "bgra,cropdetect=round=4", "nv12,cropdetect=limit=1", "yuv420p16,cropdetect=limit=20000",
+	} {
+		filtertest.CompareMessages(t, bordered+text, nil)
+	}
+	filtertest.CompareMessages(t, "color=black:d=1:s=100x100:r=10,cropdetect", nil)
+	for _, text := range []string{"yuv420p,blackframe=20", "nv12,blackframe=1:80", "gray,setpts=2*PTS,blackframe=0"} {
+		filtertest.CompareMessages(t, bordered+text, nil)
+	}
+}
+
+// TestFieldReference compares the filters for interlaced video. The width and the height must be even for some of them.
+func TestFieldReference(t *testing.T) {
+	const fields = "testsrc2=d=0.6:s=162x124:r=20,format="
+	const telecine = ",telecine=pattern=23,"
+	const interlaced = fields + "yuv420p" + telecine
+	const packed = fields + "yuv420p,scale=flags=accurate_rnd+bitexact,format=yuyv422" + telecine
+	for _, text := range []string{
+		interlaced + "phase", interlaced + "phase=p", interlaced + "phase=t", interlaced + "phase=b", interlaced + "phase=T", interlaced + "phase=B",
+		interlaced + "phase=u", interlaced + "phase=U", interlaced + "setfield=tff,phase=a:enable=mod(n\\,3)", interlaced + "setfield=bff,phase=A",
+		interlaced + "format=yuv422p10,phase=U", fields + "gbrp" + telecine + "phase=U",
+		interlaced + "kerndeint", interlaced + "kerndeint=order=1:sharp=1", interlaced + "kerndeint=0:twoway=1", interlaced + "kerndeint=5:sharp=1:twoway=1",
+		interlaced + "kerndeint=20:map=1", packed + "kerndeint=20", packed + "kerndeint=20:map=1:order=1",
+		fields + "bgr0" + telecine + "kerndeint", fields + "argb" + telecine + "kerndeint=map=1",
+		interlaced + "setfield=tff,repeatfields", interlaced + "setfield=bff,repeatfields,setpts=N",
+		fields + "yuv420p,tinterlace", fields + "yuva422p,tinterlace=drop_even", fields + "yuv420p10,tinterlace=drop_odd", fields + "yuv440p,tinterlace=pad",
+		fields + "yuvj420p,tinterlace=pad", fields + "yuva444p10,tinterlace=pad",
+		fields + "yuv420p,tinterlace=interleave_top", fields + "yuv444p,tinterlace=interleave_bottom:flags=vlpf", fields + "yuv422p12,tinterlace=4:vlpf",
+		fields + "yuva420p,tinterlace=interleave_top:cvlpf", fields + "yuv420p10,tinterlace=interleave_top:cvlpf+exact_tb",
+		fields + "yuv411p,setfield=tff,tinterlace=interlacex2", fields + "yuv410p,setfield=bff,tinterlace=interlacex2", fields + "gray,tinterlace=mergex2",
+		fields + "yuv420p,setfield=tff,tinterlace=interleave_top:bypass_il", fields + "yuv420p,settb=1/50,interlace", fields + "yuv444p,interlace=bff:off",
+		fields + "yuv422p,fps=50,interlace=lowpass=complex",
+	} {
+		filtertest.Compare(t, text, avfilter.Formats{})
+	}
+}
+
+// TestDuplicateReference compares the filter that removes frames.
+func TestDuplicateReference(t *testing.T) {
+	const repeated = "testsrc2=d=2:s=320x240:r=5,format="
+	for _, text := range []string{
+		"yuv420p,mpdecimate", "yuv444p,mpdecimate=max=1", "gbrp,mpdecimate=max=-3", "yuva422p,mpdecimate=keep=1", "yuv410p,mpdecimate=mode=1",
+		"yuv420p,mpdecimate=mode=1:min=2", "yuv422p,noise=alls=9:allf=t,mpdecimate=hi=400:lo=200:frac=0.1", "yuv420p,noise=alls=9:allf=t,mpdecimate=hi=300",
+	} {
+		filtertest.Compare(t, repeated+strings.Replace(text, ",", ",fps=15,", 1), avfilter.Formats{})
+	}
+}

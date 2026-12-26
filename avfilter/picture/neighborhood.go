@@ -18,6 +18,7 @@
 
 package picture
 
+import "github.com/ffmpeg-go/ffmpeg/internal/pixels"
 import "github.com/ffmpeg-go/ffmpeg/avutil"
 
 // neighborhood describes the values near a value that a filter needs.
@@ -55,7 +56,7 @@ func reflect(position, last int) int {
 //   - calculate: calculates one row. The parameter rows has the rows of the picture from the top to the bottom. Each one
 //     has more values at its two ends, thus rows[i][x+across] is the value above or below dst[x].
 func (n neighborhood) each(out, in *avutil.Frame, plane int, calculate func(dst []uint16, rows [][]uint16)) {
-	width, height := planeSize(in, plane)
+	width, height := pixels.PlaneSize(in, plane)
 	wide := in.PixelFormat.Descriptor().Component[0].Depth > 8
 	count, length := 2*n.down+1, width+2*n.across
 	buffer := make([]uint16, (count+1)*length)
@@ -67,9 +68,9 @@ func (n neighborhood) each(out, in *avutil.Frame, plane int, calculate func(dst 
 		row := buffer[y%count*length:][:length]
 		center := row[n.across:][:width]
 		if wide {
-			copy(center, planeRow[uint16](in, plane, y, width))
+			copy(center, pixels.PlaneRow[uint16](in, plane, y, width))
 		} else {
-			widen.Best(center, planeRow[uint8](in, plane, y, width))
+			widen.Best(center, pixels.PlaneRow[uint8](in, plane, y, width))
 		}
 		for i := 1; i <= n.across; i++ {
 			row[n.across-i] = center[reflect(-i, width-1)]
@@ -91,10 +92,10 @@ func (n neighborhood) each(out, in *avutil.Frame, plane int, calculate func(dst 
 			rows[i] = buffer[at%count*length:][:length]
 		}
 		if wide {
-			calculate(planeRow[uint16](out, plane, y, width), rows)
+			calculate(pixels.PlaneRow[uint16](out, plane, y, width), rows)
 		} else {
 			calculate(result, rows)
-			narrow.Best(planeRow[uint8](out, plane, y, width), result)
+			narrow.Best(pixels.PlaneRow[uint8](out, plane, y, width), result)
 		}
 	}
 }

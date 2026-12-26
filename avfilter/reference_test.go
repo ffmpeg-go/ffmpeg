@@ -9,13 +9,11 @@
 // but WITHOUT ANY WARRANTY; without even the implied warranty of
 // MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
 // Lesser General Public License for more details.
-// Package reftest runs the C version of FFmpeg, so that tests can compare the port with it.
 
 package avfilter_test
 
 import (
 	"fmt"
-	"hash/adler32"
 	"io"
 	"math"
 	"math/rand/v2"
@@ -33,151 +31,9 @@ import (
 	_ "github.com/ffmpeg-go/ffmpeg/avfilter/sound"
 	_ "github.com/ffmpeg-go/ffmpeg/avfilter/source"
 	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/ffmpeg-go/ffmpeg/internal/filtertest"
 	"github.com/ffmpeg-go/ffmpeg/internal/reftest"
 )
-
-// checksum returns the Adler-32 checksum that the muxer framecrc of FFmpeg writes. Its start value is zero.
-//
-// Parameters:
-//   - data: the bytes.
-func checksum(data []byte) uint32 {
-	const modulus = 65521
-	sum := adler32.Checksum(data) // The start value is one.
-	low, high := sum&0xFFFF, sum>>16
-	low = (low + modulus - 1) % modulus
-	high = (high + modulus - uint32(len(data)%modulus)) % modulus
-	return high<<16 | low
-}
-
-// frameBytes returns the samples of a frame as the encoders for raw data write them.
-//
-// Parameters:
-//   - f: the frame.
-func frameBytes(t *testing.T, f *avutil.Frame) []byte {
-	if f.Type() == avutil.MediaVideo {
-		size, err := avutil.ImageSize(f.PixelFormat, f.Width, f.Height)
-		if err != nil {
-			t.Fatal(err)
-		}
-		image := make([]byte, size)
-		if err := f.CopyImage(image); err != nil {
-			t.Fatal(err)
-		}
-		return image
-	}
-	size := f.SampleFormat.Size()
-	if !f.SampleFormat.Planar() {
-		return f.Data[0][:f.Samples*f.Layout.Channels*size]
-	}
-	var out []byte
-	for i := range f.Samples {
-		for _, plane := range f.Data {
-			out = append(out, plane[i*size:][:size]...)
-		}
-	}
-	return out
-}
-
-// newGraph makes a graph from a description that has one output, and a sink for this output.
-//
-// Parameters:
-//   - text: the description.
-//   - formats: the formats that the sink permits.
-func newGraph(text string, formats avfilter.Formats) (*avfilter.Graph, *avfilter.Sink, error) {
-	g := &avfilter.Graph{}
-	_, outputs, err := g.Parse(text)
-	if err != nil {
-		return g, nil, err
-	}
-	if len(outputs) != 1 {
-		return g, nil, fmt.Errorf("the graph has %d outputs, want 1", len(outputs))
-	}
-	sink, err := g.AddSink("out", outputs[0].Type(false), formats)
-	if err != nil {
-		return g, nil, err
-	}
-	if err := avfilter.Connect(outputs[0].Filter, outputs[0].Index, sink.Context(), 0); err != nil {
-		return g, nil, err
-	}
-	return g, sink, g.Configure()
-}
-
-// run describes each frame of a graph with the same text as the muxer framecrc.
-//
-// Parameters:
-//   - text: the description of the graph.
-//   - formats: the formats that the encoder supports.
-func run(t *testing.T, text string, formats avfilter.Formats) string {
-	t.Helper()
-	g, sink, err := newGraph(text, formats)
-	defer g.Close()
-	if err != nil {
-		t.Fatal(err)
-	}
-	var out strings.Builder
-	for {
-		frame, err := sink.Read()
-		if err == io.EOF {
-			return out.String()
-		}
-		if err != nil {
-			t.Fatal(err)
-		}
-		if rate := sink.Properties().FrameRate; frame.Duration == 0 && rate.Num > 0 && rate.Den > 0 {
-			frame.Duration = avutil.RescaleTime(1, rate.Inverse(), sink.Properties().TimeBase) // As in the command.
-		}
-		data := frameBytes(t, frame)
-		fmt.Fprintf(&out, "%d %d %d %#08x\n", frame.PTS, frame.Duration, len(data), checksum(data))
-		frame.Release()
-	}
-}
-
-// reference is [run] with the C version of FFmpeg.
-//
-// Parameters:
-//   - text: the description of the graph.
-//   - args: more arguments for the output.
-func reference(t *testing.T, text string, args ...string) string {
-	t.Helper()
-	// With several threads, the filter overlay of FFmpeg can read alpha that a different thread already changed.
-	command := append([]string{"-filter_complex_threads", "1", "-filter_complex", text + "[out]", "-map", "[out]", "-fps_mode", "passthrough",
-		"-enc_time_base", "filter", "-c:v", "rawvideo"}, args...)
-	var out strings.Builder
-	for line := range strings.Lines(string(reftest.FFmpeg(t, append(command, "-f", "framecrc", "-")...))) {
-		if line[0] != '#' {
-			f := strings.FieldsFunc(line, func(r rune) bool { return r == ',' || r == ' ' || r == '\n' })
-			fmt.Fprintf(&out, "%s %s %s %s\n", f[2], f[3], f[4], f[5])
-		}
-	}
-	return out.String()
-}
-
-// compare runs a graph with the two versions and compares all frames.
-//
-// Parameters:
-//   - text: the description of the graph.
-//   - formats: the formats that the encoder supports.
-//   - args: more arguments for the output of FFmpeg.
-func compare(t *testing.T, text string, formats avfilter.Formats, args ...string) {
-	t.Run(text, func(t *testing.T) {
-		t.Parallel()
-		want := reference(t, text, args...)
-		if want == "" {
-			t.Fatal("FFmpeg made no frames")
-		}
-		got := run(t, text, formats)
-		if got == want {
-			return
-		}
-		a, b := strings.Split(got, "\n"), strings.Split(want, "\n")
-		for i := range min(len(a), len(b)) {
-			if a[i] != b[i] {
-				t.Fatalf("frame %d of %d: got %q, want %q of %d", i, len(a)-1, a[i], b[i], len(b)-1)
-			}
-		}
-		t.Fatalf("got %d frames, want %d", len(a)-1, len(b)-1)
-	})
-}
 
 // compareSamples runs an audio graph with the two versions and compares the 64-bit samples. It permits a small difference.
 //
@@ -188,7 +44,7 @@ func compareSamples(t *testing.T, text string, tolerance float64) {
 	t.Run(text, func(t *testing.T) {
 		t.Parallel()
 		want := avutil.View[float64](reftest.FFmpeg(t, "-filter_complex", text+"[out]", "-map", "[out]", "-c:a", "pcm_f64le", "-f", "f64le", "-"))
-		g, sink, err := newGraph(text, avfilter.Formats{SampleFormats: avfilter.NewList(avutil.SampleDouble)})
+		g, sink, err := filtertest.NewGraph(text, avfilter.Formats{SampleFormats: avfilter.NewList(avutil.SampleDouble)})
 		defer g.Close()
 		if err != nil {
 			t.Fatal(err)
@@ -202,7 +58,7 @@ func compareSamples(t *testing.T, text string, tolerance float64) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			for _, x := range avutil.View[float64](frameBytes(t, frame)) {
+			for _, x := range avutil.View[float64](filtertest.FrameBytes(t, frame)) {
 				if position < len(want) && !(math.Abs(x-want[position]) <= tolerance) {
 					t.Fatalf("sample %d: got %v, want %v", position, x, want[position])
 				}
@@ -426,7 +282,7 @@ func TestVideoReference(t *testing.T) {
 		"testsrc2=d=0.6[a];testsrc2=d=0.4:s=64x48:r=10,format=yuva420p[b];[a][b]overlay=x=5:ts_sync_mode=nearest",
 		"testsrc2=d=0.6[a];testsrc2=d=0.4:s=99x71:alpha=128,format=yuva420p,vflip[b];[a][b]overlay=x=999",
 	} {
-		compare(t, text, avfilter.Formats{})
+		filtertest.Compare(t, text, avfilter.Formats{})
 	}
 }
 
@@ -537,7 +393,7 @@ func TestColorReference(t *testing.T) {
 		graphs = append(graphs, fmt.Sprintf(pair+"blend=all_mode=%[2]s:all_opacity=0.6", "yuv444p", mode))
 	}
 	for _, text := range graphs {
-		compare(t, text, avfilter.Formats{})
+		filtertest.Compare(t, text, avfilter.Formats{})
 	}
 }
 
@@ -584,7 +440,7 @@ func TestGradingReference(t *testing.T) {
 		"yuv440p10,monochrome=0.5:-0.3:4:0.7",
 	}
 	for _, text := range graphs {
-		compare(t, source+text, avfilter.Formats{})
+		filtertest.Compare(t, source+text, avfilter.Formats{})
 	}
 }
 
@@ -618,7 +474,7 @@ func TestNeighborReference(t *testing.T) {
 		}
 	}
 	for _, text := range graphs {
-		compare(t, text, avfilter.Formats{})
+		filtertest.Compare(t, text, avfilter.Formats{})
 	}
 }
 
@@ -656,7 +512,7 @@ func writeTable(t *testing.T, name, header string, count int, factor float64) st
 func TestPlanarHald(t *testing.T) {
 	for _, method := range []string{"nearest", "trilinear", "pyramid", "prism"} {
 		graph := func(format string) string {
-			return run(t, "haldclutsrc=4:d=0.1,format="+format+",colorbalance=0.3:0.2:0.7[b];testsrc2=d=0.1:s=99x71,format=rgb48,format="+
+			return filtertest.Run(t, "haldclutsrc=4:d=0.1,format="+format+",colorbalance=0.3:0.2:0.7[b];testsrc2=d=0.1:s=99x71,format=rgb48,format="+
 				format+"[a];[a][b]haldclut=interp="+method+",format=rgb48", avfilter.Formats{})
 		}
 		if got, want := graph("gbrp16"), graph("rgb48"); got != want {
@@ -699,14 +555,14 @@ func TestTableReference(t *testing.T) {
 		graphs = append(graphs, source+format+",lut1d="+line+":"+method, source+"gbrpf32,exposure=2:0.2,lut1d="+line+":"+method)
 	}
 	for _, text := range graphs {
-		compare(t, text, avfilter.Formats{})
+		filtertest.Compare(t, text, avfilter.Formats{})
 	}
 }
 
 // TestMessageReference compares the messages of the filters that show measurements with those of FFmpeg.
 func TestMessageReference(t *testing.T) {
+	// FFmpeg makes the graph two times. The first graph gets no sound.
 	empty := regexp.MustCompile(`\[Parsed_volumedetect_\d\] n_samples: 0\n`)
-	address := regexp.MustCompile(`(?m)^\[(Parsed_\w+) @ \w+\] `)
 	sound := "aevalsrc='(mod(n*n,777)/777-0.5)*gt(mod(t,2),0.7)|random(0)*lt(mod(t,3),1)':s=48000:d=5"
 	for _, text := range []string{
 		"volumedetect", "aformat=s16p,volume=0.01,volumedetect", "atrim=end=0.003,volumedetect", "silencedetect=d=0.1",
@@ -714,45 +570,8 @@ func TestMessageReference(t *testing.T) {
 		"loudnorm=print_format=json", "loudnorm=I=-12:TP=-9:print_format=summary", "atrim=end=2,loudnorm=print_format=json",
 		"aformat=cl=5.1,loudnorm=LRA=12:print_format=json", "aformat=cl=mono,loudnorm=dual_mono=1:print_format=json",
 	} {
-		t.Run(text, func(t *testing.T) {
-			t.Parallel()
-			text := sound + "," + text
-			command := reftest.Command(t, "-loglevel", "info", "-nostats", "-filter_complex", text+"[out]", "-map", "[out]", "-f", "null", "-")
-			output, err := command.CombinedOutput()
-			if err != nil {
-				t.Fatalf("%v: %s", err, output)
-			}
-			// FFmpeg makes the graph two times. The first graph gets no sound.
-			want := address.ReplaceAllString(string(output), "[$1] ")
-			want = empty.ReplaceAllString(want, "")
+		filtertest.CompareMessages(t, sound+","+text, empty)
 
-			g, sink, err := newGraph(text, avfilter.Formats{})
-			if err != nil {
-				t.Fatal(err)
-			}
-			var messages []string
-			g.Log = func(c *avfilter.Context, text string) { messages = append(messages, "["+c.Name+"] "+text+"\n") }
-			for err == nil {
-				var frame *avutil.Frame
-				if frame, err = sink.Read(); err == nil {
-					frame.Release()
-				}
-			}
-			g.Close()
-			if len(messages) == 0 {
-				t.Fatal("the filter shows no messages")
-			}
-			for _, message := range messages {
-				before, after, found := strings.Cut(want, message)
-				if !found {
-					t.Fatalf("FFmpeg does not show %q, but\n%s", message, want)
-				}
-				want = before + after
-			}
-			if strings.Contains(want, "detect_") {
-				t.Errorf("FFmpeg also shows\n%s", want)
-			}
-		})
 	}
 }
 
@@ -964,7 +783,7 @@ func TestAudioReference(t *testing.T) {
 			}
 		}
 		for _, text := range graphs {
-			compare(t, text, avfilter.Formats{SampleFormats: avfilter.NewList(format)}, "-c:a", codec)
+			filtertest.Compare(t, text, avfilter.Formats{SampleFormats: avfilter.NewList(format)}, "-c:a", codec)
 		}
 	}
 }
@@ -999,7 +818,7 @@ func TestFieldReference(t *testing.T) {
 		"testsrc2=d=0.4:r=24,telecine=pattern=0150",
 		"testsrc2=d=0.4:r=24000/1001,telecine,fps=25",
 	} {
-		compare(t, text, avfilter.Formats{})
+		filtertest.Compare(t, text, avfilter.Formats{})
 	}
 }
 
@@ -1030,7 +849,7 @@ func TestMotionReference(t *testing.T) {
 		"testsrc2=d=1,shuffleframes=2 1 0",
 		"testsrc2=d=1,shuffleframes=3|-1|-1|1|3",
 	} {
-		compare(t, text, avfilter.Formats{})
+		filtertest.Compare(t, text, avfilter.Formats{})
 	}
 }
 
@@ -1063,7 +882,7 @@ func TestPixelReference(t *testing.T) {
 		source + ",format=gbrap,pixelize=1:200:max:p=9",
 		source + ",format=yuv410p,pixelize=2:3",
 	} {
-		compare(t, text, avfilter.Formats{})
+		filtertest.Compare(t, text, avfilter.Formats{})
 	}
 }
 
@@ -1078,11 +897,11 @@ func TestPaletteReference(t *testing.T) {
 		"testsrc2=d=0.2,format=gbrp,noise=alls=40:allf=t,format=rgb32,palettegen",
 		"testsrc=d=0.1:s=100x60,format=rgb32,palettegen",
 	} {
-		compare(t, text, avfilter.Formats{})
+		filtertest.Compare(t, text, avfilter.Formats{})
 	}
 	const own = ",split[a][b];[b]palettegen=max_colors="
 	for i, dither := range []string{"0", "bayer", "heckbert", "floyd_steinberg", "sierra2", "sierra2_4a", "sierra3", "burkes", "atkinson"} {
-		compare(t, source+own+strconv.Itoa(8+i*7)+"[p];[a][p]paletteuse="+dither, avfilter.Formats{})
+		filtertest.Compare(t, source+own+strconv.Itoa(8+i*7)+"[p];[a][p]paletteuse="+dither, avfilter.Formats{})
 	}
 	for _, text := range []string{
 		source + own + "30[p];[a][p]paletteuse=bayer:0",
@@ -1093,7 +912,7 @@ func TestPaletteReference(t *testing.T) {
 		"testsrc2=d=0.2:s=199x103:alpha=100,format=rgb32" + own + "30[p];[a][p]paletteuse=alpha_threshold=90",
 		"testsrc2=d=0.2:s=199x103:alpha=100,format=rgb32" + own + "30:reserve_transparent=0[p];[a][p]paletteuse",
 	} {
-		compare(t, text, avfilter.Formats{})
+		filtertest.Compare(t, text, avfilter.Formats{})
 	}
 }
 
@@ -1108,9 +927,9 @@ func TestSelectReference(t *testing.T) {
 		zoom + "yuvj420p,zoompan=z=1+0/0:x=0/0:d=2",
 		zoom + "gray,zoompan=1.5:-3:10:2:320x240:24000/1001",
 	} {
-		compare(t, text, avfilter.Formats{}, "-cpuflags", "0")
+		filtertest.Compare(t, text, avfilter.Formats{}, "-cpuflags", "0")
 	}
 	for _, format := range []string{"yuv420p", "yuv444p10", "gray", "ya8", "yuva422p", "rgb24", "bgr0", "argb", "0bgr", "gbrap", "gray16", "rgba64", "nv12"} {
-		compare(t, "testsrc2=s=161x121:r=10:d=2.3,format="+format+",thumbnail=7", avfilter.Formats{})
+		filtertest.Compare(t, "testsrc2=s=161x121:r=10:d=2.3,format="+format+",thumbnail=7", avfilter.Formats{})
 	}
 }

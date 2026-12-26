@@ -29,6 +29,7 @@ import (
 
 	"github.com/ffmpeg-go/ffmpeg/avfilter"
 	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/ffmpeg-go/ffmpeg/internal/pixels"
 )
 
 // firstFieldNames are the names of the values for the option "first_field".
@@ -57,7 +58,7 @@ func init() {
 		}
 		register(name, "Weave input video fields into "+count+"frames.", avfilter.NoTimeline, []string{"first_field"},
 			func(c *avfilter.Context, o *avutil.Options) (avfilter.Filter, error) {
-				w := &weave{anyFormat: anyFormat{c, avutil.PixelPalette | avutil.PixelHardware}, double: double}
+				w := &weave{AnyFormat: pixels.NewAnyFormat(c, avutil.PixelPalette|avutil.PixelHardware), double: double}
 				w.bottomFirst = o.NamedInt("first_field", 0, 0, 1, firstFieldNames) == 1
 				return w, nil
 			})
@@ -76,7 +77,7 @@ func init() {
 		},
 		Inputs: avfilter.VideoPads, Outputs: avfilter.VideoPads,
 		New: func(c *avfilter.Context, o *avutil.Options) (avfilter.Filter, error) {
-			f := &interleave{anyFormat: anyFormat{c, avutil.PixelPalette | avutil.PixelHardware}}
+			f := &interleave{AnyFormat: pixels.NewAnyFormat(c, avutil.PixelPalette|avutil.PixelHardware)}
 			for i, name := range []string{"luma", "chroma", "alpha"} {
 				f.planes[i].mode = avutil.Choice(o, name+"_mode", interleaveNone, map[string]interleaveMode{
 					"none": interleaveNone, "interleave": interleaveJoin, "i": interleaveJoin,
@@ -87,70 +88,6 @@ func init() {
 			return f, nil
 		},
 	})
-}
-
-// anyFormat is the common part of the filters that support all pixel formats, but not the ones with some flags.
-type anyFormat struct {
-	context  *avfilter.Context
-	excluded avutil.PixelFlags
-}
-
-// Negotiate implements [avfilter.Negotiator].
-func (a *anyFormat) Negotiate() error {
-	a.context.SetCommon(avfilter.Formats{PixelFormats: avfilter.AnyPixelFormat(func(d *avutil.PixelDescriptor) bool {
-		return d.Components > 0 && d.Flags&a.excluded == 0
-	})})
-	return nil
-}
-
-// rowSet is a number of rows in a plane. They can be all rows, or the rows of one field.
-type rowSet struct {
-	data          []byte
-	stride        int // The number of bytes from one row to the next.
-	width, height int // The number of bytes in a row, and the number of rows.
-}
-
-// planeRows returns the rows of each plane. The pixel format must not be a format of a device.
-//
-// Parameters:
-//   - frame: the picture.
-func planeRows(frame *avutil.Frame) []rowSet {
-	d := frame.PixelFormat.Descriptor()
-	widths, _ := avutil.ImageLinesizes(frame.PixelFormat, frame.Width)
-	planes := make([]rowSet, d.Planes())
-	for i := range planes {
-		planes[i] = rowSet{frame.Data[i], frame.Linesize[i], widths[i], d.PlaneHeight(i, frame.Height)}
-	}
-	return planes
-}
-
-// row returns the bytes of a row.
-//
-// Parameters:
-//   - y: the index of the row.
-func (r rowSet) row(y int) []byte { return r.data[y*r.stride:][:r.width] }
-
-// field returns the rows of one field.
-//
-// Parameters:
-//   - bottom: selects the field that starts in the second row.
-func (r rowSet) field(bottom bool) rowSet {
-	field := rowSet{r.data, 2 * r.stride, r.width, (r.height + 1) / 2}
-	if bottom {
-		field.height = r.height / 2
-		field.data = r.data[min(r.stride, len(r.data)):]
-	}
-	return field
-}
-
-// copyFrom copies rows. If the numbers of rows are different, it copies the smaller number.
-//
-// Parameters:
-//   - src: the source. Its rows have the same width.
-func (r rowSet) copyFrom(src rowSet) {
-	for y := range min(r.height, src.height) {
-		copy(r.row(y), src.row(y))
-	}
 }
 
 // keepField changes a frame to one of its fields. It does not copy the pixels.
@@ -279,7 +216,7 @@ func (s *separateFields) Close() {
 
 // weave makes one frame from two fields. Each frame of the input is a field.
 type weave struct {
-	anyFormat
+	pixels.AnyFormat
 	bottomFirst bool
 	double      bool // Also make a frame from the second field of a frame and the first field of the next frame.
 	previous    *avutil.Frame
@@ -287,7 +224,7 @@ type weave struct {
 
 // ConfigureOutput implements [avfilter.OutputConfigurer].
 func (w *weave) ConfigureOutput(out *avfilter.Link) error {
-	in := w.context.Inputs[0]
+	in := w.Context.Inputs[0]
 	out.Height = 2 * in.Height
 	if !w.double {
 		out.TimeBase = avutil.Rational{Num: 2 * in.TimeBase.Num, Den: in.TimeBase.Den}
@@ -302,7 +239,7 @@ func (w *weave) FilterFrame(in *avfilter.Link, frame *avutil.Frame) error {
 		w.previous = frame
 		return nil
 	}
-	link := w.context.Outputs[0]
+	link := w.Context.Outputs[0]
 	out, err := link.NewVideoFrame()
 	if err != nil {
 		frame.Release()
@@ -316,10 +253,10 @@ func (w *weave) FilterFrame(in *avfilter.Link, frame *avutil.Frame) error {
 	if w.double && in.FramesOut&1 == 0 {
 		bottom = !bottom
 	}
-	current, previous := planeRows(frame), planeRows(w.previous)
-	for i, plane := range planeRows(out) {
-		plane.field(bottom).copyFrom(current[i])
-		plane.field(!bottom).copyFrom(previous[i])
+	current, previous := pixels.PlaneRows(frame), pixels.PlaneRows(w.previous)
+	for i, plane := range pixels.PlaneRows(out) {
+		plane.Field(bottom).CopyFrom(current[i])
+		plane.Field(!bottom).CopyFrom(previous[i])
 	}
 	if w.double {
 		out.PTS = w.previous.PTS
@@ -364,24 +301,24 @@ func (f *fieldOrder) FilterFrame(_ *avfilter.Link, frame *avutil.Frame) error {
 	if !frame.Interlaced || frame.TopFieldFirst == f.topFirst {
 		return f.context.Outputs[0].Push(frame)
 	}
-	return edit(f.context, frame, func(frame *avutil.Frame) {
+	return pixels.Edit(f.context, frame, func(frame *avutil.Frame) {
 		frame.TopFieldFirst = f.topFirst
 		last := frame.Height - 1
 		if last < 2 {
 			return
 		}
-		for _, plane := range planeRows(frame) {
+		for _, plane := range pixels.PlaneRows(frame) {
 			// The empty row gets a copy of the nearest row of its field.
 			if f.topFirst {
 				for y := range last {
-					copy(plane.row(y), plane.row(y+1))
+					copy(plane.Row(y), plane.Row(y+1))
 				}
-				copy(plane.row(last), plane.row(last-2))
+				copy(plane.Row(last), plane.Row(last-2))
 			} else {
 				for y := last; y > 0; y-- {
-					copy(plane.row(y), plane.row(y-1))
+					copy(plane.Row(y), plane.Row(y-1))
 				}
-				copy(plane.row(0), plane.row(2))
+				copy(plane.Row(0), plane.Row(2))
 			}
 		}
 	})
@@ -398,7 +335,7 @@ const (
 
 // interleave changes the order of the rows, to put the fields together or to separate them.
 type interleave struct {
-	anyFormat
+	pixels.AnyFormat
 	planes [3]interleaving // For luma, chroma and alpha.
 }
 
@@ -411,9 +348,9 @@ type interleaving struct {
 // FilterFrame implements [avfilter.FrameFilter].
 func (f *interleave) FilterFrame(in *avfilter.Link, frame *avutil.Frame) error {
 	alpha := in.PixelFormat.Descriptor().HasAlpha()
-	src := planeRows(frame)
-	return replacePicture(f.context, frame, func(out *avutil.Frame) {
-		for i, dst := range planeRows(out) {
+	src := pixels.PlaneRows(frame)
+	return pixels.Replace(f.Context, frame, func(out *avutil.Frame) {
+		for i, dst := range pixels.PlaneRows(out) {
 			change := &f.planes[min(i, 1)]
 			if alpha && i == len(src)-1 { // A packed format with alpha has only this plane.
 				change = &f.planes[2]
@@ -428,28 +365,28 @@ func (f *interleave) FilterFrame(in *avfilter.Link, frame *avutil.Frame) error {
 // Parameters:
 //   - dst: receives the rows.
 //   - src: the rows. They must not use the same memory as dst.
-func (i *interleaving) apply(dst, src rowSet) {
-	half := src.height / 2
+func (i *interleaving) apply(dst, src pixels.RowSet) {
+	half := src.Height / 2
 	// The parts are the two halves or the two fields.
-	parts := func(r rowSet, halves, swap bool) (first, second rowSet) {
-		r.height = 2 * half
-		if first, second = r.field(swap), r.field(!swap); halves {
+	parts := func(r pixels.RowSet, halves, swap bool) (first, second pixels.RowSet) {
+		r.Height = 2 * half
+		if first, second = r.Field(swap), r.Field(!swap); halves {
 			first, second = r, r
-			first.height, second.height = half, half
-			second.data = r.data[min(half*r.stride, len(r.data)):]
+			first.Height, second.Height = half, half
+			second.Data = r.Data[min(half*r.Stride, len(r.Data)):]
 		}
 		return first, second
 	}
 	first, second := parts(dst, i.mode == interleaveSplit, i.mode == interleaveJoin && i.swap)
 	firstSource, secondSource := parts(src, i.mode == interleaveJoin, i.mode != interleaveJoin && i.swap)
-	first.copyFrom(firstSource)
-	second.copyFrom(secondSource)
+	first.CopyFrom(firstSource)
+	second.CopyFrom(secondSource)
 }
 
 // telecine shows each frame for a number of fields, for example to change film with 24 frames in each second to video with 60
 // fields in each second.
 type telecine struct {
-	anyFormat
+	pixels.AnyFormat
 	pattern     string // The numbers of fields.
 	position    int    // The position in the pattern.
 	bottomFirst bool
@@ -462,7 +399,7 @@ type telecine struct {
 // newTelecine makes the filter telecine.
 func newTelecine(c *avfilter.Context, o *avutil.Options) (avfilter.Filter, error) {
 	t := &telecine{
-		anyFormat: anyFormat{c, avutil.PixelBitstream | avutil.PixelHardware | avutil.PixelPalette},
+		AnyFormat: pixels.NewAnyFormat(c, avutil.PixelBitstream|avutil.PixelHardware|avutil.PixelPalette),
 		pattern:   o.String("pattern", "23"), bottomFirst: o.NamedInt("first_field", 0, 0, 1, firstFieldNames) == 1,
 		start: avutil.NoTimestamp,
 	}
@@ -478,7 +415,7 @@ func newTelecine(c *avfilter.Context, o *avutil.Options) (avfilter.Filter, error
 
 // ConfigureOutput implements [avfilter.OutputConfigurer].
 func (t *telecine) ConfigureOutput(out *avfilter.Link) error {
-	in := t.context.Inputs[0]
+	in := t.Context.Inputs[0]
 	if in.FrameRate.Num == 0 || in.FrameRate.Den == 0 {
 		return errors.New("the input needs a constant frame rate")
 	}
@@ -522,16 +459,16 @@ func (t *telecine) FilterFrame(_ *avfilter.Link, frame *avutil.Frame) error {
 //   - next: the next frame.
 func (t *telecine) combine(next *avutil.Frame) error {
 	defer t.Close()
-	out, err := t.context.Outputs[0].NewVideoFrame()
+	out, err := t.Context.Outputs[0].NewVideoFrame()
 	if err != nil {
 		return err
 	}
 	out.CopyProperties(next)
 	out.Interlaced, out.TopFieldFirst = true, !t.bottomFirst
-	first, second := planeRows(t.waiting), planeRows(next)
-	for i, plane := range planeRows(out) {
-		plane.field(t.bottomFirst).copyFrom(first[i].field(t.bottomFirst))
-		plane.field(!t.bottomFirst).copyFrom(second[i].field(!t.bottomFirst))
+	first, second := pixels.PlaneRows(t.waiting), pixels.PlaneRows(next)
+	for i, plane := range pixels.PlaneRows(out) {
+		plane.Field(t.bottomFirst).CopyFrom(first[i].Field(t.bottomFirst))
+		plane.Field(!t.bottomFirst).CopyFrom(second[i].Field(!t.bottomFirst))
 	}
 	return t.send(out)
 }
@@ -541,7 +478,7 @@ func (t *telecine) combine(next *avutil.Frame) error {
 // Parameters:
 //   - frame: the frame.
 func (t *telecine) send(frame *avutil.Frame) error {
-	out := t.context.Outputs[0]
+	out := t.Context.Outputs[0]
 	frame.PTS = avutil.Rescale(out.FramesIn, int64(t.unit.Num), int64(t.unit.Den), avutil.RoundNearest)
 	if t.start != avutil.NoTimestamp {
 		frame.PTS += t.start

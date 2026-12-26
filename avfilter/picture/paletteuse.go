@@ -28,6 +28,7 @@ import (
 	"github.com/ffmpeg-go/ffmpeg/avfilter"
 	"github.com/ffmpeg-go/ffmpeg/avutil"
 	"github.com/ffmpeg-go/ffmpeg/internal/avsort"
+	"github.com/ffmpeg-go/ffmpeg/internal/pixels"
 )
 
 func init() {
@@ -186,8 +187,8 @@ type pixelArea struct{ left, top, right, bottom int }
 //   - a, b: the pictures.
 func changedArea(a, b *avutil.Frame) pixelArea {
 	area := pixelArea{0, 0, a.Width, a.Height}
-	first, second := planeRows(a)[0], planeRows(b)[0]
-	same := func(y int) bool { return bytes.Equal(first.row(y), second.row(y)) }
+	first, second := pixels.PlaneRows(a)[0], pixels.PlaneRows(b)[0]
+	same := func(y int) bool { return bytes.Equal(first.Row(y), second.Row(y)) }
 	for area.top < area.bottom-1 && same(area.top) {
 		area.top++
 	}
@@ -196,7 +197,7 @@ func changedArea(a, b *avutil.Frame) pixelArea {
 	}
 	sameColumn := func(x int) bool {
 		for y := area.top; y < area.bottom; y++ {
-			if !bytes.Equal(first.row(y)[4*x:][:4], second.row(y)[4*x:][:4]) {
+			if !bytes.Equal(first.Row(y)[4*x:][:4], second.Row(y)[4*x:][:4]) {
 				return false
 			}
 		}
@@ -218,14 +219,14 @@ func changedArea(a, b *avutil.Frame) pixelArea {
 //   - src: the picture with the pixels.
 //   - area: the area that does not change.
 func copyOutside(dst, src *avutil.Frame, area pixelArea) {
-	from, to := planeRows(src)[0], planeRows(dst)[0]
-	for y := range to.height {
+	from, to := pixels.PlaneRows(src)[0], pixels.PlaneRows(dst)[0]
+	for y := range to.Height {
 		if y < area.top || y >= area.bottom {
-			copy(to.row(y), from.row(y))
+			copy(to.Row(y), from.Row(y))
 			continue
 		}
-		copy(to.row(y)[:area.left], from.row(y))
-		copy(to.row(y)[area.right:], from.row(y)[area.right:])
+		copy(to.Row(y)[:area.left], from.Row(y))
+		copy(to.Row(y)[area.right:], from.Row(y)[area.right:])
 	}
 }
 
@@ -237,7 +238,7 @@ func copyOutside(dst, src *avutil.Frame, area pixelArea) {
 //   - area: the area.
 func (p *paletteUser) fill(out, in *avutil.Frame, area pixelArea) {
 	for y := area.top; y < area.bottom; y++ {
-		dst, src := planeRow[uint8](out, 0, y, out.Width), planeRow[uint32](in, 0, y, in.Width)
+		dst, src := pixels.PlaneRow[uint8](out, 0, y, out.Width), pixels.PlaneRow[uint32](in, 0, y, in.Width)
 		switch {
 		case p.diffusion.targets != nil:
 			p.diffuseRow(dst, in, y, area)
@@ -265,7 +266,7 @@ func (p *paletteUser) diffuseRow(dst []uint8, in *avutil.Frame, y int, area pixe
 	// The rows of all targets.
 	var rows [3][]uint32
 	for i := range min(len(rows), area.bottom-y) {
-		rows[i] = planeRow[uint32](in, 0, y+i, in.Width)[area.left:area.right]
+		rows[i] = pixels.PlaneRow[uint32](in, 0, y+i, in.Width)[area.left:area.right]
 	}
 	dst, round := dst[area.left:area.right], 1<<p.diffusion.shift-1
 	for x := range dst {
@@ -301,8 +302,8 @@ func (p *paletteUser) diffuseRow(dst []uint8, in *avutil.Frame, y int, area pixe
 //   - color: the color.
 //   - red, green, blue: the numbers.
 func addToColor(color uint32, red, green, blue int) uint32 {
-	return color&0xff000000 | uint32(clipUint8(int(color>>16&255)+red))<<16 |
-		uint32(clipUint8(int(color>>8&255)+green))<<8 | uint32(clipUint8(int(color&255)+blue))
+	return color&0xff000000 | uint32(pixels.ClipUint8(int(color>>16&255)+red))<<16 |
+		uint32(pixels.ClipUint8(int(color>>8&255)+green))<<8 | uint32(pixels.ClipUint8(int(color&255)+blue))
 }
 
 // paletteSize is the number of colors in a palette.
@@ -333,7 +334,7 @@ type paletteNode struct {
 func (n *nearestColors) load(frame *avutil.Frame) {
 	*n = nearestColors{threshold: n.threshold, transparent: -1}
 	for y := range frame.Height {
-		copy(n.colors[y*frame.Width:], planeRow[uint32](frame, 0, y, frame.Width))
+		copy(n.colors[y*frame.Width:], pixels.PlaneRow[uint32](frame, 0, y, frame.Width))
 	}
 	for i, color := range n.colors {
 		if color>>24 < n.threshold {

@@ -23,6 +23,8 @@ import (
 
 	"github.com/ffmpeg-go/ffmpeg/avfilter"
 	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/ffmpeg-go/ffmpeg/avutil/adler32"
+	"github.com/ffmpeg-go/ffmpeg/internal/filtertest"
 	"github.com/ffmpeg-go/ffmpeg/internal/testmedia"
 )
 
@@ -72,7 +74,7 @@ func runFATE(t *testing.T, text, flags string, limit int, input []byte, f avutil
 			break
 		}
 		check(err)
-		out = append(out, frameBytes(t, frame)...)
+		out = append(out, filtertest.FrameBytes(t, frame)...)
 		frame.Release()
 	}
 	return out
@@ -138,7 +140,7 @@ func TestFATEScale(t *testing.T) {
 		{"yuv2rgb-odd-yuv422p-rgb48le", fmt.Sprintf(odd, "yuv422p", "rgb48le"), nil, 0x5ffecf3d},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			if got := checksum(runFATE(t, test.text, "bicubic", 1, test.input, avutil.PixelFormatYUV420P)); got != test.want {
+			if got := adler32.Update(0, runFATE(t, test.text, "bicubic", 1, test.input, avutil.PixelFormatYUV420P)); got != test.want {
 				t.Errorf("got %#x, want %#x", got, test.want)
 			}
 		})

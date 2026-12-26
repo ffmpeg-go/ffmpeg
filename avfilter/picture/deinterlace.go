@@ -26,6 +26,7 @@ import (
 	"github.com/ffmpeg-go/ffmpeg/avfilter"
 	"github.com/ffmpeg-go/ffmpeg/avutil"
 	"github.com/ffmpeg-go/ffmpeg/internal/kernel"
+	"github.com/ffmpeg-go/ffmpeg/internal/pixels"
 )
 
 func init() {
@@ -91,7 +92,7 @@ type fieldRows struct {
 // Negotiate implements [avfilter.Negotiator].
 func (d *deinterlacer) Negotiate() error {
 	d.context.SetCommon(avfilter.Formats{PixelFormats: avfilter.NewList(avfilter.PixelFormatsByName(
-		yuvFormats8 + "yuvj411p " + yuvFormats16 + "yuva420p9 yuva422p9 yuva444p9 yuva420p10 yuva422p10 yuva444p10 " +
+		pixels.YUVFormats8 + "yuvj411p " + pixels.YUVFormats16 + "yuva420p9 yuva422p9 yuva444p9 yuva420p10 yuva422p10 yuva444p10 " +
 			"yuva420p16 yuva422p16 yuva444p16 gbrp gbrp9 gbrp10 gbrp12 gbrp14 gbrp16 gbrap gbrap16 gray gray16")...)})
 	return nil
 }
@@ -219,7 +220,7 @@ func (d *deinterlacer) draw(out *avutil.Frame, bottom, second bool) {
 	}
 	depth := out.PixelFormat.Descriptor().Component[0].Depth
 	for plane := range out.Data {
-		width, height := planeSize(out, plane)
+		width, height := pixels.PlaneSize(out, plane)
 		for y := range height {
 			dst := out.Data[plane][y*out.Linesize[plane]:]
 			switch {
@@ -251,11 +252,11 @@ func (d *deinterlacer) collect(plane, y, width, height, depth int, second bool) 
 	buffer := d.buffer[width:]
 	row := func(frame *avutil.Frame, y int) []uint16 {
 		if depth > 8 {
-			return planeRow[uint16](frame, plane, y, width)
+			return pixels.PlaneRow[uint16](frame, plane, y, width)
 		}
 		converted := buffer[:width]
 		buffer = buffer[width:]
-		widen.Best(converted, planeRow[uint8](frame, plane, y, width))
+		widen.Best(converted, pixels.PlaneRow[uint8](frame, plane, y, width))
 		return converted
 	}
 	d.rows = fieldRows{y: y, height: height, limit: 1<<depth - 1, last: d.rows.last}

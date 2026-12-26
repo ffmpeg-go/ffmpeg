@@ -24,6 +24,7 @@ import (
 	"github.com/ffmpeg-go/ffmpeg/avfilter"
 	"github.com/ffmpeg-go/ffmpeg/avutil"
 	"github.com/ffmpeg-go/ffmpeg/avutil/eval"
+	"github.com/ffmpeg-go/ffmpeg/internal/pixels"
 )
 
 func init() {
@@ -268,8 +269,8 @@ func newCombiner(c *avfilter.Context, o *avutil.Options) combiner {
 // Negotiate implements [avfilter.Negotiator].
 func (m *combiner) Negotiate() error {
 	m.context.SetCommon(avfilter.Formats{PixelFormats: avfilter.NewList(avfilter.PixelFormatsByName(
-		yuvFormats8 + yuvFormats16 + "yuvj411p yuva420p9 yuva422p9 yuva444p9 yuva420p10 yuva422p10 yuva444p10 yuva422p12 yuva444p12 " +
-			"yuva420p16 yuva422p16 yuva444p16 " + planarRGB + grayFormats)...)})
+		pixels.YUVFormats8 + pixels.YUVFormats16 + "yuvj411p yuva420p9 yuva422p9 yuva444p9 yuva420p10 yuva422p10 yuva444p10 yuva422p12 yuva444p12 " +
+			"yuva420p16 yuva422p16 yuva444p16 " + planarRGB + pixels.GrayFormats)...)})
 	return nil
 }
 
@@ -342,7 +343,7 @@ func (m *combiner) combine(top, bottom *avutil.Frame) (*avutil.Frame, error) {
 //   - top, bottom: the pictures.
 func combinePlane[T uint8 | uint16](m *combiner, plane int, out, top, bottom *avutil.Frame) {
 	p := &m.components[plane]
-	width, height := planeSize(out, plane)
+	width, height := pixels.PlaneSize(out, plane)
 	var values []float64
 	if p.expression != nil {
 		in := m.context.Inputs[0]
@@ -353,8 +354,8 @@ func combinePlane[T uint8 | uint16](m *combiner, plane int, out, top, bottom *av
 	}
 	f := p.formula(m.limit)
 	for y := range height {
-		dst := planeRow[T](out, plane, y, width)
-		a, b := planeRow[T](top, plane, y, width), planeRow[T](bottom, plane, y, width)
+		dst := pixels.PlaneRow[T](out, plane, y, width)
+		a, b := pixels.PlaneRow[T](top, plane, y, width), pixels.PlaneRow[T](bottom, plane, y, width)
 		switch {
 		case values != nil:
 			values[1] = float64(y)

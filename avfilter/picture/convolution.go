@@ -27,6 +27,7 @@ import (
 	"github.com/ffmpeg-go/ffmpeg/avfilter"
 	"github.com/ffmpeg-go/ffmpeg/avutil"
 	"github.com/ffmpeg-go/ffmpeg/internal/kernel"
+	"github.com/ffmpeg-go/ffmpeg/internal/pixels"
 )
 
 func init() {
@@ -40,7 +41,7 @@ func init() {
 		Name: "convolution", Description: "Apply convolution filter.", Options: options,
 		Inputs: avfilter.VideoPads, Outputs: avfilter.VideoPads, Timeline: avfilter.GenericTimeline,
 		New: func(c *avfilter.Context, o *avutil.Options) (avfilter.Filter, error) {
-			f := &convolution{formatFilter: formatFilter{c, blurFormats}}
+			f := &convolution{FormatFilter: pixels.NewFormatFilter(c, blurFormats)}
 			var err error
 			for plane := range f.planes {
 				f.planes[plane], err = parseWeights(o, plane)
@@ -168,14 +169,14 @@ func parseWeights(o *avutil.Options, plane int) (*weights, error) {
 
 // convolution replaces each value with a weighted sum of the values near it.
 type convolution struct {
-	formatFilter
+	pixels.FormatFilter
 	planes [4]*weights
 	sums   []int32
 }
 
 // FilterFrame implements [avfilter.FrameFilter].
 func (c *convolution) FilterFrame(_ *avfilter.Link, frame *avutil.Frame) error {
-	return replacePicture(c.context, frame, func(out *avutil.Frame) {
+	return pixels.Replace(c.Context, frame, func(out *avutil.Frame) {
 		d := frame.PixelFormat.Descriptor()
 		limit := float32(int(1)<<d.Component[0].Depth - 1)
 		c.sums = make([]int32, max(len(c.sums), frame.Width))
@@ -267,7 +268,7 @@ func registerEdges(name, description string, detector func() edgeDetector) {
 
 // FilterFrame implements [avfilter.FrameFilter].
 func (e *edges) FilterFrame(_ *avfilter.Link, frame *avutil.Frame) error {
-	return replacePicture(e.context, frame, func(out *avutil.Frame) {
+	return pixels.Replace(e.Context, frame, func(out *avutil.Frame) {
 		limit := float32(int(1)<<frame.PixelFormat.Descriptor().Component[0].Depth - 1)
 		e.each(frame, func(plane int) {
 			neighborhood{across: 1, down: 1}.each(out, frame, plane, func(dst []uint16, rows [][]uint16) {

@@ -25,6 +25,7 @@ import (
 	"github.com/ffmpeg-go/ffmpeg/avfilter"
 	"github.com/ffmpeg-go/ffmpeg/avutil"
 	"github.com/ffmpeg-go/ffmpeg/avutil/eval"
+	"github.com/ffmpeg-go/ffmpeg/internal/pixels"
 )
 
 func init() {
@@ -161,7 +162,7 @@ func align(v float64, shift int) int {
 	if math.IsNaN(v) {
 		return math.MaxInt32
 	}
-	return int(toInt32(v)) &^ (1<<shift - 1)
+	return int(pixels.ToInt32(v)) &^ (1<<shift - 1)
 }
 
 // makeFrame sends one picture to the output.
@@ -178,7 +179,7 @@ func (o *overlay) makeFrame() error {
 	if o.x >= main.Width || o.x+second.Width < 0 || o.y >= main.Height || o.y+second.Height < 0 {
 		return out.Push(main)
 	}
-	return edit(o.context, main, func(main *avutil.Frame) { o.blend(main, second) })
+	return pixels.Edit(o.context, main, func(main *avutil.Frame) { o.blend(main, second) })
 }
 
 // blend puts the second picture on the first one.

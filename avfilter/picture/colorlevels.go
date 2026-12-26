@@ -22,6 +22,7 @@ import (
 
 	"github.com/ffmpeg-go/ffmpeg/avfilter"
 	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/ffmpeg-go/ffmpeg/internal/pixels"
 )
 
 func init() {
@@ -35,7 +36,7 @@ func init() {
 		Name: "colorlevels", Description: "Adjust the color levels.", Options: append(names[:len(names):len(names)], "preserve"),
 		Inputs: avfilter.VideoPads, Outputs: avfilter.VideoPads, Timeline: avfilter.GenericTimeline,
 		New: func(c *avfilter.Context, o *avutil.Options) (avfilter.Filter, error) {
-			l := &colorLevels{formatFilter: formatFilter{c, rgbFormats + planarFloatRGB}}
+			l := &colorLevels{FormatFilter: pixels.NewFormatFilter(c, rgbFormats+planarFloatRGB)}
 			for i := range l.ranges {
 				l.ranges[i] = levelRange{
 					o.Float(names[i], 0, -1, 1), o.Float(names[4+i], 1, -1, 1),
@@ -50,7 +51,7 @@ func init() {
 
 // colorLevels moves the darkest and the brightest value of each channel to new values.
 type colorLevels struct {
-	formatFilter
+	pixels.FormatFilter
 	ranges  [4]levelRange // The order is RGBA.
 	measure measure       // The lightness that must stay the same.
 }
@@ -69,7 +70,7 @@ func (l level) change(v float32) float32 { return float32((v-l.inLow)*l.factor) 
 
 // FilterFrame implements [avfilter.FrameFilter].
 func (l *colorLevels) FilterFrame(_ *avfilter.Link, frame *avutil.Frame) error {
-	return edit(l.context, frame, func(frame *avutil.Frame) {
+	return pixels.Edit(l.Context, frame, func(frame *avutil.Frame) {
 		switch depth := frame.PixelFormat.Descriptor().Component[0].Depth; {
 		case depth == 32:
 			changeLevels[float32](l, frame, 1, 1)
@@ -89,7 +90,7 @@ func (l *colorLevels) FilterFrame(_ *avfilter.Link, frame *avutil.Frame) error {
 //   - frame: the picture.
 //   - unit: the value of the number 1 in the options.
 //   - limit: the largest value.
-func changeLevels[T value](l *colorLevels, frame *avutil.Frame, unit float64, limit float32) {
+func changeLevels[T pixels.Value](l *colorLevels, frame *avutil.Frame, unit float64, limit float32) {
 	integers := unit > 1
 	var levels [4]level
 	for i, r := range l.ranges {
@@ -115,7 +116,7 @@ func changeLevels[T value](l *colorLevels, frame *avutil.Frame, unit float64, li
 	// number converts a result to the type of the picture. For integers, it removes the fraction.
 	number := func(v float32) float32 {
 		if integers {
-			return float32(toInt32(float64(v)))
+			return float32(pixels.ToInt32(float64(v)))
 		}
 		return v
 	}
@@ -126,13 +127,13 @@ func changeLevels[T value](l *colorLevels, frame *avutil.Frame, unit float64, li
 		return T(v)
 	}
 	if l.measure == measureNone && integers {
-		var tables [4]*table
+		var tables [4]*pixels.Table
 		for i, level := range levels {
-			tables[i] = newTable(frame.PixelFormat.Descriptor().Component[0].Depth, func(v int) int {
+			tables[i] = pixels.NewTable(frame.PixelFormat.Descriptor().Component[0].Depth, func(v int) int {
 				return int(store(level.change(float32(v))))
 			})
 		}
-		applyTables(frame, tables)
+		pixels.ApplyTables(frame, tables)
 		return
 	}
 	eachRGBRow(frame, func(row rgbRow[T]) {
@@ -167,7 +168,7 @@ func changeLevels[T value](l *colorLevels, frame *avutil.Frame, unit float64, li
 //   - frame: the picture.
 //   - channel: the index of the channel. The order is RGBA.
 //   - limit: the result for the smallest value is not larger.
-func extremes[T value](frame *avutil.Frame, channel int, limit float32) (low, high float32) {
+func extremes[T pixels.Value](frame *avutil.Frame, channel int, limit float32) (low, high float32) {
 	low = limit
 	eachRGBRow(frame, func(row rgbRow[T]) {
 		values := [4][]T{row.r, row.g, row.b, row.a}[channel]

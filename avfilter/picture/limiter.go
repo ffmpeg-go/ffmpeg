@@ -23,6 +23,7 @@ import (
 	"github.com/ffmpeg-go/ffmpeg/avfilter"
 	"github.com/ffmpeg-go/ffmpeg/avutil"
 	"github.com/ffmpeg-go/ffmpeg/internal/kernel"
+	"github.com/ffmpeg-go/ffmpeg/internal/pixels"
 )
 
 func init() {
@@ -40,7 +41,7 @@ func init() {
 		Inputs: avfilter.VideoPads, Outputs: avfilter.VideoPads, Timeline: avfilter.GenericTimeline,
 		New: func(c *avfilter.Context, o *avutil.Options) (avfilter.Filter, error) {
 			return &lumaKey{
-				formatFilter: formatFilter{c, "yuva444p yuva422p yuva420p " + yuvAlphaFormats16},
+				FormatFilter: pixels.NewFormatFilter(c, "yuva444p yuva422p yuva420p "+pixels.YUVAlphaFormats16),
 				threshold:    o.Float("threshold", 0, 0, 1), tolerance: o.Float("tolerance", 0.01, 0, 1), softness: o.Float("softness", 0, 0, 1),
 			}, nil
 		},
@@ -99,16 +100,16 @@ func (l *limiter) FilterFrame(_ *avfilter.Link, frame *avutil.Frame) (err error)
 		frame.Release()
 		return err
 	}
-	return edit(l.context, frame, func(frame *avutil.Frame) {
+	return pixels.Edit(l.Context, frame, func(frame *avutil.Frame) {
 		wide := frame.PixelFormat.Descriptor().Component[0].Depth > 8
 		l.each(frame, func(plane int) {
 			low, high := l.limits(frame, plane)
-			width, height := planeSize(frame, plane)
+			width, height := pixels.PlaneSize(frame, plane)
 			for y := range height {
 				if wide {
-					limitWords.Best(planeRow[uint16](frame, plane, y, width), uint16(low), uint16(high))
+					limitWords.Best(pixels.PlaneRow[uint16](frame, plane, y, width), uint16(low), uint16(high))
 				} else {
-					limitBytes.Best(planeRow[uint8](frame, plane, y, width), uint8(low), uint8(high))
+					limitBytes.Best(pixels.PlaneRow[uint8](frame, plane, y, width), uint8(low), uint8(high))
 				}
 			}
 		})
@@ -134,7 +135,7 @@ func limitRow[T uint8 | uint16](row []T, low, high T) {
 
 // lumaKey makes the pixels with some values of luma transparent.
 type lumaKey struct {
-	formatFilter
+	pixels.FormatFilter
 	threshold, tolerance, softness float64
 	alpha                          []int32 // The new alpha for each value of luma. It is negative if alpha does not change.
 }
@@ -162,12 +163,12 @@ func (l *lumaKey) ConfigureInput(in *avfilter.Link) error {
 
 // FilterFrame implements [avfilter.FrameFilter].
 func (l *lumaKey) FilterFrame(_ *avfilter.Link, frame *avutil.Frame) error {
-	return edit(l.context, frame, func(frame *avutil.Frame) {
+	return pixels.Edit(l.Context, frame, func(frame *avutil.Frame) {
 		for y := range frame.Height {
 			if frame.PixelFormat.Descriptor().Component[0].Depth > 8 {
-				replaceAlpha(planeRow[uint16](frame, 3, y, frame.Width), planeRow[uint16](frame, 0, y, frame.Width), l.alpha)
+				replaceAlpha(pixels.PlaneRow[uint16](frame, 3, y, frame.Width), pixels.PlaneRow[uint16](frame, 0, y, frame.Width), l.alpha)
 			} else {
-				replaceAlpha(planeRow[uint8](frame, 3, y, frame.Width), planeRow[uint8](frame, 0, y, frame.Width), l.alpha)
+				replaceAlpha(pixels.PlaneRow[uint8](frame, 3, y, frame.Width), pixels.PlaneRow[uint8](frame, 0, y, frame.Width), l.alpha)
 			}
 		}
 	})
@@ -209,7 +210,7 @@ func (p *pixelize) FilterFrame(_ *avfilter.Link, frame *avutil.Frame) error {
 	d := frame.PixelFormat.Descriptor()
 	// The number of pixels in a block must be a multiple of the number for one chroma value.
 	chromaWidth, chromaHeight := max(1, p.width>>d.ChromaShiftX), max(1, p.height>>d.ChromaShiftY)
-	return edit(p.context, frame, func(frame *avutil.Frame) {
+	return pixels.Edit(p.Context, frame, func(frame *avutil.Frame) {
 		p.each(frame, func(plane int) {
 			width, height := chromaWidth, chromaHeight
 			if plane == 0 || plane == 3 {
@@ -232,11 +233,11 @@ func (p *pixelize) FilterFrame(_ *avfilter.Link, frame *avutil.Frame) error {
 //   - plane: the index of the plane.
 //   - blockWidth, blockHeight: the size of a block in the plane.
 func fillBlocks[T uint8 | uint16](p *pixelize, frame *avutil.Frame, plane, blockWidth, blockHeight int) {
-	width, height := planeSize(frame, plane)
+	width, height := pixels.PlaneSize(frame, plane)
 	for top := 0; top < height; top += blockHeight {
 		bottom := min(top+blockHeight, height)
 		p.results = p.results[:0]
-		first := planeRow[T](frame, plane, top, width)
+		first := pixels.PlaneRow[T](frame, plane, top, width)
 		for x := 0; x < width; x += blockWidth {
 			start := uint64(first[x])
 			if p.mode == blockMean {
@@ -245,7 +246,7 @@ func fillBlocks[T uint8 | uint16](p *pixelize, frame *avutil.Frame, plane, block
 			p.results = append(p.results, start)
 		}
 		for y := top; y < bottom; y++ {
-			row := planeRow[T](frame, plane, y, width)
+			row := pixels.PlaneRow[T](frame, plane, y, width)
 			for i, result := range p.results {
 				block := row[i*blockWidth : min((i+1)*blockWidth, width)]
 				p.results[i] = combineBlock(result, block, p.mode)
@@ -261,7 +262,7 @@ func fillBlocks[T uint8 | uint16](p *pixelize, frame *avutil.Frame, plane, block
 			}
 		}
 		for y := top + 1; y < bottom; y++ {
-			copy(planeRow[T](frame, plane, y, width), first)
+			copy(pixels.PlaneRow[T](frame, plane, y, width), first)
 		}
 	}
 }

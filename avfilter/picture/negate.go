@@ -22,6 +22,7 @@ import (
 
 	"github.com/ffmpeg-go/ffmpeg/avfilter"
 	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/ffmpeg-go/ffmpeg/internal/pixels"
 )
 
 func init() {
@@ -65,9 +66,9 @@ type negate struct {
 // Negotiate implements [avfilter.Negotiator].
 func (n *negate) Negotiate() error {
 	n.context.SetCommon(avfilter.Formats{PixelFormats: avfilter.NewList(avfilter.PixelFormatsByName(
-		yuvFormats8 + yuvFormats16 + "yuva444p10 yuva422p10 yuva420p10 yuva444p12 yuva422p12 yuva444p16 yuva422p16 yuva420p16 " +
+		pixels.YUVFormats8 + pixels.YUVFormats16 + "yuva444p10 yuva422p10 yuva420p10 yuva444p12 yuva422p12 yuva444p16 yuva422p16 yuva420p16 " +
 			"argb rgba abgr bgra rgb24 bgr24 rgb48 rgba64 bgr48 bgra64 gbrp gbrap gbrp9 gbrp10 gbrap10 gbrap14 gbrp12 gbrp14 " +
-			"gbrp16 gbrap12 gbrap16 " + grayFormats)...)})
+			"gbrp16 gbrap12 gbrap16 " + pixels.GrayFormats)...)})
 	return nil
 }
 
@@ -112,7 +113,7 @@ func (n *negate) FilterFrame(in *avfilter.Link, frame *avutil.Frame) error {
 	if err != nil {
 		return err
 	}
-	return edit(n.context, frame, func(frame *avutil.Frame) {
+	return pixels.Edit(n.context, frame, func(frame *avutil.Frame) {
 		for p := range d.Planes() {
 			if n.masks[p] == [24]byte{} {
 				continue

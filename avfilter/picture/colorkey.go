@@ -22,6 +22,7 @@ import (
 
 	"github.com/ffmpeg-go/ffmpeg/avfilter"
 	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/ffmpeg-go/ffmpeg/internal/pixels"
 )
 
 // keyOptions are the options that all filters for a key color have.
@@ -76,7 +77,7 @@ func (k *colorKey) Negotiate() error {
 
 // FilterFrame implements [avfilter.FrameFilter].
 func (k *colorKey) FilterFrame(in *avfilter.Link, frame *avutil.Frame) error {
-	return edit(k.context, frame, func(frame *avutil.Frame) {
+	return pixels.Edit(k.context, frame, func(frame *avutil.Frame) {
 		if in.PixelFormat.Descriptor().Component[0].Depth > 8 {
 			keyRGB[uint16](k, frame)
 		} else {

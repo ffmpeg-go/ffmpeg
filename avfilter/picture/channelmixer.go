@@ -23,6 +23,7 @@ import (
 
 	"github.com/ffmpeg-go/ffmpeg/avfilter"
 	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/ffmpeg-go/ffmpeg/internal/pixels"
 )
 
 // These are the names of the RGB formats that several filters support.
@@ -96,7 +97,7 @@ func (m *channelMixer) ConfigureInput(in *avfilter.Link) error {
 
 // FilterFrame implements [avfilter.FrameFilter].
 func (m *channelMixer) FilterFrame(in *avfilter.Link, frame *avutil.Frame) error {
-	return edit(m.context, frame, func(frame *avutil.Frame) {
+	return pixels.Edit(m.context, frame, func(frame *avutil.Frame) {
 		switch depth := in.PixelFormat.Descriptor().Component[0].Depth; {
 		case depth == 32:
 			m.mixFloats(frame)

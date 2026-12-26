@@ -16,6 +16,7 @@ import (
 	"testing"
 
 	"github.com/ffmpeg-go/ffmpeg/avfilter"
+	"github.com/ffmpeg-go/ffmpeg/internal/filtertest"
 )
 
 // TestScaleReference compares the filters scale and scale2ref with FFmpeg.
@@ -64,7 +65,7 @@ func TestScaleReference(t *testing.T) {
 		"color=s=64x48:d=1[r];testsrc2=d=1[a];[a][r]scale2ref=w=oh*mdar:h=ih/2" + exact + "[b][c];[b]nullsink;[c]null",
 		"color=s=64x48:d=1[r];testsrc2=d=1[a];[a][r]scale2ref=w=oh*mdar:h=ih/2" + exact + "[b][c];[c]nullsink;[b]null",
 	} {
-		compare(t, text, avfilter.Formats{}, "-cpuflags", "0")
+		filtertest.Compare(t, text, avfilter.Formats{}, "-cpuflags", "0")
 	}
 }
 
@@ -74,7 +75,7 @@ func TestScaleErrors(t *testing.T) {
 		"ow:10", "10:oh", "main_w:10", "n:10", "size=10x10:h=5", "w=0/0:h=5", "in_color_matrix=ycgco", "in_transfer=9",
 		"in_primaries=3", "interl=2", "w=x:h=5",
 	} {
-		g, _, err := newGraph("testsrc2=d=0.4,scale="+options, avfilter.Formats{})
+		g, _, err := filtertest.NewGraph("testsrc2=d=0.4,scale="+options, avfilter.Formats{})
 		g.Close()
 		if err == nil {
 			t.Errorf("%s: no error", options)

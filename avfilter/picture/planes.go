@@ -24,6 +24,7 @@ import (
 
 	"github.com/ffmpeg-go/ffmpeg/avfilter"
 	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/ffmpeg-go/ffmpeg/internal/pixels"
 )
 
 func init() {
@@ -252,7 +253,7 @@ func (a *alphaMerge) merge() error {
 	if alpha == nil {
 		return out.Push(main)
 	}
-	return edit(a.context, main, func(main *avutil.Frame) {
+	return pixels.Edit(a.context, main, func(main *avutil.Frame) {
 		c := main.PixelFormat.Descriptor().Component[3]
 		for y := range main.Height {
 			src := alpha.Data[0][y*alpha.Linesize[0]:][:main.Width]

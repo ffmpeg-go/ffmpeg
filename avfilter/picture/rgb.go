@@ -20,14 +20,12 @@ import (
 	"unsafe"
 
 	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/ffmpeg-go/ffmpeg/internal/pixels"
 )
-
-// value is the type of a component in a picture.
-type value interface{ uint8 | uint16 | float32 }
 
 // rgbRow has the values of one row of an RGB picture. The value of the pixel x is at the index x*step. Thus a filter
 // needs only one function for packed and planar formats.
-type rgbRow[T value] struct {
+type rgbRow[T pixels.Value] struct {
 	r, g, b, a []T // The slice a is nil if the format has no alpha.
 	step       int
 }
@@ -37,7 +35,7 @@ type rgbRow[T value] struct {
 // Parameters:
 //   - frame: the picture. Its values must have the type T.
 //   - f: the function.
-func eachRGBRow[T value](frame *avutil.Frame, f func(row rgbRow[T])) {
+func eachRGBRow[T pixels.Value](frame *avutil.Frame, f func(row rgbRow[T])) {
 	d := frame.PixelFormat.Descriptor()
 	size := int(unsafe.Sizeof(T(0)))
 	for y := range frame.Height {

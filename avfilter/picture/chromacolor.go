@@ -21,10 +21,11 @@ import (
 	"github.com/ffmpeg-go/ffmpeg/avfilter"
 	"github.com/ffmpeg-go/ffmpeg/avutil"
 	"github.com/ffmpeg-go/ffmpeg/internal/libm"
+	"github.com/ffmpeg-go/ffmpeg/internal/pixels"
 )
 
 // colorYUVFormats are the names of the formats that the filters in this file support.
-const colorYUVFormats = yuvFormats8 + "yuvj411p " + yuvFormats16 + yuvAlphaFormats16
+const colorYUVFormats = pixels.YUVFormats8 + "yuvj411p " + pixels.YUVFormats16 + pixels.YUVAlphaFormats16
 
 func init() {
 	register := func(name, description string, options []string, create avfilterConstructor) {
@@ -38,7 +39,7 @@ func init() {
 		[]string{"rl", "bl", "rh", "bh", "saturation", "analyze"},
 		func(c *avfilter.Context, o *avutil.Options) (avfilter.Filter, error) {
 			spot := func(name string) float32 { return float32(o.Float(name, 0, -1, 1)) }
-			f := &colorCorrect{formatFilter: formatFilter{c, colorYUVFormats}}
+			f := &colorCorrect{FormatFilter: pixels.NewFormatFilter(c, colorYUVFormats)}
 			f.u, f.v = chromaShift{spot("bl"), spot("bh")}, chromaShift{spot("rl"), spot("rh")}
 			f.saturation = float32(o.Float("saturation", 1, -3, 3))
 			f.analysis = avutil.Choice(o, "analyze", analyzeNone, map[string]chromaAnalysis{
@@ -49,7 +50,7 @@ func init() {
 	register("colorize", "Overlay a solid color on the video stream.",
 		[]string{"hue", "saturation", "lightness", "mix"},
 		func(c *avfilter.Context, o *avutil.Options) (avfilter.Filter, error) {
-			f := &colorize{formatFilter: formatFilter{c, colorYUVFormats}}
+			f := &colorize{FormatFilter: pixels.NewFormatFilter(c, colorYUVFormats)}
 			f.color = fromHSL(float32(o.Float("hue", 0, 0, 360)), float32(o.Float("saturation", 0.5, 0, 1)),
 				float32(o.Float("lightness", 0.5, 0, 1)))
 			f.mix = float32(o.Float("mix", 1, 0, 1))
@@ -59,7 +60,7 @@ func init() {
 		[]string{"cb", "cr", "size", "high"},
 		func(c *avfilter.Context, o *avutil.Options) (avfilter.Filter, error) {
 			return &monochrome{
-				formatFilter: formatFilter{c, colorYUVFormats},
+				FormatFilter: pixels.NewFormatFilter(c, colorYUVFormats),
 				u:            float32(o.Float("cb", 0, -1, 1)) / 2, v: float32(o.Float("cr", 0, -1, 1)) / 2,
 				size: 1 / float32(o.Float("size", 1, 0.1, 10)), low: 1 - float32(o.Float("high", 0, 0, 1)),
 			}, nil
@@ -71,7 +72,7 @@ type avfilterConstructor = func(c *avfilter.Context, o *avutil.Options) (avfilte
 
 // colorCorrect moves the chroma. The distance depends on the luma.
 type colorCorrect struct {
-	formatFilter
+	pixels.FormatFilter
 	u, v       chromaShift
 	saturation float32
 	analysis   chromaAnalysis
@@ -92,7 +93,7 @@ const (
 
 // FilterFrame implements [avfilter.FrameFilter].
 func (c *colorCorrect) FilterFrame(_ *avfilter.Link, frame *avutil.Frame) error {
-	return edit(c.context, frame, func(frame *avutil.Frame) {
+	return pixels.Edit(c.Context, frame, func(frame *avutil.Frame) {
 		if frame.PixelFormat.Descriptor().Component[0].Depth > 8 {
 			correctChroma[uint16](c, frame)
 		} else {
@@ -116,10 +117,10 @@ func correctChroma[T uint8 | uint16](c *colorCorrect, frame *avutil.Frame) {
 			shift = analyzeChroma[T](c.analysis, frame, plane, limit)
 		}
 		size := shift.highlights - shift.shadows
-		width, height := planeSize(frame, plane)
+		width, height := pixels.PlaneSize(frame, plane)
 		for y := range height {
-			lumas := planeRow[T](frame, 0, y<<d.ChromaShiftY, frame.Width)
-			row := planeRow[T](frame, plane, y, width)
+			lumas := pixels.PlaneRow[T](frame, 0, y<<d.ChromaShiftY, frame.Width)
+			row := pixels.PlaneRow[T](frame, plane, y, width)
 			for x, v := range row {
 				luma := float32(lumas[x<<d.ChromaShiftX]) * scale
 				chroma := float32(float32(v)*scale) - 0.5
@@ -138,12 +139,12 @@ func correctChroma[T uint8 | uint16](c *colorCorrect, frame *avutil.Frame) {
 //   - plane: the index of the plane.
 //   - limit: the largest value.
 func analyzeChroma[T uint8 | uint16](analysis chromaAnalysis, frame *avutil.Frame, plane int, limit float32) chromaShift {
-	width, height := planeSize(frame, plane)
+	width, height := pixels.PlaneSize(frame, plane)
 	scale := 1 / limit
 	counts := make([]int, 1<<16)
 	sum := 0
 	for y := range height {
-		for _, v := range planeRow[T](frame, plane, y, width) {
+		for _, v := range pixels.PlaneRow[T](frame, plane, y, width) {
 			counts[v]++
 			sum += int(v)
 		}
@@ -172,10 +173,10 @@ func analyzeChroma[T uint8 | uint16](analysis chromaAnalysis, frame *avutil.Fram
 
 // colorize gives all pixels the same color, and keeps a part of the luma.
 type colorize struct {
-	formatFilter
+	pixels.FormatFilter
 	color  [3]float32 // The color in RGB.
 	mix    float32    // The part of the luma of the input.
-	tables [4]*table
+	tables [4]*pixels.Table
 }
 
 // fromHSL converts a color to RGB.
@@ -224,22 +225,22 @@ func (c *colorize) ConfigureInput(in *avfilter.Link) error {
 	y := component(0.21260*luma, 0.71520*luma, 0.07220*luma, 0)
 	u := component(-0.11457*chroma, -0.38543*chroma, 0.5*chroma, 0.5)
 	v := component(0.5*chroma, -0.45415*chroma, -0.04585*chroma, 0.5)
-	c.tables = [4]*table{
-		newTable(depth, func(old int) int { return int(mix(float32(y), float32(old), c.mix)) }),
-		newTable(depth, func(int) int { return u }),
-		newTable(depth, func(int) int { return v }),
+	c.tables = [4]*pixels.Table{
+		pixels.NewTable(depth, func(old int) int { return int(mix(float32(y), float32(old), c.mix)) }),
+		pixels.NewTable(depth, func(int) int { return u }),
+		pixels.NewTable(depth, func(int) int { return v }),
 	}
 	return nil
 }
 
 // FilterFrame implements [avfilter.FrameFilter].
 func (c *colorize) FilterFrame(_ *avfilter.Link, frame *avutil.Frame) error {
-	return edit(c.context, frame, func(frame *avutil.Frame) { applyTables(frame, c.tables) })
+	return pixels.Edit(c.Context, frame, func(frame *avutil.Frame) { pixels.ApplyTables(frame, c.tables) })
 }
 
 // monochrome makes the picture gray. As a color filter in front of a camera, it makes the other colors darker.
 type monochrome struct {
-	formatFilter
+	pixels.FormatFilter
 	u, v float32 // The color of the filter.
 	size float32 // The range of colors. A larger number makes the range smaller.
 	low  float32 // The part of the effect on the bright pixels.
@@ -247,7 +248,7 @@ type monochrome struct {
 
 // FilterFrame implements [avfilter.FrameFilter].
 func (m *monochrome) FilterFrame(_ *avfilter.Link, frame *avutil.Frame) error {
-	return edit(m.context, frame, func(frame *avutil.Frame) {
+	return pixels.Edit(m.Context, frame, func(frame *avutil.Frame) {
 		if frame.PixelFormat.Descriptor().Component[0].Depth > 8 {
 			removeColors[uint16](m, frame)
 		} else {
@@ -266,18 +267,18 @@ func removeColors[T uint8 | uint16](m *monochrome, frame *avutil.Frame) {
 	depth := d.Component[0].Depth
 	limit := float32(int(1)<<depth - 1)
 	scale := 1 / limit
-	columns, rows := planeSize(frame, 1)
+	columns, rows := pixels.PlaneSize(frame, 1)
 	factors := make([]float32, columns) // The effect of the color filter on each chroma value of a row.
 	for y := range frame.Height {
 		if row := y >> d.ChromaShiftY; y == row<<d.ChromaShiftY {
-			us, vs := planeRow[T](frame, 1, row, columns), planeRow[T](frame, 2, row, columns)
+			us, vs := pixels.PlaneRow[T](frame, 1, row, columns), pixels.PlaneRow[T](frame, 2, row, columns)
 			for x, u := range us {
 				du := m.u - (float32(float32(u)*scale) - 0.5)
 				dv := m.v - (float32(float32(vs[x])*scale) - 0.5)
 				factors[x] = libm.Exp32(-clipUnit((float32(du*du) + float32(dv*dv)) * m.size))
 			}
 		}
-		lumas := planeRow[T](frame, 0, y, frame.Width)
+		lumas := pixels.PlaneRow[T](frame, 0, y, frame.Width)
 		for x, v := range lumas {
 			luma := float32(v) * scale
 			part := mix(envelope(luma), 1, m.low)
@@ -287,7 +288,7 @@ func removeColors[T uint8 | uint16](m *monochrome, frame *avutil.Frame) {
 	}
 	for y := range rows {
 		for _, plane := range []int{1, 2} {
-			row := planeRow[T](frame, plane, y, columns)
+			row := pixels.PlaneRow[T](frame, plane, y, columns)
 			for x := range row {
 				row[x] = 1 << (depth - 1)
 			}

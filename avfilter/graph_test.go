@@ -20,6 +20,7 @@ import (
 
 	"github.com/ffmpeg-go/ffmpeg/avfilter"
 	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/ffmpeg-go/ffmpeg/internal/filtertest"
 )
 
 // TestGraphErrors checks that incorrect descriptions give an error with the cause.
@@ -55,7 +56,7 @@ func TestGraphErrors(t *testing.T) {
 		"sine,channelmap=FR":                 "input channel 'FR' not available",
 	} {
 		t.Run(text, func(t *testing.T) {
-			g, _, err := newGraph(text, avfilter.Formats{})
+			g, _, err := filtertest.NewGraph(text, avfilter.Formats{})
 			defer g.Close()
 			if err == nil {
 				t.Fatal("there is no error")
@@ -162,7 +163,7 @@ func BenchmarkGraph(b *testing.B) {
 	} {
 		b.Run(text, func(b *testing.B) {
 			for b.Loop() {
-				g, sink, err := newGraph(text, avfilter.Formats{})
+				g, sink, err := filtertest.NewGraph(text, avfilter.Formats{})
 				for err == nil {
 					var frame *avutil.Frame
 					if frame, err = sink.Read(); err == nil {
