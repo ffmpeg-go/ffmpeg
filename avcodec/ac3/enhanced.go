@@ -23,9 +23,9 @@ import (
 	"math"
 	"math/bits"
 
-	"github.com/ffmpeg-go/ffmpeg/avutil"
-	"github.com/ffmpeg-go/ffmpeg/internal/bitio"
-	"github.com/ffmpeg-go/ffmpeg/internal/lfg"
+	"github.com/avsuite-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/internal/bitio"
+	"github.com/avsuite-go/ffmpeg/internal/lfg"
 )
 
 // These parts of E-AC-3 are not supported, as in FFmpeg: enhanced coupling, reduced sample rates, and the correction of the

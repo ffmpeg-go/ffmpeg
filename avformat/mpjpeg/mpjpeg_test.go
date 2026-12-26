@@ -17,9 +17,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/ffmpeg-go/ffmpeg/internal/formattest"
+	"github.com/avsuite-go/ffmpeg/internal/formattest"
 
-	_ "github.com/ffmpeg-go/ffmpeg/avformat/mpjpeg"
+	_ "github.com/avsuite-go/ffmpeg/avformat/mpjpeg"
 )
 
 // files lists the files in testdata. FFmpeg made the first file. The second one does not give the sizes of the pictures.

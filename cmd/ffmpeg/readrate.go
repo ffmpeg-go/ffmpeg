@@ -23,9 +23,9 @@ import (
 	"math"
 	"time"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec"
-	"github.com/ffmpeg-go/ffmpeg/avutil"
-	"github.com/ffmpeg-go/ffmpeg/internal/cmdutil"
+	"github.com/avsuite-go/ffmpeg/avcodec"
+	"github.com/avsuite-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/internal/cmdutil"
 )
 
 // largestLag is the delay, in microseconds, after which the program reads faster to correct it.

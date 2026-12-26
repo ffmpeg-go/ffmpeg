@@ -17,10 +17,10 @@ package cbstest
 import (
 	"testing"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec"
-	"github.com/ffmpeg-go/ffmpeg/avcodec/cbs"
-	"github.com/ffmpeg-go/ffmpeg/avcodec/h2645"
-	"github.com/ffmpeg-go/ffmpeg/avcodec/hevc"
+	"github.com/avsuite-go/ffmpeg/avcodec"
+	"github.com/avsuite-go/ffmpeg/avcodec/cbs"
+	"github.com/avsuite-go/ffmpeg/avcodec/h2645"
+	"github.com/avsuite-go/ffmpeg/avcodec/hevc"
 )
 
 // These are the types of units of HEVC in the random streams.

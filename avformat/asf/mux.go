@@ -22,11 +22,11 @@ import (
 	"math"
 	"slices"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec"
-	"github.com/ffmpeg-go/ffmpeg/avformat"
-	"github.com/ffmpeg-go/ffmpeg/avformat/language"
-	"github.com/ffmpeg-go/ffmpeg/avformat/riff"
-	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/avcodec"
+	"github.com/avsuite-go/ffmpeg/avformat"
+	"github.com/avsuite-go/ffmpeg/avformat/language"
+	"github.com/avsuite-go/ffmpeg/avformat/riff"
+	"github.com/avsuite-go/ffmpeg/avutil"
 )
 
 const (

@@ -23,8 +23,8 @@ import (
 	"errors"
 	"math"
 
-	"github.com/ffmpeg-go/ffmpeg/avutil"
-	"github.com/ffmpeg-go/ffmpeg/internal/bitio"
+	"github.com/avsuite-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/internal/bitio"
 )
 
 // These are the first bytes of a picture. The codestream can be alone or in a container with boxes.

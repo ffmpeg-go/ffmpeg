@@ -17,9 +17,9 @@ import (
 	"encoding/binary"
 	"testing"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec"
-	_ "github.com/ffmpeg-go/ffmpeg/avcodec/adpcm"
-	"github.com/ffmpeg-go/ffmpeg/internal/codectest"
+	"github.com/avsuite-go/ffmpeg/avcodec"
+	_ "github.com/avsuite-go/ffmpeg/avcodec/adpcm"
+	"github.com/avsuite-go/ffmpeg/internal/codectest"
 )
 
 // correct changes the header of a block so that the decoder accepts it.

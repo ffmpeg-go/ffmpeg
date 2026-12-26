@@ -16,8 +16,8 @@ package types_test
 import (
 	"testing"
 
-	"github.com/ffmpeg-go/ffmpeg/sox/dolby/internal/tapetest"
-	"github.com/ffmpeg-go/ffmpeg/sox/dolby/types"
+	"github.com/avsuite-go/ffmpeg/sox/dolby/internal/tapetest"
+	"github.com/avsuite-go/ffmpeg/sox/dolby/types"
 )
 
 // The numbers in these tests come from the figures of S. Cossette, "A New Analog Recording Process for Use with Consumer Recording

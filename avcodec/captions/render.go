@@ -21,7 +21,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec/ass"
+	"github.com/avsuite-go/ffmpeg/avcodec/ass"
 )
 
 // These are the sizes of the grid to which the positions of the windows refer.

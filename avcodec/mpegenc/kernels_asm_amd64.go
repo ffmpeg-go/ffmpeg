@@ -19,7 +19,7 @@ package mpegenc
 import (
 	"simd/archsimd"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec/blocks"
+	"github.com/avsuite-go/ffmpeg/avcodec/blocks"
 )
 
 // quantizeAllAsm is [quantizeAll] in assembly.

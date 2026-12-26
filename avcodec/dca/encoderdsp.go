@@ -19,7 +19,7 @@ package dca
 import (
 	"math"
 
-	"github.com/ffmpeg-go/ffmpeg/internal/kernel"
+	"github.com/avsuite-go/ffmpeg/internal/kernel"
 )
 
 // These are the hot functions of the encoder.

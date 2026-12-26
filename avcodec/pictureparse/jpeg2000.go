@@ -17,7 +17,7 @@
 
 package pictureparse
 
-import "github.com/ffmpeg-go/ffmpeg/avcodec"
+import "github.com/avsuite-go/ffmpeg/avcodec"
 
 // jpeg2000Form is the form of a picture.
 type jpeg2000Form int

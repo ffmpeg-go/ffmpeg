@@ -16,7 +16,7 @@ import (
 	_ "embed"
 	"testing"
 
-	"github.com/ffmpeg-go/ffmpeg/internal/codectest"
+	"github.com/avsuite-go/ffmpeg/internal/codectest"
 )
 
 //go:embed testdata/encoders.txt

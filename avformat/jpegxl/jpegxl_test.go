@@ -15,10 +15,10 @@ package jpegxl_test
 import (
 	"testing"
 
-	"github.com/ffmpeg-go/ffmpeg/internal/formattest"
+	"github.com/avsuite-go/ffmpeg/internal/formattest"
 
-	_ "github.com/ffmpeg-go/ffmpeg/avcodec/pictureparse"
-	_ "github.com/ffmpeg-go/ffmpeg/avformat/jpegxl"
+	_ "github.com/avsuite-go/ffmpeg/avcodec/pictureparse"
+	_ "github.com/avsuite-go/ffmpeg/avformat/jpegxl"
 )
 
 // files lists the files in testdata. A script made them. They have correct headers, but the pictures are not correct.

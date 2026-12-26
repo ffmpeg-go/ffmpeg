@@ -23,9 +23,9 @@ import (
 	"math"
 	"strings"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec"
-	"github.com/ffmpeg-go/ffmpeg/avutil"
-	"github.com/ffmpeg-go/ffmpeg/internal/jpegxl"
+	"github.com/avsuite-go/ffmpeg/avcodec"
+	"github.com/avsuite-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/internal/jpegxl"
 )
 
 // jpegXL finds the end of a JPEG XL picture. A codestream ends after its last frame. A file in a container ends before the

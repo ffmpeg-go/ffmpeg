@@ -17,7 +17,7 @@
 
 package mlp
 
-import "github.com/ffmpeg-go/ffmpeg/internal/bitio"
+import "github.com/avsuite-go/ffmpeg/internal/bitio"
 
 // residualCodes has the variable-length codes for the high bits of the residual.
 var residualCodes = func() (tables [3]*bitio.VLC) {

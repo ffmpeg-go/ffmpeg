@@ -16,8 +16,8 @@ package types
 import (
 	"math"
 
-	"github.com/ffmpeg-go/ffmpeg/internal/libm"
-	"github.com/ffmpeg-go/ffmpeg/sox/dolby/internal/compander"
+	"github.com/avsuite-go/ffmpeg/internal/libm"
+	"github.com/avsuite-go/ffmpeg/sox/dolby/internal/compander"
 )
 
 // unlimited is a side path without diodes that limit its output. The overshoot suppression decreases sudden loud sounds.

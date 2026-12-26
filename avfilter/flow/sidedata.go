@@ -21,8 +21,8 @@ import (
 	"math"
 	"slices"
 
-	"github.com/ffmpeg-go/ffmpeg/avfilter"
-	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/avfilter"
+	"github.com/avsuite-go/ffmpeg/avutil"
 )
 
 // frameDataTypes contains the types of additional information in the order of their numbers in FFmpeg. The option name is

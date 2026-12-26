@@ -19,7 +19,7 @@ package h2645
 import (
 	"math"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec/cbs"
+	"github.com/avsuite-go/ffmpeg/avcodec/cbs"
 )
 
 // RawPanScan contains the parts of the picture for a display with a different shape.

@@ -15,10 +15,10 @@ package gif_test
 import (
 	"testing"
 
-	"github.com/ffmpeg-go/ffmpeg/internal/formattest"
+	"github.com/avsuite-go/ffmpeg/internal/formattest"
 
-	_ "github.com/ffmpeg-go/ffmpeg/avcodec/pictureparse"
-	_ "github.com/ffmpeg-go/ffmpeg/avformat/gif"
+	_ "github.com/avsuite-go/ffmpeg/avcodec/pictureparse"
+	_ "github.com/avsuite-go/ffmpeg/avformat/gif"
 )
 
 // name is a file that FFmpeg made with the options -loop 3 and -final_delay 50.

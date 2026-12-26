@@ -18,7 +18,7 @@ package pictureparse
 import (
 	"math/bits"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec"
+	"github.com/avsuite-go/ffmpeg/avcodec"
 )
 
 // sized finds the end of a picture that has its size after the first bytes. The sources are bmp_parser.c and webp_parser.c.

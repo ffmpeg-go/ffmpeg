@@ -15,9 +15,9 @@ package wav_test
 import (
 	"testing"
 
-	"github.com/ffmpeg-go/ffmpeg/internal/formattest"
+	"github.com/avsuite-go/ffmpeg/internal/formattest"
 
-	_ "github.com/ffmpeg-go/ffmpeg/internal/components"
+	_ "github.com/avsuite-go/ffmpeg/internal/components"
 )
 
 // TestReadWave64 compares the packets and the streams of Wave64 files with those of FFmpeg, and reads files with errors.

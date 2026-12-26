@@ -23,7 +23,7 @@ import (
 	"math"
 	"slices"
 
-	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/avutil"
 )
 
 // Extension selects what an input of a [Synchronizer] gives when it has no frame.

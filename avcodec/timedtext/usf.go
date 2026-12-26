@@ -23,9 +23,9 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec"
-	"github.com/ffmpeg-go/ffmpeg/avcodec/ass"
-	"github.com/ffmpeg-go/ffmpeg/internal/xmltree"
+	"github.com/avsuite-go/ffmpeg/avcodec"
+	"github.com/avsuite-go/ffmpeg/avcodec/ass"
+	"github.com/avsuite-go/ffmpeg/internal/xmltree"
 )
 
 func init() {

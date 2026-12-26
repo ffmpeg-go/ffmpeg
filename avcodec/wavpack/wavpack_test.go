@@ -15,8 +15,8 @@ package wavpack_test
 import (
 	"testing"
 
-	_ "github.com/ffmpeg-go/ffmpeg/avcodec/wavpack"
-	"github.com/ffmpeg-go/ffmpeg/internal/codectest"
+	_ "github.com/avsuite-go/ffmpeg/avcodec/wavpack"
+	"github.com/avsuite-go/ffmpeg/internal/codectest"
 )
 
 // recordings is the directory with the streams from scripts/make-recordings.sh.

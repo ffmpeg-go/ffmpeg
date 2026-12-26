@@ -25,10 +25,10 @@ import (
 	"math"
 	"strings"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec"
-	"github.com/ffmpeg-go/ffmpeg/avformat"
-	"github.com/ffmpeg-go/ffmpeg/avformat/riff"
-	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/avcodec"
+	"github.com/avsuite-go/ffmpeg/avformat"
+	"github.com/avsuite-go/ffmpeg/avformat/riff"
+	"github.com/avsuite-go/ffmpeg/avutil"
 )
 
 // These are the types of the chunks. The size of a chunk includes its header, and the next chunk starts at a multiple of 8.

@@ -22,9 +22,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec"
-	"github.com/ffmpeg-go/ffmpeg/avcodec/ass"
-	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/avcodec"
+	"github.com/avsuite-go/ffmpeg/avcodec/ass"
+	"github.com/avsuite-go/ffmpeg/avutil"
 )
 
 // lastDuration is the duration of a screen without an end.

@@ -20,8 +20,8 @@ package vorbis
 import (
 	"math"
 
-	"github.com/ffmpeg-go/ffmpeg/internal/bitio"
-	"github.com/ffmpeg-go/ffmpeg/internal/libm"
+	"github.com/avsuite-go/ffmpeg/internal/bitio"
+	"github.com/avsuite-go/ffmpeg/internal/libm"
 )
 
 // floor makes the approximate form of the spectrum of a channel.

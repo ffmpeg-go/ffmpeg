@@ -17,9 +17,9 @@
 package lcevc
 
 import (
-	"github.com/ffmpeg-go/ffmpeg/avcodec/cbs"
-	"github.com/ffmpeg-go/ffmpeg/avcodec/h2645"
-	"github.com/ffmpeg-go/ffmpeg/avcodec/nal"
+	"github.com/avsuite-go/ffmpeg/avcodec/cbs"
+	"github.com/avsuite-go/ffmpeg/avcodec/h2645"
+	"github.com/avsuite-go/ffmpeg/avcodec/nal"
 )
 
 // RawSequenceConfig contains the profile, the level and the visible part of the pictures.

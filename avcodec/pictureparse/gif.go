@@ -20,8 +20,8 @@ package pictureparse
 import (
 	"bytes"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec"
-	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/avcodec"
+	"github.com/avsuite-go/ffmpeg/avutil"
 )
 
 // gifState is the part of a GIF file that the parser examines.

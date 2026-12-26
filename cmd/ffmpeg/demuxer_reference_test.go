@@ -18,7 +18,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/ffmpeg-go/ffmpeg/internal/reftest"
+	"github.com/avsuite-go/ffmpeg/internal/reftest"
 )
 
 // madeFile is a file that the C version makes for a test of a demuxer.

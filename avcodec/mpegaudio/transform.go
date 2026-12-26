@@ -21,8 +21,8 @@ import (
 	"math"
 	"unsafe"
 
-	"github.com/ffmpeg-go/ffmpeg/internal/kernel"
-	"github.com/ffmpeg-go/ffmpeg/internal/libm"
+	"github.com/avsuite-go/ffmpeg/internal/kernel"
+	"github.com/avsuite-go/ffmpeg/internal/libm"
 )
 
 // windowBits is the number of bits after the point in the window for fixed-point numbers.

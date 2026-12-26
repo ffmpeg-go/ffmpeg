@@ -19,11 +19,11 @@ import (
 	"encoding/hex"
 	"testing"
 
-	"github.com/ffmpeg-go/ffmpeg/avformat"
-	"github.com/ffmpeg-go/ffmpeg/internal/formattest"
+	"github.com/avsuite-go/ffmpeg/avformat"
+	"github.com/avsuite-go/ffmpeg/internal/formattest"
 
-	_ "github.com/ffmpeg-go/ffmpeg/avcodec/ac3"
-	_ "github.com/ffmpeg-go/ffmpeg/avformat/rm"
+	_ "github.com/avsuite-go/ffmpeg/avcodec/ac3"
+	_ "github.com/avsuite-go/ffmpeg/avformat/rm"
 )
 
 // files lists the files in testdata. FFmpeg made the first file. The others have parts that FFmpeg does not write.

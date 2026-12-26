@@ -22,15 +22,15 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec"
-	"github.com/ffmpeg-go/ffmpeg/avformat"
-	"github.com/ffmpeg-go/ffmpeg/avutil"
-	"github.com/ffmpeg-go/ffmpeg/internal/formattest"
+	"github.com/avsuite-go/ffmpeg/avcodec"
+	"github.com/avsuite-go/ffmpeg/avformat"
+	"github.com/avsuite-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/internal/formattest"
 
-	_ "github.com/ffmpeg-go/ffmpeg/avcodec/pictureparse"
-	_ "github.com/ffmpeg-go/ffmpeg/avformat/file"
-	_ "github.com/ffmpeg-go/ffmpeg/avformat/gif"
-	_ "github.com/ffmpeg-go/ffmpeg/avformat/image2"
+	_ "github.com/avsuite-go/ffmpeg/avcodec/pictureparse"
+	_ "github.com/avsuite-go/ffmpeg/avformat/file"
+	_ "github.com/avsuite-go/ffmpeg/avformat/gif"
+	_ "github.com/avsuite-go/ffmpeg/avformat/image2"
 )
 
 // files lists the files in testdata. Each file contains three pictures with 16x12 pixels, one after the other. FFmpeg made

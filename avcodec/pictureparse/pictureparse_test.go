@@ -19,9 +19,9 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec"
-	_ "github.com/ffmpeg-go/ffmpeg/avcodec/pictureparse"
-	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/avcodec"
+	_ "github.com/avsuite-go/ffmpeg/avcodec/pictureparse"
+	"github.com/avsuite-go/ffmpeg/avutil"
 )
 
 // stream is a stream with some pictures in one format.

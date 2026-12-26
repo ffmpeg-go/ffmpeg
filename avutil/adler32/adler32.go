@@ -27,7 +27,7 @@ package adler32
 import (
 	"encoding/binary"
 
-	"github.com/ffmpeg-go/ffmpeg/internal/kernel"
+	"github.com/avsuite-go/ffmpeg/internal/kernel"
 )
 
 const (

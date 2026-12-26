@@ -18,9 +18,9 @@ import (
 	"bytes"
 	"testing"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec"
-	"github.com/ffmpeg-go/ffmpeg/avcodec/lcevc"
-	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/avcodec"
+	"github.com/avsuite-go/ffmpeg/avcodec/lcevc"
+	"github.com/avsuite-go/ffmpeg/avutil"
 )
 
 // TestMerger makes sure that each base packet gets the last enhancement packet that is not later.

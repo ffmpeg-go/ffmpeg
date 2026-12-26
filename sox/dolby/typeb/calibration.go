@@ -20,7 +20,7 @@ import (
 	"math"
 	"sync"
 
-	"github.com/ffmpeg-go/ffmpeg/internal/libm"
+	"github.com/avsuite-go/ffmpeg/internal/libm"
 )
 
 // settings has all parameters that change the result of the calibration.

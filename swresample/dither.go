@@ -22,8 +22,8 @@ package swresample
 import (
 	"math"
 
-	"github.com/ffmpeg-go/ffmpeg/avutil"
-	"github.com/ffmpeg-go/ffmpeg/internal/libm"
+	"github.com/avsuite-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/internal/libm"
 )
 
 // ditherer adds noise to samples before a conversion to a format with fewer bits.

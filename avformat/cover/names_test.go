@@ -15,7 +15,7 @@ package cover
 import (
 	"testing"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec"
+	"github.com/avsuite-go/ffmpeg/avcodec"
 )
 
 // TestCodecForName examines the names of some files.

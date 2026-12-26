@@ -17,7 +17,7 @@ Many tapes were recorded with Dolby noise reduction. If you play such a tape wit
 Import the module together with [SoX for Go](../README.md). The effect `dolbyb` has the same options as in SoX:
 
 ```go
-import _ "github.com/ffmpeg-go/ffmpeg/sox/dolby"
+import _ "github.com/avsuite-go/ffmpeg/sox/dolby"
 
 err = chain.Add("dolbyb")       // Decode a tape.
 err = chain.Add("dolbyb", "-e") // Encode before a recording.

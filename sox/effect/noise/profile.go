@@ -27,8 +27,8 @@ import (
 	"math"
 	"os"
 
-	"github.com/ffmpeg-go/ffmpeg/sox/effect"
-	"github.com/ffmpeg-go/ffmpeg/sox/internal/dsp"
+	"github.com/avsuite-go/ffmpeg/sox/effect"
+	"github.com/avsuite-go/ffmpeg/sox/internal/dsp"
 )
 
 func init() {

@@ -19,8 +19,8 @@
 package flow
 
 import (
-	"github.com/ffmpeg-go/ffmpeg/avfilter"
-	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/avfilter"
+	"github.com/avsuite-go/ffmpeg/avutil"
 )
 
 // variant describes the video filter or the audio filter of a pair with the same code.

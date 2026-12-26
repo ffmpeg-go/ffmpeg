@@ -17,9 +17,9 @@ import (
 	"encoding/binary"
 	"testing"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec"
-	_ "github.com/ffmpeg-go/ffmpeg/avcodec/ape"
-	"github.com/ffmpeg-go/ffmpeg/internal/codectest"
+	"github.com/avsuite-go/ffmpeg/avcodec"
+	_ "github.com/avsuite-go/ffmpeg/avcodec/ape"
+	"github.com/avsuite-go/ffmpeg/internal/codectest"
 )
 
 //go:embed testdata/decoders.txt

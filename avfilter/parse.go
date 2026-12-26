@@ -24,7 +24,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/avutil"
 )
 
 // OpenPad is an input or an output that has no connection after [Graph.Parse].

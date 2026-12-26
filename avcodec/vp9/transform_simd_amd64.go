@@ -24,7 +24,7 @@ import (
 	"encoding/binary"
 	"simd/archsimd"
 
-	"github.com/ffmpeg-go/ffmpeg/internal/pixels"
+	"github.com/avsuite-go/ffmpeg/internal/pixels"
 )
 
 // addTransformAVX2 is [addTransform] with vectors.

@@ -19,8 +19,8 @@ package rate
 import (
 	"math"
 
-	"github.com/ffmpeg-go/ffmpeg/internal/libm"
-	"github.com/ffmpeg-go/ffmpeg/sox/effect"
+	"github.com/avsuite-go/ffmpeg/internal/libm"
+	"github.com/avsuite-go/ffmpeg/sox/effect"
 )
 
 // extension gives the amount of sound to calculate before the start and after the end. A filter makes less noise at these
