@@ -503,7 +503,7 @@ decoder,subviewer1,core,yes,done,avcodec/textsub,libavcodec/textdec.c libavcodec
 decoder,sunrast,core,yes,done,avcodec/still,libavcodec/sunrast.c,
 decoder,svq1,core,yes,todo,,libavcodec/svq1dec.c libavcodec/svq1.c libavcodec/h263data.c,hpeldsp
 decoder,svq3,core,yes,todo,,libavcodec/svq3.c libavcodec/mpegutils.c libavcodec/h264data.c,golomb h264dsp h264parse h264pred hpeldsp tpeldsp videodsp
-decoder,tak,core,yes,todo,,libavcodec/takdec.c libavcodec/tak.c libavcodec/takdsp.c,audiodsp
+decoder,tak,core,yes,done,avcodec/tak,libavcodec/takdec.c libavcodec/tak.c libavcodec/takdsp.c,audiodsp
 decoder,targa,core,yes,done,avcodec/still,libavcodec/targa.c,
 decoder,targa_y216,core,yes,todo,,libavcodec/targa_y216dec.c,
 decoder,tdsc,core,yes,todo,,libavcodec/tdsc.c,zlib mjpeg_decoder
@@ -1499,7 +1499,7 @@ parser,rv34,core,yes,todo,,libavcodec/rv34_parser.c,
 parser,rw2,core,yes,todo,,libavcodec/rw2_parser.c,
 parser,sbc,core,yes,done,avcodec/sbc,libavcodec/sbc_parser.c,
 parser,sipr,core,yes,done,avcodec/sipr,libavcodec/sipr_parser.c,
-parser,tak,core,yes,todo,,libavcodec/tak_parser.c libavcodec/tak.c,
+parser,tak,core,yes,done,avcodec/tak,libavcodec/tak_parser.c libavcodec/tak.c,
 parser,vc1,core,yes,todo,,libavcodec/vc1_parser.c libavcodec/vc1.c libavcodec/vc1data.c libavcodec/wmv2data.c,vc1dsp
 parser,vorbis,core,yes,done,avcodec/vorbis,,
 parser,vp3,core,yes,done,avcodec/vp3,libavcodec/vp3_parser.c,

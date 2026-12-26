@@ -91,6 +91,7 @@ import (
 	_ "github.com/avsuite-go/ffmpeg/avcodec/smpte436"
 	_ "github.com/avsuite-go/ffmpeg/avcodec/speex"
 	_ "github.com/avsuite-go/ffmpeg/avcodec/still"
+	_ "github.com/avsuite-go/ffmpeg/avcodec/tak"
 	_ "github.com/avsuite-go/ffmpeg/avcodec/textsub"
 	_ "github.com/avsuite-go/ffmpeg/avcodec/timedtext"
 	_ "github.com/avsuite-go/ffmpeg/avcodec/truespeech"
