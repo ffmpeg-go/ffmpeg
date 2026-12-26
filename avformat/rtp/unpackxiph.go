@@ -22,10 +22,10 @@ import (
 	"encoding/binary"
 	"fmt"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec"
-	"github.com/ffmpeg-go/ffmpeg/avcodec/vp3"
-	"github.com/ffmpeg-go/ffmpeg/avcodec/xiph"
-	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/avcodec"
+	"github.com/avsuite-go/ffmpeg/avcodec/vp3"
+	"github.com/avsuite-go/ffmpeg/avcodec/xiph"
+	"github.com/avsuite-go/ffmpeg/avutil"
 )
 
 // xiphUnpacker receives Vorbis and Theora. Refer to RFC 5215.

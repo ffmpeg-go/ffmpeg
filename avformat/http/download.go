@@ -25,7 +25,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/avutil"
 )
 
 // usualShortSeek is the usual distance for which it is faster to read the data than to send a new request.

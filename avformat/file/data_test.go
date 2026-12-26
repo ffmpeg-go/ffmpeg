@@ -19,7 +19,7 @@ import (
 	"context"
 	"testing"
 
-	"github.com/ffmpeg-go/ffmpeg/avformat"
+	"github.com/avsuite-go/ffmpeg/avformat"
 )
 
 // TestData reads data from addresses, and finds incorrect addresses.

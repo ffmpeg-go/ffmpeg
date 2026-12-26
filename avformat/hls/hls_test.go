@@ -34,15 +34,15 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec"
-	"github.com/ffmpeg-go/ffmpeg/avformat"
-	_ "github.com/ffmpeg-go/ffmpeg/avformat/aac"
-	_ "github.com/ffmpeg-go/ffmpeg/avformat/crypto"
-	_ "github.com/ffmpeg-go/ffmpeg/avformat/file"
-	_ "github.com/ffmpeg-go/ffmpeg/avformat/http"
-	_ "github.com/ffmpeg-go/ffmpeg/avformat/mpegts"
-	"github.com/ffmpeg-go/ffmpeg/avutil"
-	"github.com/ffmpeg-go/ffmpeg/internal/formattest"
+	"github.com/avsuite-go/ffmpeg/avcodec"
+	"github.com/avsuite-go/ffmpeg/avformat"
+	_ "github.com/avsuite-go/ffmpeg/avformat/aac"
+	_ "github.com/avsuite-go/ffmpeg/avformat/crypto"
+	_ "github.com/avsuite-go/ffmpeg/avformat/file"
+	_ "github.com/avsuite-go/ffmpeg/avformat/http"
+	_ "github.com/avsuite-go/ffmpeg/avformat/mpegts"
+	"github.com/avsuite-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/internal/formattest"
 )
 
 const (

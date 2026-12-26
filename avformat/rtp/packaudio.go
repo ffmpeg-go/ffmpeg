@@ -26,8 +26,8 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec"
-	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/avcodec"
+	"github.com/avsuite-go/ffmpeg/avutil"
 )
 
 // samplePacker sends audio in which each part of a packet has a known duration.

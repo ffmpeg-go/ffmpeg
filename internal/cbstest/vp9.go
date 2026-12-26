@@ -18,9 +18,9 @@ import (
 	"encoding/binary"
 	"testing"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec"
-	"github.com/ffmpeg-go/ffmpeg/avcodec/cbs"
-	"github.com/ffmpeg-go/ffmpeg/avcodec/vpx"
+	"github.com/avsuite-go/ffmpeg/avcodec"
+	"github.com/avsuite-go/ffmpeg/avcodec/cbs"
+	"github.com/avsuite-go/ffmpeg/avcodec/vpx"
 )
 
 // VP9 makes packets with random headers. Some packets have more than one frame.

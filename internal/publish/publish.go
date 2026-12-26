@@ -33,10 +33,10 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/ffmpeg-go/ffmpeg/avformat"
-	"github.com/ffmpeg-go/ffmpeg/avformat/crypto"
-	protocol "github.com/ffmpeg-go/ffmpeg/avformat/http"
-	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/avformat"
+	"github.com/avsuite-go/ffmpeg/avformat/crypto"
+	protocol "github.com/avsuite-go/ffmpeg/avformat/http"
+	"github.com/avsuite-go/ffmpeg/avutil"
 )
 
 // permissions are the rights of a new directory. The system removes the rights that the user does not want.

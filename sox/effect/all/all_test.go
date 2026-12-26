@@ -20,9 +20,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/ffmpeg-go/ffmpeg/sox/effect"
-	_ "github.com/ffmpeg-go/ffmpeg/sox/effect/all"
-	"github.com/ffmpeg-go/ffmpeg/sox/internal/soxtest"
+	"github.com/avsuite-go/ffmpeg/sox/effect"
+	_ "github.com/avsuite-go/ffmpeg/sox/effect/all"
+	"github.com/avsuite-go/ffmpeg/sox/internal/soxtest"
 )
 
 // examples has at least one use of each type of processing.

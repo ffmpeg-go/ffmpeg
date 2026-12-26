@@ -30,15 +30,15 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec"
-	"github.com/ffmpeg-go/ffmpeg/avcodec/av1"
-	"github.com/ffmpeg-go/ffmpeg/avcodec/mpeg4audio"
-	"github.com/ffmpeg-go/ffmpeg/avcodec/nal"
-	"github.com/ffmpeg-go/ffmpeg/avcodec/vorbis"
-	"github.com/ffmpeg-go/ffmpeg/avcodec/vp3"
-	"github.com/ffmpeg-go/ffmpeg/avcodec/xiph"
-	"github.com/ffmpeg-go/ffmpeg/avformat"
-	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/avcodec"
+	"github.com/avsuite-go/ffmpeg/avcodec/av1"
+	"github.com/avsuite-go/ffmpeg/avcodec/mpeg4audio"
+	"github.com/avsuite-go/ffmpeg/avcodec/nal"
+	"github.com/avsuite-go/ffmpeg/avcodec/vorbis"
+	"github.com/avsuite-go/ffmpeg/avcodec/vp3"
+	"github.com/avsuite-go/ffmpeg/avcodec/xiph"
+	"github.com/avsuite-go/ffmpeg/avformat"
+	"github.com/avsuite-go/ffmpeg/avutil"
 )
 
 // session is the part of a description that is for all streams. Refer to RFC 8866.

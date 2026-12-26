@@ -17,7 +17,7 @@ import (
 	"math/rand/v2"
 	"slices"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec"
+	"github.com/avsuite-go/ffmpeg/avcodec"
 )
 
 // syntheticStream makes packets with random contents. All bytes are correct for the decoder.

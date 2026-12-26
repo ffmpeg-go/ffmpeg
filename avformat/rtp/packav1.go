@@ -20,8 +20,8 @@ package rtp
 import (
 	"encoding/binary"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec"
-	"github.com/ffmpeg-go/ffmpeg/avcodec/av1"
+	"github.com/avsuite-go/ffmpeg/avcodec"
+	"github.com/avsuite-go/ffmpeg/avcodec/av1"
 )
 
 // av1Packer sends AV1. Refer to the specification "RTP Payload Format For AV1". A payload contains elements. An element is a unit of the

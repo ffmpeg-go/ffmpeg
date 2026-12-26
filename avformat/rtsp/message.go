@@ -29,7 +29,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/avutil"
 )
 
 // message is a command, or the reply to a command.

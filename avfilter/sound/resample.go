@@ -21,9 +21,9 @@ package sound
 import (
 	"math"
 
-	"github.com/ffmpeg-go/ffmpeg/avfilter"
-	"github.com/ffmpeg-go/ffmpeg/avutil"
-	"github.com/ffmpeg-go/ffmpeg/swresample"
+	"github.com/avsuite-go/ffmpeg/avfilter"
+	"github.com/avsuite-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/swresample"
 )
 
 func init() {

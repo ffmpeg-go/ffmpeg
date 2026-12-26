@@ -20,7 +20,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/ffmpeg-go/ffmpeg/internal/reftest"
+	"github.com/avsuite-go/ffmpeg/internal/reftest"
 )
 
 // streamingInput makes a file with one video stream and two audio streams, a file with subtitles, and files with a key.

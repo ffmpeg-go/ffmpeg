@@ -19,11 +19,11 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec"
-	"github.com/ffmpeg-go/ffmpeg/avcodec/cbs"
-	"github.com/ffmpeg-go/ffmpeg/internal/cbstest"
+	"github.com/avsuite-go/ffmpeg/avcodec"
+	"github.com/avsuite-go/ffmpeg/avcodec/cbs"
+	"github.com/avsuite-go/ffmpeg/internal/cbstest"
 
-	_ "github.com/ffmpeg-go/ffmpeg/internal/components"
+	_ "github.com/avsuite-go/ffmpeg/internal/components"
 )
 
 // TestSyntax reads and writes random headers.

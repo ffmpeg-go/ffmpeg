@@ -29,8 +29,8 @@ import (
 	"golang.org/x/crypto/blowfish"
 	"golang.org/x/crypto/xtea"
 
-	"github.com/ffmpeg-go/ffmpeg/avformat"
-	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/avformat"
+	"github.com/avsuite-go/ffmpeg/avutil"
 )
 
 // crypt is a connection of the protocol RTMPE. After the handshake, it encrypts all data. The method is old and is not

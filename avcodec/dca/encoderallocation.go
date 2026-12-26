@@ -19,7 +19,7 @@ package dca
 import (
 	"sync"
 
-	"github.com/ffmpeg-go/ffmpeg/internal/bitio"
+	"github.com/avsuite-go/ffmpeg/internal/bitio"
 )
 
 // encoderBooks contains the codebooks for the encoder. The index of a code is its symbol.

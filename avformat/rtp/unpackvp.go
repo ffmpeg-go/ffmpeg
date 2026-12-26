@@ -24,7 +24,7 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/avutil"
 )
 
 // vp8Unpacker receives VP8. Refer to RFC 7741.

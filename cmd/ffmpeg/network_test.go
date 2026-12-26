@@ -28,9 +28,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ffmpeg-go/ffmpeg/internal/nettest"
-	"github.com/ffmpeg-go/ffmpeg/internal/reftest"
-	"github.com/ffmpeg-go/ffmpeg/internal/testmedia"
+	"github.com/avsuite-go/ffmpeg/internal/nettest"
+	"github.com/avsuite-go/ffmpeg/internal/reftest"
+	"github.com/avsuite-go/ffmpeg/internal/testmedia"
 )
 
 // program prepares the port or the C program. Refer to [port].

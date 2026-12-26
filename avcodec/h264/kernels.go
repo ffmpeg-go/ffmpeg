@@ -12,7 +12,7 @@
 
 package h264
 
-import "github.com/ffmpeg-go/ffmpeg/internal/kernel"
+import "github.com/avsuite-go/ffmpeg/internal/kernel"
 
 // blockFilter is the type of the filters for samples between two samples.
 type blockFilter[P sample] func(dst, src block[P], width, height int, most int32)

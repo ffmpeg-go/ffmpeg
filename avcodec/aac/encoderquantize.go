@@ -25,9 +25,9 @@ import (
 	"math/bits"
 	"sync"
 
-	"github.com/ffmpeg-go/ffmpeg/internal/bitio"
-	"github.com/ffmpeg-go/ffmpeg/internal/kernel"
-	"github.com/ffmpeg-go/ffmpeg/internal/libm"
+	"github.com/avsuite-go/ffmpeg/internal/bitio"
+	"github.com/avsuite-go/ffmpeg/internal/kernel"
+	"github.com/avsuite-go/ffmpeg/internal/libm"
 )
 
 // These are the hot functions of the encoder.

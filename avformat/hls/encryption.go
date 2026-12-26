@@ -24,12 +24,12 @@ import (
 	"encoding/binary"
 	"fmt"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec"
-	"github.com/ffmpeg-go/ffmpeg/avcodec/aac"
-	"github.com/ffmpeg-go/ffmpeg/avcodec/ac3"
-	"github.com/ffmpeg-go/ffmpeg/avformat"
-	"github.com/ffmpeg-go/ffmpeg/avutil"
-	"github.com/ffmpeg-go/ffmpeg/internal/bitio"
+	"github.com/avsuite-go/ffmpeg/avcodec"
+	"github.com/avsuite-go/ffmpeg/avcodec/aac"
+	"github.com/avsuite-go/ffmpeg/avcodec/ac3"
+	"github.com/avsuite-go/ffmpeg/avformat"
+	"github.com/avsuite-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/internal/bitio"
 )
 
 // audioSetup is the format of an audio stream whose frames are encrypted. An ID3 tag contains it.

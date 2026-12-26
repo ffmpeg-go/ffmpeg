@@ -20,8 +20,8 @@ package isom
 import (
 	"encoding/binary"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec/evc"
-	"github.com/ffmpeg-go/ffmpeg/internal/bitio"
+	"github.com/avsuite-go/ffmpeg/avcodec/evc"
+	"github.com/avsuite-go/ffmpeg/internal/bitio"
 )
 
 // evcArrays gives the order of the units in a record.

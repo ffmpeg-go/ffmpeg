@@ -27,7 +27,7 @@ import (
 	"fmt"
 	"io"
 
-	"github.com/ffmpeg-go/ffmpeg/avformat"
+	"github.com/avsuite-go/ffmpeg/avformat"
 )
 
 // handshakeSize is the number of bytes in each part of a handshake.

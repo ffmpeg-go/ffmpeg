@@ -26,9 +26,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/ffmpeg-go/ffmpeg/avformat"
-	"github.com/ffmpeg-go/ffmpeg/avformat/http"
-	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/avformat"
+	"github.com/avsuite-go/ffmpeg/avformat/http"
+	"github.com/avsuite-go/ffmpeg/avutil"
 )
 
 // tunnel sends the data of a connection as HTTP requests, for networks that permit only HTTP. The answer to each request has

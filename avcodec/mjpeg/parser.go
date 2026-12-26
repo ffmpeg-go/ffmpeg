@@ -21,7 +21,7 @@
 // that all JPEG encoders use.
 package mjpeg
 
-import "github.com/ffmpeg-go/ffmpeg/avcodec"
+import "github.com/avsuite-go/ffmpeg/avcodec"
 
 func init() {
 	avcodec.RegisterParser(&avcodec.ParserDescriptor{

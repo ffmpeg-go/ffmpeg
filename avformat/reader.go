@@ -27,8 +27,8 @@ import (
 	"time"
 	"unicode/utf16"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec"
-	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/avcodec"
+	"github.com/avsuite-go/ffmpeg/avutil"
 )
 
 // bufferSize is the size of the buffers for input, and for output that is not a file.

@@ -26,12 +26,12 @@ import (
 	"math"
 	"strings"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec"
-	"github.com/ffmpeg-go/ffmpeg/avformat"
-	"github.com/ffmpeg-go/ffmpeg/avutil"
-	"github.com/ffmpeg-go/ffmpeg/internal/attributes"
-	"github.com/ffmpeg-go/ffmpeg/internal/cscan"
-	"github.com/ffmpeg-go/ffmpeg/internal/fetch"
+	"github.com/avsuite-go/ffmpeg/avcodec"
+	"github.com/avsuite-go/ffmpeg/avformat"
+	"github.com/avsuite-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/internal/attributes"
+	"github.com/avsuite-go/ffmpeg/internal/cscan"
+	"github.com/avsuite-go/ffmpeg/internal/fetch"
 )
 
 // encryption is the method that protects a segment.

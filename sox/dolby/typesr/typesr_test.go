@@ -16,8 +16,8 @@ package typesr_test
 import (
 	"testing"
 
-	"github.com/ffmpeg-go/ffmpeg/sox/dolby/internal/tapetest"
-	"github.com/ffmpeg-go/ffmpeg/sox/dolby/typesr"
+	"github.com/avsuite-go/ffmpeg/sox/dolby/internal/tapetest"
+	"github.com/avsuite-go/ffmpeg/sox/dolby/typesr"
 )
 
 // The numbers in these tests come from the figures of R. Dolby, "The Spectral Recording Process", 1987. The accuracy of a value is

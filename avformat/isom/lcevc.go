@@ -19,9 +19,9 @@ package isom
 import (
 	"encoding/binary"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec/lcevc"
-	"github.com/ffmpeg-go/ffmpeg/avcodec/nal"
-	"github.com/ffmpeg-go/ffmpeg/internal/bitio"
+	"github.com/avsuite-go/ffmpeg/avcodec/lcevc"
+	"github.com/avsuite-go/ffmpeg/avcodec/nal"
+	"github.com/avsuite-go/ffmpeg/internal/bitio"
 )
 
 // LCEVCFormat is the format of an LCEVC stream.

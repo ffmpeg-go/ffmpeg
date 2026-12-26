@@ -19,10 +19,10 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec"
-	_ "github.com/ffmpeg-go/ffmpeg/avcodec/vp9"
-	"github.com/ffmpeg-go/ffmpeg/avutil"
-	"github.com/ffmpeg-go/ffmpeg/internal/codectest"
+	"github.com/avsuite-go/ffmpeg/avcodec"
+	_ "github.com/avsuite-go/ffmpeg/avcodec/vp9"
+	"github.com/avsuite-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/internal/codectest"
 )
 
 // decoded has the name of each file in testdata, and the frames that FFmpeg 9.1 decodes from it.

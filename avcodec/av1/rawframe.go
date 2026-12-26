@@ -17,8 +17,8 @@
 package av1
 
 import (
-	"github.com/ffmpeg-go/ffmpeg/avcodec/cbs"
-	"github.com/ffmpeg-go/ffmpeg/internal/bitio"
+	"github.com/avsuite-go/ffmpeg/avcodec/cbs"
+	"github.com/avsuite-go/ffmpeg/internal/bitio"
 )
 
 // uncompressedHeader codes the elements of a frame header.

@@ -26,9 +26,9 @@ import (
 	"strings"
 	"syscall"
 
-	"github.com/ffmpeg-go/ffmpeg/avformat"
-	"github.com/ffmpeg-go/ffmpeg/internal/cmdutil"
-	_ "github.com/ffmpeg-go/ffmpeg/internal/components"
+	"github.com/avsuite-go/ffmpeg/avformat"
+	"github.com/avsuite-go/ffmpeg/internal/cmdutil"
+	_ "github.com/avsuite-go/ffmpeg/internal/components"
 )
 
 func main() { os.Exit(run(os.Args[1:], os.Stdout, os.Stderr)) }

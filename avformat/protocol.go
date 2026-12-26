@@ -26,8 +26,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/ffmpeg-go/ffmpeg/avutil"
-	"github.com/ffmpeg-go/ffmpeg/internal/registry"
+	"github.com/avsuite-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/internal/registry"
 )
 
 // Direction tells if a program reads a resource or writes to it. A connection can have the two directions.

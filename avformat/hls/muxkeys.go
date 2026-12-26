@@ -27,8 +27,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/ffmpeg-go/ffmpeg/avutil"
-	"github.com/ffmpeg-go/ffmpeg/internal/publish"
+	"github.com/avsuite-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/internal/publish"
 )
 
 // keySize is the number of bytes in a key and in the value for the first block.

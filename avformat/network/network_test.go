@@ -31,9 +31,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ffmpeg-go/ffmpeg/avformat"
-	"github.com/ffmpeg-go/ffmpeg/internal/nettest"
-	"github.com/ffmpeg-go/ffmpeg/internal/testmedia"
+	"github.com/avsuite-go/ffmpeg/avformat"
+	"github.com/avsuite-go/ffmpeg/internal/nettest"
+	"github.com/avsuite-go/ffmpeg/internal/testmedia"
 )
 
 type options = map[string]string

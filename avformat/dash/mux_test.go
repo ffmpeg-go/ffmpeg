@@ -23,13 +23,13 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec"
-	"github.com/ffmpeg-go/ffmpeg/avformat"
-	_ "github.com/ffmpeg-go/ffmpeg/avformat/file"
-	_ "github.com/ffmpeg-go/ffmpeg/avformat/matroska"
-	_ "github.com/ffmpeg-go/ffmpeg/avformat/mov"
-	"github.com/ffmpeg-go/ffmpeg/avutil"
-	"github.com/ffmpeg-go/ffmpeg/internal/formattest"
+	"github.com/avsuite-go/ffmpeg/avcodec"
+	"github.com/avsuite-go/ffmpeg/avformat"
+	_ "github.com/avsuite-go/ffmpeg/avformat/file"
+	_ "github.com/avsuite-go/ffmpeg/avformat/matroska"
+	_ "github.com/avsuite-go/ffmpeg/avformat/mov"
+	"github.com/avsuite-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/internal/formattest"
 )
 
 // frameRate is the number of frames in a second of the test streams.

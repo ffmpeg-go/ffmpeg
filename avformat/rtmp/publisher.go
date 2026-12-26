@@ -22,8 +22,8 @@ import (
 	"fmt"
 	"io"
 
-	"github.com/ffmpeg-go/ffmpeg/avformat"
-	"github.com/ffmpeg-go/ffmpeg/internal/amf"
+	"github.com/avsuite-go/ffmpeg/avformat"
+	"github.com/avsuite-go/ffmpeg/internal/amf"
 )
 
 // These are the errors for an operation in the incorrect direction.

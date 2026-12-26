@@ -33,7 +33,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ffmpeg-go/ffmpeg/sox/effect"
+	"github.com/avsuite-go/ffmpeg/sox/effect"
 )
 
 // EnvSoX is the environment variable that holds the path of the C sox_ng program.

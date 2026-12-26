@@ -1,4 +1,4 @@
-module github.com/ffmpeg-go/ffmpeg
+module github.com/avsuite-go/ffmpeg
 
 go 1.27.0
 

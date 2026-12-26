@@ -21,7 +21,7 @@ import (
 	"math"
 	"math/bits"
 
-	"github.com/ffmpeg-go/ffmpeg/internal/bitio"
+	"github.com/avsuite-go/ffmpeg/internal/bitio"
 )
 
 // These tables change the number in the stream to the parts of a macroblock that contain coefficients.

@@ -28,11 +28,11 @@ import (
 
 	"golang.org/x/text/encoding/charmap"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec"
-	"github.com/ffmpeg-go/ffmpeg/avformat/id3"
-	"github.com/ffmpeg-go/ffmpeg/avformat/isom"
-	"github.com/ffmpeg-go/ffmpeg/avformat/mp3"
-	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/avcodec"
+	"github.com/avsuite-go/ffmpeg/avformat/id3"
+	"github.com/avsuite-go/ffmpeg/avformat/isom"
+	"github.com/avsuite-go/ffmpeg/avformat/mp3"
+	"github.com/avsuite-go/ffmpeg/avutil"
 )
 
 // textForm tells how an atom stores the value of a tag.

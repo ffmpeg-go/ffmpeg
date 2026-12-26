@@ -17,7 +17,7 @@
 package av1
 
 import (
-	"github.com/ffmpeg-go/ffmpeg/avcodec/cbs"
+	"github.com/avsuite-go/ffmpeg/avcodec/cbs"
 )
 
 // obuHeader codes the header of a unit.

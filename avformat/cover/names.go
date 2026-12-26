@@ -22,7 +22,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec"
+	"github.com/avsuite-go/ffmpeg/avcodec"
 )
 
 // pictureCodecs gives the codec for each extension of the name of a picture.

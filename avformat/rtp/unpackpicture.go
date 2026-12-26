@@ -27,10 +27,10 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec"
-	"github.com/ffmpeg-go/ffmpeg/avcodec/dirac"
-	"github.com/ffmpeg-go/ffmpeg/avcodec/mjpeg"
-	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/avcodec"
+	"github.com/avsuite-go/ffmpeg/avcodec/dirac"
+	"github.com/avsuite-go/ffmpeg/avcodec/mjpeg"
+	"github.com/avsuite-go/ffmpeg/avutil"
 )
 
 // jpegTableSize is the size of a quantization table.

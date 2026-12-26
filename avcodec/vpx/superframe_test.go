@@ -18,8 +18,8 @@ import (
 	"bytes"
 	"testing"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec"
-	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/avcodec"
+	"github.com/avsuite-go/ffmpeg/avutil"
 )
 
 // These are the first bytes of frames: a visible frame, a hidden frame, and a hidden frame with the profile 3.

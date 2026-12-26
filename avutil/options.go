@@ -21,7 +21,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/ffmpeg-go/ffmpeg/avutil/eval"
+	"github.com/avsuite-go/ffmpeg/avutil/eval"
 )
 
 // Options holds the private options of a component as text. The component reads each option with its default

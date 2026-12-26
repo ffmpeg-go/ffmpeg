@@ -29,8 +29,8 @@ import (
 	"os"
 	"strings"
 
-	"github.com/ffmpeg-go/ffmpeg/avformat"
-	"github.com/ffmpeg-go/ffmpeg/internal/httpauth"
+	"github.com/avsuite-go/ffmpeg/avformat"
+	"github.com/avsuite-go/ffmpeg/internal/httpauth"
 )
 
 func init() {

@@ -30,7 +30,7 @@ import (
 	"io"
 	"slices"
 
-	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/avutil"
 )
 
 // These are the types of messages.

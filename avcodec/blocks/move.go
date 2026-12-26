@@ -18,7 +18,7 @@
 
 package blocks
 
-import "github.com/ffmpeg-go/ffmpeg/internal/kernel"
+import "github.com/avsuite-go/ffmpeg/internal/kernel"
 
 // Mode tells how a function that moves a block writes the result.
 type Mode int

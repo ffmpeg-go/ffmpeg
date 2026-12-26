@@ -23,8 +23,8 @@ import (
 	"math"
 	"strings"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec"
-	"github.com/ffmpeg-go/ffmpeg/internal/m3u8"
+	"github.com/avsuite-go/ffmpeg/avcodec"
+	"github.com/avsuite-go/ffmpeg/internal/m3u8"
 )
 
 // The versions of the playlists.

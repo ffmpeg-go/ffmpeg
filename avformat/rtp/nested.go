@@ -22,8 +22,8 @@ import (
 	"maps"
 	"strconv"
 
-	"github.com/ffmpeg-go/ffmpeg/avformat"
-	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/avformat"
+	"github.com/avsuite-go/ffmpeg/avutil"
 )
 
 // NewSender makes an RTP output for one stream of a different output, for example of an RTSP output. The outer stream gets the time base that

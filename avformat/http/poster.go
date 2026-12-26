@@ -20,8 +20,8 @@ package http
 import (
 	"io"
 
-	"github.com/ffmpeg-go/ffmpeg/avformat"
-	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/avformat"
+	"github.com/avsuite-go/ffmpeg/avutil"
 )
 
 // Poster sends data with HTTP requests for a different protocol. If it is possible, the requests use the same connection.

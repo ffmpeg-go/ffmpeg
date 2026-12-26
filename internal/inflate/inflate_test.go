@@ -20,7 +20,7 @@ import (
 	"math/rand/v2"
 	"testing"
 
-	"github.com/ffmpeg-go/ffmpeg/internal/inflate"
+	"github.com/avsuite-go/ffmpeg/internal/inflate"
 )
 
 // texts returns data with different properties.

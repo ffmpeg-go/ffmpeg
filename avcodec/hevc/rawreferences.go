@@ -19,7 +19,7 @@ package hevc
 import (
 	"slices"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec/cbs"
+	"github.com/avsuite-go/ffmpeg/avcodec/cbs"
 )
 
 // RawRefPicSet contains the reference pictures of a picture that are near to it (st_ref_pic_set).

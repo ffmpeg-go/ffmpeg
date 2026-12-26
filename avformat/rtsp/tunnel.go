@@ -27,9 +27,9 @@ import (
 	"net"
 	"strings"
 
-	"github.com/ffmpeg-go/ffmpeg/avformat"
-	"github.com/ffmpeg-go/ffmpeg/avformat/network"
-	"github.com/ffmpeg-go/ffmpeg/internal/httpauth"
+	"github.com/avsuite-go/ffmpeg/avformat"
+	"github.com/avsuite-go/ffmpeg/avformat/network"
+	"github.com/avsuite-go/ffmpeg/internal/httpauth"
 )
 
 // tunnel is a control connection through a web server or a firewall that only accepts HTTP. The data from the server is the endless reply to

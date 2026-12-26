@@ -26,8 +26,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/ffmpeg-go/ffmpeg/avformat"
-	"github.com/ffmpeg-go/ffmpeg/avformat/network"
+	"github.com/avsuite-go/ffmpeg/avformat"
+	"github.com/avsuite-go/ffmpeg/avformat/network"
 )
 
 // answerLimit is the longest wait for the answer of the server after the end of an upload.

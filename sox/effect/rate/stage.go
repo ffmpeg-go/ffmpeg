@@ -21,7 +21,7 @@ import (
 	"math"
 	"math/bits"
 
-	"github.com/ffmpeg-go/ffmpeg/sox/internal/dsp"
+	"github.com/avsuite-go/ffmpeg/sox/internal/dsp"
 )
 
 // queue is the connection between two stages.

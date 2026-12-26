@@ -30,12 +30,12 @@ import (
 	"math"
 	"strings"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec"
-	"github.com/ffmpeg-go/ffmpeg/avformat"
-	"github.com/ffmpeg-go/ffmpeg/avformat/id3"
-	"github.com/ffmpeg-go/ffmpeg/avformat/riff"
-	"github.com/ffmpeg-go/ffmpeg/avformat/spdif"
-	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/avcodec"
+	"github.com/avsuite-go/ffmpeg/avformat"
+	"github.com/avsuite-go/ffmpeg/avformat/id3"
+	"github.com/avsuite-go/ffmpeg/avformat/riff"
+	"github.com/avsuite-go/ffmpeg/avformat/spdif"
+	"github.com/avsuite-go/ffmpeg/avutil"
 )
 
 // description is the part that the demuxer and the muxer have in common.

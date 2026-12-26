@@ -20,8 +20,8 @@ package avformat
 import (
 	"slices"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec"
-	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/avcodec"
+	"github.com/avsuite-go/ffmpeg/avutil"
 )
 
 // GroupParameters tells how the streams of a [StreamGroup] belong together. These types implement it: [TileGrid],

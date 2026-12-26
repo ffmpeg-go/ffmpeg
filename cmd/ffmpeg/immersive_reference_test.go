@@ -19,8 +19,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/ffmpeg-go/ffmpeg/internal/reftest"
-	"github.com/ffmpeg-go/ffmpeg/internal/testmedia"
+	"github.com/avsuite-go/ffmpeg/internal/reftest"
+	"github.com/avsuite-go/ffmpeg/internal/testmedia"
 )
 
 // These options make groups of streams. The names of the constants tell which streams the audio element contains.

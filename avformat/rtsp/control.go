@@ -29,7 +29,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/ffmpeg-go/ffmpeg/internal/httpauth"
+	"github.com/avsuite-go/ffmpeg/internal/httpauth"
 )
 
 // control is the connection for the commands. It can also carry the packets of the streams.

@@ -17,7 +17,7 @@ package hap
 import (
 	"testing"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec"
+	"github.com/avsuite-go/ffmpeg/avcodec"
 )
 
 // TestExtract gets the textures from a packet of Hap Q Alpha.

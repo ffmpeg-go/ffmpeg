@@ -22,8 +22,8 @@ import (
 	"io"
 	"time"
 
-	"github.com/ffmpeg-go/ffmpeg/avformat"
-	"github.com/ffmpeg-go/ffmpeg/internal/amf"
+	"github.com/avsuite-go/ffmpeg/avformat"
+	"github.com/avsuite-go/ffmpeg/internal/amf"
 )
 
 // tagHeaderSize is the size of the header of an FLV tag.

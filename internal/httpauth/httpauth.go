@@ -28,7 +28,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/ffmpeg-go/ffmpeg/internal/attributes"
+	"github.com/avsuite-go/ffmpeg/internal/attributes"
 )
 
 // Method is a method of authentication. A larger value is safer.

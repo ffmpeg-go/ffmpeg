@@ -22,8 +22,8 @@ import (
 	"encoding/binary"
 	"fmt"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec"
-	"github.com/ffmpeg-go/ffmpeg/avcodec/nal"
+	"github.com/avsuite-go/ffmpeg/avcodec"
+	"github.com/avsuite-go/ffmpeg/avcodec/nal"
 )
 
 // nalPacker sends the NAL units of H.264 (RFC 6184) and HEVC (RFC 7798). It puts small units in one packet, and divides large units.

@@ -23,10 +23,10 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/ffmpeg-go/ffmpeg/avformat"
-	_ "github.com/ffmpeg-go/ffmpeg/avformat/file"
-	"github.com/ffmpeg-go/ffmpeg/internal/reftest"
-	"github.com/ffmpeg-go/ffmpeg/internal/testmedia"
+	"github.com/avsuite-go/ffmpeg/avformat"
+	_ "github.com/avsuite-go/ffmpeg/avformat/file"
+	"github.com/avsuite-go/ffmpeg/internal/reftest"
+	"github.com/avsuite-go/ffmpeg/internal/testmedia"
 )
 
 const (

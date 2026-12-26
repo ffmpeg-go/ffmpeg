@@ -34,12 +34,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ffmpeg-go/ffmpeg/avformat"
-	_ "github.com/ffmpeg-go/ffmpeg/avformat/file"
-	"github.com/ffmpeg-go/ffmpeg/internal/amf"
-	"github.com/ffmpeg-go/ffmpeg/internal/nettest"
-	"github.com/ffmpeg-go/ffmpeg/internal/reftest"
-	"github.com/ffmpeg-go/ffmpeg/internal/testmedia"
+	"github.com/avsuite-go/ffmpeg/avformat"
+	_ "github.com/avsuite-go/ffmpeg/avformat/file"
+	"github.com/avsuite-go/ffmpeg/internal/amf"
+	"github.com/avsuite-go/ffmpeg/internal/nettest"
+	"github.com/avsuite-go/ffmpeg/internal/reftest"
+	"github.com/avsuite-go/ffmpeg/internal/testmedia"
 )
 
 type settings = map[string]string

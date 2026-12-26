@@ -28,8 +28,8 @@ import (
 	"io"
 	"slices"
 
-	"github.com/ffmpeg-go/ffmpeg/avformat"
-	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/avformat"
+	"github.com/avsuite-go/ffmpeg/avutil"
 )
 
 // bufferSize is the number of encrypted bytes that a read operation asks for.

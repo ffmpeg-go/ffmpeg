@@ -22,11 +22,11 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec"
-	"github.com/ffmpeg-go/ffmpeg/avformat"
-	"github.com/ffmpeg-go/ffmpeg/avformat/isom"
-	"github.com/ffmpeg-go/ffmpeg/avutil/crc"
-	"github.com/ffmpeg-go/ffmpeg/internal/charset"
+	"github.com/avsuite-go/ffmpeg/avcodec"
+	"github.com/avsuite-go/ffmpeg/avformat"
+	"github.com/avsuite-go/ffmpeg/avformat/isom"
+	"github.com/avsuite-go/ffmpeg/avutil/crc"
+	"github.com/avsuite-go/ffmpeg/internal/charset"
 )
 
 // fields reads numbers from a part of a table. After the end of the data, the functions return -1.

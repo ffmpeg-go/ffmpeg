@@ -23,8 +23,8 @@ import (
 	"io"
 	"slices"
 
-	"github.com/ffmpeg-go/ffmpeg/avformat"
-	"github.com/ffmpeg-go/ffmpeg/avformat/rtp"
+	"github.com/avsuite-go/ffmpeg/avformat"
+	"github.com/avsuite-go/ffmpeg/avformat/rtp"
 )
 
 // isRTP tells if the output sends RTP packets.

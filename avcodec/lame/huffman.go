@@ -23,7 +23,7 @@ import (
 	"math/bits"
 	"slices"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec/mpegaudio"
+	"github.com/avsuite-go/ffmpeg/avcodec/mpegaudio"
 )
 
 // pairCode is a Huffman table for pairs of values.

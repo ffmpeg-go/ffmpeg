@@ -20,7 +20,7 @@ package avformat
 import (
 	"math"
 
-	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/avutil"
 )
 
 // FormatFlags changes how the program reads or writes all formats. The option fflags sets it.

@@ -22,7 +22,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/ffmpeg-go/ffmpeg/internal/amf"
+	"github.com/avsuite-go/ffmpeg/internal/amf"
 )
 
 // respond sends a command that does not get an answer.

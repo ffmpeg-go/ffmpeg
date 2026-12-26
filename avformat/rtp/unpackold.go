@@ -22,7 +22,7 @@ import (
 	"encoding/binary"
 	"errors"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec"
+	"github.com/avsuite-go/ffmpeg/avcodec"
 )
 
 // qcelpSizes lists the sizes of the frames for each value of their first byte.

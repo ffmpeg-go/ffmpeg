@@ -22,9 +22,9 @@ import (
 	"math"
 	"strconv"
 
-	"github.com/ffmpeg-go/ffmpeg/internal/libm"
-	"github.com/ffmpeg-go/ffmpeg/sox/effect"
-	"github.com/ffmpeg-go/ffmpeg/sox/internal/ctext"
+	"github.com/avsuite-go/ffmpeg/internal/libm"
+	"github.com/avsuite-go/ffmpeg/sox/effect"
+	"github.com/avsuite-go/ffmpeg/sox/internal/ctext"
 )
 
 func init() {

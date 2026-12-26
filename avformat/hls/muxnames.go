@@ -23,7 +23,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/ffmpeg-go/ffmpeg/internal/publish"
+	"github.com/avsuite-go/ffmpeg/internal/publish"
 )
 
 // expand puts a value into a pattern.

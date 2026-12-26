@@ -21,7 +21,7 @@ package sound
 import (
 	"math"
 
-	"github.com/ffmpeg-go/ffmpeg/internal/libm"
+	"github.com/avsuite-go/ffmpeg/internal/libm"
 )
 
 // biquadCoefficients are the coefficients of the recursive part (a) and of the other part (b).

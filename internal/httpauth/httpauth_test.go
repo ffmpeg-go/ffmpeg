@@ -19,7 +19,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/ffmpeg-go/ffmpeg/internal/attributes"
+	"github.com/avsuite-go/ffmpeg/internal/attributes"
 )
 
 // TestBasic uses the example of RFC 7617.

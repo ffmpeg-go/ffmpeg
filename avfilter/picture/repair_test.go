@@ -19,7 +19,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/ffmpeg-go/ffmpeg/internal/kernel"
+	"github.com/avsuite-go/ffmpeg/internal/kernel"
 )
 
 // sameSums compares the versions of a function that adds to floating-point numbers with the plain version, for many widths.

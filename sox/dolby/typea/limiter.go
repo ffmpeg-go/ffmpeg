@@ -16,7 +16,7 @@ package typea
 import (
 	"math"
 
-	"github.com/ffmpeg-go/ffmpeg/sox/dolby/internal/compander"
+	"github.com/avsuite-go/ffmpeg/sox/dolby/internal/compander"
 )
 
 // The voltages and the parts of the compressor. The names of the parts are those of band 1 in the drawing of the module "Cat. No.

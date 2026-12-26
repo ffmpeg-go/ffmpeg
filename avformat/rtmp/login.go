@@ -30,7 +30,7 @@ import (
 	"math/rand/v2"
 	"strings"
 
-	"github.com/ffmpeg-go/ffmpeg/avformat"
+	"github.com/avsuite-go/ffmpeg/avformat"
 )
 
 // logIn makes the login after a server rejected the connection. The program must then connect again.

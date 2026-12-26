@@ -25,8 +25,8 @@ import (
 	"encoding/binary"
 	"encoding/hex"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec"
-	"github.com/ffmpeg-go/ffmpeg/internal/bitio"
+	"github.com/avsuite-go/ffmpeg/avcodec"
+	"github.com/avsuite-go/ffmpeg/internal/bitio"
 )
 
 // mpeg4Unpacker receives MPEG-4 video. The parameter config has the headers of the stream. Refer to RFC 6416.

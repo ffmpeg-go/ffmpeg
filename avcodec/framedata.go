@@ -16,7 +16,7 @@
 
 package avcodec
 
-import "github.com/ffmpeg-go/ffmpeg/avutil"
+import "github.com/avsuite-go/ffmpeg/avutil"
 
 // frameProperty is the part that is common to the information about a frame that does not depend on the audio channels.
 type frameProperty struct{}

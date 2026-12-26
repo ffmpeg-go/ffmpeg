@@ -21,7 +21,7 @@ import (
 	"net/http/cookiejar"
 	"slices"
 
-	"github.com/ffmpeg-go/ffmpeg/avformat"
+	"github.com/avsuite-go/ffmpeg/avformat"
 )
 
 // Shared has the cookies and the connections that several files have in common. Put it in the field Shared of
