@@ -24,34 +24,39 @@ import (
 	"github.com/ffmpeg-go/ffmpeg/avfilter/draw"
 	"github.com/ffmpeg-go/ffmpeg/avutil"
 	"github.com/ffmpeg-go/ffmpeg/avutil/eval"
+	"github.com/ffmpeg-go/ffmpeg/internal/kernel"
 	"github.com/ffmpeg-go/ffmpeg/internal/libm"
 	"github.com/ffmpeg-go/ffmpeg/internal/stillimage"
 	"github.com/ffmpeg-go/ffmpeg/swscale"
 )
 
-// toneComponent describes how one color component is in the memory.
-type toneComponent struct {
-	plane, first, step int
-	divideX, divideY   int     // The number of columns and rows for one value.
-	black              float32 // The value for black.
+// tonePlane describes one plane of the picture. The rows of RGB have three values for each column.
+type tonePlane struct {
+	width            int // The number of values in a row.
+	values           int // The number of values for one column.
+	divideX, divideY int // The number of columns and rows for one value.
+	black            byte
+	colors           []float32 // The present color for each value, without the value for black.
+	offsets          []float32 // The value for black, for each value.
+	sums             []float32 // The colors with the value for black.
+	history          []byte    // A ring of rows. In a plane with fewer rows, the ring still has all rows.
+	factors          []float32 // The strength of the color for each value of a row.
+	// These tables have the names of the tones: the factor for the color, and the value to add. They are empty if the picture
+	// does not show the names.
+	axisFactors, axisValues []float32
 }
 
 // tonePainter draws the pictures of the filter showcqt.
 type tonePainter struct {
-	components [3]toneComponent
-	bar        int
-	limit      float32 // A bar has its full color below this part of its height.
-	colors     [][3]float32
-	heights    []float32
-	inverses   []float32
-	factors    []float32     // The strength of the color for each column of a row.
-	axis       *avutil.Frame // The names of the tones. It is nil if the picture does not show them.
-	axisHeight int
-
-	history  [][]byte // A ring of rows for each plane. In a plane with fewer rows, the ring still has all rows.
-	widths   []int    // The number of bytes in a row of each plane.
-	rows     int
-	position int // The newest row.
+	planes   []tonePlane
+	bar      int
+	axis     int
+	limit    float32 // A bar has its full color below this part of its height.
+	heights  []float32
+	inverses []float32
+	factors  []float32 // The strength of the color for each column of a row.
+	rows     int       // The number of rows in the history.
+	position int       // The newest row.
 }
 
 // newTonePainter makes the painter.
@@ -61,37 +66,32 @@ type tonePainter struct {
 //   - format: the pixel format of the output.
 func newTonePainter(p *tonePlot, format avutil.PixelFormat) tonePainter {
 	t := tonePainter{
-		bar: p.bar, limit: p.transparency, colors: make([][3]float32, p.width), heights: make([]float32, len(p.frequencies)),
-		inverses: make([]float32, p.width), factors: make([]float32, p.width), axisHeight: p.axis, rows: p.history,
+		bar: p.bar, axis: p.axis, limit: p.transparency, rows: p.history,
+		heights: make([]float32, len(p.frequencies)), inverses: make([]float32, p.width), factors: make([]float32, p.width),
 	}
-	if format == avutil.PixelFormatRGB24 {
-		for i := range t.components {
-			t.components[i] = toneComponent{first: i, step: 3, divideX: 1, divideY: 1}
+	switch format {
+	case avutil.PixelFormatRGB24:
+		t.planes = []tonePlane{{values: 3, divideX: 1, divideY: 1}}
+	default:
+		chroma := tonePlane{values: 1, divideX: 1, divideY: 1, black: 128}
+		if format != avutil.PixelFormatYUV444P {
+			chroma.divideX = 2
 		}
-		t.widths = []int{3 * p.width}
-	} else {
-		t.widths = []int{p.width, p.width, p.width}
-		for i := range t.components {
-			c := toneComponent{plane: i, step: 1, divideX: 1, divideY: 1, black: 128}
-			if i == 0 {
-				c.black = 16
-			} else {
-				if format != avutil.PixelFormatYUV444P {
-					c.divideX = 2
-				}
-				if format == avutil.PixelFormatYUV420P {
-					c.divideY = 2
-				}
-			}
-			t.widths[i] /= c.divideX
-			t.components[i] = c
+		if format == avutil.PixelFormatYUV420P {
+			chroma.divideY = 2
 		}
+		t.planes = []tonePlane{{values: 1, divideX: 1, divideY: 1, black: 16}, chroma, chroma}
 	}
-	t.history = make([][]byte, len(t.widths))
-	for i, width := range t.widths {
-		t.history[i] = make([]byte, width*p.history)
-		for j := range t.history[i] {
-			t.history[i][j] = byte(t.components[i].black)
+	for i := range t.planes {
+		plane := &t.planes[i]
+		plane.width = p.width / plane.divideX * plane.values
+		plane.colors, plane.offsets, plane.sums = make([]float32, plane.width), make([]float32, plane.width), make([]float32, plane.width)
+		plane.factors, plane.history = make([]float32, plane.width), make([]byte, plane.width*p.history)
+		for x := range plane.offsets {
+			plane.offsets[x] = float32(plane.black)
+		}
+		for x := range plane.history {
+			plane.history[x] = plane.black
 		}
 	}
 	return t
@@ -124,7 +124,7 @@ func (t *tonePainter) setBars(p *tonePlot) {
 	for i, power := range p.powers {
 		t.heights[i] = float32(float32(p.barVolumes[i]*.5) * (power[0] + power[1]))
 	}
-	for x := range t.colors {
+	for x := range t.inverses {
 		height := t.heights[x]
 		if n := p.perColumn; n > 1 {
 			height = 0
@@ -143,9 +143,8 @@ func (t *tonePainter) setBars(p *tonePlot) {
 // Parameters:
 //   - p: the filter with the powers for each frequency.
 func (t *tonePainter) setColors(p *tonePlot) {
-	rgb := t.components[0].step == 3
 	n := p.perColumn
-	for x := range t.colors {
+	for x := range t.inverses {
 		var left, right float32
 		for i := n * x; i < n*x+n; i++ {
 			left += float32(p.powers[i][0] * p.historyVolumes[i])
@@ -159,31 +158,85 @@ func (t *tonePainter) setColors(p *tonePlot) {
 			sum := float32(p.scheme[i]*left) + float32(p.scheme[i+3]*right)
 			color[i] = changeGamma(min(1, sum), p.historyGamma)
 		}
-		if rgb {
-			for i := range color {
-				t.colors[x][i] = float32(255 * color[i])
+		if len(t.planes) == 1 {
+			for i, v := range color {
+				t.planes[0].colors[3*x+i] = float32(255 * v)
 			}
 			continue
 		}
 		for i, row := range p.matrix {
-			t.colors[x][i] = float32(row[0]*color[0]) + float32(row[1]*color[1]) + float32(row[2]*color[2])
+			if plane := &t.planes[i]; x%plane.divideX == 0 {
+				plane.colors[x/plane.divideX] = float32(row[0]*color[0]) + float32(row[1]*color[1]) + float32(row[2]*color[2])
+			}
+		}
+	}
+	for i := range t.planes {
+		plane := &t.planes[i]
+		for x, v := range plane.colors {
+			plane.sums[x] = v + plane.offsets[x]
 		}
 	}
 }
 
-// nearest returns the nearest integer. It uses the lowest 8 bits.
+// nearest returns the lowest 8 bits of the nearest integer.
 //
 // Parameters:
-//   - v: the number.
-func nearest(v float32) byte { return byte(int32(math.RoundToEven(float64(v)))) }
+//   - v: a number from -2^22 to 2^22.
+func nearest(v float32) byte {
+	// The sum is so large that its lowest bit is 1. Thus the addition rounds the number.
+	return byte(math.Float32bits(v + 3<<22))
+}
+
+// mixRow is the function that calculates a row of a picture.
+var mixRow = kernel.New(mixRowPlain)
+
+// mixRowPlain multiplies colors with factors, adds offsets and rounds the results.
+//
+// Parameters:
+//   - dst: the row.
+//   - colors, factors, offsets: the values. They have the same length as dst.
+func mixRowPlain(dst []byte, colors, factors, offsets []float32) {
+	colors, factors, offsets = colors[:len(dst)], factors[:len(dst)], offsets[:len(dst)]
+	for x := range dst {
+		dst[x] = nearest(float32(colors[x]*factors[x]) + offsets[x])
+	}
+}
+
+// barRow is the function that calculates the strength of the colors for one row of the bars.
+var barRow = kernel.New(barRowPlain)
+
+// barRowPlain calculates the strength of the colors. It increases from the top of a bar to its bottom.
+//
+// Parameters:
+//   - dst: the strength for each column. It is 0 above the bar.
+//   - heights: the heights of the bars.
+//   - inverses: the inverse values of the heights.
+//   - low: the height of the row.
+//   - limit: the bar has its full color below this part of its height.
+func barRowPlain(dst, heights, inverses []float32, low, limit float32) {
+	heights, inverses = heights[:len(dst)], inverses[:len(dst)]
+	scale := 1 / limit
+	for x := range dst {
+		dst[x] = 0
+		if height := heights[x]; height > low {
+			factor := float32((height - low) * inverses[x])
+			if factor < limit {
+				dst[x] = float32(factor * scale)
+			} else {
+				dst[x] = 1
+			}
+		}
+	}
+}
 
 // addHistory adds a row to the history.
 func (t *tonePainter) addHistory() {
 	t.position = (t.position + t.rows - 1) % t.rows
-	for i, c := range t.components {
-		line := t.history[c.plane][t.position*t.widths[c.plane]:][:t.widths[c.plane]]
-		for x, position := 0, c.first; x < len(t.colors); x, position = x+c.divideX, position+c.step {
-			line[position] = nearest(t.colors[x][i] + c.black)
+	for i := range t.planes {
+		plane := &t.planes[i]
+		line := plane.history[t.position*plane.width:][:plane.width]
+		for x, v := range plane.sums {
+			line[x] = nearest(v)
 		}
 	}
 }
@@ -194,85 +247,89 @@ func (t *tonePainter) addHistory() {
 //   - picture: the picture.
 func (t *tonePainter) paint(picture *avutil.Frame) {
 	for y := range t.bar {
-		t.paintBars(picture, y)
+		low := float32(float32(t.bar-y) * (1 / float32(t.bar)))
+		barRow.Best(t.factors, t.heights, t.inverses, low, t.limit)
+		for i := range t.planes {
+			plane := &t.planes[i]
+			if y%plane.divideY == 0 {
+				mixRow.Best(plane.row(picture, i, y), plane.colors, plane.expand(t.factors), plane.offsets)
+			}
+		}
 	}
-	for y := range t.axisHeight {
-		t.paintAxis(picture, y)
-	}
-	top := t.bar + t.axisHeight
-	for p, history := range t.history {
-		divide := t.components[p].divideY
-		for y := 0; y < t.rows; y += divide {
-			start := (t.position + y) % t.rows * t.widths[p]
-			copy(picture.Data[p][(top+y)/divide*picture.Linesize[p]:], history[start:][:t.widths[p]])
+	for i := range t.planes {
+		plane := &t.planes[i]
+		for y := 0; y < t.axis; y += plane.divideY {
+			start, line := y/plane.divideY*plane.width, plane.row(picture, i, t.bar+y)
+			mixRow.Best(line, plane.sums, plane.axisFactors[start:], plane.axisValues[start:])
+		}
+		for y := 0; y < t.rows; y += plane.divideY {
+			start := (t.position + y) % t.rows * plane.width
+			copy(plane.row(picture, i, t.bar+t.axis+y), plane.history[start:])
 		}
 	}
 }
 
-// paintBars draws one row of the bars.
+// row returns the values of a row.
 //
 // Parameters:
 //   - picture: the picture.
-//   - y: the row.
-func (t *tonePainter) paintBars(picture *avutil.Frame, y int) {
-	low := float32(float32(t.bar-y) * (1 / float32(t.bar)))
-	for x := range t.factors {
-		t.factors[x] = 0
-		if height := t.heights[x]; height > low {
-			factor := float32((height - low) * t.inverses[x])
-			if factor < t.limit {
-				t.factors[x] = float32(factor * (1 / t.limit))
-			} else {
-				t.factors[x] = 1
-			}
-		}
-	}
-	for i, c := range t.components {
-		if y%c.divideY != 0 {
-			continue
-		}
-		line := picture.Data[c.plane][y/c.divideY*picture.Linesize[c.plane]:]
-		for x, position := 0, c.first; x < len(t.colors); x, position = x+c.divideX, position+c.step {
-			line[position] = nearest(float32(t.factors[x]*t.colors[x][i]) + c.black)
-		}
-	}
+//   - i: the index of the plane.
+//   - y: the row in the picture.
+func (p *tonePlane) row(picture *avutil.Frame, i, y int) []byte {
+	return picture.Data[i][y/p.divideY*picture.Linesize[i]:][:p.width]
 }
 
-// paintAxis draws one row of the names of the tones above the present colors.
+// expand returns the factor for each value of a row.
 //
 // Parameters:
-//   - picture: the picture.
-//   - y: the row in the axis.
-func (t *tonePainter) paintAxis(picture *avutil.Frame, y int) {
-	for i, c := range t.components {
-		if y%c.divideY != 0 {
+//   - factors: the factor for each column.
+func (p *tonePlane) expand(factors []float32) []float32 {
+	if p.width == len(factors) {
+		return factors
+	}
+	if p.values == 1 {
+		for x := range p.factors {
+			p.factors[x] = factors[x*p.divideX]
+		}
+		return p.factors
+	}
+	for x, v := range factors {
+		copy(p.factors[x*p.values:], []float32{v, v, v})
+	}
+	return p.factors
+}
+
+// setAxis calculates the tables for the names of the tones.
+//
+// Parameters:
+//   - axis: the picture with the names, with the format RGBA or YUVA444P. If it is nil, there are no names.
+//   - i: the index of the plane.
+//   - height: the height of the axis.
+func (p *tonePlane) setAxis(axis *avutil.Frame, i, height int) {
+	count, rows := p.divideX*p.divideY, height/p.divideY
+	p.axisFactors, p.axisValues = make([]float32, p.width*rows), make([]float32, p.width*rows)
+	for j := range p.axisValues {
+		p.axisFactors[j] = 1
+		if axis == nil {
 			continue
 		}
-		line := picture.Data[c.plane][(t.bar+y)/c.divideY*picture.Linesize[c.plane]:]
-		count := c.divideX * c.divideY
-		for x, position := 0, c.first; x < len(t.colors); x, position = x+c.divideX, position+c.step {
-			color := t.colors[x][i] + c.black
-			if t.axis == nil {
-				line[position] = nearest(color)
-				continue
-			}
-			// The value is the average of the pixels for one chroma value.
-			sum, rest, total := float32(0), float32(1), 0
-			for j := range count {
-				value, alpha := t.axisPixel(i, x+j%c.divideX, y+j/c.divideX)
-				factor := float32(1 / float32(count) / 255 * float32(alpha))
-				sum += float32(factor * float32(value))
-				rest -= factor
-				total += int(alpha)
-			}
-			switch total {
-			case 0:
-				line[position] = nearest(color)
-			case 255 * count:
-				line[position], _ = t.axisPixel(i, x, y)
-			default:
-				line[position] = nearest(sum + float32(rest*color))
-			}
+		x, y := j%p.width/p.values*p.divideX, j/p.width*p.divideY
+		// A chroma value uses the average of the pixels in its block.
+		sum, rest, total := float32(0), float32(1), 0
+		for k := range count {
+			value, alpha := axisPixel(axis, i+j%p.width%p.values, x+k%p.divideX, y+k/p.divideX)
+			factor := float32(1 / float32(count) / 255 * float32(alpha))
+			sum += float32(factor * float32(value))
+			rest -= factor
+			total += int(alpha)
+		}
+		switch total {
+		case 0:
+		case 255 * count:
+			value, _ := axisPixel(axis, i+j%p.width%p.values, x, y)
+			p.axisFactors[j], p.axisValues[j] = 0, float32(value)
+		default:
+			p.axisFactors[j], p.axisValues[j] = rest, sum
 		}
 	}
 }
@@ -280,23 +337,36 @@ func (t *tonePainter) paintAxis(picture *avutil.Frame, y int) {
 // axisPixel returns one color component and the alpha of a pixel in the axis.
 //
 // Parameters:
+//   - axis: the picture with the names of the tones.
 //   - i: the color component.
 //   - x, y: the position.
-func (t *tonePainter) axisPixel(i, x, y int) (value, alpha byte) {
-	if t.axis.PixelFormat == avutil.PixelFormatRGBA {
-		pixel := t.axis.Data[0][y*t.axis.Linesize[0]+4*x:][:4]
+func axisPixel(axis *avutil.Frame, i, x, y int) (value, alpha byte) {
+	if axis.PixelFormat == avutil.PixelFormatRGBA {
+		pixel := row(axis, y)[4*x:][:4]
 		return pixel[i], pixel[3]
 	}
-	return t.axis.Data[i][y*t.axis.Linesize[i]+x], t.axis.Data[3][y*t.axis.Linesize[3]+x]
+	return axis.Data[i][y*axis.Linesize[i]+x], axis.Data[3][y*axis.Linesize[3]+x]
 }
 
-// loadAxis reads the axis from a file or draws it.
+// loadAxis reads the names of the tones from a file or draws them.
 //
 // Parameters:
 //   - p: the filter.
 func (t *tonePainter) loadAxis(p *tonePlot) error {
+	axis, err := p.makeAxis()
+	for i := range t.planes {
+		t.planes[i].setAxis(axis, i, t.axis)
+	}
+	if axis != nil {
+		axis.Release()
+	}
+	return err
+}
+
+// makeAxis returns the picture with the names of the tones, or nil if the filter does not show them.
+func (p *tonePlot) makeAxis() (*avutil.Frame, error) {
 	if !p.showAxis {
-		return nil
+		return nil, nil
 	}
 	var source *avutil.Frame
 	var err error
@@ -307,24 +377,24 @@ func (t *tonePainter) loadAxis(p *tonePlot) error {
 	}
 	if source == nil {
 		if source, err = p.drawAxis(); err != nil {
-			return err
+			return nil, err
 		}
 	}
 	defer source.Release()
 	format := avutil.PixelFormatYUVA444P
-	if t.components[0].step == 3 {
+	if p.context.Outputs[0].PixelFormat == avutil.PixelFormatRGB24 {
 		format = avutil.PixelFormatRGBA
 	}
 	axis := &avutil.Frame{PixelFormat: format, Width: p.width, Height: p.axis}
 	if err := axis.AllocateImage(); err != nil {
-		return err
+		return nil, err
 	}
 	source.Color = avutil.Color{}
 	if err := swscale.New(swscale.DefaultOptions()).Scale(axis, source); err != nil {
-		return err
+		axis.Release()
+		return nil, err
 	}
-	t.axis = axis
-	return nil
+	return axis, nil
 }
 
 // colorFunctions has the functions for the expression of the font color.
@@ -373,11 +443,4 @@ func (p *tonePlot) drawAxis() (*avutil.Frame, error) {
 		}
 	}
 	return axis, nil
-}
-
-// close releases the memory.
-func (t *tonePainter) close() {
-	if t.axis != nil {
-		t.axis.Release()
-	}
 }

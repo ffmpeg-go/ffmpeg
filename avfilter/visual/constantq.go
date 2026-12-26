@@ -563,9 +563,3 @@ func (w *wavelet) powers(spectrum []tx.Complex[float32]) [2]float32 {
 		float32(left.Re*left.Re) + float32(left.Im*left.Im), float32(right.Re*right.Re) + float32(right.Im*right.Im),
 	}
 }
-
-// Close implements [avfilter.Closer].
-func (p *tonePlot) Close() {
-	p.painter.close()
-	p.pictureOutput.Close()
-}
