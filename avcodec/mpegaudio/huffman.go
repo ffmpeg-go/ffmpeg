@@ -40,29 +40,60 @@ var huffmanTables = [32]huffmanTable{
 	{15, 4}, {15, 5}, {15, 6}, {15, 7}, {15, 8}, {15, 9}, {15, 11}, {15, 13},
 }
 
+// pairList returns the codes of a table for pairs of values. A symbol has the first value in the bits from 4, and the second
+// value in the bits below them.
+//
+// Parameters:
+//   - index: the index in huffmanCounts.
+func pairList(index int) []bitio.Code {
+	at := 0
+	for _, count := range huffmanCounts[:index] {
+		at += count
+	}
+	count := huffmanCounts[index]
+	return bitio.CodesFromLengths(huffmanLengths[at:][:count], huffmanSymbols[at:][:count])
+}
+
+// PairCodes returns the codes of a table for pairs of values, and the number of bits that the table adds to the value 15. The
+// symbol is the first value multiplied by 16, plus the second value.
+//
+// Parameters:
+//   - table: the number of the table in the stream, from 0 to 31. The result is empty if there is no such table.
+func PairCodes(table int) (codes []bitio.Code, extra int) {
+	t := huffmanTables[table]
+	if t.index == 0 {
+		return nil, 0
+	}
+	return pairList(t.index - 1), t.extra
+}
+
+// QuadCodes returns the codes of a table for groups of four values that are 0, 1 or -1. The bits of the symbol tell which values
+// are not zero. The first value has the highest bit.
+//
+// Parameters:
+//   - table: the number of the table in the stream, which is 0 or 1.
+func QuadCodes(table int) []bitio.Code {
+	return bitio.Codes(quadLengths[table][:], quadCodes[table][:])
+}
+
 // huffmanCodes contains the codes for pairs of values. A symbol has the first value in the bits from 5, and the second value
 // in the bits 0 to 3. Bit 4 is set if both values are not zero.
 var huffmanCodes = func() (tables [15]*bitio.VLC) {
-	at := 0
-	for i, count := range huffmanCounts {
-		symbols := make([]int16, count)
-		for j, s := range huffmanSymbols[at:][:count] {
-			high, low := int16(s>>4), int16(s&15)
-			if symbols[j] = high<<5 | low; high != 0 && low != 0 {
-				symbols[j] |= 1 << 4
+	for i := range tables {
+		codes := pairList(i)
+		for j := range codes {
+			high, low := codes[j].Symbol>>4, codes[j].Symbol&15
+			if codes[j].Symbol = high<<5 | low; high != 0 && low != 0 {
+				codes[j].Symbol |= 1 << 4
 			}
 		}
-		tables[i] = bitio.MustVLC(7, bitio.CodesFromLengths(huffmanLengths[at:][:count], symbols))
-		at += count
+		tables[i] = bitio.MustVLC(7, codes)
 	}
 	return tables
 }()
 
 // quadTables contains the codes for groups of four values that are 0, 1 or -1.
-var quadTables = [2]*bitio.VLC{
-	bitio.MustVLC(6, bitio.Codes(quadLengths[0][:], quadCodes[0][:])),
-	bitio.MustVLC(4, bitio.Codes(quadLengths[1][:], quadCodes[1][:])),
-}
+var quadTables = [2]*bitio.VLC{bitio.MustVLC(6, QuadCodes(0)), bitio.MustVLC(4, QuadCodes(1))}
 
 // quarterPowers contains 2^(i/4).
 var quarterPowers = [4]float64{1, 1.18920711500272106672, math.Sqrt2, 1.68179283050742908606}

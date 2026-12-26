@@ -149,6 +149,7 @@ func TestSinglePrecision(t *testing.T) {
 		{"Atan32", Atan32, math.Inf(1), 0x2ffcfd5a},
 		{"Log232", Log232, math.Inf(1), 0xa0e9b57c},
 		{"Log32", Log32, math.Inf(1), 0x7a77ea6c},
+		{"Log1032", Log1032, math.Inf(1), 0xceb1bccc},
 		{"Exp232", Exp232, 150, 0xec3e3b29},
 		{"Exp32", Exp32, 100, 0xc214ff4f},
 		{"Pow32 base", func(x float32) float32 { return Pow32(x, 0.29) }, math.Inf(1), 0xdaf202cd},
