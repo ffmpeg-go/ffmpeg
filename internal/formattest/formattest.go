@@ -59,8 +59,9 @@ func Write(tb testing.TB, format string, f File) []byte {
 		tb.Fatal(err)
 	}
 	for _, p := range f.Packets {
-		p.Rescale(bases[p.Stream], out.Streams[p.Stream].TimeBase)
-		if err := out.WritePacket(&p); err != nil {
+		shared := p.Share() // The output releases the packet.
+		shared.Rescale(bases[p.Stream], out.Streams[p.Stream].TimeBase)
+		if err := out.WritePacket(shared); err != nil {
 			tb.Fatal(err)
 		}
 	}

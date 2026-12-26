@@ -43,9 +43,6 @@ var metadataNames = []avutil.TagName{
 // streamTags lists the chunks that contain metadata for one stream.
 var streamTags = strings.Fields("strn isbj inam iart icop icmt ignr ipod isof")
 
-// unofficialTags lists codes that only some programs use.
-var unofficialTags = avformat.ParseTags("hevc: HEVC H265")
-
 // bottomUp is the text at the end of the extradata if the first row of the picture is the bottom row.
 const bottomUp = "BottomUp\x00"
 
@@ -471,7 +468,7 @@ func (h *headerReader) readVideo(s *stream, size uint32) error {
 		s.setPalette()
 	}
 	s.Type = avcodec.Video
-	s.ID = avformat.TagTables{riff.VideoTags, isom.VideoTags, unofficialTags}.Codec(b.Tag)
+	s.ID = avformat.TagTables{riff.VideoTags, isom.VideoTags, riff.UnofficialTags}.Codec(b.Tag)
 
 	// The parser finds the type of the picture, which is necessary for the presentation times.
 	s.Parsing = avformat.ParseHeaders

@@ -914,7 +914,7 @@ demuxer,aqtitle,core,yes,todo,,libavformat/aqtitledec.c libavformat/subtitles.c,
 demuxer,argo_asf,core,yes,todo,,libavformat/argo_asf.c,
 demuxer,argo_brp,core,yes,todo,,libavformat/argo_brp.c libavformat/argo_asf.c,
 demuxer,argo_cvg,core,yes,todo,,libavformat/argo_cvg.c,
-demuxer,asf,core,yes,todo,,libavformat/asfdec_f.c libavformat/asf.c libavformat/asfcrypt.c libavformat/asf_tags.c,riffdec
+demuxer,asf,core,yes,done,avformat/asf,libavformat/asfdec_f.c libavformat/asf.c libavformat/asfcrypt.c libavformat/asf_tags.c,riffdec
 demuxer,ass,core,yes,done,avformat/textsub,libavformat/assdec.c libavformat/subtitles.c,
 demuxer,ast,core,yes,todo,,libavformat/ast.c libavformat/astdec.c,
 demuxer,astc,core,yes,todo,,libavformat/astcdec.c,
@@ -1269,8 +1269,8 @@ muxer,aptx_hd,core,yes,todo,,libavformat/rawenc.c,
 muxer,apv,core,yes,done,avformat/elementary,libavformat/apvenc.c,
 muxer,argo_asf,core,yes,todo,,libavformat/argo_asf.c,
 muxer,argo_cvg,core,yes,todo,,libavformat/argo_cvg.c,
-muxer,asf,core,yes,todo,,libavformat/asfenc.c libavformat/asf.c libavformat/asf_tags.c,riffenc
-muxer,asf_stream,core,yes,todo,,,asf_muxer
+muxer,asf,core,yes,done,avformat/asf,libavformat/asfenc.c libavformat/asf.c libavformat/asf_tags.c,riffenc
+muxer,asf_stream,core,yes,done,avformat/asf,,asf_muxer
 muxer,ass,core,yes,done,avformat/textsub,libavformat/assenc.c,
 muxer,ast,core,yes,todo,,libavformat/ast.c libavformat/astenc.c,
 muxer,astc,core,yes,todo,,libavformat/astcenc.c,

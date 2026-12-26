@@ -181,7 +181,8 @@ func (d *demuxer) readSummary(in *avformat.Input, end int64) error {
 		if size == math.MaxUint32 || r.Size() >= 0 && int64(size) > r.Size() {
 			return avutil.ErrInvalidData
 		}
-		value, _ := r.UTF16(int64(size), d.order)
+		value, used := r.UTF16(int64(size), d.order)
+		r.Skip(int64(size) - used)
 		key, _, _ = strings.Cut(key, "\x00")
 		in.Metadata.Set(key, value)
 	}

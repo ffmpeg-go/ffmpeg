@@ -45,10 +45,12 @@ func (d *demuxer) openSubtitles(s *stream, p *avcodec.Packet) bool {
 		return false
 	}
 	r := avformat.NewMemoryReader(append([]byte(nil), p.Data[7:]...))
-	title, err := r.UTF16(int64(r.Uint32(binary.LittleEndian)), binary.LittleEndian)
-	if err != nil {
+	size := int64(r.Uint32(binary.LittleEndian))
+	if size > r.Size()-r.Tell() {
 		return false
 	}
+	title, used := r.UTF16(size, binary.LittleEndian)
+	r.Skip(size - used)
 	if title != "" {
 		s.Metadata.Set("title", title)
 	}

@@ -111,6 +111,7 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avformat/ivf` | IVF files with VP8, VP9 or AV1 video |
 | `avformat/caf` | Core Audio Format (CAF) files with PCM, ALAC, FLAC, AMR and other audio |
 | `avformat/avi` | The demuxer for AVI and AMV files: both types of index, OpenDML files, files that are not interleaved, palettes, DV frames and subtitles in the file |
+| `avformat/asf` | The demuxer and the muxers for ASF files, which are the files of Windows Media (WMV and WMA): metadata, pictures, languages, chapters, the index, and data with a key that you give with `-cryptokey` |
 | `avformat/dv` | The demuxer for raw DV files, and the separation of DV frames into video and audio for the AVI and MOV demuxers |
 | `avformat/image2` | Pictures: a sequence of files with a number in their names, the files that agree with a pattern, and many pictures in one file or pipe. The file `formats.go` finds the format of a picture from its first bytes |
 | `avformat/gif`, `avformat/apng`, `avformat/webp`, `avformat/jpegxl` | Animated pictures. The package `avformat/jpegxl` has only a demuxer |

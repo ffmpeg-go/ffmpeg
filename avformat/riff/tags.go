@@ -186,6 +186,9 @@ evc: evc1
 rv60: RV60
 `)
 
+// UnofficialTags lists codes for video that only some programs use.
+var UnofficialTags = avformat.ParseTags("hevc: HEVC H265")
+
 // AudioTags lists the codes in a WAVE header. The first code of a codec is the usual one.
 var AudioTags = avformat.ParseTags(`
 pcm_s16le: 0x1

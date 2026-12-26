@@ -23,6 +23,8 @@ import (
 	"fmt"
 	"io"
 	"slices"
+	"unicode/utf16"
+	"unicode/utf8"
 )
 
 // fileBufferSize is the size of the buffer for output to a file. Large blocks are faster on network drives.
@@ -263,6 +265,27 @@ func (w *Writer) Big32(v uint32) { binary.BigEndian.PutUint32(w.field(4), v) }
 
 // Big64 writes a number as 8 big-endian bytes.
 func (w *Writer) Big64(v uint64) { binary.BigEndian.PutUint64(w.field(8), v) }
+
+// UTF16 writes a text with 16 bits for each unit in the little-endian order, and a zero after it. The function ignores bytes
+// that are not correct UTF-8. The result is the number of bytes.
+//
+// Parameters:
+//   - text: the text.
+func (w *Writer) UTF16(text string) int {
+	start := w.Tell()
+	for len(text) > 0 {
+		c, size := utf8.DecodeRuneInString(text)
+		text = text[size:]
+		if c == utf8.RuneError && size == 1 {
+			continue
+		}
+		for _, unit := range utf16.AppendRune(nil, c) {
+			w.Uint16(unit)
+		}
+	}
+	w.Uint16(0)
+	return int(w.Tell() - start)
+}
 
 // LEB128 writes a number with 7 bits in each byte. Refer to [Reader.LEB128].
 func (w *Writer) LEB128(v uint32) {

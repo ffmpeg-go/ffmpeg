@@ -89,6 +89,27 @@ func TestAVIAgainstFFmpeg(t *testing.T) {
 	})
 }
 
+// TestASFAgainstFFmpeg compares the ASF demuxer and the ASF muxers with the C version.
+func TestASFAgainstFFmpeg(t *testing.T) {
+	compareDemuxers(t, []madeFile{
+		{name: "usual.wmv", options: "-c:v wmv2 -g 9 -c:a wmav2", read: []string{"-no_resync_search 1"}},
+		{name: "tracks.asf", options: "-map 1 -map 0 -map 1 -c:v msmpeg4v3 -g 5 -c:a:0 mp2 -c:a:1 wmav1 -packet_size 900 -aspect 16:9 " +
+			"-metadata title=T -metadata album=A -metadata:s:0 language=eng -metadata:s:2 language=ger"},
+		{name: "reorder.asf", options: "-c:v mpeg4 -bf 2 -c:a pcm_s16le"},
+		{name: "small.wma", options: "-vn -c:a wmav2 -packet_size 100"},
+	})
+	var all []comparison
+	for _, options := range []string{
+		"-c:v mpeg4 -g 5 -c:a pcm_s16le", "-c:v mpeg4 -bf 1 -c:a mp2 -packet_size 1000 -metadata creation_time=2020-02-03T04:05:06",
+		"-c:v mpeg2video -r 25 -c:a ac3 -metadata:s:a language=fre -metadata comment=C -metadata title=T", "-vn -c:a flac -packet_size 100",
+	} {
+		for _, format := range []string{"asf", "asf_stream"} {
+			all = append(all, comparison{args: "-f lavfi -i testsrc=s=64x64:d=2 -f lavfi -i sine=440:d=2 -bitexact " + options + " -f " + format + " OUT/a.asf"})
+		}
+	}
+	compareAll(t, "../../avformat/asf/testdata", all)
+}
+
 // TestDVAgainstFFmpeg compares the DV demuxer with the C version.
 func TestDVAgainstFFmpeg(t *testing.T) {
 	const size = "#dimensions" // The decoder gives the size, and there is no DV decoder yet.

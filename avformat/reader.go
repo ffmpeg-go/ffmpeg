@@ -25,6 +25,7 @@ import (
 	"fmt"
 	"io"
 	"unicode/utf16"
+	"unicode/utf8"
 
 	"github.com/ffmpeg-go/ffmpeg/avcodec"
 	"github.com/ffmpeg-go/ffmpeg/avutil"
@@ -365,25 +366,35 @@ func (r *Reader) Line(most int) string {
 	}
 }
 
-// UTF16 reads a text with 16 bits for each character. The text ends at the first zero, but the function reads all bytes.
+// UTF16 reads a text with 16 bits for each unit. The text ends at a zero, at a unit that is not correct, or after size bytes.
 //
 // Parameters:
-//   - size: the number of bytes.
+//   - size: the largest number of bytes.
 //   - order: the byte order.
-func (r *Reader) UTF16(size int64, order binary.ByteOrder) (string, error) {
-	data, err := r.Bytes(size)
-	if err != nil {
-		return "", err
+//
+// The result used is the number of bytes that the function read. It can be less than size.
+func (r *Reader) UTF16(size int64, order binary.ByteOrder) (text string, used int64) {
+	var b []byte
+	// next reads a unit. There are only zeros after the last byte.
+	next := func() rune {
+		if used += 2; used > size {
+			return 0
+		}
+		return rune(r.Uint16(order))
 	}
-	units := make([]uint16, 0, len(data)/2)
-	for ; len(data) > 1; data = data[2:] {
-		unit := order.Uint16(data)
-		if unit == 0 {
+	for used+1 < size {
+		c := next()
+		if utf16.IsSurrogate(c) {
+			if c = utf16.DecodeRune(c, next()); c == utf8.RuneError {
+				break
+			}
+		}
+		if c == 0 {
 			break
 		}
-		units = append(units, unit)
+		b = utf8.AppendRune(b, c)
 	}
-	return string(utf16.Decode(units)), nil
+	return string(b), used
 }
 
 // ReadPacket reads the data of a packet. If the input ends early, the packet is short and is marked as

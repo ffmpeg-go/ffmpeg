@@ -250,6 +250,9 @@ func (in *Input) findFormat(name string) (*DemuxerDescriptor, int) {
 // ProbeSize returns the number of bytes that the program reads to find the stream information.
 func (in *Input) ProbeSize() int64 { return int64(in.options.probeSize) }
 
+// Key returns the key for encrypted data. It is empty if the user did not give it.
+func (in *Input) Key() []byte { return in.options.key }
+
 // StreamLimit returns the largest permitted number of streams.
 func (in *Input) StreamLimit() int { return in.options.maxStreams }
 

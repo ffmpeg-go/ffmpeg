@@ -78,6 +78,7 @@ import (
 	_ "github.com/ffmpeg-go/ffmpeg/avformat/amr"
 	_ "github.com/ffmpeg-go/ffmpeg/avformat/ape"
 	_ "github.com/ffmpeg-go/ffmpeg/avformat/apng"
+	_ "github.com/ffmpeg-go/ffmpeg/avformat/asf"
 	_ "github.com/ffmpeg-go/ffmpeg/avformat/au"
 	_ "github.com/ffmpeg-go/ffmpeg/avformat/avi"
 	_ "github.com/ffmpeg-go/ffmpeg/avformat/caf"
