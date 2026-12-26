@@ -298,13 +298,7 @@ const NotFound = math.MinInt32
 //
 // If the frame is complete, the function returns it and true. It uses the memory of data if this is possible.
 func (c *Combiner) Combine(next int, data []byte) (frame []byte, complete bool) {
-	if c.returnedCopy {
-		c.buffer, c.returnedCopy = c.buffer[:0], false
-	}
-	if len(c.carry) > 0 {
-		c.buffer = append(c.buffer, c.carry...)
-		c.carry = c.carry[:0]
-	}
+	c.Pending()
 	if next > len(data) {
 		return nil, false
 	}
@@ -422,3 +416,14 @@ func (c *Combiner) examine(data []byte) {
 
 // Carried returns the bytes at the start of the next frame that came before its limit was known.
 func (c *Combiner) Carried() []byte { return c.carry }
+
+// Pending returns the bytes at the start of the present frame that came with the calls before this one. They are valid until the
+// next call of [Combiner.Combine].
+func (c *Combiner) Pending() []byte {
+	if c.returnedCopy {
+		c.buffer, c.returnedCopy = c.buffer[:0], false
+	}
+	c.buffer = append(c.buffer, c.carry...)
+	c.carry = c.carry[:0]
+	return c.buffer
+}

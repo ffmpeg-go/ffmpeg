@@ -89,6 +89,11 @@ type (
 		frameProperty
 		Data string
 	}
+	// FrameGainMap has the parameters of a gain map.
+	FrameGainMap struct {
+		frameProperty
+		GainMap
+	}
 )
 
 // FrameDataName implements [avutil.FrameData].
@@ -126,3 +131,6 @@ func (FrameICCProfile) FrameDataName() string { return "ICC profile" }
 
 // FrameDataName implements [avutil.FrameData].
 func (FrameEXIF) FrameDataName() string { return "EXIF metadata" }
+
+// FrameDataName implements [avutil.FrameData].
+func (FrameGainMap) FrameDataName() string { return "Gain map parameters" }
