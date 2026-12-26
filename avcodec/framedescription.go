@@ -133,3 +133,19 @@ func (t FrameTimecodes) Describe(_ *avutil.Frame, o avutil.DescribeOptions) stri
 	}
 	return strings.Join(texts, ", ")
 }
+
+// Describe implements [avutil.FrameDescriber]. FFmpeg shows only the size.
+func (FramePanScan) Describe(*avutil.Frame, avutil.DescribeOptions) string { return "(24 bytes)" }
+
+// String returns the time with hours, minutes, seconds and frames.
+func (t FrameGroupTimecode) String() string {
+	const isDrop = 1 << 24 // The count of the frames skips some numbers to agree with the clock.
+	separator := ':'
+	if t.Code&isDrop != 0 {
+		separator = ';'
+	}
+	return fmt.Sprintf("%02d:%02d:%02d%c%02d", t.Code>>19&0x1F, t.Code>>13&0x3F, t.Code>>6&0x3F, separator, t.Code&0x3F)
+}
+
+// Describe implements [avutil.FrameDescriber].
+func (t FrameGroupTimecode) Describe(*avutil.Frame, avutil.DescribeOptions) string { return t.String() }

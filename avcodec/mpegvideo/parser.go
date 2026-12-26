@@ -17,7 +17,7 @@
 // Ported to Go from libavcodec/mpegvideo_parser.c, libavcodec/mpeg12dec.c, libavcodec/mpeg12data.c and
 // libavcodec/mpeg12framerate.c in FFmpeg 9.1.
 
-// Package mpegvideo contains the parts of MPEG-1 and MPEG-2 video that the program needs without a decoder.
+// Package mpegvideo contains the decoder, the parser and the headers of MPEG-1 and MPEG-2 video.
 package mpegvideo
 
 import (
@@ -69,6 +69,7 @@ var PixelAspects = [16]float64{
 // DisplayAspects gives the aspect ratio of the picture for each code in an MPEG-2 header.
 var DisplayAspects = [16]avutil.Rational{
 	{Den: 1}, {Num: 1, Den: 1}, {Num: 4, Den: 3}, {Num: 16, Den: 9}, {Num: 221, Den: 100},
+	{Den: 1}, {Den: 1}, {Den: 1}, {Den: 1}, {Den: 1}, {Den: 1}, {Den: 1}, {Den: 1}, {Den: 1}, {Den: 1}, {Den: 1},
 }
 
 // sequence contains the properties of a sequence of pictures.
@@ -85,6 +86,7 @@ type sequence struct {
 	rateFactor     avutil.Rational
 	displayed      avutil.Rational // The size of the visible part of the picture. The unit is one pixel.
 	color          avutil.Color
+	hasColor       bool // The stream has a header with the colors.
 }
 
 // parser finds the pictures in a stream.
@@ -109,11 +111,11 @@ func (m *parser) Parse(p *avcodec.Parser, stream *avcodec.Parameters, data []byt
 // These are the values of parser.stage. In the stages with an odd number, the bytes after the start code of an extension
 // tell which extension it is.
 const (
-	stageStart       = iota
-	stageExtension   // After the start code of the first extension.
-	stageSecondField // The first field of the picture was found.
-	stageSecondExtension
-	stageSlices
+	seekStart       = iota
+	seekExtension   // After the start code of the first extension.
+	seekSecondField // The first field of the picture was found.
+	seekSecondExtension
+	seekSlices
 )
 
 // findEnd returns the position of the end of the frame, or [avcodec.NotFound].
@@ -128,15 +130,15 @@ func (m *parser) findEnd(p *avcodec.Parser, data []byte) int {
 	const topOrBottom = 3
 	state := m.combiner.State
 	for i := 0; i < len(data); i++ {
-		if m.stage == stageExtension || m.stage == stageSecondExtension {
+		if m.stage == seekExtension || m.stage == seekSecondExtension {
 			// The state counts the bytes after the start code.
 			switch {
 			case state == codeExtension && data[i]&0xF0 != extensionPicture<<4:
 				m.stage--
 			case state == codeExtension+2 && data[i]&topOrBottom == topOrBottom: // The picture has no fields.
-				m.stage = stageStart
+				m.stage = seekStart
 			case state == codeExtension+2:
-				m.stage = (m.stage + 1) % stageSlices
+				m.stage = (m.stage + 1) % seekSlices
 			}
 			state++
 			continue
@@ -145,23 +147,23 @@ func (m *parser) findEnd(p *avcodec.Parser, data []byte) int {
 		i, state = i+used-1, code
 		isSlice := code >= codeFirstSlice && code <= codeLastSlice
 		switch {
-		case m.stage == stageStart && isSlice:
+		case m.stage == seekStart && isSlice:
 			i++
-			m.stage = stageSlices
+			m.stage = seekSlices
 		case code == codeSequenceEnd:
-			m.stage, m.combiner.State = stageStart, 0xFFFFFFFF
+			m.stage, m.combiner.State = seekStart, 0xFFFFFFFF
 			return i + 1
-		case m.stage == stageSecondField && code == codeSequence:
-			m.stage = stageStart
+		case m.stage == seekSecondField && code == codeSequence:
+			m.stage = seekStart
 		}
-		if m.stage < stageSlices && code == codeExtension {
+		if m.stage < seekSlices && code == codeExtension {
 			m.stage++
 		}
-		if m.stage == stageSlices && code>>8 == 1 && !isSlice {
-			m.stage, m.combiner.State = stageStart, 0xFFFFFFFF
+		if m.stage == seekSlices && code>>8 == 1 && !isSlice {
+			m.stage, m.combiner.State = seekStart, 0xFFFFFFFF
 			return i - 3
 		}
-		if m.stage == stageStart && code == codePicture {
+		if m.stage == seekStart && code == codePicture {
 			p.FetchTimes(i-3, true, i > 3)
 		}
 	}
@@ -195,7 +197,7 @@ func (m *parser) readHeaders(p *avcodec.Parser, stream *avcodec.Parameters, data
 			}
 		case code == codeSequence && len(data) >= 7:
 			m.sequence.read(&r)
-			stream.FrameRate = FrameRates[m.sequence.rate]
+			stream.FrameRate = m.sequence.frameRate()
 			stream.ID, newSequence = avcodec.MPEG1Video, true
 		case code == codeExtension && len(data) >= 1:
 			switch kind := r.Bits(4); {
@@ -205,10 +207,7 @@ func (m *parser) readHeaders(p *avcodec.Parser, stream *avcodec.Parameters, data
 				if m.sequence.lowDelay {
 					stream.VideoDelay = 0
 				}
-				rate := FrameRates[m.sequence.rate]
-				stream.FrameRate = avutil.Rational{
-					Num: rate.Num * m.sequence.rateFactor.Num, Den: rate.Den * m.sequence.rateFactor.Den,
-				}
+				stream.FrameRate = m.sequence.frameRate()
 				stream.ID, newSequence = avcodec.MPEG2Video, true
 			case kind == extensionDisplay:
 				m.sequence.readDisplay(&r)
@@ -290,8 +289,10 @@ func (m *parser) readPicture(p *avcodec.Parser, data []byte) {
 // Parameters:
 //   - r: the header.
 func (s *sequence) read(r *bitio.Reader) {
-	*s = sequence{width: int(r.Bits(12)), height: int(r.Bits(12)), chroma: 1, color: s.color, displayed: s.displayed}
-	s.progressive = true
+	*s = sequence{
+		width: int(r.Bits(12)), height: int(r.Bits(12)), chroma: 1, progressive: true,
+		color: s.color, hasColor: s.hasColor, displayed: s.displayed,
+	}
 	s.aspect, s.rate, s.bitRate = int(r.Bits(4)), int(r.Bits(4)), int(r.Bits(18))
 	r.Skip(1)
 	s.buffer = int(r.Bits(10))
@@ -321,6 +322,7 @@ func (s *sequence) extend(r *bitio.Reader) {
 func (s *sequence) readDisplay(r *bitio.Reader) {
 	r.Skip(3)
 	if r.Flag() {
+		s.hasColor = true
 		s.color.Primaries = avutil.FromColorCode[avutil.ColorPrimaries](int(r.Bits(8)))
 		s.color.Transfer = avutil.FromColorCode[avutil.ColorTransfer](int(r.Bits(8)))
 		s.color.Space = avutil.FromColorCode[avutil.ColorSpace](int(r.Bits(8)))
@@ -339,6 +341,16 @@ func (s *sequence) format() avutil.PixelFormat {
 		return avutil.PixelFormatYUV444P
 	}
 	return avutil.PixelFormatYUV420P
+}
+
+// frameRate returns the number of frames in one second.
+func (s *sequence) frameRate() avutil.Rational {
+	rate := FrameRates[s.rate]
+	if s.isMPEG2 {
+		rate.Num, rate.Den = rate.Num*s.rateFactor.Num, rate.Den*s.rateFactor.Den
+	}
+	reduced, _ := avutil.Reduce(int64(rate.Num), int64(rate.Den), 1<<30)
+	return reduced
 }
 
 // sampleAspect returns the aspect ratio of a pixel.
@@ -368,31 +380,39 @@ func (m *parser) Describe(stream *avcodec.Parameters) bool {
 	if s.width == 0 || s.height == 0 {
 		return false
 	}
-	stream.Width, stream.Height, stream.PixelFormat = s.width, s.height, s.format()
-	stream.VideoDelay = 1
-	if s.lowDelay {
-		stream.VideoDelay = 0
-	}
 	stream.SampleAspect = s.sampleAspect()
 	stream.Color = s.color
 	stream.Color.Range = avutil.RangeLimited
-	switch {
-	case !s.isMPEG2:
-		stream.Color.Location = avutil.ChromaCenter
-	case s.chroma == 1:
-		stream.Color.Location = avutil.ChromaLeft
-	default:
-		stream.Color.Location = avutil.ChromaTopleft
-	}
-	stream.RateLimits.Buffer = 16384 * int64(s.buffer)
+	s.describe(stream)
 	if !s.isMPEG2 && s.bitRate != 0 {
 		stream.BitRate = 400 * int64(s.bitRate) // FFmpeg also uses the value for a variable bit rate here.
 	}
+	return true
+}
+
+// describe stores the properties that the parser and the decoder find in the same way.
+//
+// Parameters:
+//   - p: the format of the stream.
+func (s *sequence) describe(p *avcodec.Parameters) {
+	p.Width, p.Height, p.PixelFormat = s.width, s.height, s.format()
+	p.VideoDelay = 1
+	if s.lowDelay {
+		p.VideoDelay = 0
+	}
+	switch {
+	case !s.isMPEG2:
+		p.Color.Location = avutil.ChromaCenter
+	case s.chroma == 1:
+		p.Color.Location = avutil.ChromaLeft
+	default:
+		p.Color.Location = avutil.ChromaTopleft
+	}
+	p.RateLimits.Buffer = 16384 * int64(s.buffer)
 	if s.isMPEG2 {
 		if s.bitRate != unknownBitRate {
-			stream.RateLimits.Max = 400 * int64(s.bitRate)
+			p.RateLimits.Max = 400 * int64(s.bitRate)
 		}
-		stream.Profile, stream.Level = avcodec.KnownGrade(s.profile), avcodec.KnownGrade(s.level)
+		p.Profile, p.Level = avcodec.KnownGrade(s.profile), avcodec.KnownGrade(s.level)
 	}
-	return true
 }
