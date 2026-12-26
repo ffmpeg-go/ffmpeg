@@ -16,6 +16,7 @@ package main
 
 import (
 	_ "github.com/avsuite-go/ffmpeg/gpl/adpcm"
+	_ "github.com/avsuite-go/ffmpeg/gpl/ahx"
 	_ "github.com/avsuite-go/ffmpeg/gpl/picture"
 	"github.com/avsuite-go/ffmpeg/internal/ffmpeg"
 	_ "github.com/avsuite-go/ffmpeg/x264/libx264"
