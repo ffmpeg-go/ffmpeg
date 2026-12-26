@@ -22,3 +22,10 @@ package h264
 func (a *arithmetic) positions(significant, last int, offsets, ends []uint8, to *[64]uint8) int {
 	return a.positionsPlain(significant, last, offsets, ends, to)
 }
+
+// levels is [arithmetic.levelsPlain].
+//
+// Parameters: refer to levelsPlain.
+func (a *arithmetic) levels(context int, tables *levelTables, to []int32) {
+	a.levelsPlain(context, tables, to)
+}
