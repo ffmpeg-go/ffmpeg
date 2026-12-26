@@ -23,8 +23,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/ffmpeg-go/ffmpeg/avutil"
-	"github.com/ffmpeg-go/ffmpeg/avutil/eval"
+	"github.com/avsuite-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/avutil/eval"
 )
 
 // largestGain is the limit of the gains in decibels.

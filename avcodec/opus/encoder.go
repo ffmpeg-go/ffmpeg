@@ -23,9 +23,9 @@ import (
 	"math"
 	"math/bits"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec"
-	"github.com/ffmpeg-go/ffmpeg/avcodec/vorbis"
-	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/avcodec"
+	"github.com/avsuite-go/ffmpeg/avcodec/vorbis"
+	"github.com/avsuite-go/ffmpeg/avutil"
 )
 
 func init() {

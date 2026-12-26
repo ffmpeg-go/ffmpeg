@@ -17,7 +17,7 @@
 
 package swscale
 
-import "github.com/ffmpeg-go/ffmpeg/avutil"
+import "github.com/avsuite-go/ffmpeg/avutil"
 
 // fastRGBFormats has the outputs of [fastRGB].
 var fastRGBFormats = formatSet(`bgr48+ rgb48+ argb abgr rgba bgra rgb24 bgr24 rgb565+ bgr565+ rgb555+ bgr555+ rgb444le

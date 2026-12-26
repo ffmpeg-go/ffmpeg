@@ -21,7 +21,7 @@ import (
 	"math"
 	"math/bits"
 
-	"github.com/ffmpeg-go/ffmpeg/internal/kernel"
+	"github.com/avsuite-go/ffmpeg/internal/kernel"
 )
 
 // These are the hot functions for groups of coefficients and exponents. All slices of one call have the same length.

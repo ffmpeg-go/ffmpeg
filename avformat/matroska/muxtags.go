@@ -24,10 +24,10 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec"
-	"github.com/ffmpeg-go/ffmpeg/avformat"
-	"github.com/ffmpeg-go/ffmpeg/avformat/language"
-	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/avcodec"
+	"github.com/avsuite-go/ffmpeg/avformat"
+	"github.com/avsuite-go/ffmpeg/avformat/language"
+	"github.com/avsuite-go/ffmpeg/avutil"
 )
 
 // These are the numbers of the elements for metadata, and of the targets that metadata can have.

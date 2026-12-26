@@ -18,8 +18,8 @@ import (
 	"bytes"
 	"testing"
 
-	"github.com/ffmpeg-go/ffmpeg/avutil"
-	"github.com/ffmpeg-go/ffmpeg/internal/bitio"
+	"github.com/avsuite-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/internal/bitio"
 )
 
 // TestAspect reads the codes of the aspect ratio. The code 15 has the ratio in the next 16 bits.

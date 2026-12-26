@@ -19,11 +19,11 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec"
-	"github.com/ffmpeg-go/ffmpeg/avformat"
-	"github.com/ffmpeg-go/ffmpeg/avutil"
-	"github.com/ffmpeg-go/ffmpeg/avutil/crc"
-	"github.com/ffmpeg-go/ffmpeg/internal/formattest"
+	"github.com/avsuite-go/ffmpeg/avcodec"
+	"github.com/avsuite-go/ffmpeg/avformat"
+	"github.com/avsuite-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/avutil/crc"
+	"github.com/avsuite-go/ffmpeg/internal/formattest"
 )
 
 const frameSize = 1024

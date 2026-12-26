@@ -20,11 +20,11 @@ import (
 	"reflect"
 	"slices"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec"
-	"github.com/ffmpeg-go/ffmpeg/avcodec/cabac"
-	"github.com/ffmpeg-go/ffmpeg/avcodec/nal"
-	"github.com/ffmpeg-go/ffmpeg/avutil"
-	"github.com/ffmpeg-go/ffmpeg/internal/bitio"
+	"github.com/avsuite-go/ffmpeg/avcodec"
+	"github.com/avsuite-go/ffmpeg/avcodec/cabac"
+	"github.com/avsuite-go/ffmpeg/avcodec/nal"
+	"github.com/avsuite-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/internal/bitio"
 )
 
 // streamWriter writes pictures with random data after the headers of the slices. Thus the decoder uses all tools and all sizes of

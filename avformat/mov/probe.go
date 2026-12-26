@@ -22,7 +22,7 @@ import (
 	"encoding/binary"
 	"math"
 
-	"github.com/ffmpeg-go/ffmpeg/avformat"
+	"github.com/avsuite-go/ffmpeg/avformat"
 )
 
 // These are the scores of the probe.

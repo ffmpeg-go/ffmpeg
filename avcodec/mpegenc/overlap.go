@@ -18,7 +18,7 @@
 
 package mpegenc
 
-import "github.com/ffmpeg-go/ffmpeg/avcodec/blocks"
+import "github.com/avsuite-go/ffmpeg/avcodec/blocks"
 
 // These are the indexes of the predictions that [slice.overlapBlock] mixes.
 const (

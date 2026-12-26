@@ -21,13 +21,13 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec"
-	"github.com/ffmpeg-go/ffmpeg/avcodec/av1"
-	"github.com/ffmpeg-go/ffmpeg/avcodec/cbs"
-	"github.com/ffmpeg-go/ffmpeg/avutil"
-	"github.com/ffmpeg-go/ffmpeg/internal/cbstest"
+	"github.com/avsuite-go/ffmpeg/avcodec"
+	"github.com/avsuite-go/ffmpeg/avcodec/av1"
+	"github.com/avsuite-go/ffmpeg/avcodec/cbs"
+	"github.com/avsuite-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/internal/cbstest"
 
-	_ "github.com/ffmpeg-go/ffmpeg/internal/components"
+	_ "github.com/avsuite-go/ffmpeg/internal/components"
 )
 
 // join returns the bytes of several packets.

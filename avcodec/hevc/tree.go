@@ -21,8 +21,8 @@
 package hevc
 
 import (
-	"github.com/ffmpeg-go/ffmpeg/avcodec/cabac"
-	"github.com/ffmpeg-go/ffmpeg/internal/bitio"
+	"github.com/avsuite-go/ffmpeg/avcodec/cabac"
+	"github.com/avsuite-go/ffmpeg/internal/bitio"
 )
 
 // These are the divisions of a coding block into parts with their own motion.

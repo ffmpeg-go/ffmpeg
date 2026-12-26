@@ -20,8 +20,8 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec"
-	"github.com/ffmpeg-go/ffmpeg/avcodec/smpte436"
+	"github.com/avsuite-go/ffmpeg/avcodec"
+	"github.com/avsuite-go/ffmpeg/avcodec/smpte436"
 )
 
 // filter sends one packet through a filter. The result is nil if the filter drops the packet.

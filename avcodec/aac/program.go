@@ -24,9 +24,9 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec/mpeg4audio"
-	"github.com/ffmpeg-go/ffmpeg/avutil"
-	"github.com/ffmpeg-go/ffmpeg/internal/bitio"
+	"github.com/avsuite-go/ffmpeg/avcodec/mpeg4audio"
+	"github.com/avsuite-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/internal/bitio"
 )
 
 // elementType is the type of a part of a frame.

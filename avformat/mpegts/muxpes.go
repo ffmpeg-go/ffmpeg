@@ -22,9 +22,9 @@ import (
 	"errors"
 	"slices"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec"
-	"github.com/ffmpeg-go/ffmpeg/avcodec/opus"
-	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/avcodec"
+	"github.com/avsuite-go/ffmpeg/avcodec/opus"
+	"github.com/avsuite-go/ffmpeg/avutil"
 )
 
 // opusRate is the sample rate of the times in an Opus stream.

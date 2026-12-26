@@ -19,7 +19,7 @@ package dca
 import (
 	"math"
 
-	"github.com/ffmpeg-go/ffmpeg/internal/audiodsp"
+	"github.com/avsuite-go/ffmpeg/internal/audiodsp"
 )
 
 // sample is the type of the output of the core.

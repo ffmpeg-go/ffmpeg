@@ -19,7 +19,7 @@ package hevc
 import (
 	"slices"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec/cbs"
+	"github.com/avsuite-go/ffmpeg/avcodec/cbs"
 )
 
 // levelLimits contains the limits of a level.

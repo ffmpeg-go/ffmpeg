@@ -22,8 +22,8 @@ import (
 	"iter"
 	"math"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec"
-	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/avcodec"
+	"github.com/avsuite-go/ffmpeg/avutil"
 )
 
 // outputSample is an entry in the tables of a track. It contains one packet. For audio with a constant size of the

@@ -17,9 +17,9 @@ import (
 	"math"
 	"testing"
 
-	"github.com/ffmpeg-go/ffmpeg/sox/dolby/internal/compander"
-	"github.com/ffmpeg-go/ffmpeg/sox/dolby/internal/tapetest"
-	"github.com/ffmpeg-go/ffmpeg/sox/dolby/typea"
+	"github.com/avsuite-go/ffmpeg/sox/dolby/internal/compander"
+	"github.com/avsuite-go/ffmpeg/sox/dolby/internal/tapetest"
+	"github.com/avsuite-go/ffmpeg/sox/dolby/typea"
 )
 
 // TestEncoder compares the encoder with the manual of the Dolby 361.

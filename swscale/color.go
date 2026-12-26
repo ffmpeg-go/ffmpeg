@@ -22,7 +22,7 @@ import (
 	"math/bits"
 	"sync"
 
-	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/avutil"
 )
 
 // matrix holds the coefficients that convert YUV to RGB, multiplied by 65536: red from V, blue from U, green from U

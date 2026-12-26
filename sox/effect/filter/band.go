@@ -13,7 +13,7 @@ package filter
 import (
 	"math"
 
-	"github.com/ffmpeg-go/ffmpeg/internal/libm"
+	"github.com/avsuite-go/ffmpeg/internal/libm"
 )
 
 // resonator is a band-pass filter that has only poles. The formula is from MUSIC56K. It is also in Dodge and Jerse:

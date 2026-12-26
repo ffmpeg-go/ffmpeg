@@ -18,8 +18,8 @@
 package adpcm
 
 import (
-	"github.com/ffmpeg-go/ffmpeg/internal/adpcm"
-	"github.com/ffmpeg-go/ffmpeg/internal/bitio"
+	"github.com/avsuite-go/ffmpeg/internal/adpcm"
+	"github.com/avsuite-go/ffmpeg/internal/bitio"
 )
 
 // afcCoefficients gives the factors for the last two samples in AFC audio.

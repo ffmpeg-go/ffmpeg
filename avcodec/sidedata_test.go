@@ -17,7 +17,7 @@ import (
 	"math"
 	"testing"
 
-	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/avutil"
 )
 
 // TestSideDataLayout examines the bytes of side data, which must be the same as the bytes of the C structures.

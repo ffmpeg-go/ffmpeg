@@ -18,7 +18,7 @@ import (
 	"math/rand/v2"
 	"testing"
 
-	"github.com/ffmpeg-go/ffmpeg/internal/lfg"
+	"github.com/avsuite-go/ffmpeg/internal/lfg"
 )
 
 // makePoints returns random points near some centers. The distance of each value to its center is less than 8.

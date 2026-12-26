@@ -23,8 +23,8 @@ import (
 	"encoding/binary"
 	"simd/archsimd"
 
-	"github.com/ffmpeg-go/ffmpeg/avutil"
-	"github.com/ffmpeg-go/ffmpeg/internal/pixels"
+	"github.com/avsuite-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/internal/pixels"
 )
 
 // The functions in this file join products and change the size of the samples. The portable vector package cannot do

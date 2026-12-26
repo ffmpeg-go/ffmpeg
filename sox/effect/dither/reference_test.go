@@ -15,8 +15,8 @@ package dither
 import (
 	"testing"
 
-	_ "github.com/ffmpeg-go/ffmpeg/sox/effect/edit"
-	"github.com/ffmpeg-go/ffmpeg/sox/internal/soxtest"
+	_ "github.com/avsuite-go/ffmpeg/sox/effect/edit"
+	"github.com/avsuite-go/ffmpeg/sox/internal/soxtest"
 )
 
 // TestReference compares the effects with the C version.

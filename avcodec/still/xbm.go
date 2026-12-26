@@ -21,9 +21,9 @@ import (
 	"bytes"
 	"math/bits"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec/picture"
-	"github.com/ffmpeg-go/ffmpeg/avutil"
-	"github.com/ffmpeg-go/ffmpeg/internal/cscan"
+	"github.com/avsuite-go/ffmpeg/avcodec/picture"
+	"github.com/avsuite-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/internal/cscan"
 )
 
 // readXBM reads an XBM file, which is the source text of a C program. Refer to [picture.Function].

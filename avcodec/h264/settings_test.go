@@ -18,7 +18,7 @@ package h264
 import (
 	"testing"
 
-	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/avutil"
 )
 
 // TestSettings makes sure that the decoder accepts the flags of all codecs, and uses only its own flags.

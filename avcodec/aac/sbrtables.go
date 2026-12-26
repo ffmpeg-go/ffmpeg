@@ -19,7 +19,7 @@
 
 package aac
 
-import "github.com/ffmpeg-go/ffmpeg/internal/bitio"
+import "github.com/avsuite-go/ffmpeg/internal/bitio"
 
 // replicationBook is the number of a codebook for spectral band replication. The books for the difference from the envelope
 // before have the word time, and those for the difference from the band before have the word band.

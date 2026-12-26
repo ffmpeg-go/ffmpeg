@@ -14,8 +14,8 @@ Name the effects as you do on the command line of SoX:
 
 ```go
 import (
-	"github.com/ffmpeg-go/ffmpeg/sox/effect"
-	_ "github.com/ffmpeg-go/ffmpeg/sox/effect/all"
+	"github.com/avsuite-go/ffmpeg/sox/effect"
+	_ "github.com/avsuite-go/ffmpeg/sox/effect/all"
 )
 
 chain, err := effect.NewChain(effect.Signal{Rate: 44100, Channels: 2, Length: effect.UnknownLength}, effect.Config{})

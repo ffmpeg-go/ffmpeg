@@ -17,7 +17,7 @@
 
 package swscale
 
-import "github.com/ffmpeg-go/ffmpeg/avutil"
+import "github.com/avsuite-go/ffmpeg/avutil"
 
 // planeConversion tells how to make one plane of the output.
 type planeConversion int

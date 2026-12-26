@@ -18,8 +18,8 @@ import (
 	"cmp"
 	"slices"
 
-	"github.com/ffmpeg-go/ffmpeg/avutil"
-	"github.com/ffmpeg-go/ffmpeg/internal/avsort"
+	"github.com/avsuite-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/internal/avsort"
 )
 
 // direction tells how to use a lookup table.

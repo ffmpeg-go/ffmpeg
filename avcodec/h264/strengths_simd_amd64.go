@@ -24,7 +24,7 @@ import (
 	"simd/archsimd"
 	"unsafe"
 
-	"github.com/ffmpeg-go/ffmpeg/internal/pixels"
+	"github.com/avsuite-go/ffmpeg/internal/pixels"
 )
 
 func init() { findStrengths.Add("avx2", findStrengthsAVX2, archsimd.X86.AVX2()) }

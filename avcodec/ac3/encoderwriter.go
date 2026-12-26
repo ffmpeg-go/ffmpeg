@@ -22,8 +22,8 @@ package ac3
 import (
 	"encoding/binary"
 
-	"github.com/ffmpeg-go/ffmpeg/avutil/crc"
-	"github.com/ffmpeg-go/ffmpeg/internal/bitio"
+	"github.com/avsuite-go/ffmpeg/avutil/crc"
+	"github.com/avsuite-go/ffmpeg/internal/bitio"
 )
 
 // write writes a frame without its end.

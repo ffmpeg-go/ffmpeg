@@ -19,8 +19,8 @@ package hevc
 import (
 	"math"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec/cbs"
-	"github.com/ffmpeg-go/ffmpeg/avcodec/h2645"
+	"github.com/avsuite-go/ffmpeg/avcodec/cbs"
+	"github.com/avsuite-go/ffmpeg/avcodec/h2645"
 )
 
 // mostDefaultReferences is the largest value of the elements for the number of reference pictures.

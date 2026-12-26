@@ -25,7 +25,7 @@ import (
 	"sync"
 	"sync/atomic"
 
-	"github.com/ffmpeg-go/ffmpeg/internal/registry"
+	"github.com/avsuite-go/ffmpeg/internal/registry"
 )
 
 // DeviceType describes an interface to devices, such as Vulkan. A module for a device registers its type.

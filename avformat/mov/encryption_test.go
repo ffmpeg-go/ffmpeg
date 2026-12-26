@@ -22,7 +22,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/ffmpeg-go/ffmpeg/internal/testmedia"
+	"github.com/avsuite-go/ffmpeg/internal/testmedia"
 )
 
 // TestSchemes encrypts samples with each scheme and decrypts them.

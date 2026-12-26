@@ -17,7 +17,7 @@
 package h2645
 
 import (
-	"github.com/ffmpeg-go/ffmpeg/avcodec/cbs"
+	"github.com/avsuite-go/ffmpeg/avcodec/cbs"
 )
 
 // commonPayloads contains the messages that all codecs have.

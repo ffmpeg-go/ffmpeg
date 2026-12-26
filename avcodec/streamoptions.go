@@ -19,7 +19,7 @@ package avcodec
 import (
 	"math"
 
-	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/avutil"
 )
 
 // StreamOptions contains the names of the options that [Parameters.Apply] uses.

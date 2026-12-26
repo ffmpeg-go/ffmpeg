@@ -15,8 +15,8 @@ package avfilter_test
 import (
 	"testing"
 
-	"github.com/ffmpeg-go/ffmpeg/avfilter"
-	"github.com/ffmpeg-go/ffmpeg/internal/filtertest"
+	"github.com/avsuite-go/ffmpeg/avfilter"
+	"github.com/avsuite-go/ffmpeg/internal/filtertest"
 )
 
 // TestScaleReference compares the filters scale and scale2ref with FFmpeg.

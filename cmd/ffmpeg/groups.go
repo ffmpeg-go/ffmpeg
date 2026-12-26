@@ -24,10 +24,10 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/ffmpeg-go/ffmpeg/avformat"
-	"github.com/ffmpeg-go/ffmpeg/avutil"
-	"github.com/ffmpeg-go/ffmpeg/avutil/iamf"
-	"github.com/ffmpeg-go/ffmpeg/internal/cmdutil"
+	"github.com/avsuite-go/ffmpeg/avformat"
+	"github.com/avsuite-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/avutil/iamf"
+	"github.com/avsuite-go/ffmpeg/internal/cmdutil"
 )
 
 // groupKind is the type of a group in the option -stream_group.
