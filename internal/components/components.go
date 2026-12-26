@@ -65,6 +65,7 @@ import (
 	_ "github.com/avsuite-go/ffmpeg/avcodec/prores"
 	_ "github.com/avsuite-go/ffmpeg/avcodec/quicktime"
 	_ "github.com/avsuite-go/ffmpeg/avcodec/rawvideo"
+	_ "github.com/avsuite-go/ffmpeg/avcodec/screen"
 	_ "github.com/avsuite-go/ffmpeg/avcodec/smpte436"
 	_ "github.com/avsuite-go/ffmpeg/avcodec/still"
 	_ "github.com/avsuite-go/ffmpeg/avcodec/textsub"
