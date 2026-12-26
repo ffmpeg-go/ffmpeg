@@ -307,7 +307,7 @@ func (s *inputStream) readLayout() error {
 				text, layout.Channels, s.Layout.Channels)
 		}
 		s.Layout = layout
-	} else if s.Layout.Mask == 0 && s.Layout.Channels <= int(o.integer("guess_layout_max", 1<<30)) {
+	} else if !s.Layout.Known() && s.Layout.Channels <= int(o.integer("guess_layout_max", 1<<30)) {
 		s.Layout = avutil.DefaultLayout(s.Layout.Channels)
 	}
 	return nil

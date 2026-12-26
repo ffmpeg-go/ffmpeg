@@ -190,6 +190,19 @@ func (s *Stream) TrimSamples(start int, first, last int64) {
 	s.read.startSkip, s.read.firstDiscard, s.read.lastDiscard = start, first, last
 }
 
+// TrimEnd removes samples at the end. It has no effect on the limits that [Stream.TrimSamples] set.
+//
+// Parameters:
+//   - first, last: the limits of the samples to remove.
+func (s *Stream) TrimEnd(first, last int64) {
+	if s.read.firstDiscard == 0 {
+		s.read.firstDiscard = first
+	}
+	if s.read.lastDiscard == 0 {
+		s.read.lastDiscard = last
+	}
+}
+
 // SetDisplayAspect sets the shape of the full image. The program calculates the shape of a pixel from it.
 //
 // Parameters:

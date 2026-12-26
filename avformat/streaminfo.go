@@ -328,6 +328,32 @@ func (in *Input) doubtfulBase(s *Stream) bool {
 		c.ID == avcodec.MPEG2Video || c.ID == avcodec.GIF || c.ID == avcodec.HEVC || c.ID == avcodec.H264
 }
 
+// collectInfo returns the information that the search collects about the stream.
+func (s *Stream) collectInfo() *streamInfo {
+	r := &s.read
+	if r.info == nil {
+		r.info = &streamInfo{last: avutil.NoTimestamp, firstDTS: avutil.NoTimestamp, lastDTS: avutil.NoTimestamp}
+	}
+	return r.info
+}
+
+// AddFrameTime uses the time of a frame in the header of a file to find the frame rate. Refer to [Input.GuessBaseRates].
+//
+// Parameters:
+//   - time: the decoding time.
+func (s *Stream) AddFrameTime(time int64) { s.collectInfo().addFrameTime(s.TimeBase, time) }
+
+// GuessBaseRates finds the lowest frame rate that can represent all times from [Stream.AddFrameTime]. Demuxers call it at the
+// end of the header.
+func (in *Input) GuessBaseRates() {
+	for _, s := range in.Streams {
+		if i := s.read.info; i != nil && s.Type == avcodec.Video {
+			in.guessBaseRate(s)
+			i.last, i.count, i.sum, i.errors = avutil.NoTimestamp, 0, 0, nil
+		}
+	}
+}
+
 // addFrameTime uses the time of a frame to find the frame rate.
 //
 // Parameters:
@@ -579,9 +605,7 @@ func (in *Input) addPacket(s *Stream, p *avcodec.Packet, limit int64) bool {
 //   - s: the stream.
 func (in *Input) startInfo(s *Stream) {
 	r := &s.read
-	if r.info == nil {
-		r.info = &streamInfo{last: avutil.NoTimestamp, firstDTS: avutil.NoTimestamp, lastDTS: avutil.NoTimestamp}
-	}
+	s.collectInfo()
 	if r.codecStale {
 		in.refreshCodec(s, false)
 	}

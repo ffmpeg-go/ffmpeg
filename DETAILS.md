@@ -56,9 +56,10 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avformat/apetag` | The APE tags at the end of audio files |
 | `avformat/ogg` | Ogg files with Vorbis, Opus, FLAC, Speex, Theora, VP8, Dirac and OGM streams |
 | `avformat/matroska` | Matroska and WebM files, WebM files in chunks, and the manifests of WebM DASH |
+| `avformat/mov` | The demuxer for MP4 and QuickTime files: the atoms, the tables of samples, fragments, edit lists, chapters, timecodes, and encryption |
 | `avformat/mpegts` | MPEG transport streams (`.ts`, `.m2ts`) with their programs and tables |
 | `avformat/elementary` | Files that contain only one video stream, such as `.h264`, `.hevc`, `.m4v` and `.mjpeg`, and files with DVB subtitles or teletext |
-| `avformat/isom` | The parts that MP4 and Matroska have in common: the codes of the codecs, the configuration records of H.264, HEVC, VVC, AV1 and Dolby Vision, the palettes of QuickTime, and the descriptors of MPEG-4 |
+| `avformat/isom` | The parts that MP4 and Matroska have in common: the codes of the codecs, the configuration records of H.264, HEVC, VVC, AV1 and Dolby Vision, the palettes of QuickTime, the channels, the languages, and the descriptors of MPEG-4 |
 | `avformat/raw` | A demuxer for files that contain only the packets of one codec. The parser of the codec finds the packets |
 | `avformat/vorbiscomment` | The metadata of FLAC and Ogg files |
 | `avformat/id3`, `avformat/flacpicture`, `avformat/replaygain`, `avformat/language` | ID3 tags, the pictures of FLAC and Ogg files, the replay gain, and the codes of languages |
@@ -441,6 +442,8 @@ The benchmark of the Matroska demuxer reads 1600 MB in each second, and the benc
 
 The benchmark of the MPEG-TS demuxer reads 2400 MB in each second, and the benchmark of the muxer writes 590 MB in each second.
 
+The benchmark of the MP4 demuxer reads a file with 100 000 samples of 1000 bytes in 25 ms. This is 4000 MB in each second.
+
 The video parsers read 320 MB (H.261) to 1450 MB in each second on one core. The H.264 parser reads 400 MB in each second.
 
 ## Differences from FFmpeg
@@ -452,7 +455,7 @@ These parts give an error:
 - The hash functions MurmurHash3 and RIPEMD in the checksum muxers.
 - WAV files with codecs other than PCM.
 - The options `-stereo3d`, `-dump_attachment` and `-stream_group` of `ffmpeg`.
-- Channel layouts with a custom order.
+- The conversion of channels that have a custom order. The formats can read and write these channel layouts.
 - USAC (xHE-AAC). The AAC decoders do not support this format yet.
 
 These parts have a different behaviour:
@@ -478,6 +481,10 @@ These parts of the containers have a different behaviour:
 - Matroska files with Dolby Vision in two streams do not give a stream group yet.
 - The demuxer for MPEG-TS does not find the sample rate of Opus and DTS streams yet, because it needs their parsers.
 - MPEG-TS files with an LCEVC or a Dolby Vision enhancement in a second stream do not give a stream group yet.
+- The MP4 demuxer does not read HEIF and AVIF pictures, IAMF sound and stream groups yet.
+- FFmpeg uses its DV demuxer to find the format of DV sound in QuickTime files. The port has no DV demuxer yet, so these streams keep the codec `dvaudio`.
+- If a program seeks in an MP4 file with the option `-seek_streams_individually 0`, FFmpeg can give incorrect presentation times for the other streams. The port gives the correct times.
+- The MP4 demuxer has a limit for the number of samples if the file does not contain data for each of them, and if the input is a pipe. Thus a small damaged file cannot use all memory.
 - `mpegtsraw` reads files that are shorter than 8192 bytes. FFmpeg gives an error for these files.
 
 These parts for devices have a different behaviour:
