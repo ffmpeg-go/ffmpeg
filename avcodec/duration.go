@@ -38,7 +38,7 @@ var exactBits = map[int]string{
 
 // nominalBits gives the usual size of a sample in codecs whose packets also have other data.
 var nominalBits = map[int]string{
-	2: "adpcm_ima_citrix adpcm_sbpro_2 g728",
+	2: "adpcm_citrix adpcm_sbpro_2 g728",
 	3: "adpcm_sbpro_3",
 	4: "adpcm_sbpro_4 adpcm_ima_wav adpcm_ima_xbox adpcm_ima_qt adpcm_swf adpcm_ms",
 }
@@ -292,7 +292,7 @@ func (p *Parameters) samplesFromBlocks(blocks, channels, block, bits int64) (sam
 		return blocks * (block - 16) * 2 / channels, true
 	case "adpcm_xmd":
 		return blocks * 32, true
-	case "adpcm_ima_citrix":
+	case "adpcm_citrix":
 		if bits != 2 || channels > 2 || block < 4*channels || channels == 2 && block%8 != 0 {
 			return -1, true
 		}

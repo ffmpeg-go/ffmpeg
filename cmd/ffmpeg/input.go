@@ -310,6 +310,7 @@ func (s *inputStream) readLayout() error {
 		s.Layout = layout
 	} else if !s.Layout.Known() && s.Layout.Channels <= int(o.integer("guess_layout_max", 1<<30)) {
 		s.Layout = avutil.DefaultLayout(s.Layout.Channels)
+		s.Changed() // Otherwise, the parser gets the old layout, and copies it to the stream.
 	}
 	return nil
 }
