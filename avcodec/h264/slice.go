@@ -17,7 +17,10 @@
 
 package h264
 
-import "github.com/ffmpeg-go/ffmpeg/internal/bitio"
+import (
+	"github.com/ffmpeg-go/ffmpeg/internal/bitio"
+	"github.com/ffmpeg-go/ffmpeg/internal/h264tables"
+)
 
 // slice has the state of the decoder in a slice. The type is the hub of the package: the parts of the decoder add their
 // functions to it.
@@ -134,7 +137,7 @@ func (s *slice) decodeArithmetic(r *bitio.Reader, size int) error {
 	if s.kind != intraSlice {
 		table = s.contextSet + 1
 	}
-	a.setStates(&contextStart[table], max(s.qp-6*(int(s.sps.BitDepth)-8), 0))
+	a.setStates(&h264tables.ContextStart[table], max(s.qp-6*(int(s.sps.BitDepth)-8), 0))
 	s.symbols = a
 	for {
 		if err := s.decodeUnit(); err != nil {
