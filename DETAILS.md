@@ -36,7 +36,7 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `make bench` | Run the benchmarks |
 | `make parity` | Check the parity ledger and show the report |
 
-`make test-reference` builds the C version on the first run. This took 4 minutes on 4 processor cores. It needs a C compiler, `nasm`, and the zlib and bzip2 development files.
+`make test-reference` builds the C version on the first run. This took 4 minutes on 4 processor cores. It needs a C compiler, `nasm`, and the zlib and bzip2 development files. The script makes two small corrections in the C source. They make the results on ARM the same as those on x86 for incorrect or very small video. The comments in `scripts/build-reference.sh` explain them.
 
 ## Packages
 
