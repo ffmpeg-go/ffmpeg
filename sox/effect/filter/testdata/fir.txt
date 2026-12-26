@@ -1,0 +1,4 @@
+# A short filter.
+.25 .5
+  # It is symmetrical.
+.25

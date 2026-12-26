@@ -28,7 +28,7 @@ var (
 // Sin32 returns the sine of x with the accuracy of the function sinf in the GNU C Library.
 //
 // Parameters:
-//   - x: the angle in radians. Its magnitude must be less than 120.
+//   - x: the angle in radians.
 func Sin32(x float32) float32 {
 	if x > -0x1p-12 && x < 0x1p-12 {
 		return x
@@ -50,7 +50,12 @@ func sine(x float32, quarters int) float32 {
 	v, turns := float64(x), 0
 	if math.Abs(v) >= float64(float32(math.Pi/4)) {
 		turns = int(math.Floor(float64(v*(2/math.Pi)) + 0.5))
-		v -= float64(float64(turns) * (math.Pi / 2))
+		if math.Abs(v) < 120 {
+			v -= float64(float64(turns) * (math.Pi / 2))
+		} else { // Use pi/2 with 106 bits. The function math.FMA gives the exact first product.
+			const rest = 0x1.1a62633145c07p-54
+			v = math.FMA(-float64(turns), rest, math.FMA(-float64(turns), math.Pi/2, v))
+		}
 	}
 	turns += quarters
 	square := float64(v * v)
@@ -135,7 +140,7 @@ func Atan32(x float32) float32 {
 // Parameters:
 //   - y, x: the position of the point. They must be zero or normal numbers. The angle of (0, 0) is 0.
 func Atan232(y, x float32) float32 {
-	if y < 0 {
+	if math.Signbit(float64(y)) { // This includes the negative zero.
 		return -Atan232(-y, x)
 	}
 	if x == 0 && y != 0 {

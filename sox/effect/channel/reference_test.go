@@ -44,5 +44,9 @@ func TestReference(t *testing.T) {
 		{Effects: "delay 0 1000s"},
 		{Effects: "delay 0.1 +0.3 -0.2", Channels: 4},
 		{Effects: "delay 2 .7", Frames: 10000},
+		{Effects: "centercut"},
+		{Effects: "centercut -w 256 -a .7", Frames: 2000},
+		{Effects: "centercut -b -w 2048", Half: true, Frames: 2700},
+		{Effects: "centercut -w 8 -a 2", Frames: 1000},
 	})
 }

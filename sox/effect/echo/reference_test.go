@@ -28,5 +28,10 @@ func TestReference(t *testing.T) {
 		{Effects: "echo 1 1 6 .9 .5 -2"},
 		{Effects: "echos 0.8 0.7 700 0.25 700 0.3"},
 		{Effects: "echos 0.8 0.7 .1 0.25 9 0.3 3 .9", Channels: 3},
+		{Effects: "reverb"},
+		{Effects: "reverb", Channels: 1},
+		{Effects: "reverb -w 80 20 60 70 30 4"},
+		{Effects: "reverb 20 90 30 0 100 -3"},
+		{Effects: "reverb 60", Channels: 3, Rate: 8000},
 	})
 }

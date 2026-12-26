@@ -1,6 +1,6 @@
 # Parity with SoX
 
-The port follows sox_ng 14.9.0.1. It has 37 of 69 effects.
+The port follows sox_ng 14.9.0.1. It has 66 of 69 effects.
 
 An effect is `done` when its output agrees with the C version. A test compares this list with the effects in the module, so update the list when you add an effect. These effects are not a part of the [FFmpeg parity report](../parity/README.md).
 
@@ -11,67 +11,67 @@ An effect is `done` when its output agrees with the C version. A test compares t
 | `bandpass` | done | `effect/filter` | `biquads.c` |  |
 | `bandreject` | done | `effect/filter` | `biquads.c` |  |
 | `bass` | done | `effect/filter` | `biquads.c` |  |
-| `bend` | todo |  | `bend.c` |  |
+| `bend` | done | `effect/tempo` | `bend.c` |  |
 | `biquad` | done | `effect/filter` | `biquads.c` |  |
-| `centercut` | todo |  | `centercut.c` |  |
+| `centercut` | done | `effect/channel` | `centercut.c` |  |
 | `channels` | done | `effect/channel` | `remix.c` |  |
-| `chorus` | todo |  | `chorus.c` |  |
+| `chorus` | done | `effect/modulation` | `chorus.c` |  |
 | `compand` | done | `effect/level` | `compand.c` |  |
 | `contrast` | done | `effect/level` | `contrast.c` |  |
 | `dcshift` | done | `effect/level` | `dcshift.c` |  |
 | `deemph` | done | `effect/filter` | `biquads.c` |  |
 | `delay` | done | `effect/channel` | `delay.c` |  |
-| `dither` | todo |  | `dither.c` |  |
+| `dither` | done | `effect/dither` | `dither.c` |  |
 | `dolbyb` | todo |  | `dolbyb.c` | Its licence is GPL 2 only. It needs its own module. |
-| `dop` | todo |  | `dop.c` |  |
+| `dop` | done | `effect/dither` | `dop.c` |  |
 | `downsample` | done | `effect/edit` | `downsample.c` |  |
 | `earwax` | done | `effect/channel` | `earwax.c` |  |
 | `echo` | done | `effect/echo` | `echo.c` |  |
 | `echos` | done | `effect/echo` | `echos.c` |  |
 | `equalizer` | done | `effect/filter` | `biquads.c` |  |
 | `fade` | done | `effect/edit` | `fade.c` |  |
-| `fir` | todo |  | `fir.c` |  |
-| `firfit` | todo |  | `firfit.c` |  |
-| `flanger` | todo |  | `flanger.c` |  |
+| `fir` | done | `effect/filter` | `fir.c` |  |
+| `firfit` | done | `effect/filter` | `firfit.c` |  |
+| `flanger` | done | `effect/modulation` | `flanger.c` |  |
 | `gain` | done | `effect/level` | `gain.c` |  |
 | `highpass` | done | `effect/filter` | `biquads.c` |  |
-| `hilbert` | todo |  | `hilbert.c` |  |
+| `hilbert` | done | `effect/filter` | `hilbert.c` |  |
 | `ladspa` | todo |  | `ladspa.c` | It loads plug-ins that are C libraries. |
-| `loudness` | todo |  | `loudness.c` |  |
+| `loudness` | done | `effect/filter` | `loudness.c` |  |
 | `lowpass` | done | `effect/filter` | `biquads.c` |  |
 | `mcompand` | done | `effect/level` | `mcompand.c` |  |
-| `noiseprof` | todo |  | `noiseprof.c` |  |
-| `noisered` | todo |  | `noisered.c` |  |
+| `noiseprof` | done | `effect/noise` | `noiseprof.c` |  |
+| `noisered` | done | `effect/noise` | `noisered.c` |  |
 | `norm` | done | `effect/level` | `gain.c` |  |
 | `oops` | done | `effect/channel` | `remix.c` |  |
 | `overdrive` | done | `effect/level` | `overdrive.c` |  |
 | `pad` | done | `effect/edit` | `pad.c` |  |
-| `phaser` | todo |  | `phaser.c` |  |
-| `pitch` | todo |  | `pitch.c` |  |
-| `rate` | todo |  | `rate.c` |  |
+| `phaser` | done | `effect/modulation` | `phaser.c` |  |
+| `pitch` | done | `effect/tempo` | `pitch.c` |  |
+| `rate` | done | `effect/rate` | `rate.c` |  |
 | `remix` | done | `effect/channel` | `remix.c` |  |
 | `repeat` | done | `effect/edit` | `repeat.c` |  |
-| `reverb` | todo |  | `reverb.c` |  |
+| `reverb` | done | `effect/echo` | `reverb.c` |  |
 | `reverse` | done | `effect/edit` | `reverse.c` |  |
 | `riaa` | done | `effect/filter` | `biquads.c` |  |
 | `saturation` | done | `effect/level` | `saturation.c` |  |
-| `sdm` | todo |  | `sdm.c` |  |
-| `silence` | todo |  | `silence.c` |  |
-| `sinc` | todo |  | `sinc.c` |  |
+| `sdm` | done | `effect/dither` | `sdm.c` |  |
+| `silence` | done | `effect/edit` | `silence.c` |  |
+| `sinc` | done | `effect/filter` | `sinc.c` |  |
 | `softvol` | done | `effect/level` | `softvol.c` |  |
-| `spectrogram` | todo |  | `spectrogram.c` | It writes a PNG picture. |
-| `speed` | todo |  | `speed.c` |  |
+| `spectrogram` | done | `effect/spectrogram` | `spectrogram.c` | The test compares the pixels of the pictures. |
+| `speed` | done | `effect/tempo` | `speed.c` |  |
 | `speexdsp` | todo |  | `speexdsp.c` | It needs the library SpeexDSP. |
-| `splice` | todo |  | `splice.c` |  |
-| `stat` | todo |  | `stat.c` |  |
-| `stats` | todo |  | `stats.c` |  |
-| `stretch` | todo |  | `stretch.c` |  |
+| `splice` | done | `effect/edit` | `splice.c` |  |
+| `stat` | done | `effect/analysis` | `stat.c` |  |
+| `stats` | done | `effect/analysis` | `stats.c` |  |
+| `stretch` | done | `effect/tempo` | `stretch.c` |  |
 | `swap` | done | `effect/channel` | `swap.c` |  |
-| `synth` | todo |  | `synth.c` |  |
-| `tempo` | todo |  | `tempo.c` |  |
+| `synth` | done | `effect/modulation` | `synth.c` |  |
+| `tempo` | done | `effect/tempo` | `tempo.c` |  |
 | `treble` | done | `effect/filter` | `biquads.c` |  |
-| `tremolo` | todo |  | `tremolo.c` |  |
+| `tremolo` | done | `effect/modulation` | `tremolo.c` |  |
 | `trim` | done | `effect/edit` | `trim.c` |  |
 | `upsample` | done | `effect/edit` | `upsample.c` |  |
-| `vad` | todo |  | `vad.c` |  |
+| `vad` | done | `effect/edit` | `vad.c` |  |
 | `vol` | done | `effect/level` | `vol.c` |  |

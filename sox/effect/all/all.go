@@ -14,9 +14,16 @@
 package all
 
 import (
+	_ "github.com/ffmpeg-go/ffmpeg/sox/effect/analysis"
 	_ "github.com/ffmpeg-go/ffmpeg/sox/effect/channel"
+	_ "github.com/ffmpeg-go/ffmpeg/sox/effect/dither"
 	_ "github.com/ffmpeg-go/ffmpeg/sox/effect/echo"
 	_ "github.com/ffmpeg-go/ffmpeg/sox/effect/edit"
 	_ "github.com/ffmpeg-go/ffmpeg/sox/effect/filter"
 	_ "github.com/ffmpeg-go/ffmpeg/sox/effect/level"
+	_ "github.com/ffmpeg-go/ffmpeg/sox/effect/modulation"
+	_ "github.com/ffmpeg-go/ffmpeg/sox/effect/noise"
+	_ "github.com/ffmpeg-go/ffmpeg/sox/effect/rate"
+	_ "github.com/ffmpeg-go/ffmpeg/sox/effect/spectrogram"
+	_ "github.com/ffmpeg-go/ffmpeg/sox/effect/tempo"
 )

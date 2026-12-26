@@ -113,29 +113,100 @@ func series(first, x double, n, step int) double {
 	return sum
 }
 
-// quadrant returns the sine of x + turns*pi/2.
+// taylor has the coefficients of a Taylor series after the first term. The first two have more accuracy.
+type taylor struct {
+	exact [2]double
+	rest  [8]float64
+}
+
+// The variable of these series is the negative square of the angle.
+var (
+	sineSeries = taylor{
+		[2]double{{0x1.5555555555555p-3, 0x1.5555555555555p-57}, {0x1.1111111111111p-7, 0x1.1111111111111p-63}},
+		[8]float64{1. / 5040, 1. / 362880, 1. / 39916800, 1. / 6227020800, 1. / 1307674368000, 1. / 355687428096000, 1. / 121645100408832000, 1. / 51090942171709440000},
+	}
+	cosineSeries = taylor{
+		[2]double{{0x1.0000000000000p-1, 0x0.0p+0}, {0x1.5555555555555p-5, 0x1.5555555555555p-59}},
+		[8]float64{1. / 720, 1. / 40320, 1. / 3628800, 1. / 479001600, 1. / 87178291200, 1. / 20922789888000, 1. / 6402373705728000, 1. / 2432902008176640000},
+	}
+)
+
+// quick returns first * (1 + x*p(x)). It is much faster than [series]. The result ok is false if the error can change the
+// last bit.
 //
 // Parameters:
-//   - x: the angle in radians. The accuracy decreases if it is larger than 1e9.
-//   - turns: the number of quarter turns to add.
-func quadrant(x float64, turns int) double {
-	if math.IsNaN(x) || math.IsInf(x, 0) {
-		return double{math.NaN(), 0}
+//   - first: the first term.
+//   - x: the variable, from -0.62 to 0.
+//   - p: the coefficients.
+func quick(first, x double, p *taylor) (result float64, ok bool) {
+	rest := 0.
+	for i := len(p.rest) - 1; i >= 0; i-- {
+		rest = float64(rest*x.high) + p.rest[i]
 	}
+	// The rest changes the result by less than 2^-11, thus its rounding errors are less than 2^-61 of the result.
+	sum := p.exact[1].add(twoProduct(rest, x.high))
+	sum = p.exact[0].add(sum.mul(x))
+	sum = double{1, 0}.add(sum.mul(x)).mul(first)
+	limit := float64(math.Abs(sum.high) * 0x1p-60)
+	return sum.high, sum.high+(sum.low+limit) == sum.high && sum.high+(sum.low-limit) == sum.high
+}
+
+// phase is an angle that is prepared for one of the two series.
+type phase struct {
+	first, square double // The first term, and the negative square of the angle.
+	p             *taylor
+	divisor       int // The first divisor of [series].
+	negative      bool
+}
+
+// quadrant prepares the calculation of the sine of x + turns*pi/2.
+//
+// Parameters:
+//   - x: the angle in radians. It is a finite number. The accuracy decreases if it is larger than 1e9.
+//   - turns: the number of quarter turns to add.
+func quadrant(x float64, turns int) phase {
 	n := math.RoundToEven(x / halfPi[0])
 	r := reduce(x, n, halfPi)
-	square := r.mul(r).neg()
-	var result double
 	turns += int(int64(n) & 3)
-	if turns&1 == 0 {
-		result = series(r, square, 2, 2)
-	} else {
-		result = series(double{1, 0}, square, 1, 2)
+	a := phase{r, r.mul(r).neg(), &sineSeries, 2, turns&2 != 0}
+	if turns&1 != 0 {
+		a.first, a.p, a.divisor = double{1, 0}, &cosineSeries, 1
 	}
-	if turns&2 != 0 {
+	return a
+}
+
+// exact returns the sine with the accuracy of two numbers.
+func (a *phase) exact() double {
+	result := series(a.first, a.square, a.divisor, 2)
+	if a.negative {
 		return result.neg()
 	}
 	return result
+}
+
+// turnedSine returns the sine of x + turns*pi/2. Refer to [quadrant] for the parameters.
+func turnedSine(x float64, turns int) float64 {
+	if math.IsNaN(x) || math.IsInf(x, 0) {
+		return math.NaN()
+	}
+	a := quadrant(x, turns)
+	result, ok := quick(a.first, a.square, a.p)
+	if !ok {
+		return a.exact().high
+	}
+	if a.negative {
+		return -result
+	}
+	return result
+}
+
+// sineCosine returns the sine and the cosine of x with the accuracy of two numbers.
+//
+// Parameters:
+//   - x: the angle in radians. It is a finite number.
+func sineCosine(x float64) (sin, cos double) {
+	a, b := quadrant(x, 0), quadrant(x, 1)
+	return a.exact(), b.exact()
 }
 
 // Sin returns the sine of x.
@@ -146,14 +217,14 @@ func Sin(x float64) float64 {
 	if x == 0 {
 		return x // Keep the sign of zero.
 	}
-	return quadrant(x, 0).high
+	return turnedSine(x, 0)
 }
 
 // Cos returns the cosine of x.
 //
 // Parameters:
 //   - x: the angle in radians.
-func Cos(x float64) float64 { return quadrant(x, 1).high }
+func Cos(x float64) float64 { return turnedSine(x, 1) }
 
 // Tan returns the tangent of x.
 //
@@ -163,7 +234,11 @@ func Tan(x float64) float64 {
 	if x == 0 {
 		return x // Keep the sign of zero.
 	}
-	return quadrant(x, 0).quo(quadrant(x, 1)).high
+	if math.IsNaN(x) || math.IsInf(x, 0) {
+		return math.NaN()
+	}
+	sin, cos := sineCosine(x)
+	return sin.quo(cos).high
 }
 
 // Atan2 returns the angle of the point (x, y).
@@ -176,7 +251,7 @@ func Atan2(y, x float64) float64 {
 		return angle
 	}
 	// Turn the point back by the angle. The remaining angle is the error.
-	sin, cos := quadrant(angle, 0), quadrant(angle, 1)
+	sin, cos := sineCosine(angle)
 	across := twoProductSum(y, cos, -x, sin)
 	along := twoProductSum(x, cos, y, sin)
 	return angle + across.quo(along).high

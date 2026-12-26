@@ -35,7 +35,7 @@ runs:
       shell: bash
       run: |
         sudo apt-get update
-        sudo apt-get install --yes --no-install-recommends autoconf automake libtool libgsm1-dev
+        sudo apt-get install --yes --no-install-recommends autoconf automake libtool libgsm1-dev libpng-dev
         scripts/build-sox-reference.sh .reference-sox
     - shell: bash
       env:
