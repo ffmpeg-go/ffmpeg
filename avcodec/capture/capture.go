@@ -10,7 +10,6 @@
 // MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
 // Lesser General Public License for more details.
 
-// Package screen decodes the simple codecs of programs that record a screen. Almost all of them compress the changes with zlib.
 // Package capture decodes the simple lossless codecs of programs that record games, and of programs that edit video.
 package capture
 
@@ -27,12 +26,12 @@ const allBits = 0xff
 const gray = 0x80
 
 func init() {
+	picture.Register(avcodec.Descriptor{Name: "fraps", LongName: "Fraps", Options: []string{"threads"}}, openFraps)
 	for _, c := range []struct {
 		name     string
 		longName string
 		open     func(stream *avcodec.Parameters, options *avutil.Options) (picture.Reader, error)
 	}{
-		{"fraps", "Fraps", openFraps},
 		{"dxtory", "Dxtory", openDxtory},
 		{"mszh", "LCL (LossLess Codec Library) MSZH", openLCL},
 		{"zlib", "LCL (LossLess Codec Library) ZLIB", openLCL},

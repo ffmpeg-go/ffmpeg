@@ -141,7 +141,7 @@ decoder,cfhd,core,yes,todo,,libavcodec/cfhd.c libavcodec/cfhddata.c libavcodec/c
 decoder,cinepak,core,yes,done,avcodec/cinepak,libavcodec/cinepak.c,
 decoder,clearvideo,core,yes,todo,,libavcodec/clearvideo.c,idctdsp
 decoder,cljr,core,yes,todo,,libavcodec/cljrdec.c,
-decoder,cllc,core,yes,todo,,libavcodec/cllc.c libavcodec/canopus.c,bswapdsp
+decoder,cllc,core,yes,done,avcodec/canopus,libavcodec/cllc.c libavcodec/canopus.c,bswapdsp
 decoder,comfortnoise,core,yes,todo,,libavcodec/cngdec.c libavcodec/celp_filters.c,
 decoder,cook,core,yes,todo,,libavcodec/cook.c,audiodsp sinewin
 decoder,cpia,core,yes,todo,,libavcodec/cpia.c,
@@ -240,8 +240,8 @@ decoder,hevc_qsv,gpu,no,todo,,libavcodec/qsvdec.c,hevc_mp4toannexb_bsf qsvdec
 decoder,hevc_rkmpp,gpu,no,todo,,libavcodec/rkmppdec.c,rkmpp hevc_mp4toannexb_bsf
 decoder,hevc_v4l2m2m,gpu,no,todo,,libavcodec/v4l2_m2m_dec.c,v4l2_m2m hevc_v4l2_m2m hevc_mp4toannexb_bsf
 decoder,hnm4_video,core,yes,todo,,libavcodec/hnm4video.c,
-decoder,hq_hqa,core,yes,todo,,libavcodec/hq_hqa.c libavcodec/hq_hqadsp.c libavcodec/hq_common.c libavcodec/canopus.c,
-decoder,hqx,core,yes,todo,,libavcodec/hqx.c libavcodec/hqxdsp.c libavcodec/hq_common.c libavcodec/canopus.c,
+decoder,hq_hqa,core,yes,done,avcodec/canopus,libavcodec/hq_hqa.c libavcodec/hq_hqadsp.c libavcodec/hq_common.c libavcodec/canopus.c,
+decoder,hqx,core,yes,done,avcodec/canopus,libavcodec/hqx.c libavcodec/hqxdsp.c libavcodec/hq_common.c libavcodec/canopus.c,
 decoder,huffyuv,core,yes,done,avcodec/huffyuv,libavcodec/huffyuv.c libavcodec/huffyuvdec.c,bswapdsp huffyuvdsp llviddsp
 decoder,hymt,core,yes,done,avcodec/huffyuv,libavcodec/huffyuv.c libavcodec/huffyuvdec.c,huffyuv_decoder
 decoder,iac,core,yes,todo,,,imc_decoder

@@ -230,3 +230,11 @@ func BenchmarkRows(b *testing.B) {
 		})
 	}
 }
+
+// TestSwapPairs examines data with an incomplete group at the end.
+func TestSwapPairs(t *testing.T) {
+	want := []byte{2, 1, 4, 3, 6, 5, 8, 7, 10, 9, 0}
+	if got := SwapPairs(nil, []byte{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11}); !slices.Equal(got, want) {
+		t.Errorf("the result is %d and not %d", got, want)
+	}
+}

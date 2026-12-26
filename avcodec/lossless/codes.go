@@ -268,3 +268,24 @@ func SwapWords(buffer, src []byte) []byte {
 	}
 	return buffer
 }
+
+// SwapPairs changes the order of the bytes in each group of two bytes. A last byte without a partner becomes zero. The parameters
+// are the same as for [SwapWords].
+func SwapPairs(buffer, src []byte) []byte {
+	const (
+		word = 8
+		low  = 0x00ff00ff00ff00ff // The first byte of each pair.
+	)
+	buffer = append(buffer[:0], src...)
+	complete := len(src) &^ 1
+	clear(buffer[complete:])
+	rest := buffer[:complete]
+	for ; len(rest) >= word; rest = rest[word:] {
+		v := binary.LittleEndian.Uint64(rest)
+		binary.LittleEndian.PutUint64(rest, v>>8&low|v&low<<8)
+	}
+	for ; len(rest) >= 2; rest = rest[2:] {
+		rest[0], rest[1] = rest[1], rest[0]
+	}
+	return buffer
+}
