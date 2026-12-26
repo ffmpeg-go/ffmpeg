@@ -65,9 +65,8 @@ func (d *descriptionOptions) read(o *avutil.Options) {
 	d.sessionOptions.read(o)
 	names := map[string]descriptionFlags{"filter_src": onlySource, "rtcp_to_source": toSource}
 	d.flags = avutil.Flags(o, "rtp_flags", noFlags, names) | avutil.Flags(o, "sdp_flags", noFlags, names)
-	const usualTimeout = 10
-	o.Int("listen_timeout", usualTimeout, 0, 1<<31-1) // FFmpeg also accepts this option, and does not use it.
-	d.timeout = time.Duration(o.Int("timeout", 0, 0, 1<<62)) * time.Microsecond
+	const usualTimeout = 10_000_000
+	d.timeout = time.Duration(o.Duration("listen_timeout", usualTimeout)) * time.Microsecond
 }
 
 // probeDescription looks for the line with the address of the session.
@@ -127,7 +126,7 @@ func (o *descriptionOptions) start(in *avformat.Input, d *description) (avformat
 		closeSockets(s.tracks)
 		return nil, err
 	}
-	s.carrier = newSockets(in, s.tracks, o.timeout)
+	s.carrier = newConnections(in, s.tracks, nil, o.timeout)
 	return s, nil
 }
 
@@ -147,7 +146,7 @@ func openPlain(in *avformat.Input, options *avutil.Options) (avformat.Demuxer, e
 		return nil, err
 	}
 	t := &track{media: &media{port: address.Port}, conn: conn}
-	s := &session{in: in, tracks: []*track{t}, carrier: newSockets(in, []*track{t}, o.timeout)}
+	s := &session{in: in, tracks: []*track{t}, carrier: newConnections(in, []*track{t}, nil, o.timeout)}
 	if err := s.identify(o.queueLength(in, false)); err != nil {
 		s.Close()
 		return nil, err

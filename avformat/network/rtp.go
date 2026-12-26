@@ -208,11 +208,11 @@ func (r *RTP) SetTarget(host string, port int, only bool) error {
 		r.data.sender.Store(&target)
 	}
 	r.data.target = target
-	target = netip.AddrPortFrom(target.Addr(), uint16(port+1))
+	reportTarget := netip.AddrPortFrom(target.Addr(), uint16(port+1))
 	if only {
-		r.reports.sender.Store(&target)
+		r.reports.sender.Store(&reportTarget)
 	}
-	r.reports.target = target
+	r.reports.target = reportTarget
 	return nil
 }
 

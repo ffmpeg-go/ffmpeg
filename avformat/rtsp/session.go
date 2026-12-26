@@ -22,8 +22,10 @@ package rtsp
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -165,9 +167,12 @@ func (s *session) describe(d *description) {
 		}
 	}
 	for _, m := range d.media {
-		s.tracks = append(s.tracks, &track{media: m})
+		s.tracks = append(s.tracks, &track{media: m, high: -1})
 	}
 }
+
+// errNoStreams is the error if there is nothing to receive.
+var errNoStreams = errors.New("the description of the session has no streams that the program can use")
 
 // addReceivers makes the receivers of all tracks.
 //
@@ -175,7 +180,7 @@ func (s *session) describe(d *description) {
 //   - queueSize: refer to [rtp.NewReceiver].
 func (s *session) addReceivers(queueSize int) error {
 	if len(s.tracks) == 0 {
-		return errors.New("the description of the session has no streams that the program can use")
+		return errNoStreams
 	}
 	for i, t := range s.tracks {
 		r, err := rtp.NewReceiver(s.in, t.Format, queueSize)
@@ -232,6 +237,9 @@ func (s *session) nextReady() *avcodec.Packet {
 	return nil
 }
 
+// patience is the wait for the last packets after the end of the streams.
+const patience = 50 * time.Millisecond
+
 // receive waits for one packet of the network, and gives it to its receiver. If a packet is missing for too long, the receiver continues
 // without it.
 func (s *session) receive() error {
@@ -239,7 +247,6 @@ func (s *session) receive() error {
 	ended := s.allEnded()
 	if ended {
 		// The report about the end can arrive before the last media, because it has its own port.
-		const patience = 50 * time.Millisecond
 		expired = time.After(patience)
 	}
 	d, err := s.carrier.next(expired)
@@ -420,6 +427,8 @@ func (s *session) Close() error {
 	var err error
 	if s.carrier != nil {
 		err = s.carrier.close()
+	} else {
+		err = closeSockets(s.tracks)
 	}
 	if s.inner != nil {
 		err = errors.Join(err, s.inner.Close())
@@ -432,77 +441,124 @@ func (s *session) Close() error {
 	return err
 }
 
-// sockets is the [carrier] for streams that have their own sockets.
-type sockets struct {
+// connections is the [carrier] for packets that come from sockets or from a control connection.
+type connections struct {
 	context context.Context
 	timeout time.Duration // The longest wait for a packet, or zero.
-	arrived chan delivery
+	arrived chan delivery // The packets from the sockets.
 	done    chan struct{}
 	tracks  []*track
+	control *control         // It is nil if the session has no control connection.
+	ended   <-chan struct{}  // The program closes it when the session ends. It can be nil.
+	last    <-chan time.Time // It tells that the wait for the last packets is complete. It is nil before the end of the session.
 }
 
-// newSockets starts to receive the packets of all tracks.
+// newConnections starts to receive the packets of all tracks.
 //
 // Parameters:
 //   - in: the input.
-//   - tracks: the tracks. Their sockets must be open.
+//   - tracks: the tracks. If a track has no sockets, its packets come from the control connection.
+//   - control: the control connection, or nil.
 //   - timeout: the longest wait for a packet, or zero.
-func newSockets(in *avformat.Input, tracks []*track, timeout time.Duration) *sockets {
+func newConnections(in *avformat.Input, tracks []*track, control *control, timeout time.Duration) *connections {
 	const queueLength = 4096 // If the program is slower, the packets wait in the buffer of the operating system.
-	s := &sockets{context: in.InnerAccess(nil).Context, timeout: timeout, arrived: make(chan delivery, queueLength), done: make(chan struct{}), tracks: tracks}
+	c := &connections{
+		context: in.InnerAccess(nil).Context, timeout: timeout, tracks: tracks, control: control,
+		arrived: make(chan delivery, queueLength), done: make(chan struct{}),
+	}
 	for _, t := range tracks {
+		if t.conn == nil {
+			continue
+		}
 		t.conn.Receive(func(packet []byte, err error) bool {
 			select {
-			case s.arrived <- delivery{t, packet, err}:
+			case c.arrived <- delivery{t, packet, err}:
 				return true
-			case <-s.done:
+			case <-c.done:
 				return false
 			}
 		})
 	}
-	return s
+	return c
 }
 
+// errSilence is the error if no packet arrives for too long.
+var errSilence = fmt.Errorf("no packets arrive: %w", os.ErrDeadlineExceeded)
+
 // next implements [carrier].
-func (s *sockets) next(expired <-chan time.Time) (delivery, error) {
-	var late <-chan time.Time
-	if s.timeout > 0 {
-		timer := time.NewTimer(s.timeout)
+func (c *connections) next(expired <-chan time.Time) (delivery, error) {
+	select {
+	case d := <-c.arrived:
+		return d, d.err
+	default: // Use the packets that arrived before the program looks at the time or at a message about the end.
+	}
+	var late, alive <-chan time.Time
+	var fromControl <-chan arrival
+	if c.timeout > 0 {
+		timer := time.NewTimer(c.timeout)
 		defer timer.Stop()
 		late = timer.C
 	}
-	select {
-	case d := <-s.arrived:
-		return s.check(d)
-	default: // Use the packets that arrived before the program looks at the time.
+	if c.control != nil {
+		fromControl, alive = c.control.arrived, c.control.alive.C
 	}
 	select {
-	case d := <-s.arrived:
-		return s.check(d)
+	case d := <-c.arrived:
+		return d, d.err
+	case a := <-fromControl:
+		if a.packet != nil {
+			return delivery{track: c.trackOf(a.channel), data: a.packet}, nil
+		}
+		err := c.control.take(a)
+		if errors.Is(err, io.EOF) && slices.ContainsFunc(c.tracks, func(t *track) bool { return t.conn != nil }) {
+			// The last packets can arrive after the message about the end, because they use other connections.
+			c.control, c.last = nil, time.After(patience)
+			return delivery{}, nil
+		}
+		return delivery{}, err
+	case <-alive:
+		return delivery{}, c.control.keepAlive()
+	case <-c.ended:
+		return delivery{}, io.EOF
+	case <-c.last:
+		return delivery{}, io.EOF
 	case <-expired:
+		return delivery{}, os.ErrDeadlineExceeded
 	case <-late:
-	case <-s.context.Done():
-		return delivery{}, s.context.Err()
+		return delivery{}, errSilence
+	case <-c.context.Done():
+		return delivery{}, c.context.Err()
 	}
-	return delivery{}, os.ErrDeadlineExceeded
 }
 
-// check examines a delivery. If the other computer has no program for a report, the operating system gives an error, but the media can
-// still arrive.
+// trackOf returns the track of a packet from the control connection, or nil.
 //
 // Parameters:
-//   - d: the delivery.
-func (s *sockets) check(d delivery) (delivery, error) {
-	if d.err != nil {
-		return delivery{}, d.err
+//   - channel: the number of the packet.
+func (c *connections) trackOf(channel int) *track {
+	for _, t := range c.tracks {
+		if t.conn == nil && channel >= t.low && channel <= t.high {
+			return t
+		}
 	}
-	return d, nil
+	return nil
 }
 
-// close implements [carrier].
-func (s *sockets) close() error {
-	close(s.done)
-	return closeSockets(s.tracks)
+// drain removes the packets from before a pause. It waits, because some of them can still be on the way.
+func (c *connections) drain() {
+	for late := time.After(patience); ; {
+		select {
+		case <-c.arrived:
+		case <-late:
+			return
+		}
+	}
+}
+
+// close implements [carrier]. The control connection stays open.
+func (c *connections) close() error {
+	close(c.done)
+	return closeSockets(c.tracks)
 }
 
 // closeSockets closes the sockets of all tracks.

@@ -198,7 +198,7 @@ func (c *client) dial(address, user string, state httpauth.State) error {
 		}
 	}
 
-	link, err := c.link(func(access *avformat.Access) (connection, error) {
+	l, err := c.link(func(access *avformat.Access) (connection, error) {
 		if tunnel != 0 {
 			owner := c.address
 			owner.User = user
@@ -210,7 +210,7 @@ func (c *client) dial(address, user string, state httpauth.State) error {
 	if err != nil {
 		return err
 	}
-	c.start(link)
+	c.use(l)
 	owner := avformat.Address{User: user}
 	c.control.user, c.control.password, _ = owner.Credentials()
 	c.control.auth = state
@@ -257,16 +257,15 @@ func (c *client) link(open func(access *avformat.Access) (connection, error)) (l
 		}
 		return link{}, err
 	}
-	const patience = time.Second
-	context.AfterFunc(user, func() { time.AfterFunc(patience, cancel) })
+	context.AfterFunc(user, func() { time.AfterFunc(time.Second, cancel) })
 	return link{conn, cancel}, nil
 }
 
-// start starts to use a connection for the commands.
+// use starts to use a connection for the commands.
 //
 // Parameters:
 //   - l: the connection.
-func (c *client) start(l link) {
+func (c *client) use(l link) {
 	c.peer = c.address.Host
 	if host, _, err := net.SplitHostPort(l.RemoteAddr().String()); err == nil {
 		c.peer = host

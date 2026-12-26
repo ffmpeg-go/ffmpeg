@@ -295,9 +295,9 @@ func (c *control) sendPacket(channel int, packet []byte) error {
 func (c *control) close(target string) error {
 	if target != "" {
 		// The server can use the session for a different client immediately if the program waits for the reply.
-		const patience = 500 * time.Millisecond
-		c.context, c.limit = context.Background(), patience
-		late := time.AfterFunc(patience, c.stop)
+		const longest = 500 * time.Millisecond
+		c.context, c.limit = context.Background(), longest
+		late := time.AfterFunc(longest, c.stop)
 		c.command("TEARDOWN", target, nil)
 		late.Stop()
 	}
