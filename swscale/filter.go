@@ -31,6 +31,7 @@ type filterBank struct {
 	coefficients []int16 // The coefficients of position i start at i*size.
 	positions    []int32 // The first input position for each output position.
 	padded       []int16 // The coefficients with zeros, so that each filter has a multiple of vectorSize values.
+	same         bool    // Each output sample is the input sample at the same position, and all coefficients are equal.
 	short        []int16 // The same with shortSize values for each filter. It is empty if a filter has more coefficients.
 }
 
@@ -46,6 +47,10 @@ func (b *filterBank) pad() {
 	b.padded = make([]int16, len(b.positions)*size)
 	for i := range b.positions {
 		copy(b.padded[i*size:], b.at(i))
+	}
+	b.same = b.size == 1
+	for i, position := range b.positions {
+		b.same = b.same && int(position) == i && b.coefficients[i] == b.coefficients[0]
 	}
 	if b.size <= shortSize {
 		b.short = make([]int16, len(b.positions)*shortSize)

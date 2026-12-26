@@ -204,6 +204,8 @@ func (s *store) write(dst []byte, values []int32, shift int) {
 		for i, v := range values {
 			binary.BigEndian.PutUint16(dst[i*s.step:], uint16(clipBits(v>>shift, s.depth)<<s.shift))
 		}
+	case s.step == 2 && s.shift == 0:
+		packWords.Best(dst[:2*len(values)], values, shift, 1<<s.depth-1)
 	default:
 		for i, v := range values {
 			binary.LittleEndian.PutUint16(dst[i*s.step:], uint16(clipBits(v>>shift, s.depth)<<s.shift))
@@ -220,6 +222,19 @@ var packBytes = kernel.New(packPlain)
 func packPlain(dst []byte, values []int32, shift int) {
 	for i, v := range values {
 		dst[i] = uint8(clipByte(v >> shift))
+	}
+}
+
+// packWords converts values to little-endian words. The parameters are the output, the values, a shift to the right and the
+// largest result.
+var packWords = kernel.New(packWordsPlain)
+
+// packWordsPlain is [packWords] without vectors.
+//
+// Parameters: refer to [packWords].
+func packWordsPlain(dst []byte, values []int32, shift, most int) {
+	for i, v := range values {
+		binary.LittleEndian.PutUint16(dst[2*i:], uint16(min(max(v>>shift, 0), int32(most))))
 	}
 }
 

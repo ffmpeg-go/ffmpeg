@@ -53,7 +53,7 @@ func addAssembly() {
 		if len(filters) == 0 {
 			scale, filters, size = scaleEightAsm, bank.padded, vectorSize
 		}
-		if bank.size == 1 || bank.size > vectorSize {
+		if bank.same || bank.size > vectorSize {
 			scaleBytesAVX2(dst, src, bank, shift)
 			return
 		}

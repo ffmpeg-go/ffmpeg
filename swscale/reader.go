@@ -22,6 +22,7 @@ import (
 	"math"
 
 	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/ffmpeg-go/ffmpeg/internal/kernel"
 )
 
 // picture is the memory of an image. The strides are not negative.
@@ -81,6 +82,10 @@ type integer interface{ uint8 | uint16 | int32 }
 func load[T integer](dst []T, src []byte, l layout) {
 	step := l.step
 	src = src[l.offset:]
+	if words, ok := any(dst).([]uint16); ok && l.bytes == 2 && step == 2 && !l.big {
+		loadWords(words, src, l.shift, l.mask)
+		return
+	}
 	switch {
 	case l.bytes == 1 && l.shift == 0 && l.mask == 0xFF:
 		for i := range dst {
@@ -98,6 +103,24 @@ func load[T integer](dst []T, src []byte, l layout) {
 		for i := range dst {
 			dst[i] = T(uint32(binary.LittleEndian.Uint16(src[i*step:])) >> l.shift & l.mask)
 		}
+	}
+}
+
+// loadWords reads a row of little-endian words.
+//
+// Parameters:
+//   - dst, src: the output and the row.
+//   - shift, mask: refer to [layout].
+func loadWords(dst []uint16, src []byte, shift int, mask uint32) {
+	src = src[:2*len(dst)]
+	wide := uint64(mask) * 0x0001000100010001
+	for len(dst) >= 4 { // One 64-bit number has four samples.
+		v := binary.LittleEndian.Uint64(src) >> shift & wide
+		dst[0], dst[1], dst[2], dst[3] = uint16(v), uint16(v>>16), uint16(v>>32), uint16(v>>48)
+		dst, src = dst[4:], src[8:]
+	}
+	for i := range dst {
+		dst[i] = uint16(uint32(binary.LittleEndian.Uint16(src[2*i:])) >> shift & mask)
 	}
 }
 
@@ -346,6 +369,7 @@ type rgbReader[S sample] struct {
 	half    bool   // Each chroma sample is for two pixels.
 	dropped int
 	isFloat bool
+	packed  *packedRGB // Nil if a picture does not have one byte for each color in one plane.
 }
 
 // newRGBReader makes a reader for RGB.
@@ -366,6 +390,9 @@ func newRGBReader[S sample](f format, matrix *rgbToYUV, half bool, shift int) *r
 	for i := range r.colors {
 		r.colors[i] = f.layoutOf(i)
 		r.left[i] = r.depth - f.Component[i].Depth
+	}
+	if r.depth == 8 && f.depth() == 8 && !f.isPlanar() && !r.isFloat {
+		r.packed = &packedRGB{r.colors[0].step, [3]int{r.colors[0].offset, r.colors[1].offset, r.colors[2].offset}}
 	}
 	if f.has(avutil.PixelAlpha) {
 		r.a = f.layoutOf(3)
@@ -413,6 +440,10 @@ func (r *rgbReader[S]) luma(p *picture, y int, buffer []S) []S {
 	k := r.matrix.y
 	shift := r.shift()
 	round := int32(16)<<(rgbToYUVShift+r.depth-8) + int32(1)<<shift
+	if words, ok := any(buffer).([]uint16); ok && r.packed != nil {
+		sumColors.Best(words, p.row(0, y), r.packed, colorSum{k, round, rgbToYUVShift + shift - 14, false})
+		return buffer
+	}
 	for x := 0; x < len(buffer); x += maximumChunk {
 		dst := buffer[x:min(x+maximumChunk, len(buffer))]
 		for i := range colors {
@@ -460,6 +491,12 @@ func (r *rgbReader[S]) chroma(p *picture, y int, u, v []S) ([]S, []S) {
 			shift++
 		}
 	}
+	if words, ok := any(u).([]uint16); ok && r.packed != nil {
+		row := p.row(0, y<<r.dropped)
+		sumColors.Best(words, row, r.packed, colorSum{ku, round, shift, r.half})
+		sumColors.Best(any(v).([]uint16), row, r.packed, colorSum{kv, round, shift, r.half})
+		return u, v
+	}
 	for x := 0; x < len(u); x += chunk {
 		count := min(chunk, len(u)-x)
 		for i := range colors {
@@ -476,6 +513,49 @@ func (r *rgbReader[S]) chroma(p *picture, y int, u, v []S) ([]S, []S) {
 		}
 	}
 	return u, v
+}
+
+// packedRGB describes a format that has one byte for each color in one plane.
+type packedRGB struct {
+	step    int    // The number of bytes in a pixel, 3 or 4.
+	offsets [3]int // The positions of red, green and blue.
+}
+
+// colorSum describes how to calculate luma or chroma from RGB: (sum of the products + round) >> shift.
+type colorSum struct {
+	factors [3]int32
+	round   int32
+	shift   int
+	half    bool // Each output sample is for two pixels. The colors of the two pixels are added.
+}
+
+// sumColors calculates luma or chroma from the pixels of a row.
+var sumColors = kernel.New(sumColorsPlain)
+
+// sumColorsPlain is the plain version of [sumColors].
+//
+// Parameters:
+//   - dst, src: the output and the pixels.
+//   - f: the format of the pixels.
+//   - c: the calculation.
+func sumColorsPlain(dst []uint16, src []byte, f *packedRGB, c colorSum) {
+	if len(dst) == 0 {
+		return
+	}
+	red, green, blue := src[f.offsets[0]:], src[f.offsets[1]:], src[f.offsets[2]:]
+	k := &c.factors
+	for i := range dst {
+		at := i * f.step
+		if c.half {
+			at *= 2
+		}
+		r, g, b := int32(red[at]), int32(green[at]), int32(blue[at])
+		if c.half {
+			next := at + f.step
+			r, g, b = r+int32(red[next]), g+int32(green[next]), b+int32(blue[next])
+		}
+		dst[i] = uint16((k[0]*r + k[1]*g + k[2]*b + c.round) >> c.shift)
+	}
 }
 
 // join replaces each pair of pixels with one value.

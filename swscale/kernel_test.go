@@ -74,6 +74,11 @@ func checkLine[S sample](t *testing.T, table *kernel.Table[func([]int16, []S, *f
 				t.Fatalf("the positions of the filters decrease for %d to %d", sizes[0], sizes[1])
 			}
 			src := slices.Clip(randomSamples[S](random, sizes[0]))
+			if shift < 15 { // These samples have 15 bits or less.
+				for i := range src {
+					src[i] = S(int(src[i]) & (1<<15 - 1))
+				}
+			}
 			checkVariants(t, table, func(f func([]int16, []S, *filterBank, int)) []int16 {
 				dst := make([]int16, sizes[1])
 				f(dst, src, bank, shift)
@@ -109,6 +114,34 @@ func TestVariants(t *testing.T) {
 				f(dst, lines, filter, &bias, 12+size)
 				return dst
 			})
+		}
+	})
+	t.Run("small words", func(t *testing.T) { checkLine(t, scaleWords, 9) })
+	t.Run("pack words", func(t *testing.T) {
+		values := randomSamples[int32](random, 45)
+		for shift := range 25 {
+			checkVariants(t, packWords, func(f func([]byte, []int32, int, int)) []byte {
+				dst := make([]byte, 90)
+				f(dst, values, shift, 1<<10-1)
+				return dst
+			})
+		}
+	})
+	t.Run("colors", func(t *testing.T) {
+		src := randomSamples[uint8](random, 45*4)
+		c := newRGBToYUV(defaultMatrix)
+		for _, f := range []packedRGB{{3, [3]int{0, 1, 2}}, {3, [3]int{2, 1, 0}}, {4, [3]int{1, 2, 3}}, {4, [3]int{2, 1, 0}}} {
+			for _, sum := range []colorSum{{c.y, 16<<15 + 1<<8, 9, false}, {c.u, 128<<15 + 1<<8, 9, false}, {c.v, 256<<15 + 2<<8, 10, true}} {
+				checkVariants(t, sumColors, func(call func([]uint16, []byte, *packedRGB, colorSum)) []uint16 {
+					dst, count := make([]uint16, 45+16), 45
+					if sum.half {
+						count = 22
+					}
+					call(dst[:count], src[:45*f.step], &f, sum)
+					call(dst[45:][:8], src[:16*f.step], &f, sum) // The vectors read all pixels.
+					return dst
+				})
+			}
 		}
 	})
 	t.Run("pack", func(t *testing.T) {
