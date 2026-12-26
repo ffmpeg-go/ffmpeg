@@ -607,7 +607,7 @@ func (d *demuxer) openReference(t *track) {
 	message := "error opening alias"
 	if d.options.externalFiles {
 		if address := d.referenceAddress(ref); address != "" {
-			if resource, err := avformat.OpenResource(address, false); err == nil {
+			if resource, err := d.in.Access.Open(address); err == nil {
 				t.reader = avformat.NewReader(resource)
 				d.external = append(d.external, resource)
 				return

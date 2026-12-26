@@ -35,6 +35,13 @@ func TestScan(t *testing.T) {
 			t.Errorf("Scan(%q, %q) = %d, %v, want %d, %v", c.text, c.format, count, n, c.count, c.numbers)
 		}
 	}
+	// A number with an exponent that has no digits is not correct.
+	for text, count := range map[string]int{"2e3": 1, "2e": 0, "2e+x": 0, "2x": 1} {
+		var number float32
+		if got := Scan(text, "%f", &number); got != count {
+			t.Errorf("Scan(%q) = %d, want %d", text, got, count)
+		}
+	}
 	var word, other string
 	var letter byte
 	var number float32

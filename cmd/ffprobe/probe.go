@@ -159,8 +159,12 @@ func (p *probe) open() (err error) {
 		return errors.Join(p.in.InfoErr, p.in.Close())
 	}
 	p.log.Print(cmdutil.LogInfo, "Input #0: %s, %s", p.in.Format.Name, p.input)
+	protocol, err := avformat.ProtocolOf(p.input)
+	if err != nil {
+		protocol = &avformat.Protocol{} // The demuxer does not use a file.
+	}
 	for name := range p.hints {
-		if !p.in.Format.HasOption(name) && !slices.Contains(avformat.InputOptionNames, name) {
+		if !p.in.Format.HasOption(name) && !slices.Contains(avformat.InputOptionNames, name) && !protocol.HasOption(name) {
 			warn(fmt.Sprintf("Option %s skipped - not known to demuxer.", name))
 		}
 	}

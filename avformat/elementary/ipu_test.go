@@ -22,8 +22,8 @@ import (
 	_ "github.com/ffmpeg-go/ffmpeg/internal/components"
 )
 
-// TestIPU reads a file with six pictures and compares the result with that of FFmpeg.
-func TestIPU(t *testing.T) {
+// TestIPUPictures reads a file with six pictures and compares the result with that of FFmpeg.
+func TestIPUPictures(t *testing.T) {
 	formattest.CheckReference(t, "", "random.ipu")
 }
 
