@@ -46,10 +46,11 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avcodec/ac3` | The decoders and the encoders for AC-3 and E-AC-3, with floating-point and fixed-point numbers, the parser, and the bitstream filter `eac3_core` |
 | `avcodec/aac` | The decoders for AAC, HE-AAC and USAC (xHE-AAC) with floating-point numbers, the decoders for AAC and HE-AAC with fixed-point numbers, the decoder for LATM, the encoder for AAC, the parsers, and the bitstream filter `aac_adtstoasc` |
 | `avcodec/vorbis` | The encoder, the decoder and the parser for Vorbis |
+| `avcodec/opus` | The decoder and the parser for Opus, and the filter that changes the gain. The files with `silk` contain the method for voices, and the files with `celt` the method for music. The type `celtFrame` contains the parts of CELT that a decoder and an encoder have in common |
 | `avcodec/vp3`, `avcodec/vpx`, `avcodec/dirac` | The parsers and the headers of these codecs, which the containers need |
 | `avcodec/cbs` | The reader and the writer for coded headers, and the bitstream filters `trace_headers` and `filter_units`, which use them |
 | `avcodec/av1` | The syntax of all AV1 headers for `avcodec/cbs`, the parser, and the bitstream filters `av1_metadata`, `av1_frame_merge` and `av1_frame_split` |
-| `avcodec/nal`, `avcodec/mpeg4audio`, `avcodec/opus` | The parts of these streams that the containers need: units with start codes (H.264, HEVC, VVC), the configuration of AAC, and the durations of Opus packets |
+| `avcodec/nal`, `avcodec/mpeg4audio` | The parts of these streams that the containers need: units with start codes (H.264, HEVC, VVC), and the configuration of AAC |
 | `avcodec/h264`, `avcodec/hevc`, `avcodec/mpegvideo`, `avcodec/mpeg4video`, `avcodec/h263`, `avcodec/h261`, `avcodec/mjpeg` | The parsers of these video codecs. They also find the properties of a stream (size, pixel format, colors, frame rate) while the decoders are not in the port yet |
 | `avcodec/lcevc`, `avcodec/dvbsub` | The parsers for the LCEVC enhancement of a video stream and for DVB subtitles |
 | `avcodec/exif` | The EXIF metadata of pictures: it reads and writes the directories, and finds the rotation of a picture |
@@ -370,6 +371,14 @@ This table compares the Vorbis decoder for files at 44.1 kHz. Old files use the 
 | --- | ---: | ---: | ---: |
 | Floor of type 1 | 772 | 827 | 1105 |
 | Floor of type 0 | 1424 | 1312 | 1537 |
+
+This table compares the Opus decoder for 4.5 to 5 minutes of audio. It contains the time for the conversion of the voice part to 48 kHz.
+
+| Method | C version | Port, vector code | Port, plain Go |
+| --- | ---: | ---: | ---: |
+| SILK (voice) | 511 | 564 | 642 |
+| SILK and CELT together | 783 | 943 | 1058 |
+| CELT (music) | 550 | 869 | 894 |
 
 This table compares the Vorbis encoder for 4.5 minutes of audio at 48 kHz, with 2 channels. As in FFmpeg, the encoder is experimental. Thus it needs the option `-strict experimental`. Most of the time goes to the search of the nearest vector in a codebook.
 

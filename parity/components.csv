@@ -375,7 +375,7 @@ decoder,nellymoser,core,yes,todo,,libavcodec/nellymoserdec.c libavcodec/nellymos
 decoder,notchlc,core,yes,todo,,libavcodec/notchlc.c,lzf
 decoder,nuv,core,yes,todo,,libavcodec/nuv.c libavcodec/rtjpeg.c libavcodec/jpegquanttables.c,idctdsp
 decoder,on2avc,core,yes,todo,,libavcodec/on2avc.c libavcodec/on2avcdata.c,
-decoder,opus,core,yes,todo,,libavcodec/opus/dec.c libavcodec/opus/dec_celt.c libavcodec/opus/celt.c libavcodec/opus/frame_duration_tab.c libavcodec/opus/pvq.c libavcodec/opus/silk.c libavcodec/opus/tab.c libavcodec/opus/dsp.c libavcodec/opus/parse.c libavcodec/opus/rc.c libavcodec/vorbis_data.c,swresample
+decoder,opus,core,yes,done,avcodec/opus,libavcodec/opus/dec.c libavcodec/opus/dec_celt.c libavcodec/opus/celt.c libavcodec/opus/frame_duration_tab.c libavcodec/opus/pvq.c libavcodec/opus/silk.c libavcodec/opus/tab.c libavcodec/opus/dsp.c libavcodec/opus/parse.c libavcodec/opus/rc.c libavcodec/vorbis_data.c,swresample
 decoder,osq,core,yes,todo,,libavcodec/osq.c,
 decoder,paf_audio,core,yes,todo,,libavcodec/pafaudio.c,
 decoder,paf_video,core,yes,todo,,libavcodec/pafvideo.c,
@@ -1489,7 +1489,7 @@ parser,mlp,core,yes,todo,,libavcodec/mlp_parse.c libavcodec/mlp_parser.c libavco
 parser,mpeg4video,core,yes,done,avcodec/mpeg4video,libavcodec/mpeg4video_parser.c libavcodec/h263.c libavcodec/mpeg4videodec.c libavcodec/mpeg4video.c libavcodec/ituh263dec.c libavcodec/h263data.c,mpegvideodec
 parser,mpegaudio,core,yes,done,avcodec/mpegaudio,libavcodec/mpegaudio_parser.c,mpegaudioheader
 parser,mpegvideo,core,yes,done,avcodec/mpegvideo,libavcodec/mpegvideo_parser.c libavcodec/mpeg12data.c,
-parser,opus,core,yes,todo,,libavcodec/opus/frame_duration_tab.c libavcodec/opus/parser.c libavcodec/opus/parse.c libavcodec/vorbis_data.c,
+parser,opus,core,yes,done,avcodec/opus,libavcodec/opus/frame_duration_tab.c libavcodec/opus/parser.c libavcodec/opus/parse.c libavcodec/vorbis_data.c,
 parser,png,core,yes,todo,,libavcodec/png_parser.c,
 parser,pnm,core,yes,todo,,libavcodec/pnm_parser.c libavcodec/pnm.c,
 parser,prores,core,yes,todo,,libavcodec/prores_parser.c,
@@ -1546,7 +1546,7 @@ bsf,mpeg2_metadata,core,yes,todo,,libavcodec/bsf/mpeg2_metadata.c,cbs_mpeg2
 bsf,mpeg4_unpack_bframes,core,yes,todo,,libavcodec/bsf/mpeg4_unpack_bframes.c,
 bsf,noise,core,yes,done,avcodec/bsf,libavcodec/bsf/noise.c,
 bsf,null,core,yes,done,avcodec/bsf,libavcodec/bsf/null.c,
-bsf,opus_metadata,core,yes,todo,,libavcodec/bsf/opus_metadata.c,
+bsf,opus_metadata,core,yes,done,avcodec/opus,libavcodec/bsf/opus_metadata.c,
 bsf,pcm_rechunk,core,yes,todo,,libavcodec/bsf/pcm_rechunk.c,
 bsf,pgs_frame_merge,core,yes,done,avcodec/bsf,libavcodec/bsf/pgs_frame_merge.c,
 bsf,prores_metadata,core,yes,todo,,libavcodec/bsf/prores_metadata.c,

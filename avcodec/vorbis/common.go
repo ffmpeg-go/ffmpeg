@@ -28,8 +28,8 @@ import (
 
 const longName = "Vorbis"
 
-// channelOrder gives the position of each channel of a frame in the stream. The index is the number of channels minus one.
-var channelOrder = [8][]uint8{
+// ChannelOrder gives the position of each channel of a frame in the stream. The index is the number of channels minus one.
+var ChannelOrder = [8][]uint8{
 	{0},
 	{0, 1},
 	{0, 2, 1},
@@ -43,11 +43,11 @@ var channelOrder = [8][]uint8{
 // layoutNames contains the layouts of the streams with 1 to 8 channels.
 var layoutNames = [8]string{"mono", "stereo", "3.0", "quad", "5.0", "5.1", "6.1", "7.1"}
 
-// layoutOf returns the layout for a number of channels.
+// Layout returns the layout for a number of channels.
 //
 // Parameters:
 //   - channels: the number of channels.
-func layoutOf(channels int) avutil.ChannelLayout {
+func Layout(channels int) avutil.ChannelLayout {
 	if channels > len(layoutNames) {
 		return avutil.ChannelLayout{Channels: channels}
 	}

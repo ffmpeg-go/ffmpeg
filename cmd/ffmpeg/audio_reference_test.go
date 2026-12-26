@@ -203,6 +203,28 @@ func TestVorbisAgainstFFmpeg(t *testing.T) {
 	compareAll(t, input, all)
 }
 
+// TestOpusAgainstFFmpeg compares the decoder and the parser for Opus. The encoder of FFmpeg makes the streams.
+func TestOpusAgainstFFmpeg(t *testing.T) {
+	input := t.TempDir()
+	writeAudio(t, input)
+	var all []comparison
+	for i, options := range []string{"-i sound.wav -ac 2 -ar 48000", "-i sound.wav -ac 1 -ar 48000 -b:a 24k", "-i sound.wav -ac 2 -ar 48000 -opus_delay 5"} {
+		for _, format := range []string{"ogg", "mka", "ts"} {
+			name := fmt.Sprintf("%d.%s", i, format)
+			encode := reftest.Command(t, append(strings.Fields(options), "-c:a", "opus", "-strict", "-2", name)...)
+			encode.Dir = input
+			if message, err := encode.CombinedOutput(); err != nil {
+				t.Fatalf("%s: %v: %s", options, err, message)
+			}
+			for _, args := range []string{"-i " + name, "-ss 1.2 -i " + name, "-apply_phase_inv 0 -i " + name} {
+				all = append(all, comparison{args: args + " -bitexact -c:a pcm_f32le -f framecrc -", plain: true})
+			}
+			all = append(all, comparison{args: "-i " + name + " -c copy -bsf:a opus_metadata=gain=-300 -f framecrc -", plain: true})
+		}
+	}
+	compareAll(t, input, all)
+}
+
 // TestAACAgainstFFmpeg compares the decoders for AAC, and the files with this audio. The encoder of FFmpeg makes the streams.
 func TestAACAgainstFFmpeg(t *testing.T) {
 	input := t.TempDir()
