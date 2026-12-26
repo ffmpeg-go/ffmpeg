@@ -91,6 +91,22 @@ func fillBooks(dst []*bitio.VLC, lists [][]code, offset int32, newVLC func(int, 
 //   - newVLC: the function that makes the table for the order of the bits.
 func newBook(list []code, offset int32, newVLC func(int, []bitio.Code) (*bitio.VLC, error)) *bitio.VLC {
 	const tableBits = 9
+	codes, longest := expand(list, offset)
+	book, err := newVLC(min(longest, tableBits), codes)
+	if err != nil {
+		panic(err) // The lists are constant.
+	}
+	return book
+}
+
+// expand calculates the bits of the codes in a list.
+//
+// Parameters:
+//   - list: the codes in ascending order.
+//   - offset: the number to add to each symbol.
+//
+// The other result is the length of the longest code.
+func expand(list []code, offset int32) ([]bitio.Code, int) {
 	codes := make([]bitio.Code, len(list))
 	next, longest := uint32(0), 0 // The first bit of the next code is the highest bit of the number.
 	for i, c := range list {
@@ -98,9 +114,5 @@ func newBook(list []code, offset int32, newVLC func(int, []bitio.Code) (*bitio.V
 		next += 1 << (32 - c.length)
 		longest = max(longest, int(c.length))
 	}
-	book, err := newVLC(min(longest, tableBits), codes)
-	if err != nil {
-		panic(err) // The lists are constant.
-	}
-	return book
+	return codes, longest
 }
