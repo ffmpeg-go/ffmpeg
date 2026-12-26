@@ -67,12 +67,13 @@ func (t *timeline) replace(screen []string, now time.Duration) {
 		return
 	}
 	if milliseconds := (now - t.start).Milliseconds(); milliseconds > 0 && len(t.screen) > 0 {
-		s := &avutil.Subtitle{End: uint32(milliseconds)}
+		// Each text is a frame, because some encoders put the regions of a frame into one text without a line break.
 		for _, text := range t.screen {
-			s.Regions = append(s.Regions, avutil.SubtitleRegion{Event: ass.Dialog(t.order, 0, "", "", text)})
+			f := ass.NewFrame(ass.Dialog(t.order, 0, "", "", text))
 			t.order++
+			f.PTS, f.Subtitle.End = t.start.Microseconds(), uint32(milliseconds)
+			t.ready = append(t.ready, f)
 		}
-		t.ready = append(t.ready, &avutil.Frame{PTS: t.start.Microseconds(), Subtitle: s})
 	}
 	t.screen, t.start = screen, now
 }

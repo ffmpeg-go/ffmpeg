@@ -54,6 +54,7 @@ import (
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/rawvideo"
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/smpte436"
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/textsub"
+	_ "github.com/ffmpeg-go/ffmpeg/avcodec/timedtext"
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/tta"
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/vorbis"
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/vp3"

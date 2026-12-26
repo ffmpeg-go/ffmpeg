@@ -52,7 +52,7 @@ func describe(in *avformat.Input, packets []*avcodec.Packet) string {
 
 // TestDemuxers reads all examples without the name of the format.
 func TestDemuxers(t *testing.T) {
-	for name, demuxer := range subtest.Samples {
+	for name, demuxer := range subtest.All() {
 		in, packets := formattest.Read(t, "", subtest.Load(t, name), nil)
 		if in.Format.Name != demuxer {
 			t.Errorf("%s: got the format %s", name, in.Format.Name)
@@ -85,7 +85,7 @@ func TestUTF16(t *testing.T) {
 
 // TestMuxers writes the packets of a file to a file of the same format, and reads it again.
 func TestMuxers(t *testing.T) {
-	for name, format := range subtest.Samples {
+	for name, format := range subtest.All() {
 		if _, err := avformat.MuxerByName(format); err != nil {
 			continue
 		}
@@ -126,18 +126,18 @@ func TestSeek(t *testing.T) {
 
 // TestDamaged reads files with errors.
 func TestDamaged(t *testing.T) {
-	for name, format := range subtest.Samples {
+	for name, format := range subtest.All() {
 		formattest.Damage(t, format, subtest.Load(t, name), nil)
 	}
 }
 
 // FuzzDemuxers reads files from the fuzzer with all demuxers.
 func FuzzDemuxers(f *testing.F) {
-	for name := range subtest.Samples {
+	for name := range subtest.All() {
 		f.Add(subtest.Load(f, name), false)
 	}
 	f.Fuzz(func(t *testing.T, data []byte, pipe bool) {
-		for _, format := range subtest.Samples {
+		for _, format := range subtest.All() {
 			formattest.CheckDamaged(t, format, data, pipe)
 		}
 	})
@@ -148,7 +148,7 @@ func BenchmarkDemuxers(b *testing.B) {
 	for _, name := range []string{"example.ass", "example.srt", "example.vtt"} {
 		data := subtest.Load(b, name)
 		b.Run(name, func(b *testing.B) {
-			formattest.BenchmarkRead(b, subtest.Samples[name], bytes.Repeat(data, 100<<10/len(data)))
+			formattest.BenchmarkRead(b, subtest.All()[name], bytes.Repeat(data, 100<<10/len(data)))
 		})
 	}
 }
