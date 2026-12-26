@@ -663,6 +663,6 @@ func (m *motion) clock(g *generator, frame *avutil.Frame) {
 	ms := g.time(avutil.Rational{Num: 1, Den: 1000}) % 86400000
 	background, color := m.color(0, 0xC0), m.color(0xFF8000, 0xFF)
 	m.drawer.Blend(frame, &background, 2, 2, 100, 36)
-	m.drawer.Text(frame, &color, 4, 4, fmt.Sprintf("%02d:%02d:%02d.%03d\n%12d",
-		ms/3600000, ms/60000%60, ms/1000%60, ms%1000, g.pts))
+	m.drawer.Text(frame, &color, &draw.VGA, 4, 4, fmt.Sprintf("%02d:%02d:%02d.%03d\n%12d",
+		ms/3600000, ms/60000%60, ms/1000%60, ms%1000, g.pts), false)
 }

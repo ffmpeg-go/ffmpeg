@@ -428,28 +428,108 @@ var (
 //   - row: the row.
 func (f Font) Row(character byte, row int) byte { return f.bits[int(character)*f.Height+row] }
 
-// Text writes a text with characters of 8 x 16 pixels.
+// Text writes a text with the characters of a font.
 //
 // Parameters:
 //   - f: the frame.
 //   - c: the color.
+//   - font: the font.
 //   - x, y: the position of the first character.
 //   - text: the text in the character set of the IBM PC. A newline character starts a new row.
-func (d *Drawer) Text(f *avutil.Frame, c *Color, x, y int, text string) {
+//   - vertical: put the characters below each other.
+func (d *Drawer) Text(f *avutil.Frame, c *Color, font *Font, x, y int, text string, vertical bool) {
 	left := x
-	glyph := Mask{make([]uint8, 8*VGA.Height), 8, VGA.Height}
+	glyph := Mask{make([]uint8, 8*font.Height), 8, font.Height}
 	for _, character := range []byte(text) {
 		if character == '\n' {
-			x, y = left, y+VGA.Height
+			x, y = left, y+font.Height
 			continue
 		}
-		for row := range VGA.Height {
-			bits := VGA.Row(character, row)
+		for row := range font.Height {
+			bits := font.Row(character, row)
 			for column := range 8 {
 				glyph.Pixels[row*8+column] = 255 * (bits >> (7 - column) & 1)
 			}
 		}
 		d.BlendMask(f, c, glyph, x, y)
-		x += 8
+		if vertical {
+			y += font.Height
+		} else {
+			x += 8
+		}
 	}
+}
+
+// Pixel contains the values of one pixel in the order of the memory: the planes, and in each plane the values.
+type Pixel [4]uint16
+
+// valueSize returns the number of bytes of a value.
+func (d *Drawer) valueSize() int { return (d.descriptor.Component[0].Depth + 7) / 8 }
+
+// eachValue visits the values of a pixel in the order of the memory.
+//
+// Parameters:
+//   - visit: gets the index in a [Pixel], the plane, and the offset in bytes from the start of the pixel in the plane.
+func (d *Drawer) eachValue(visit func(index, plane, offset int)) {
+	index, size := 0, d.valueSize()
+	for p := range d.planes {
+		for offset := 0; offset < d.step[p] && index < len(Pixel{}); offset += size {
+			visit(index, p, offset)
+			index++
+		}
+	}
+}
+
+// Index returns the index of a component in a [Pixel].
+//
+// Parameters:
+//   - component: the index of the component in the description of the pixel format.
+func (d *Drawer) Index(component int) (index int) {
+	info := d.descriptor.Component[component]
+	d.eachValue(func(i, plane, offset int) {
+		if plane == info.Plane && offset == info.Offset {
+			index = i
+		}
+	})
+	return index
+}
+
+// Pick reads a pixel.
+//
+// Parameters:
+//   - f: the frame.
+//   - x, y: the position of the pixel.
+func (d *Drawer) Pick(f *avutil.Frame, x, y int) (pixel Pixel) {
+	wide := d.valueSize() > 1
+	d.eachValue(func(i, p, offset int) {
+		data := f.Data[p][(y>>d.shiftY[p])*f.Linesize[p]+(x>>d.shiftX[p])*d.step[p]+offset:]
+		if wide {
+			pixel[i] = binary.NativeEndian.Uint16(data)
+		} else {
+			pixel[i] = uint16(data[0])
+		}
+	})
+	return pixel
+}
+
+// PixelColor returns the color of a pixel. The color is opaque.
+//
+// Parameters:
+//   - pixel: the values.
+func (d *Drawer) PixelColor(pixel Pixel) Color {
+	c := Color{alpha: 255}
+	wide := d.valueSize() > 1
+	d.eachValue(func(i, p, offset int) {
+		if wide {
+			binary.NativeEndian.PutUint16(c.pixel[p][offset:], pixel[i])
+		} else {
+			c.pixel[p][offset] = byte(pixel[i])
+		}
+		for j, info := range d.components() {
+			if info.Plane == p && info.Offset == offset {
+				c.value[j] = uint32(pixel[i])
+			}
+		}
+	})
+	return c
 }
