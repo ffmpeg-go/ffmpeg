@@ -1,6 +1,5 @@
-// the filter apsyclip, which cuts the peaks with a small quantity of audible distortion
-// Copyright (c) 2014 - 2021 Jason Jang
-// Copyright (c) 2021 Paul B Mahol
+// The filter asoftclip, which limits the volume without sharp corners.
+// Copyright (c) 2019 The FFmpeg Project
 //
 // This file is part of ffmpeg-go.
 //
@@ -14,277 +13,153 @@
 // MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
 // Lesser General Public License for more details.
 
-// Ported to Go from libavfilter/af_apsyclip.c in FFmpeg 9.1.
+// Ported to Go from libavfilter/af_asoftclip.c in FFmpeg 9.1.
 
 package sound
 
 import (
-	"math/bits"
+	"math"
 
 	"github.com/avsuite-go/ffmpeg/avfilter"
 	"github.com/avsuite-go/ffmpeg/avutil"
-	"github.com/avsuite-go/ffmpeg/avutil/tx"
 	"github.com/avsuite-go/ffmpeg/internal/libm"
 )
 
 func init() {
-	avfilter.Register(&avfilter.Descriptor{
-		Name: "apsyclip", Description: "Audio Psychoacoustic Clipper.",
-		Options: []string{"level_in", "level_out", "clip", "diff", "adaptive", "iterations", "level"}, Inputs: avfilter.AudioPads, Outputs: avfilter.AudioPads,
-		Timeline: avfilter.InternalTimeline,
-		New: func(c *avfilter.Context, o *avutil.Options) (avfilter.Filter, error) {
-			p := &softClipper{
-				levelIn: o.Float("level_in", 1, 0.015625, 64), levelOut: o.Float("level_out", 1, 0.015625, 64), limit: o.Float("clip", 1, 0.015625, 1),
-				difference: o.Bool("diff", false), adaptive: o.Float("adaptive", 0.5, 0, 1), iterations: o.Int("iterations", 10, 1, 20),
-				loud: o.Bool("level", false),
+	registerEffects(effectKind{
+		name: "asoftclip", description: "Audio Soft Clipper.", options: []string{"type", "threshold", "output", "param", "oversample"},
+		timeline: avfilter.GenericTimeline, formats: realFormats,
+		make: func(o *avutil.Options) (processor, error) {
+			s := &softClipper{
+				shape: o.NamedInt("type", 0, -1, 7, map[string]int{
+					"hard": -1, "tanh": 0, "atan": 1, "cubic": 2, "exp": 3, "alg": 4, "quintic": 5, "sin": 6, "erf": 7,
+				}),
+				threshold: o.Float("threshold", 1, 0.000001, 1), output: o.Float("output", 1, 0.000001, 16),
+				param: o.Float("param", 1, 0.01, 3), oversample: o.Int("oversample", 1, 1, 64),
 			}
-			p.context, p.process, p.output = c, p.clip, p.write
-			return p, nil
+			return &realProcessor{single: runSoftClipper[float32](s), double: runSoftClipper[float64](s)}, nil
 		},
 	})
 }
 
-// softClipper is the filter apsyclip. It cuts the peaks, and removes the part of the distortion that a person can hear.
+// softClipper applies a curve to each sample. It can increase the sample rate for this step.
 type softClipper struct {
-	overlapped
-	levelIn, levelOut, limit, adaptive float64
-	iterations                         int
-	difference, loud                   bool // Send only the distortion, and increase the volume to the largest value.
-	inverseWindow                      []float32
-	margins                            []float32 // The permitted ratio of the sound to the distortion, for each frequency.
-	spread                             []spreadCurve
-	forward, inverse                   *tx.Transform[float32]
-	block                              []float32 // The samples of a block with the window.
-	distortion                         []float32 // The difference between the clipped sound and the block.
-	buffer, spectrum                   []tx.Complex[float32]
-	mask                               []float32 // The largest permitted distortion for each frequency.
+	shape                    int
+	threshold, output, param float64
+	oversample               int
 }
 
-// spreadCurve shows how a frequency hides the adjacent frequencies.
-type spreadCurve struct {
-	start  int // The distance from the frequency to the first value.
-	values []float32
-}
-
-// ConfigureInput implements [avfilter.InputConfigurer].
-func (p *softClipper) ConfigureInput(in *avfilter.Link) (err error) {
-	p.setQuarters(in.SampleRate)
-	p.makeBlocks()
-	p.inverseWindow = make([]float32, p.size)
-	for i, v := range p.window {
-		if v > 0.1 {
-			p.inverseWindow[i] = 1 / v
-		}
-	}
-	p.margins = marginCurve(p.size, in.SampleRate)
-	// Frequencies that a person cannot hear do not hide other frequencies.
-	p.spread = newSpreadCurves(128)
-	p.block, p.distortion, p.mask = make([]float32, p.size), make([]float32, p.size), make([]float32, p.size/2+1)
-	p.buffer, p.spectrum = make([]tx.Complex[float32], p.size), make([]tx.Complex[float32], p.size)
-	p.forward, p.inverse, err = newTransforms(tx.FFT, p.size, 1)
-	return err
-}
-
-// marginCurve returns the permitted ratio of the sound to the distortion, for each frequency.
+// clipCurve returns the function for the selected shape. Its results are from -1 to 1.
 //
 // Parameters:
-//   - size: the length of a transform.
-//   - rate: the sample rate.
-func marginCurve(size, rate int) []float32 {
-	// Each point has a frequency in Hz and a ratio in dB.
-	points := [][2]int{{0, 14}, {125, 14}, {250, 16}, {500, 18}, {1000, 20}, {2000, 20}, {4000, 20}, {8000, 17}, {16000, 14}, {20000, -10}}
-	out := make([]float32, size/2+1)
-	for i := range out {
-		frequency := i * rate / size
-		for len(points) > 1 && frequency >= points[1][0] {
-			points = points[1:]
-		}
-		value := points[0][1]
-		if len(points) > 1 {
-			a, b := points[0], points[1]
-			value += (frequency - a[0]) * (b[1] - a[1]) / (b[0] - a[0])
-		}
-		out[i] = libm.Pow32(10, float32(value)/20)
-	}
-	return out
-}
-
-// newSpreadCurves returns the curve for each frequency. Adjacent high frequencies use the same curve.
-//
-// Parameters:
-//   - size: the number of frequencies.
-func newSpreadCurves(size int) []spreadCurve {
-	var out []spreadCurve
-	for bin := 0; bin < size; bin = len(out) {
-		start, end := bin*3/4, min(size, ((bin+1)*4+2)/3)
-		curve, sum := spreadCurve{start - bin, make([]float32, end-start)}, float32(0)
-		for i := range curve.values {
-			slope := float32(40)
-			if start+i < bin {
-				slope = 80
+//   - s: the options.
+func clipCurve[F real](s *softClipper) func(x F) F {
+	m, factor, param := mathOf[F](), 1/F(s.threshold), F(s.param)
+	// polynomial makes a curve that is constant above a limit.
+	polynomial := func(limit, coefficient, exponent F) func(x F) F {
+		return func(x F) F {
+			x = F(x * factor)
+			if x >= limit || x <= -limit {
+				return sign(x)
 			}
-			distance := absolute(libm.Log32((float32(start+i) + 0.5) / (float32(bin) + 0.5)))
-			curve.values[i] = libm.Exp32(-distance * slope)
-			sum += curve.values[i]
-		}
-		for i := range curve.values {
-			curve.values[i] /= sum
-		}
-		// There are two curves for each octave.
-		for range max(1, 1<<bits.Len(uint(bin))/4) {
-			out = append(out, curve)
+			return x - F(coefficient*m.pow(x, exponent))
 		}
 	}
-	return out
-}
-
-// transform calculates the spectrum of real samples.
-//
-// Parameters:
-//   - samples: the samples.
-func (p *softClipper) transform(samples []float32) {
-	for i, v := range samples {
-		p.buffer[i] = tx.Complex[float32]{Re: v}
-	}
-	p.forward.Complex(p.spectrum, p.buffer, 1)
-}
-
-// level returns the level of a frequency, which includes the level of the negative frequency.
-//
-// Parameters:
-//   - i: the index of the frequency in the spectrum.
-func (p *softClipper) level(i int) float32 {
-	if i == 0 || i == p.size/2 {
-		return absolute(p.spectrum[i].Re)
-	}
-	return libm.Hypot32(p.spectrum[i].Re, p.spectrum[i].Im) * 2
-}
-
-// findMask calculates the largest permitted distortion from the spectrum of the sound.
-func (p *softClipper) findMask() {
-	clear(p.mask)
-	audible := len(p.spread)
-	for i, curve := range p.spread {
-		level, first := p.level(i), i+curve.start
-		for j := max(0, -first); j < len(curve.values) && first+j < audible; j++ {
-			p.mask[first+j] += float32(curve.values[j] * level)
+	switch s.shape {
+	case -1:
+		return func(x F) F { return limited(F(x*factor), -1, 1) }
+	case 0:
+		return func(x F) F { return m.tanh(F(F(x*factor) * param)) }
+	case 1:
+		return func(x F) F { return F(2 / math.Pi * float64(m.atan(F(F(x*factor)*param)))) }
+	case 2:
+		return polynomial(1.5, 0.1481, 3)
+	case 3:
+		return func(x F) F { return 2/(1+m.exp(F(-2*x*factor))) - 1 }
+	case 4:
+		return func(x F) F {
+			x = F(x * factor)
+			return x / m.sqrt(param+F(x*x))
 		}
-	}
-	for i := audible; i < len(p.mask); i++ {
-		p.mask[i] = p.level(i)
-	}
-	for i, margin := range p.margins {
-		p.mask[i] /= margin
-	}
-}
-
-// addClipping cuts the peaks. It adds the necessary change to the distortion.
-//
-// Parameters:
-//   - boost: a factor for the change.
-func (p *softClipper) addClipping(boost float32) {
-	for i, v := range p.block {
-		limit, value := float32(p.limit*float64(p.window[i])), v+p.distortion[i]
-		if value > limit {
-			p.distortion[i] += float32((limit - value) * boost)
-		} else if value < -limit {
-			p.distortion[i] += float32((-limit - value) * boost)
-		}
-	}
-}
-
-// hideDistortion decreases the frequencies of the distortion that are higher than the mask.
-func (p *softClipper) hideDistortion() {
-	p.transform(p.distortion)
-	for i, limit := range p.mask {
-		excess := p.level(i) / limit
-		if !(excess > 1) {
-			continue
-		}
-		if i == 0 || i == p.size/2 {
-			p.spectrum[i].Re /= excess
-			continue
-		}
-		for _, j := range [2]int{i, p.size - i} {
-			p.spectrum[j].Re /= excess
-			p.spectrum[j].Im /= excess
-		}
-	}
-	p.inverse.Complex(p.buffer, p.spectrum, 1)
-	for i, v := range p.buffer {
-		p.distortion[i] = v.Re / float32(p.size)
-	}
-}
-
-// peak returns the largest level of the block with the distortion, relative to the limit.
-func (p *softClipper) peak() (peak float32) {
-	for i, v := range p.block {
-		peak = max(peak, absolute((v+p.distortion[i])*p.inverseWindow[i]))
-	}
-	return float32(peak * float32(1/p.limit))
-}
-
-// clip adds the distortion for the new blocks to the sums.
-func (p *softClipper) clip(*avutil.Frame) {
-	for c, input := range p.inputs {
-		// The input gets its gain one time only.
-		for i := p.size - p.hop; i < p.size; i++ {
-			input[i] = float32(float64(input[i]) * p.levelIn)
-		}
-		p.applyWindow(p.block, input)
-		p.transform(p.block)
-		p.findMask()
-		clear(p.distortion)
-		original := p.peak()
-		peak, normal := original, p.iterations-p.iterations/3
-		for i := range p.iterations {
-			boost := float32(1)
-			if i >= normal && peak < 2 { // The last iterations make larger changes.
-				boost = 2
+	case 5:
+		return polynomial(1.25, 0.08192, 5)
+	case 6:
+		return func(x F) F {
+			x = F(x * factor)
+			if math.Abs(float64(x)) >= math.Pi/2 {
+				return sign(x)
 			}
-			p.addClipping(boost)
-			p.hideDistortion()
-			peak = p.peak()
+			return m.sin(x)
+		}
+	}
+	return func(x F) F { return m.erf(F(x * factor)) }
+}
 
-			// The next iteration permits more distortion.
-			raise := float32(1.122) // This is 1 dB.
-			if original > 1 && peak > 1 {
-				if change := original - peak; i+1 < normal && change > 0 {
-					raise = max(raise, min((original-1)/change, peak))
-				} else {
-					raise = max(raise, peak)
+// sign returns 1 for a positive number and -1 for all other numbers.
+//
+// Parameters:
+//   - x: the number.
+func sign[F real](x F) F {
+	if x > 0 {
+		return 1
+	}
+	return -1
+}
+
+// runSoftClipper returns the function that prepares the filter for an input.
+//
+// Parameters:
+//   - s: the options.
+func runSoftClipper[F real](s *softClipper) func(in *avfilter.Link) change {
+	shape, gain := clipCurve[F](s), F(s.output*float64(F(s.threshold)))
+	apply := func(samples []F) {
+		for i, x := range samples {
+			samples[i] = F(shape(x) * gain)
+		}
+	}
+	return func(in *avfilter.Link) change {
+		a, b := oversampleFilter[F](in.SampleRate/2, in.SampleRate*s.oversample)
+		scale := F(s.oversample) * 0.5
+		states := make([][2][4]F, in.Layout.Channels)
+		var buffer []F
+		return func(frame *avutil.Frame, _ bool) {
+			eachChannel(frame, func(c int, samples []F, _ int) {
+				if s.oversample == 1 {
+					apply(samples)
+					return
 				}
-			}
-			raise = float32(1 + float64(float64(raise-1)*p.adaptive))
-			for j := range p.mask {
-				p.mask[j] *= raise
-			}
+				buffer = append(buffer[:0], make([]F, len(samples)*s.oversample)...)
+				for i, x := range samples {
+					buffer[i*s.oversample] = x
+				}
+				transposedForm2(a, b, &states[c][0], buffer, buffer)
+				apply(buffer)
+				transposedForm2(a, b, &states[c][1], buffer, buffer)
+				for i := range samples {
+					samples[i] = F(buffer[i*s.oversample] * scale)
+				}
+			})
 		}
-		p.addWindowed(p.sums[c], p.distortion, 1)
 	}
 }
 
-// write writes the samples of a channel.
+// oversampleFilter designs the lowpass filter for a larger sample rate.
 //
 // Parameters:
-//   - channel: the index of the channel.
-//   - samples: the samples.
-func (p *softClipper) write(channel int, samples []float32) {
-	input := p.inputs[channel]
-	if p.context.Disabled {
-		copy(samples, input)
-		return
+//   - frequency: the limit frequency.
+//   - rate: the sample rate.
+func oversampleFilter[F real](frequency, rate int) (a, b [3]F) {
+	w := 2 * math.Pi * float64(frequency) / float64(rate)
+	alpha, cosine := libm.Sin(w)/(2*0.8), libm.Cos(w)
+	c := crossoverLowPass(alpha, cosine)
+	first := c.a[0]
+	for i := range 3 {
+		c.a[i], c.b[i] = c.a[i]/first, c.b[i]/first
 	}
-	level, gain := float32(1), float32(p.levelOut)
-	if p.loud {
-		level = float32(1 / p.limit)
+	// The volume of the lowest frequency does not change.
+	factor := (c.a[0] + c.a[1] + c.a[2]) / (c.b[0] + c.b[1] + c.b[2])
+	for i := range 3 {
+		a[i], b[i] = F(c.a[i]), F(c.b[i]*factor)
 	}
-	for i := range samples {
-		// The sum of the squares of 4 Hann windows is 1.5.
-		v := p.sums[channel][i] / 1.5
-		if !p.difference {
-			v += input[i]
-		}
-		samples[i] = v * level * gain
-	}
+	return a, b
 }
