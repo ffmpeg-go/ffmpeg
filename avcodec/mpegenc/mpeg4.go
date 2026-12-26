@@ -97,6 +97,10 @@ type runCodes struct {
 	bits    [2][maxLevel * 2 * maxLevel]uint32
 	lengths [2]lengthTable
 	escape  escapeFunc // Returns the code for a coefficient that is too large for the tables.
+
+	// This is the start of the code for a coefficient with the length zero. Only the formats of Microsoft use it.
+	escapeBits   uint32
+	escapeLength uint8
 }
 
 // escapeFunc returns the code for a coefficient that has no shorter code, and the length of the code.

@@ -37,6 +37,8 @@ type codingState struct {
 	skipped  bool // The macroblock has no data.
 	qscale   int
 	change   int // The change of the quantizer.
+
+	escapeSize int // The number of bits for a level in the escape codes of Windows Media Video, or zero before the first code.
 }
 
 // statistics has the numbers of bits for the rate control with two passes.
@@ -771,6 +773,11 @@ func (s *slice) finishMacroblock() {
 func (s *slice) resetPrediction() {
 	for _, i := range s.blocks {
 		s.predictedMeans[i], s.predictedEdges[i] = 1024, [16]int16{}
+	}
+	if s.predictedPattern != nil {
+		for _, i := range s.blocks[:4] {
+			s.predictedPattern[i] = 0
+		}
 	}
 	s.wasIntra[s.xy] = false
 }

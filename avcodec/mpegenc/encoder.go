@@ -107,6 +107,7 @@ type properties struct {
 	hasSlices          bool // The format permits more than one slice.
 	hasFourVectors     bool // A macroblock can have a vector for each block.
 	hasPrediction      bool // The format predicts the coefficients of an intra block from the blocks near it.
+	predictsPattern    bool // The format predicts the pattern of an intra macroblock from the blocks near it.
 	unrestricted       bool // The vectors can point outside the picture.
 	hasRanges          bool // The bitstream has a code for the range of the vectors. If it is false, the code is always 1.
 	unlimitedVectors   bool // The vectors do not have a range.
@@ -306,7 +307,8 @@ type slice struct {
 	errors                 [3]int
 	predictedMeans         []int16 // The mean values of the blocks. Nil if the format does not need them.
 	predictedEdges         [][16]int16
-	searchCodes            [2]int // The codes for the range of the vectors of the two directions. The search uses them for the costs.
+	predictedPattern       []uint8 // 1 for each luma block of an intra macroblock that has coefficients. Nil if the format does not need it.
+	searchCodes            [2]int  // The codes for the range of the vectors of the two directions. The search uses them for the costs.
 }
 
 // mbIndex returns the index of a macroblock in the tables. The tables have more rows and columns at the edges.
@@ -380,6 +382,9 @@ func (e *encoder) allocate(count int) {
 			for i := range s.predictedMeans {
 				s.predictedMeans[i] = 1024
 			}
+		}
+		if e.predictsPattern {
+			s.predictedPattern = make([]uint8, e.blockTableSize())
 		}
 		if e.options.noiseReduction != 0 {
 			s.noise.offsets = &e.noiseOffsets
