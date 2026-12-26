@@ -106,7 +106,7 @@ decoder,atrac3,core,yes,done,avcodec/atrac,libavcodec/atrac3.c libavcodec/atrac.
 decoder,atrac3al,core,yes,done,avcodec/atrac,libavcodec/atrac3.c libavcodec/atrac.c,
 decoder,atrac3p,core,yes,done,avcodec/atrac,libavcodec/atrac3plusdec.c libavcodec/atrac3plus.c libavcodec/atrac3plusdsp.c libavcodec/atrac.c,sinewin
 decoder,atrac3pal,core,yes,done,avcodec/atrac,libavcodec/atrac3plusdec.c libavcodec/atrac3plus.c libavcodec/atrac3plusdsp.c libavcodec/atrac.c,sinewin
-decoder,atrac9,core,yes,todo,,libavcodec/atrac9dec.c,
+decoder,atrac9,core,yes,done,avcodec/atrac9,libavcodec/atrac9dec.c,
 decoder,aura,core,yes,todo,,libavcodec/cyuv.c,
 decoder,aura2,core,yes,todo,,libavcodec/aura.c,
 decoder,av1,core,yes,todo,,libavcodec/av1dec.c libavcodec/av1_parse.c,cbs_av1 itut_t35

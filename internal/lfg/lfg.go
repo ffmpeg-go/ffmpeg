@@ -22,9 +22,11 @@ package lfg
 import (
 	"crypto/md5"
 	"encoding/binary"
+	"math"
 	"math/bits"
 
 	"github.com/ffmpeg-go/ffmpeg/avutil/crc"
+	"github.com/ffmpeg-go/ffmpeg/internal/libm"
 )
 
 // Generator is a lagged Fibonacci generator. Make it with [New] or [FromData].
@@ -74,4 +76,16 @@ func (g *Generator) Next() uint32 {
 	g.state[i&63] = v
 	g.index++
 	return v
+}
+
+// Gaussian returns two numbers with a normal distribution. The variance is 1.
+func (g *Generator) Gaussian() (first, second float64) {
+	const step = 2.0 / math.MaxUint32
+	for {
+		first, second = float64(step*float64(g.Next()))-1, float64(step*float64(g.Next()))-1
+		if w := float64(first*first) + float64(second*second); w < 1 {
+			w = math.Sqrt(-2 * libm.Log(w) / w)
+			return first * w, second * w
+		}
+	}
 }

@@ -25,6 +25,7 @@ import (
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/apv"
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/ass"
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/atrac"
+	_ "github.com/ffmpeg-go/ffmpeg/avcodec/atrac9"
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/av1"
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/bitmapsub"
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/bsf"
