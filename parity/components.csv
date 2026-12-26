@@ -482,7 +482,7 @@ decoder,sgirle,core,yes,todo,,libavcodec/sgirledec.c,
 decoder,sheervideo,core,yes,todo,,libavcodec/sheervideo.c,
 decoder,shorten,core,yes,todo,,libavcodec/shorten.c,bswapdsp
 decoder,simbiosis_imx,core,yes,todo,,libavcodec/imx.c,
-decoder,sipr,core,yes,todo,,libavcodec/sipr.c libavcodec/acelp_pitch_delay.c libavcodec/acelp_vectors.c libavcodec/acelp_filters.c libavcodec/celp_filters.c libavcodec/sipr16k.c,lsp celp_math
+decoder,sipr,core,yes,done,avcodec/sipr,libavcodec/sipr.c libavcodec/acelp_pitch_delay.c libavcodec/acelp_vectors.c libavcodec/acelp_filters.c libavcodec/celp_filters.c libavcodec/sipr16k.c,lsp celp_math
 decoder,siren,core,yes,todo,,libavcodec/siren.c,
 decoder,smackaud,core,yes,todo,,libavcodec/smacker.c,
 decoder,smacker,core,yes,todo,,libavcodec/smacker.c,
@@ -1498,7 +1498,7 @@ parser,qoi,core,yes,todo,,libavcodec/qoi_parser.c,
 parser,rv34,core,yes,todo,,libavcodec/rv34_parser.c,
 parser,rw2,core,yes,todo,,libavcodec/rw2_parser.c,
 parser,sbc,core,yes,todo,,libavcodec/sbc_parser.c,
-parser,sipr,core,yes,todo,,libavcodec/sipr_parser.c,
+parser,sipr,core,yes,done,avcodec/sipr,libavcodec/sipr_parser.c,
 parser,tak,core,yes,todo,,libavcodec/tak_parser.c libavcodec/tak.c,
 parser,vc1,core,yes,todo,,libavcodec/vc1_parser.c libavcodec/vc1.c libavcodec/vc1data.c libavcodec/wmv2data.c,vc1dsp
 parser,vorbis,core,yes,done,avcodec/vorbis,,
