@@ -94,6 +94,12 @@ var channelCounts = [15]int{0, 1, 2, 3, 4, 5, 6, 8, 0, 0, 0, 7, 8, 24, 8}
 //   - channels: the number of channels.
 func ChannelConfig(channels int) int { return max(slices.Index(channelCounts[:], channels), 0) }
 
+// Channels returns the number of channels for a layout in the configuration. The result is zero if the number is not known.
+//
+// Parameters:
+//   - config: the number of the layout, from 0 to 14.
+func Channels(config int) int { return channelCounts[config] }
+
 // Parse reads the configuration.
 //
 // Parameters:

@@ -1,0 +1,9 @@
+qcelp 1 0 0 - 35 = flt 40 6400 0 f4d40b4789626c50
+qcelp 1 0 0 - 17 = flt 40 6400 0 47b6df5f488e8f35
+qcelp 1 0 0 - 8 = flt 40 6400 0 6b53c17ce6be8681
+qcelp 1 0 0 - 4 = flt 40 6400 0 26c21bcbeeb6ea53
+qcelp 1 0 0 - 34 = flt 40 6400 0 7976e7b225732c9a
+qcelp 1 0 0 - 16 = flt 40 6400 0 7cc2c7d30e80a0e9
+qcelp 1 0 0 - 7 = flt 40 6400 0 021b4e6be88fbca2
+qcelp 1 0 0 - 3 = flt 40 6400 0 61de36f14cefd909
+qcelp 1 0 0 - 1 = flt 40 6400 0 61de36f14cefd909
