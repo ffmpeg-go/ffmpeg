@@ -15,6 +15,7 @@
 package picture
 
 import (
+	"math"
 	"math/rand/v2"
 	"slices"
 	"testing"
@@ -141,6 +142,21 @@ func TestGrainKernels(t *testing.T) {
 			dst := make([]uint16, len(rows[0])-3)
 			f(dst, (*[3][]uint16)(rows), mode)
 			return dst
+		})
+	}
+}
+
+// TestChromaKernels compares the versions with vectors of the filter chromanr with the plain version.
+func TestChromaKernels(t *testing.T) {
+	open := [3]int32{math.MaxInt32, math.MaxInt32, math.MaxInt32}
+	for _, limits := range []chromaLimits{{300, open, false}, {200, [3]int32{100, 90, 80}, false}, {150, open, true}, {51200, [3]int32{40000, 30000, 50000}, true}} {
+		sameRows(t, addNearChroma, func(f func(sums *[3][]int32, center, near *[3][]uint16, s *chromaLimits), rows [][]uint16, _ int) []int32 {
+			var sums [3][]int32
+			for i := range sums {
+				sums[i] = make([]int32, len(rows[0]))
+			}
+			f(&sums, (*[3][]uint16)(rows), (*[3][]uint16)(rows[3:]), &limits)
+			return slices.Concat(sums[:]...)
 		})
 	}
 }

@@ -1430,6 +1430,23 @@ func TestProbeReference(t *testing.T) {
 	}
 }
 
+// TestSmoothingReference compares filters that reduce noise, blur, or equalize the histograms.
+func TestSmoothingReference(t *testing.T) {
+	source := "testsrc2=s=130x99:d=0.5,noise=alls=30:allf=t+u:all_seed=5,format="
+	for _, graph := range []string{
+		"yuv420p,chromanr", "yuv444p,chromanr=thres=90:sizew=9:sizeh=2:stepw=3:steph=2", "yuva422p10,chromanr=50:distance=euclidean", "yuv411p,chromanr=60:3:4:threy=20:threu=9:threv=30",
+		"yuv420p16,chromanr=distance=euclidean:thres=200:stepw=2", "yuv444p14,chromanr=thres=150:distance=1:threu=40", "yuv420p,chromanr=200:100:100:50:50", "yuv411p,chromanr=100:12:12:5",
+		"yuv420p,dblur", "yuva444p10,dblur=angle=120:radius=20", "gbrp,dblur=0:8", "gray16,dblur=200:100:1", "yuv410p,dblur=90:3:planes=5", "gbrpf32,dblur=30:9", "yuv420p,dblur=radius=0",
+		"yuv420p,split[a][b];[b]scale=60:40:flags=neighbor,negate[c];[a][c]midequalizer", "yuv444p10,split[a][b];[b]lutyuv=y=val/2[c];[a][c]midequalizer=planes=1",
+		"gbrp,split[a][b];[b]lutrgb=r=val/2:g=99[c];[a][c]midequalizer", "gray12,split[a][b];[b]negate[c];[a][c]midequalizer",
+		"yuv420p,fade=n=9,tmidequalizer", "yuv444p10,fade=n=9,tmidequalizer=radius=2:sigma=1:planes=3", "gbrp,fade=n=9,tmidequalizer=radius=9:sigma=0.3", "gray12,fade=n=9,tmidequalizer=radius=20:sigma=0.8",
+		"gray,fade=n=12,tmidequalizer=radius=6:sigma=0", "gray,trim=end_frame=3,tmidequalizer=radius=2", "gray,trim=end_frame=1,tmidequalizer",
+		"rgb24,palettegen,showpalette", "rgb8,format=pal8,showpalette=s=7",
+	} {
+		filtertest.Compare(t, source+graph, avfilter.Formats{})
+	}
+}
+
 // TestRemoveGrainReference compares all modes of the filter removegrain.
 func TestRemoveGrainReference(t *testing.T) {
 	source := "testsrc2=s=130x99:d=0.12,noise=alls=40:allf=t+u:all_seed=5,format="

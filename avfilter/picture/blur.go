@@ -24,6 +24,8 @@ import (
 	"errors"
 	"math"
 	"math/bits"
+	"slices"
+	"strings"
 
 	"github.com/ffmpeg-go/ffmpeg/avfilter"
 	"github.com/ffmpeg-go/ffmpeg/avutil"
@@ -91,6 +93,15 @@ func init() {
 
 // blurFormats are the names of the formats that the filters gblur and avgblur support.
 const blurFormats = pixels.YUVFormats8 + "yuvj411p " + pixels.YUVFormats16 + pixels.YUVAlphaFormats16 + planarRGB + pixels.GrayFormats
+
+// withoutFormats removes names from a list of formats.
+//
+// Parameters:
+//   - formats: the list.
+//   - removed: the names.
+func withoutFormats(formats string, removed ...string) string {
+	return strings.Join(slices.DeleteFunc(strings.Fields(formats), func(name string) bool { return slices.Contains(removed, name) }), " ")
+}
 
 // planeFilter is the common part of the filters that change the selected planes of a picture.
 type planeFilter struct {
