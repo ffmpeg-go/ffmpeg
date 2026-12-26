@@ -6,7 +6,7 @@ Run `make parity` to update it.
 | Component | Done | In progress | Total | Built in |
 | --- | ---: | ---: | ---: | ---: |
 | decoder | 50 | 1 | 609 | 513 |
-| encoder | 39 | 0 | 273 | 175 |
+| encoder | 40 | 0 | 273 | 175 |
 | demuxer | 45 | 5 | 371 | 363 |
 | muxer | 63 | 15 | 189 | 187 |
 | parser | 20 | 0 | 69 | 69 |
@@ -16,13 +16,13 @@ Run `make parity` to update it.
 | indev | 1 | 0 | 20 | 4 |
 | outdev | 0 | 0 | 10 | 3 |
 | hwaccel | 0 | 0 | 89 | 0 |
-| **All** | 279 | 32 | 2338 | 1872 |
+| **All** | 280 | 32 | 2338 | 1872 |
 
 | Module | Done | In progress | Total | Built in |
 | --- | ---: | ---: | ---: | ---: |
-| core | 279 | 32 | 1846 | 1829 |
+| core | 280 | 32 | 1846 | 1829 |
 | gpl | 0 | 0 | 44 | 43 |
 | x264 | 0 | 0 | 2 | 0 |
 | gpu | 0 | 0 | 303 | 0 |
 | wrappers | 0 | 0 | 143 | 0 |
-| **All** | 279 | 32 | 2338 | 1872 |
+| **All** | 280 | 32 | 2338 | 1872 |

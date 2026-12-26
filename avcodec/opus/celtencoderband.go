@@ -138,46 +138,51 @@ func indexOf(y []int32) uint32 {
 //
 // The result is the square of the length of the vector.
 func searchPulses(x []float32, y []int32, pulses int) float32 {
+	// The signs do not have an effect on the search. Thus y contains the absolute values until the end.
+	var memory [maxBandSize]float32
+	sizes := memory[:len(x)]
+	y = y[:len(x)]
 	sum := float32(0)
-	for _, v := range x {
-		sum += float32(math.Abs(float64(v)))
+	for i, v := range x {
+		sizes[i] = float32(math.Abs(float64(v)))
+		sum += sizes[i]
 	}
 	scale := float32(pulses) / (sum + epsilon)
-	square, product := 0, float32(0)
-	for i, v := range x {
-		n := int(math.RoundToEven(float64(float32(scale * v))))
-		y[i] = int32(n)
+	square, product := int32(0), float32(0)
+	for i, v := range sizes {
+		n := int32(math.RoundToEven(float64(float32(scale * v))))
+		y[i] = n
 		square += n * n
 		product += float32(float32(n) * v)
-		pulses -= max(n, -n)
+		pulses -= int(n)
 	}
 
 	// Because of the rounding, some pulses can be missing or too many. Add or remove them one at a time.
-	for pulses != 0 {
-		best, step := 0, 1
-		if pulses < 0 {
-			step = -1
-		}
+	step, sign := int32(1), float32(1)
+	if pulses < 0 {
+		step, sign, pulses = -1, -1, -pulses
+	}
+	for range pulses {
+		best := 0
 		numerator, denominator := float32(0), float32(1)
 		square++
-		for i, v := range x {
-			if y[i] == 0 && step < 0 {
-				continue
-			}
-			newSquare := float32(square + 2*step*int(max(y[i], -y[i])))
-			newProduct := product + float32(float32(step)*float32(math.Abs(float64(v))))
+		for i, v := range sizes {
+			n := y[i]
+			newProduct := product + float32(sign*v)
 			newProduct = float32(newProduct * newProduct)
-			if float32(denominator*newProduct) > float32(newSquare*numerator) {
+			newSquare := float32(square + 2*step*n)
+			if float32(denominator*newProduct) > float32(newSquare*numerator) && (step > 0 || n != 0) {
 				denominator, numerator, best = newSquare, newProduct, i
 			}
 		}
-		pulses -= step
-		if !(x[best] > 0) {
-			step = -step
+		product += float32(sign * sizes[best])
+		square += 2 * step * y[best]
+		y[best] += step
+	}
+	for i, v := range x {
+		if !(v > 0) {
+			y[i] = -y[i]
 		}
-		product += float32(float32(step) * x[best])
-		square += 2 * step * int(y[best])
-		y[best] += int32(step)
 	}
 	return float32(square)
 }

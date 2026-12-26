@@ -776,7 +776,7 @@ encoder,msmpeg4v3,core,yes,todo,,,msmpeg4enc
 encoder,msrle,core,yes,todo,,libavcodec/msrleenc.c,
 encoder,msvideo1,core,yes,todo,,libavcodec/msvideo1enc.c libavcodec/elbg.c,
 encoder,nellymoser,core,yes,todo,,libavcodec/nellymoserenc.c libavcodec/nellymoser.c,audio_frame_queue sinewin
-encoder,opus,core,yes,todo,,libavcodec/opus/enc.c libavcodec/opus/enc_psy.c libavcodec/opus/celt.c libavcodec/opus/pvq.c libavcodec/opus/rc.c libavcodec/opus/tab.c,audio_frame_queue
+encoder,opus,core,yes,done,avcodec/opus,libavcodec/opus/enc.c libavcodec/opus/enc_psy.c libavcodec/opus/celt.c libavcodec/opus/pvq.c libavcodec/opus/rc.c libavcodec/opus/tab.c,audio_frame_queue
 encoder,pam,core,yes,todo,,libavcodec/pamenc.c,
 encoder,pbm,core,yes,todo,,libavcodec/pnmenc.c,
 encoder,pcm_alaw,core,yes,done,avcodec/pcm,libavcodec/pcm.c,
