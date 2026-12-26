@@ -77,6 +77,39 @@ func TestNarrow(t *testing.T) {
 	}
 }
 
+// TestFastExp compares the fast function with the accurate one. It permits a different last bit in few results.
+func TestFastExp(t *testing.T) {
+	const count = 200000
+	different := 0
+	for i := range count {
+		x := float64(i-count/2) * 0.0068567891234
+		want := Exp(x)
+		if got := FastExp(x); got != want {
+			different++
+			if got != math.Nextafter(want, 0) && got != math.Nextafter(want, math.Inf(1)) {
+				t.Fatalf("FastExp(%v) = %x, want %x", x, got, want)
+			}
+		}
+	}
+	if different > count/50 {
+		t.Errorf("%d of %d results are different", different, count)
+	}
+	for _, x := range []float64{math.Inf(-1), 0, 1000} {
+		if got, want := FastExp(x), math.Exp(x); got != want {
+			t.Errorf("FastExp(%v) = %v, want %v", x, got, want)
+		}
+	}
+}
+
+// BenchmarkFastExp measures the fast function with different arguments.
+func BenchmarkFastExp(b *testing.B) {
+	x, sum := -5., 0.
+	for b.Loop() {
+		sum += FastExp(x)
+		x += 1e-5
+	}
+}
+
 // TestSpecial checks numbers that are not usual.
 func TestSpecial(t *testing.T) {
 	if v := Sin(math.Copysign(0, -1)); v != 0 || !math.Signbit(v) {

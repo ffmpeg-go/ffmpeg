@@ -10,6 +10,7 @@ One repository contains several Go modules. The file `go.work` connects them.
 | --- | --- | --- |
 | `.` | Core: all LGPL components | LGPL 2.1 or later |
 | `gpl` | Components that need `--enable-gpl` in FFmpeg | GPL 2 or later |
+| `sox` | Go port of SoX. Refer to [sox/DETAILS.md](sox/DETAILS.md) | GPL 2 or later |
 | `x264` | Go port of x264, which registers as `libx264` | GPL 2 or later |
 | `wrappers/*` | Connections to external libraries. One module for each library | Depends on the library |
 | `gpu/*` | Hardware acceleration. One module for each GPU interface | LGPL 2.1 or later |
@@ -30,6 +31,7 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `make build` | Build all modules |
 | `make test` | Examine and test all modules |
 | `make test-reference` | Test all modules and compare them with the C version |
+| `make test-sox` | Compare the SoX effects with the C version of SoX |
 | `make bench` | Run the benchmarks |
 | `make parity` | Update the parity report |
 
@@ -51,6 +53,8 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avcodec/vp3`, `avcodec/vpx`, `avcodec/dirac` | The parsers and the headers of these codecs, which the containers need. `avcodec/vpx` also has the syntax of all headers for `avcodec/cbs`, and the bitstream filters for VP9 |
 | `avcodec/cbs` | The reader and the writer for coded headers, and the bitstream filters `trace_headers` and `filter_units`, which use them |
 | `avcodec/av1` | The syntax of all AV1 headers for `avcodec/cbs`, the parser, and the bitstream filters `av1_metadata`, `av1_frame_merge` and `av1_frame_split` |
+| `avcodec/reorder` | The bitstream filter `dts2pts`, which calculates the presentation times from the order of the pictures. `avcodec/h264` and `avcodec/hevc` find this order |
+| `avcodec/dovi` | The metadata of Dolby Vision: a reader and a writer for the RPUs, and the configuration of a stream. The bitstream filters `dovi_rpu` and `dovi_split` in `avcodec/bsf` use it |
 | `avcodec/h2645` | The parts of the syntax that H.264, HEVC and VVC have in common: the units of a packet, the messages, and the usability information |
 | `avcodec/nal`, `avcodec/mpeg4audio` | The parts of these streams that the containers need: units with start codes (H.264, HEVC, VVC), and the configuration of AAC |
 | `avcodec/h264`, `avcodec/hevc`, `avcodec/vvc`, `avcodec/mpegvideo`, `avcodec/mpeg4video`, `avcodec/h263`, `avcodec/h261`, `avcodec/mjpeg` | The parsers of these video codecs. They also find the properties of a stream (size, pixel format, colors, frame rate) while the decoders are not in the port yet. `avcodec/h264`, `avcodec/hevc`, `avcodec/vvc` and `avcodec/mpegvideo` also have the syntax of all headers for `avcodec/cbs`, and the bitstream filters `h264_metadata`, `hevc_metadata`, `vvc_metadata` and `mpeg2_metadata`. Other bitstream filters in these packages are `h264_redundant_pps`, `imxdump`, `mpeg4_unpack_bframes`, `mjpeg2jpeg`, `mjpegadump`, `jpegapp` and `media100_to_mjpegb` |
@@ -314,7 +318,7 @@ The order of the additions changes the last bits of a floating-point result. The
 
 The option `-cpuflags` has no effect, because the versions of a function give the same results.
 
-For tables, use `internal/libm` and not `math`. The functions of `math` are different from the C library for up to 25% of the values. The functions of `internal/libm` are different for 0.2%.
+For tables, use `internal/libm` and not `math`. The functions of `math` are different from the C library for up to 25% of the values. The functions of `internal/libm` are different for 0.2%. For the exponential of each sample, use `libm.FastExp`. It is faster than `math.Exp` and has almost the same accuracy as the C library.
 
 ## Speed
 
@@ -586,6 +590,8 @@ These parts of the containers have a different behaviour:
 - If the frames in an APV access unit have different numbers of tiles, the option `delete_filler` of `apv_metadata` in FFmpeg can keep some of the bytes without a function. The port removes all of them.
 - If the profile or the level of an LCEVC stream uses the elements for higher values, FFmpeg writes an incorrect configuration when a filter changes the stream. It also keeps only 8 bits of the height in the aspect ratio of a pixel. The port writes the correct values.
 - The filter `h264_metadata` shows one half of the rotation in a message when it moves the rotation to the packet. The port does the same, because the output must agree.
+- If the metadata of Dolby Vision contains negative coefficients in the form of floating-point numbers, the filter `dovi_rpu` of FFmpeg writes incorrect values. The port writes the correct values.
+- The filter `dts2pts` starts with the number of delayed frames of the stream. FFmpeg decodes the first pictures to find this number if the headers of H.264 do not contain it. The port has no decoder yet, and thus some presentation times can be different for such a stream.
 - FFmpeg stops with an error when it encrypts an AV1 picture that has several groups of tiles. The port writes the picture.
 - If a Media 100 packet has no second field, the filter `media100_to_mjpegb` gives an error. FFmpeg writes a field from incorrect data.
 - `mpegtsraw` reads files that are shorter than 8192 bytes. FFmpeg gives an error for these files.
@@ -654,6 +660,6 @@ To move to a new FFmpeg release, build that release and run `go run ./tools/cmd/
 - **Pull requests:** `tools/cmd/affected` finds the changed packages and all packages that import them. CI tests only those packages on amd64 and arm64, with vector code and with plain Go code.
 - **Fused operations:** On arm64, Go can join a multiplication and an addition to one operation that rounds only one time. The result can then have a different last bit. CI runs `tools/cmd/fused`, which finds these operations. To prevent one, use an explicit conversion for the product, such as `float64(a*b) + c`.
 - **Main branch:** CI builds and tests all modules on amd64 and arm64, at both levels. It also builds them for Windows and macOS.
-- **Caches:** CI keeps the Go build output and the C version of FFmpeg. It builds the C version again only when `scripts/build-reference.sh` changes.
+- **Caches:** CI keeps the Go build output and the C versions of FFmpeg and SoX. It builds a C version again only when its script `scripts/build-reference.sh` or `scripts/build-sox-reference.sh` changes.
 
 A change to `go.work` affects all packages, because it can change the Go version.
