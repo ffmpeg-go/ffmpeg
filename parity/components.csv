@@ -1675,7 +1675,7 @@ filter,avectorscope,core,yes,done,avfilter/visual,libavfilter/avf_avectorscope.c
 filter,avgblur,core,yes,done,avfilter/picture,libavfilter/vf_avgblur.c,
 filter,avgblur_opencl,gpu,no,todo,,libavfilter/vf_avgblur_opencl.c libavfilter/opencl.c libavfilter/boxblur.c,opencl
 filter,avgblur_vulkan,gpu,no,todo,,libavfilter/vf_avgblur_vulkan.c libavfilter/vulkan.c libavfilter/vulkan_filter.c,vulkan spirv_compiler
-filter,avsynctest,core,yes,todo,,libavfilter/src_avsynctest.c,
+filter,avsynctest,core,yes,done,avfilter/source,libavfilter/src_avsynctest.c,
 filter,axcorrelate,core,yes,done,avfilter/sound,libavfilter/af_axcorrelate.c,
 filter,azmq,wrappers,no,todo,,libavfilter/f_zmq.c,libzmq
 filter,backgroundkey,core,yes,done,avfilter/picture,libavfilter/vf_backgroundkey.c,

@@ -1014,6 +1014,8 @@ func writePackets(t *testing.T, name string, channels int, different bool) {
 
 // TestPacketReference compares the filter hdcd with FFmpeg.
 func TestPacketReference(t *testing.T) {
+	// FFmpeg makes the graph two times. The first one gets no samples.
+	ignored := regexp.MustCompile(`(?m)^.*(Estimating duration.*|HDCD detected: no)\n`)
 	for _, c := range []struct {
 		channels  int
 		different bool
@@ -1028,8 +1030,18 @@ func TestPacketReference(t *testing.T) {
 		for _, options := range c.options {
 			graph := fmt.Sprintf("amovie=%s:f=s16le:format_opts='sample_rate=44100\\:ch_layout=%dc',hdcd=%s", name, c.channels, options)
 			filtertest.Compare(t, graph, avfilter.Formats{}, "-c", "pcm_s32le")
-			filtertest.CompareMessages(t, graph, regexp.MustCompile("Estimating duration"), "-c", "pcm_s32le")
+			if options != "process_stereo=0" { // This finds no packets.
+				filtertest.CompareMessages(t, graph, ignored, "-c", "pcm_s32le")
+			}
 		}
+	}
+}
+
+// TestSyncTestReference compares the two outputs of the source avsynctest with FFmpeg.
+func TestSyncTestReference(t *testing.T) {
+	for _, options := range []string{"d=3.5", "d=9:cycle=1:p=1:s=320x240:fr=8", "d=3:dl=-7:p=2:fr=24000/1001:sr=48000:a=0.33:fg=red:bg=blue@0.5:ag=yellow:s=400x300"} {
+		filtertest.Compare(t, "avsynctest="+options+"[a][v];[v]nullsink;[a]anull", avfilter.Formats{}, "-c", "pcm_s32le")
+		filtertest.Compare(t, "avsynctest="+options+"[a][v];[a]anullsink;[v]null", avfilter.Formats{})
 	}
 }
 
