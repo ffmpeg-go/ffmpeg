@@ -11,6 +11,7 @@ One repository contains several Go modules. The file `go.work` connects them.
 | `.` | Core: all LGPL components | LGPL 2.1 or later |
 | `gpl` | Components that need `--enable-gpl` in FFmpeg | GPL 2 or later |
 | `sox` | Go port of SoX. Refer to [sox/DETAILS.md](sox/DETAILS.md) | GPL 2 or later |
+| `sox/dolby` | The SoX effects for Dolby noise reduction | GPL 2 only |
 | `x264` | Go port of x264, which registers as `libx264` | GPL 2 or later |
 | `wrappers/*` | Connections to external libraries. One module for each library | Depends on the library |
 | `gpu/*` | Hardware acceleration. One module for each GPU interface | LGPL 2.1 or later |
