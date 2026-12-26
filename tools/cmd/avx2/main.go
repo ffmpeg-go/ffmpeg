@@ -77,7 +77,7 @@ func run(packages []string, out io.Writer) error {
 		if len(fields) < 4 {
 			continue
 		}
-		if strings.Contains(fields[3], "_simd_amd64.go") {
+		if strings.Contains(fields[3], "_vector.go") {
 			archives = append(archives, fields[2])
 		}
 		// The disassembler ignores the assembly files in the archive of a package. Thus the program assembles them again.
