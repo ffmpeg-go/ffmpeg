@@ -146,7 +146,7 @@ func (d *decoder) readCoefficients(c *scanComponent, b *blocks.Block, last *uint
 		if i += run; i > d.end {
 			return picture.Invalid("number of coefficients")
 		}
-		b[zigzag[i&63]] = int16(extend(window<<uint(length), size) * (int32(c.quantizer[i&63]) << uint(d.low)))
+		b[blocks.Zigzag[i&63]] = int16(extend(window<<uint(length), size) * (int32(c.quantizer[i&63]) << uint(d.low)))
 		if i == d.end {
 			break
 		}
@@ -180,7 +180,7 @@ func (d *decoder) refineCoefficients(c *scanComponent, b *blocks.Block, last *ui
 				}
 				return nil
 			}
-			if v := &b[zigzag[i]]; *v != 0 {
+			if v := &b[blocks.Zigzag[i]]; *v != 0 {
 				refine(i, v)
 			} else if run == 0 {
 				return nil
@@ -216,7 +216,7 @@ func (d *decoder) refineCoefficients(c *scanComponent, b *blocks.Block, last *ui
 			if !isPositive {
 				v = -v
 			}
-			b[zigzag[i]] = int16(v)
+			b[blocks.Zigzag[i]] = int16(v)
 			if i == d.end {
 				*last = uint8(max(i, int(*last)))
 				return nil
@@ -225,7 +225,7 @@ func (d *decoder) refineCoefficients(c *scanComponent, b *blocks.Block, last *ui
 		*last = uint8(max(i, int(*last)))
 	}
 	for ; i <= end; i++ {
-		if v := &b[zigzag[i]]; *v != 0 {
+		if v := &b[blocks.Zigzag[i]]; *v != 0 {
 			refine(i, v)
 		}
 	}

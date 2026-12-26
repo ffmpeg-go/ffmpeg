@@ -29,8 +29,7 @@ import (
 
 func init() { Interpolator.Add("avx2", interpolateAVX2, archsimd.X86.AVX2()) }
 
-// The sum of the products can be from -127*255 to 2*127*255, but not with all filters. A bias makes the numbers positive, thus
-// they are correct modulo 65536 if the range is less than that.
+// The sum of the products is from -32*255 to 160*255. A bias makes the numbers positive, and then they fit in 16 bits.
 const (
 	interpolateBias  = 1 << 13
 	interpolateShift = 7

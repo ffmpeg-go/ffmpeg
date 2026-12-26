@@ -29,14 +29,6 @@ import (
 	"github.com/ffmpeg-go/ffmpeg/internal/bitio"
 )
 
-// zigzag has the position in the block for each coefficient.
-var zigzag = [64]uint8{
-	0, 1, 8, 16, 9, 2, 3, 10, 17, 24, 32, 25, 18, 11, 4, 5,
-	12, 19, 26, 33, 40, 48, 41, 34, 27, 20, 13, 6, 7, 14, 21, 28,
-	35, 42, 49, 56, 57, 50, 43, 36, 29, 22, 15, 23, 30, 37, 44, 51,
-	58, 59, 52, 45, 38, 31, 39, 46, 53, 60, 61, 54, 47, 55, 62, 63,
-}
-
 // readScan reads the header and the data of a scan.
 func (d *decoder) readScan() error {
 	if !d.isOpen {
@@ -275,7 +267,7 @@ func (d *decoder) readBlock(c *scanComponent) (last int, err error) {
 			if i > 63 {
 				return 0, picture.Invalid("number of coefficients")
 			}
-			b[zigzag[i&63]] = int16(extend(window<<uint(length), size) * int32(quantizer[i&63]))
+			b[blocks.Zigzag[i&63]] = int16(extend(window<<uint(length), size) * int32(quantizer[i&63]))
 			last = i
 		}
 	}

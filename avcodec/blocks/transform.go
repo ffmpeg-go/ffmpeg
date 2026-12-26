@@ -38,6 +38,7 @@ var (
 	Subtract = kernel.New(subtractPixels)
 	Add      = kernel.New(addPixels)
 	Write    = kernel.New(writePixels)
+	AddValue = kernel.New(addValue)
 	AddMean  = kernel.New(addMean) // Inverse and Add for a block that has only the first coefficient.
 )
 
@@ -102,7 +103,15 @@ func writePixels(dst []byte, stride int, b *Block) {
 //   - dst, stride: refer to [addPixels].
 //   - mean: the coefficient.
 func addMean(dst []byte, stride int, mean int16) {
-	v := inverseMean(mean)
+	addValue(dst, stride, inverseMean(mean))
+}
+
+// addValue adds a number to pixels.
+//
+// Parameters:
+//   - dst, stride: refer to [addPixels].
+//   - v: the number.
+func addValue(dst []byte, stride int, v int32) {
 	for y := range 8 {
 		d := dst[y*stride:][:8]
 		for x := range d {
@@ -250,4 +259,10 @@ func inverseLine(v []int16, step int, round int32, shift uint) {
 	v[step], v[6*step] = int16((a1+b1)>>shift), int16((a1-b1)>>shift)
 	v[2*step], v[5*step] = int16((a2+b2)>>shift), int16((a2-b2)>>shift)
 	v[3*step], v[4*step] = int16((a3+b3)>>shift), int16((a3-b3)>>shift)
+}
+
+// Zigzag has the position of each coefficient in the sequence that most codecs use. The first step is to the right.
+var Zigzag = [64]uint8{
+	0, 1, 8, 16, 9, 2, 3, 10, 17, 24, 32, 25, 18, 11, 4, 5, 12, 19, 26, 33, 40, 48, 41, 34, 27, 20, 13, 6, 7, 14, 21, 28,
+	35, 42, 49, 56, 57, 50, 43, 36, 29, 22, 15, 23, 30, 37, 44, 51, 58, 59, 52, 45, 38, 31, 39, 46, 53, 60, 61, 54, 47, 55, 62, 63,
 }

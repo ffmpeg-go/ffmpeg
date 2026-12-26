@@ -59,8 +59,8 @@ func (p *Plane) Block(x, y, width, height int, spare []byte, stride int) ([]byte
 	return spare, stride
 }
 
-// Taps has the factors for six adjacent pixels, in units of 1/128. The sum is 128. The first and the last factor must not be
-// negative, and no factor can be more than 127.
+// Taps has the factors for six adjacent pixels, in units of 1/128. The sum is 128, and the sum of the negative factors
+// is -32 or more. No factor can be more than 127.
 type Taps [6]int8
 
 // Interpolate calculates pixels between the pixels of a block.

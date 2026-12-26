@@ -545,10 +545,10 @@ decoder,vnull,core,yes,todo,,libavcodec/null.c,
 decoder,vorbis,core,yes,done,avcodec/vorbis,libavcodec/vorbisdec.c libavcodec/vorbisdsp.c libavcodec/vorbis.c libavcodec/vorbis_data.c,
 decoder,vp3,core,yes,todo,,libavcodec/vp3.c libavcodec/jpegquanttables.c,hpeldsp vp3dsp videodsp
 decoder,vp4,core,yes,todo,,,vp3_decoder
-decoder,vp5,core,yes,todo,,libavcodec/vp5.c libavcodec/vp56.c libavcodec/vp56data.c libavcodec/vp5dsp.c libavcodec/vpx_rac.c,h264chroma hpeldsp videodsp vp3dsp
-decoder,vp6,core,yes,todo,,libavcodec/vp6.c libavcodec/vp56.c libavcodec/vp56data.c libavcodec/vp6dsp.c libavcodec/vpx_rac.c,h264chroma hpeldsp huffman videodsp vp3dsp
-decoder,vp6a,core,yes,todo,,,vp6_decoder
-decoder,vp6f,core,yes,todo,,,vp6_decoder
+decoder,vp5,core,yes,done,avcodec/vp6,libavcodec/vp5.c libavcodec/vp56.c libavcodec/vp56data.c libavcodec/vp5dsp.c libavcodec/vpx_rac.c,h264chroma hpeldsp videodsp vp3dsp
+decoder,vp6,core,yes,done,avcodec/vp6,libavcodec/vp6.c libavcodec/vp56.c libavcodec/vp56data.c libavcodec/vp6dsp.c libavcodec/vpx_rac.c,h264chroma hpeldsp huffman videodsp vp3dsp
+decoder,vp6a,core,yes,done,avcodec/vp6,,vp6_decoder
+decoder,vp6f,core,yes,done,avcodec/vp6,,vp6_decoder
 decoder,vp7,core,yes,done,avcodec/vp8,libavcodec/vp8.c libavcodec/vp8data.c libavcodec/vpx_rac.c,h264pred videodsp vp8dsp
 decoder,vp8,core,yes,done,avcodec/vp8,libavcodec/vp8.c libavcodec/vp8data.c libavcodec/vpx_rac.c,h264pred videodsp vp8dsp
 decoder,vp8_cuvid,gpu,no,todo,,libavcodec/cuviddec.c,cuvid

@@ -143,6 +143,13 @@ func averageBlocks(dst []byte, dstStride int, a []byte, aStride int, b []byte, b
 	}
 }
 
+// AverageNoRound calculates the average of two blocks with the size 8x8, and rounds down.
+//
+// Parameters: refer to averageBlocks.
+func AverageNoRound(dst []byte, dstStride int, a []byte, aStride int, b []byte, bStride int) {
+	averageBlock.Best(dst, dstStride, a, aStride, b, bStride, 8, 8, 0)
+}
+
 // QuarterFilter has the memory for the steps of a move by quarters of a pixel.
 type QuarterFilter struct {
 	horizontal [16 * 17]byte

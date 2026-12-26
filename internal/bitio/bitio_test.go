@@ -293,3 +293,19 @@ func TestExpGolomb(t *testing.T) {
 		t.Error("the LEB128 number is not correct")
 	}
 }
+
+// TestHuffmanCodes checks the sequence of the nodes with the same number.
+func TestHuffmanCodes(t *testing.T) {
+	counts := []uint32{1, 1, 2, 4, 4}
+	for _, test := range []struct {
+		isSumFirst, isLastFirst bool
+		want                    []Code
+	}{
+		{false, false, []Code{{0, 2, 2}, {2, 3, 0}, {3, 3, 1}, {2, 2, 3}, {3, 2, 4}}},
+		{true, true, []Code{{0, 1, 3}, {8, 4, 1}, {9, 4, 0}, {5, 3, 2}, {3, 2, 4}}},
+	} {
+		if got := HuffmanCodes(counts, test.isSumFirst, test.isLastFirst); !slices.Equal(got, test.want) {
+			t.Errorf("%+v: got %v", test, got)
+		}
+	}
+}

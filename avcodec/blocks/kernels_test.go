@@ -38,6 +38,18 @@ func kernelCases() (cases []kerneltest.Case) {
 	}
 	cases = append(cases,
 		kerneltest.NewCase("forward transform", Forward, transform), kerneltest.NewCase("inverse transform", Inverse, transform),
+		kerneltest.NewCase("inverse transform of On2", InverseOn2, func(f func(b *Block, offset int32)) kerneltest.Call {
+			return func(_, _, _ []byte, words *[64]int16) int {
+				for i := range words {
+					words[i] >>= 5 // Larger numbers do not occur, and the sums then do not have 16 bits in the fast version.
+				}
+				f(words, 128)
+				return 0
+			}
+		}),
+		kerneltest.NewCase("add a value", AddValue, func(f func(dst []byte, stride int, v int32)) kerneltest.Call {
+			return func(dst, _, _ []byte, words *[64]int16) int { f(dst, kerneltest.Stride, int32(words[0])); return 0 }
+		}),
 		kerneltest.NewCase("read", Read, func(f func(b *Block, src []byte, stride int)) kerneltest.Call {
 			return func(_, a, _ []byte, words *[64]int16) int { f(words, a, kerneltest.Stride); return 0 }
 		}),

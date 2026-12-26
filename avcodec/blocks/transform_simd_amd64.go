@@ -35,6 +35,8 @@ func init() {
 	Subtract.Add("avx2", subtractPixelsAVX2, hasAVX2)
 	Add.Add("avx2", addPixelsAVX2, hasAVX2)
 	Write.Add("avx2", writePixelsAVX2, hasAVX2)
+	AddValue.Add("avx2", addValueAVX2, hasAVX2)
+	InverseOn2.Add("avx2", inverseOn2AVX2, hasAVX2)
 	AddMean.Add("avx2", addMeanAVX2, hasAVX2)
 }
 
@@ -212,6 +214,62 @@ func (r *wideRows) inverse(isLast bool) {
 	r[3], r[4] = endInverse(a3.Add(b3), isLast), endInverse(a3.Sub(b3), isLast)
 }
 
+// narrowRows has the rows of a block as numbers with 16 bits.
+type narrowRows [8]archsimd.Int16x8
+
+// transpose exchanges the rows and the columns. Each step puts row n+4 between the numbers of row n.
+func (r *narrowRows) transpose() {
+	for range 3 {
+		r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[7] = r[0].InterleaveLo(r[4]), r[0].InterleaveHi(r[4]),
+			r[1].InterleaveLo(r[5]), r[1].InterleaveHi(r[5]), r[2].InterleaveLo(r[6]), r[2].InterleaveHi(r[6]),
+			r[3].InterleaveLo(r[7]), r[3].InterleaveHi(r[7])
+	}
+}
+
+// inverseOn2AVX2 is [inverseOn2] with vectors. The results are equal if all sums have 16 bits, which is so in a correct stream.
+//
+// Parameters: refer to inverseOn2.
+func inverseOn2AVX2(b *Block, offset int32) {
+	pixels.PrepareSmallVectors()
+	var r narrowRows
+	for i := range r {
+		r[i] = archsimd.LoadInt16x8(b[8*i:])
+	}
+	r.transpose()
+	r.inverseOn2(0)
+	r.transpose()
+	r.inverseOn2(int16(8 + offset<<4))
+	for i := range r {
+		r[i].ShiftAllRight(4).Store(b[8*i:])
+	}
+}
+
+// inverseOn2 does the same as [inverseLineOn2] for all columns.
+//
+// Parameters:
+//   - round: refer to inverseLineOn2.
+func (r *narrowRows) inverseOn2(round int16) {
+	// less is the product with a cosine that is less than one half. more is for the others, which do not fit in 16 bits with a sign.
+	less := func(v archsimd.Int16x8, cosine int16) archsimd.Int16x8 {
+		return v.MulHigh(archsimd.BroadcastInt16x8(cosine))
+	}
+	more := func(v archsimd.Int16x8, cosine int32) archsimd.Int16x8 {
+		return v.MulHigh(archsimd.BroadcastInt16x8(int16(cosine - 1<<16))).Add(v)
+	}
+	a, b := more(r[1], cosine1).Add(less(r[7], cosine7)), less(r[1], cosine7).Sub(more(r[7], cosine1))
+	c, d := more(r[3], cosine3).Add(more(r[5], cosine5)), more(r[5], cosine3).Sub(more(r[3], cosine5))
+	odd0, odd1, odd2, odd3 := a.Add(c), more(a.Sub(c), cosine4), more(b.Sub(d), cosine4), b.Add(d)
+	add := archsimd.BroadcastInt16x8(round)
+	e, f := more(r[0].Add(r[4]), cosine4).Add(add), more(r[0].Sub(r[4]), cosine4).Add(add)
+	g, h := more(r[2], cosine2).Add(less(r[6], cosine6)), less(r[2], cosine6).Sub(more(r[6], cosine2))
+	x0, x1, x2, x3 := e.Add(g), f.Add(odd1), f.Sub(odd1), e.Sub(g)
+	y1, y2 := odd2.Add(h), odd2.Sub(h)
+	r[0], r[7] = x0.Add(odd0), x0.Sub(odd0)
+	r[1], r[2] = x1.Add(y1), x1.Sub(y1)
+	r[3], r[4] = x3.Add(odd3), x3.Sub(odd3)
+	r[5], r[6] = x2.Add(y2), x2.Sub(y2)
+}
+
 // readPixelsAVX2 is [readPixels] with vectors.
 //
 // Parameters: refer to readPixels.
@@ -261,9 +319,14 @@ func writePixelsAVX2(dst []byte, stride int, b *Block) {
 // addMeanAVX2 is [addMean] with vectors.
 //
 // Parameters: refer to addMean.
-func addMeanAVX2(dst []byte, stride int, mean int16) {
+func addMeanAVX2(dst []byte, stride int, mean int16) { addValueAVX2(dst, stride, inverseMean(mean)) }
+
+// addValueAVX2 is [addValue] with vectors.
+//
+// Parameters: refer to addValue.
+func addValueAVX2(dst []byte, stride int, v int32) {
 	pixels.PrepareSmallVectors()
-	v, out := inverseMean(mean), pixels.NewView(dst, stride, 8, 8)
+	out := pixels.NewView(dst, stride, 8, 8)
 	more, less := archsimd.BroadcastUint8x16(clipByte(v)), archsimd.BroadcastUint8x16(clipByte(-v))
 	for y := 0; y < 8; y += 2 {
 		first, second := y*stride, (y+1)*stride
