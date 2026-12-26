@@ -27,6 +27,7 @@ import (
 	"sync"
 
 	"github.com/ffmpeg-go/ffmpeg/avcodec"
+	"github.com/ffmpeg-go/ffmpeg/avcodec/blocks"
 	"github.com/ffmpeg-go/ffmpeg/avutil"
 	"github.com/ffmpeg-go/ffmpeg/internal/bitio"
 )
@@ -242,7 +243,7 @@ type slice struct {
 	mbX, mbY, xy           int    // The position and the index of the macroblock.
 	blocks                 [6]int // The indexes of the blocks.
 	firstLine              bool   // The macroblocks above are not in the same packet.
-	quarterFilter          quarterFilter
+	quarterFilter          blocks.QuarterFilter
 	fieldSelect            [2][2]int
 	lastDirections         directions
 	packetX, packetY       int // The first macroblock of the packet.

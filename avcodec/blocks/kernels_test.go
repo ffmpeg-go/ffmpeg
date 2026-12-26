@@ -1,0 +1,113 @@
+// This file is part of ffmpeg-go.
+//
+// ffmpeg-go is free software; you can redistribute it and/or
+// modify it under the terms of the GNU Lesser General Public
+// License as published by the Free Software Foundation; either
+// version 2.1 of the License, or (at your option) any later version.
+//
+// ffmpeg-go is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+// Lesser General Public License for more details.
+
+package blocks
+
+import (
+	"fmt"
+	"testing"
+
+	"github.com/ffmpeg-go/ffmpeg/internal/kerneltest"
+)
+
+// kernelCases returns all kernels of the package.
+func kernelCases() (cases []kerneltest.Case) {
+	for _, height := range []int{16, 8, 4} {
+		for size, width := range []int{16, 8} {
+			for position := range 4 {
+				for mode := range Modes {
+					cases = append(cases, kerneltest.NewCase(fmt.Sprintf("move %dx%d position %d mode %d", width, height, position, mode),
+						HalfPels[mode][size][position], func(f HalfPel) kerneltest.Call {
+							return func(dst, a, _ []byte, _ *[64]int16) int { f(dst, a, kerneltest.Stride, height); return 0 }
+						}))
+				}
+			}
+		}
+	}
+	transform := func(f func(b *[64]int16)) kerneltest.Call {
+		return func(_, _, _ []byte, words *[64]int16) int { f(words); return 0 }
+	}
+	cases = append(cases,
+		kerneltest.NewCase("forward transform", Forward, transform), kerneltest.NewCase("inverse transform", Inverse, transform),
+		kerneltest.NewCase("read", Read, func(f func(b *Block, src []byte, stride int)) kerneltest.Call {
+			return func(_, a, _ []byte, words *[64]int16) int { f(words, a, kerneltest.Stride); return 0 }
+		}),
+		kerneltest.NewCase("subtract", Subtract, func(f func(d *Block, a, b []byte, stride int)) kerneltest.Call {
+			return func(_, a, b []byte, words *[64]int16) int { f(words, a, b, kerneltest.Stride); return 0 }
+		}),
+		kerneltest.NewCase("add", Add, func(f func(dst []byte, stride int, b *[64]int16)) kerneltest.Call {
+			return func(dst, _, _ []byte, words *[64]int16) int { f(dst, kerneltest.Stride, words); return 0 }
+		}),
+		kerneltest.NewCase("write", Write, func(f func(dst []byte, stride int, b *[64]int16)) kerneltest.Call {
+			return func(dst, _, _ []byte, words *[64]int16) int { f(dst, kerneltest.Stride, words); return 0 }
+		}),
+		kerneltest.NewCase("add mean", AddMean, func(f func(dst []byte, stride int, mean int16)) kerneltest.Call {
+			return func(dst, _, _ []byte, words *[64]int16) int { f(dst, kerneltest.Stride, words[0]); return 0 }
+		}),
+	)
+	for _, width := range []int{16, 8} {
+		for round := range uint32(2) {
+			name := fmt.Sprintf("filter %d round %d", width, round)
+			// Only the first samples of each row are the result.
+			clean := func(dst []byte, rows int) int {
+				for y := range rows {
+					clear(dst[y*16:][width:16])
+				}
+				return 0
+			}
+			cases = append(cases,
+				kerneltest.NewCase(fmt.Sprintf("average %d round %d", width, round), averageBlock, func(
+					f func(dst []byte, dstStride int, a []byte, aStride int, b []byte, bStride, width, height int, round uint32),
+				) kerneltest.Call {
+					return func(dst, a, b []byte, _ *[64]int16) int {
+						f(dst, kerneltest.Stride, a, kerneltest.Stride, b, 16, width, width+1, round)
+						return 0
+					}
+				}),
+				kerneltest.NewCase(name+" rows", filterRows, func(f func(dst, src []byte, stride, width, height int, round uint32)) kerneltest.Call {
+					return func(dst, a, _ []byte, _ *[64]int16) int {
+						f(dst, a, kerneltest.Stride, width, width+1, round)
+						return clean(dst, width+1)
+					}
+				}),
+				kerneltest.NewCase(name+" columns", filterColumns, func(f func(dst, src []byte, stride, width int, round uint32)) kerneltest.Call {
+					return func(dst, a, _ []byte, _ *[64]int16) int {
+						f(dst, a, kerneltest.Stride, width, round)
+						return clean(dst, width)
+					}
+				}))
+		}
+	}
+	return cases
+}
+
+// TestKernels compares the vector code with the plain code.
+func TestKernels(t *testing.T) { kerneltest.Compare(t, kernelCases()) }
+
+// BenchmarkKernels measures the speed of all versions.
+func BenchmarkKernels(b *testing.B) { kerneltest.Benchmark(b, kernelCases()) }
+
+// TestMean compares the special code for a block that has only the first coefficient with the complete transform.
+func TestMean(t *testing.T) {
+	for mean := -2048; mean < 2048; mean++ {
+		b, got, want := Block{int16(mean)}, [64]byte{}, [64]byte{}
+		for i := range got {
+			got[i], want[i] = byte(4*i), byte(4*i)
+		}
+		AddMean.Best(got[:], 8, b[0])
+		Inverse.Best(&b)
+		Add.Best(want[:], 8, &b)
+		if got != want {
+			t.Fatalf("the coefficient %d: got %v, want %v", mean, got, want)
+		}
+	}
+}

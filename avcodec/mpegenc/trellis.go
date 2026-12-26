@@ -20,6 +20,7 @@ package mpegenc
 import (
 	"math"
 
+	"github.com/ffmpeg-go/ffmpeg/avcodec/blocks"
 	"github.com/ffmpeg-go/ffmpeg/internal/libm"
 )
 
@@ -369,7 +370,7 @@ func (r *refiner) search() (best change) {
 			w := int(r.weights[i])
 			gradient[i] = int16((int(v)*w*w + 1<<(errorShift+12-1)) >> (errorShift + 12))
 		}
-		forwardTransform.Best(&gradient)
+		blocks.Forward.Best(&gradient)
 	}
 	if r.first > 0 {
 		for step := -1; step <= 1; step += 2 {
