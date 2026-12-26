@@ -1,18 +1,24 @@
 # Noise reduction for tapes
 
-Many cassette tapes were recorded with Dolby B noise reduction. If you play such a tape without the matching decoder, it sounds too bright and has more noise. This module decodes a digital copy of the tape. It can also encode a sound before you record it on a tape.
+Many tapes were recorded with Dolby noise reduction. If you play such a tape without the matching decoder, it sounds too bright and has more noise. This module decodes a digital copy of the tape. It can also encode a sound before you record it on a tape.
+
+| Type | Effect | Usual tapes | Correctness |
+| --- | --- | --- | --- |
+| Dolby B | `dolbyb` | Most cassettes from 1970 | The same sound as SoX |
+| Dolby C | `dolbyc` | Cassettes from good recorders from 1980 | New. It agrees with the data sheets of two integrated circuits. No test with a real tape yet |
 
 **This is not a Dolby product.** Dolby Laboratories does not make or endorse it. "Dolby" is a trademark of Dolby Laboratories.
 
 ## Use it in a program
 
-Import the module together with [SoX for Go](../README.md). The effect has the same name and the same options as in SoX:
+Import the module together with [SoX for Go](../README.md). The effect `dolbyb` has the same options as in SoX:
 
 ```go
 import _ "github.com/ffmpeg-go/ffmpeg/sox/dolby"
 
 err = chain.Add("dolbyb")       // Decode a tape.
 err = chain.Add("dolbyb", "-e") // Encode before a recording.
+err = chain.Add("dolbyc")       // Decode a tape with Dolby C.
 ```
 
 The level of the copy must be correct, or the decoder changes the wrong sounds. Set the level with the option `-t`.

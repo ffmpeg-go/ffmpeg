@@ -8,6 +8,9 @@ The general rules are in [../DETAILS.md](../DETAILS.md).
 | --- | --- |
 | `dolby` | Imports all effects of this module |
 | `typeb` | `dolbyb`, a port of the effect of sox_ng and of its library libdolbyb |
+| `typec` | `dolbyc`, a new implementation |
+| `internal/compander` | The parts of the new implementations: filters, side paths, stages and the effect |
+| `internal/tapetest` | Tests that compare a new implementation with published values |
 
 ## The effect `dolbyb`
 
@@ -37,11 +40,42 @@ There are these differences:
 - The C version writes the results of the calibration to the file `.libdolbyb` in the home directory. If it finds the results there, it uses the usual gain and not the measured gain, thus the second run gives a different sound from the first run. The port writes no file. It always gives the sound of the first run.
 - The C version permits only one or two channels. The port permits all numbers of channels.
 
+## New implementations
+
+There is no open source code for the types other than Dolby B. These effects use the published structure of each system. The values that are not published come from a calculation that brings the response of the encoder as near as possible to published measurements.
+
+Each system is a list of stages (`compander.Stage`). The encoder uses the stages in their order, and the decoder uses them in the opposite order. A stage adds a side path to the main path. The control of the side path depends only on the samples before the current one. Thus the output of the encoder is a linear function of the current input, and the decoder can calculate the input without a search. The two diodes that limit the side path change this function, and the decoder examines that case separately. The decoder is the exact opposite of the encoder, except for rounding errors.
+
+| Option | Function | Usual value |
+| --- | --- | --- |
+| `-d`, `-e` | Decode or encode | `-d` |
+| `-t` | The adjustment of the threshold in dB, for a sound with a different level | 0 |
+
+The reference level of the tape ("Dolby level") is a sine wave with a peak 7.7 dB below full scale. This is the same as for `dolbyb`.
+
+### The effect `dolbyc`
+
+These are the stages of the encoder:
+
+1. A filter with a notch at 20.6 kHz ("spectral skewing"). The frequency comes from the parts in the test circuit of the HA12141.
+2. A stage with a sliding filter for a high level.
+3. A stage with a sliding filter for a low level. Its main path has a filter that decreases high frequencies by 3 dB ("antisaturation").
+
+`typec_test.go` compares the encoder with 49 values at 44.1, 48, 96 and 192 kHz. The mean error is 0.6 dB, and the largest error is less than 2 dB. The data sheets permit an error of 1.5 to 2 dB for an integrated circuit. These are the sources:
+
+- Hitachi, *HA12141NT, HA12142NT, HA12170NT, HA12161FP, HA12162FP*, ADE-207-036B, 1999. The table of the electrical characteristics and the figure "Encode Boost vs. Frequency (NR-C)".
+- Philips Semiconductors, *TEA0665, TEA0665T*, 1992. The table of the characteristics.
+- R. Dolby, US patent 5185806, which describes a later system with a similar antisaturation filter and similar limits for the side paths.
+
+The data sheets do not show the speed of the control. The effect uses the parts of the control circuit of Dolby B. A sudden change of the level can thus have a small error on a real tape.
+
 ## Speed
 
-This table shows the time for 10 seconds of 44.1 kHz stereo audio on one core of a 2.1 GHz Intel Xeon, in milliseconds. Run `go test ./sox/dolby/typeb -bench .` to measure it again.
+This table shows the time for 10 seconds of 44.1 kHz stereo audio on one core of a 2.1 GHz Intel Xeon, in milliseconds. Run `go test ./sox/dolby/... -bench .` to measure it again. SoX does not have the types other than Dolby B.
 
 | Effect | C version | Port |
 | --- | ---: | ---: |
 | `dolbyb -e` | 176 | 90 |
 | `dolbyb` | 278 | 266 |
+| `dolbyc -e` | | 92 |
+| `dolbyc` | | 143 |
