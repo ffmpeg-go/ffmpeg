@@ -18,6 +18,7 @@ package dca
 
 import (
 	"math"
+	"math/bits"
 	"slices"
 	"sync"
 
@@ -36,10 +37,11 @@ type encoderTables struct {
 	cosines   [2048]int32                       // One period of a cosine, with 31 bits after the point.
 	subbands  [coreSubbands][coreSubbands]int32 // The cosines for the transform to subbands.
 	levels    [2048]int32                       // The amplitude for each level from zero to silence.
-	additions [256]int16                        // The increase of the larger level when you add two levels, for each difference.
-	window    [512]int32                        // The window for the split into subbands.
-	low       [512]int32                        // The window for the low-frequency channel.
-	response  [8]int32                          // The level of a subband at the frequencies near its edge.
+	starts    [33]uint16                        // The first possible index in levels for each number of bits in an amplitude.
+	additions levelSums
+	window    [512]int32 // The window for the split into subbands.
+	low       [512]int32 // The window for the low-frequency channel.
+	response  [8]int32   // The level of a subband at the frequencies near its edge.
 }
 
 // encoderTable returns the tables.
@@ -58,9 +60,10 @@ var encoderTable = sync.OnceValue(func() *encoderTables {
 	for i := range t.levels {
 		t.levels[i] = int32(math.MaxInt32 * math.Pow(10, levelStep*float64(i)))
 	}
-	for i := range t.additions {
-		t.additions[i] = int16(100 * math.Log10(1+math.Pow(10, -0.01*float64(i))))
+	for i := range t.starts {
+		t.starts[i] = uint16(t.search(int32(min(int64(1)<<i-1, math.MaxInt32)), 0, 1024))
 	}
+	t.additions = newLevelSums()
 	for i, v := range usualWindow {
 		t.window[i] = int32(v * (1 << 36))
 	}
@@ -89,13 +92,22 @@ var encoderTable = sync.OnceValue(func() *encoderTables {
 //   - v: the amplitude, with a sign.
 func (t *encoderTables) level(v int32) int32 {
 	v = max(v, -v)
-	found := 0
-	for step := 1024; step > 0; step >>= 1 {
-		if t.levels[found+step] >= v {
-			found += step
+	return -t.search(v, int32(t.starts[bits.Len32(uint32(v))]), 32) // One bit is a factor of 60 levels.
+}
+
+// search returns the last index in levels whose value is not less than an amplitude.
+//
+// Parameters:
+//   - v: the amplitude.
+//   - found: an index that is not after the result.
+//   - step: a power of 2. The distance to the result must be less than 2*step.
+func (t *encoderTables) search(v, found, step int32) int32 {
+	for ; step > 0; step >>= 1 {
+		if next := found + step; next < int32(len(t.levels)) && t.levels[next] >= v {
+			found = next
 		}
 	}
-	return int32(-found)
+	return found
 }
 
 // peak returns the level of the largest sample.
@@ -216,7 +228,7 @@ func (m *earModel) addNoise(curve *[earFrequencies]int16, signal *[2 * earFreque
 		energies[i] = threshold
 	}
 	for i, v := range spectrum {
-		addLevels.Best(energies[:], m.byFrequency[i][:], int16(t.level(v))+t.additions[0], &t.additions)
+		addLevels.Best(energies[:], m.byFrequency[i][:], int16(t.level(v))+t.additions.increase[0], &t.additions)
 	}
 	var sensitivity [earFrequencies]int16
 	for i := range sensitivity {

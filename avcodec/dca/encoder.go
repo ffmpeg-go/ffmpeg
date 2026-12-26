@@ -148,7 +148,7 @@ func newEncoder(frames *avcodec.Parameters, options *avutil.Options) (avcodec.En
 	if e.arrangement, found = arrangements[frames.Layout.Channels]; !found {
 		return nil, fmt.Errorf("the channel layout %v is not possible: %w", frames.Layout, avutil.ErrUnsupported)
 	}
-	if e.rateCode = slices.Index(SampleRates[:], frames.SampleRate); e.rateCode <= 0 {
+	if e.rateCode = slices.Index(SampleRates[:], frames.SampleRate); e.rateCode <= 0 || frames.SampleRate > 48000 {
 		return nil, fmt.Errorf("the sample rate %d is not possible: %w", frames.SampleRate, avutil.ErrUnsupported)
 	}
 	if bitRate < leastRate || bitRate > mostRate {

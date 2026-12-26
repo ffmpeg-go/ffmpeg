@@ -20,10 +20,13 @@ import "math"
 
 // speakers returns the speakers in the order of the channels in the stream, without the low-frequency channel.
 func (e *express) speakers() (list []speaker) {
-	for i, group := range [3][]speaker{{center}, {left, right}, {surroundLeft, surroundRight}} {
-		if e.mask>>i&1 != 0 {
-			list = append(list, group...)
+	for i, pair := range [2][]speaker{{left, right}, {surroundLeft, surroundRight}} {
+		if e.mask>>(i+1)&1 != 0 {
+			list = append(list, pair...)
 		}
+	}
+	if e.mask&1 != 0 {
+		list = append(list, center) // The pairs come first.
 	}
 	return list
 }

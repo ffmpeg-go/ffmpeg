@@ -149,6 +149,26 @@ func (fixedArithmetic) load(dst []int32, low, wide [][]int32, i int) {
 	}
 }
 
+// accumulateFixed is the same operation as accumulate for integers. But the signs and the order of the blocks are different.
+var accumulateFixed = kernel.New(accumulateFixedPlain)
+
+// accumulateFixedPlain is the plain version of accumulateFixed.
+//
+// Parameters: refer to accumulate.
+func accumulateFixedPlain(sums []int64, window, block []int32) {
+	n := len(block) / 2
+	a, b, c, d := sums[:n], sums[n:2*n], sums[2*n:3*n], sums[3*n:4*n]
+	wa, wb, wc, wd := window[:n], window[n:2*n], window[2*n:3*n], window[3*n:4*n]
+	first, second := block[:n], block[n:2*n]
+	for i := range a {
+		j := n - 1 - i
+		a[i] += int64(wa[i]) * int64(first[i])
+		b[i] += int64(wb[i]) * int64(first[j])
+		c[i] += int64(wc[i]) * int64(second[i])
+		d[i] += int64(wd[i]) * int64(second[j])
+	}
+}
+
 // filter implements arithmetic.
 func (fixedArithmetic) filter(h *history[int32], dst, src []int32, isPerfect bool) {
 	size := len(src)
@@ -167,23 +187,12 @@ func (fixedArithmetic) filter(h *history[int32], dst, src []int32, isPerfect boo
 	}
 
 	var buffer [2 * maxSubbands]int64
-	n := size / 2
-	a, b, c, d := buffer[:n], buffer[n:2*n], buffer[2*n:3*n], buffer[3*n:4*n]
 	for i, v := range h.overlap[:size] {
 		buffer[i] = int64(v) << bits
 	}
 	for i := 0; i < len(window); i += 2 * size {
 		start := (h.offset + i) & (len(blocks) - 1)
-		first, second := blocks[start:start+n], blocks[start+n:start+size]
-		part := window[i : i+2*size]
-		wa, wb, wc, wd := part[:n], part[n:2*n], part[2*n:3*n], part[3*n:4*n]
-		for j := range a {
-			k := n - 1 - j
-			a[j] += int64(wa[j]) * int64(first[j])
-			b[j] += int64(wb[j]) * int64(first[k])
-			c[j] += int64(wc[j]) * int64(second[j])
-			d[j] += int64(wd[j]) * int64(second[k])
-		}
+		accumulateFixed.Best(buffer[:2*size], window[i:i+2*size], blocks[start:start+size])
 	}
 	for i := range dst {
 		dst[i] = limit(round(buffer[i], bits))

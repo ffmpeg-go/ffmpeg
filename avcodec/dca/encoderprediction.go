@@ -26,24 +26,30 @@ const (
 	predictorShift = 7  // The samples of the encoder have more bits after the point than the samples of a predictor.
 )
 
-// predictorProducts contains the products of each pair of coefficients of each predictor. A pair of different coefficients
-// has the factor 2.
-var predictorProducts = sync.OnceValue(func() *[len(predictors)][10]int32 {
-	products := new([len(predictors)][10]int32)
+// predictorTable contains the values for the search of a predictor. Each list has one value for each predictor.
+type predictorTable struct {
+	coefficients [historySize][len(predictors)]int32
+	products     [10][len(predictors)]int32 // The products of each pair of coefficients. Different coefficients have the factor 2.
+}
+
+// searchTable returns the table.
+var searchTable = sync.OnceValue(func() *predictorTable {
+	t := new(predictorTable)
 	for i, coefficients := range predictors {
 		n := 0
 		for j, a := range coefficients {
+			t.coefficients[j][i] = int32(a)
 			for k, b := range coefficients[j:] {
 				product := int32(a) * int32(b)
 				if k > 0 {
 					product *= 2
 				}
-				products[i][n] = product
+				t.products[n][i] = product
 				n++
 			}
 		}
 	}
-	return products
+	return t
 })
 
 // findPredictor selects a predictor, if the differences are much smaller than the samples.
@@ -59,7 +65,8 @@ func (s *encoderSubband) findPredictor() {
 	for i, v := range s.samples {
 		reduced[i], small[i] = round(int64(v), predictorShift), round(int64(v), shift)
 	}
-	best := nearestPredictor(&small)
+	correlations := newCorrelations(&small)
+	best := nearestPredictor.Best(&correlations, searchTable())
 
 	var differences [encoderBlocks]int32
 	signal, rest := int64(0), int64(0) // The energies of the samples and of the differences.
@@ -75,40 +82,54 @@ func (s *encoderSubband) findPredictor() {
 	}
 }
 
-// nearestPredictor finds the predictor with the smallest differences. For the search, it uses the correlations of the
-// samples, because they do not depend on the predictor.
+// correlations contains the sums of the products of the samples and the samples before them. With these sums, the search for
+// a predictor does not need the samples.
+type correlations struct {
+	energy int64              // The sum of the squares of the samples.
+	single [historySize]int32 // The products of a sample and one of the samples before it.
+	pairs  [10]int32          // The products of two samples before the present one, in the order of the products in the table.
+}
+
+// newCorrelations calculates the sums.
 //
 // Parameters:
-//   - samples: the samples.
-func nearestPredictor(samples *[historySize + encoderBlocks]int32) int {
-	// correlate multiplies the samples before the present ones, with a distance of j and k.
-	correlate := func(j, k int) (sum int64) {
+//   - samples: the samples. They have a maximum of 12 bits and a sign.
+func newCorrelations(samples *[historySize + encoderBlocks]int32) (c correlations) {
+	// correlate multiplies the samples with a distance of j and k from the present one.
+	correlate := func(j, k int) (sum int32) {
 		for i := historySize; i < len(samples); i++ {
-			sum += int64(samples[i-j]) * int64(samples[i-k])
+			sum += samples[i-j] * samples[i-k]
 		}
 		return sum
 	}
-	energy := correlate(0, 0)
-	var single [historySize]int64
-	var pairs [10]int64
+	c.energy = int64(correlate(0, 0))
 	n := 0
 	for j := range historySize {
-		single[j] = correlate(0, j+1)
+		c.single[j] = correlate(0, j+1)
 		for k := j; k < historySize; k++ {
-			pairs[n] = correlate(j+1, k+1)
+			c.pairs[n] = correlate(j+1, k+1)
 			n++
 		}
 	}
+	return c
+}
 
+// nearestPredictorPlain is the plain version of nearestPredictor.
+//
+// Parameters:
+//   - c: the correlations of the samples.
+//   - t: the table.
+func nearestPredictorPlain(c *correlations, t *predictorTable) int {
 	best, smallest := 0, int64(math.MaxInt64)
-	products := predictorProducts()
 	for i := range predictors {
-		a, b := &predictors[i], &products[i]
-		linear := int64(a[0])*single[0] + int64(a[1])*single[1] + int64(a[2])*single[2] + int64(a[3])*single[3]
-		square := pairs[0]*int64(b[0]) + pairs[1]*int64(b[1]) + pairs[2]*int64(b[2]) + pairs[3]*int64(b[3]) +
-			pairs[4]*int64(b[4]) + pairs[5]*int64(b[5]) + pairs[6]*int64(b[6]) +
-			pairs[7]*int64(b[7]) + pairs[8]*int64(b[8]) + pairs[9]*int64(b[9])
-		v := energy - 2*int64(round(linear, 13)) + int64(round(square, 26))
+		linear, square := int64(0), int64(0)
+		for j, v := range c.single {
+			linear += int64(v) * int64(t.coefficients[j][i])
+		}
+		for j, v := range c.pairs {
+			square += int64(v) * int64(t.products[j][i])
+		}
+		v := c.energy - 2*int64(round(linear, 13)) + int64(round(square, 26))
 		if v = max(v, -v); v < smallest {
 			best, smallest = i, v
 		}

@@ -17,6 +17,7 @@
 package dca
 
 import (
+	"math/bits"
 	"sync"
 
 	"github.com/ffmpeg-go/ffmpeg/internal/bitio"
@@ -56,7 +57,7 @@ type expressBooks struct {
 // littleBooks returns the codebooks of DTS Express.
 var littleBooks = sync.OnceValue(func() *expressBooks {
 	b := new(expressBooks)
-	fillBooks(b.toneGroups[:], toneGroupCodes[:], -1, bitio.NewLittleVLC)
+	fillBooks(b.toneGroups[:], toneGroupCodes[:], -1, newLittleVLC)
 	for _, l := range []struct {
 		book  **bitio.VLC
 		codes []code
@@ -65,11 +66,23 @@ var littleBooks = sync.OnceValue(func() *expressBooks {
 		{&b.firstAmplitude, firstAmplitudeCodes[:]}, {&b.approximate, approximateCodes[:]}, {&b.amplitude, amplitudeCodes[:]},
 		{&b.average, averageCodes[:]}, {&b.stereo, stereoCodes[:]}, {&b.grid2, grid2Codes[:]}, {&b.grid3, grid3Codes[:]},
 	} {
-		*l.book = newBook(l.codes, -1, bitio.NewLittleVLC)
+		*l.book = newBook(l.codes, -1, newLittleVLC)
 	}
-	b.residual = newBook(residualCodes[:], 0, bitio.NewLittleVLC)
+	b.residual = newBook(residualCodes[:], 0, newLittleVLC)
 	return b
 })
+
+// newLittleVLC makes a table for a little-endian stream.
+//
+// Parameters:
+//   - size: the number of bits in an index of the first level.
+//   - codes: the codes. The first bit is the highest one.
+func newLittleVLC(size int, codes []bitio.Code) (*bitio.VLC, error) {
+	for i, c := range codes {
+		codes[i].Bits = bits.Reverse32(c.Bits) >> (32 - c.Length)
+	}
+	return bitio.NewLittleVLC(size, codes)
+}
 
 // fillBooks makes a table from each list of codes.
 //
