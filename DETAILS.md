@@ -53,7 +53,8 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avcodec/h2645` | The parts of the syntax that H.264, HEVC and VVC have in common: the units of a packet, the messages, and the usability information |
 | `avcodec/nal`, `avcodec/mpeg4audio` | The parts of these streams that the containers need: units with start codes (H.264, HEVC, VVC), and the configuration of AAC |
 | `avcodec/h264`, `avcodec/hevc`, `avcodec/vvc`, `avcodec/mpegvideo`, `avcodec/mpeg4video`, `avcodec/h263`, `avcodec/h261`, `avcodec/mjpeg` | The parsers of these video codecs. They also find the properties of a stream (size, pixel format, colors, frame rate) while the decoders are not in the port yet. `avcodec/h264`, `avcodec/hevc`, `avcodec/vvc` and `avcodec/mpegvideo` also have the syntax of all headers for `avcodec/cbs`, and the bitstream filters `h264_metadata`, `hevc_metadata`, `vvc_metadata` and `mpeg2_metadata` |
-| `avcodec/lcevc`, `avcodec/dvbsub` | The parsers for the LCEVC enhancement of a video stream and for DVB subtitles |
+| `avcodec/apv`, `avcodec/lcevc` | The syntax of all headers of APV and of the LCEVC enhancement for `avcodec/cbs`, the parsers, and the bitstream filters `apv_metadata` and `lcevc_metadata` |
+| `avcodec/dvbsub` | The parser for DVB subtitles |
 | `avcodec/exif` | The EXIF metadata of pictures: it reads and writes the directories, and finds the rotation of a picture |
 | `avcodec/xiph` | The three headers of Vorbis and Theora in the global header of a stream |
 | `avcodec/wrapped` | A codec that sends a frame through the packet functions without a copy |
@@ -65,7 +66,7 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avformat/mov` | The demuxer and the muxers for MP4 and QuickTime files: the atoms, the tables of samples, fragments, edit lists, chapters, timecodes, and encryption. The muxers also write 3GP, PSP, iPod, F4V, Smooth Streaming and AVIF files. The demuxer also reads HEIF pictures. The names of the files for the muxers start with `mux` |
 | `avformat/iamf`, `avutil/iamf` | Immersive audio (IAMF): the demuxer and the muxer, and the description of the audio elements and the mixes. The MP4 demuxer and muxer use the same reader and writer |
 | `avformat/mpegts` | MPEG transport streams (`.ts`, `.m2ts`) with their programs and tables |
-| `avformat/elementary` | Files that contain only one video stream, such as `.h264`, `.hevc`, `.m4v`, `.mjpeg` and `.obu`, and files with DVB subtitles or teletext |
+| `avformat/elementary` | Files that contain only one video stream, such as `.h264`, `.hevc`, `.m4v`, `.mjpeg`, `.obu` and `.apv`, and files with DVB subtitles or teletext |
 | `avformat/spdif` | IEC 61937 streams for S/PDIF and HDMI cables, with AC-3, E-AC-3, DTS, AAC, MPEG audio or TrueHD. The demuxer for WAV files uses it for files whose samples are such a stream |
 | `avformat/ivf` | IVF files with VP8, VP9 or AV1 video |
 | `avformat/isom` | The parts that MP4 and Matroska have in common: the codes of the codecs, the configuration records of H.264, HEVC, VVC, EVC, LCEVC, AV1, VP9, APV and Dolby Vision, the palettes of QuickTime, the channels, the languages, and the descriptors of MPEG-4 |
@@ -562,6 +563,9 @@ These parts of the containers have a different behaviour:
 - FFmpeg also keeps only a part of some numbers in the headers of HEVC: 8 bits of the numbers of long-term pictures, of the coefficients in a table for colors, and of the sizes of displays for depth, and 16 bits of the offsets for weighted prediction of 15 and 16 bits. The port keeps the full numbers.
 - FFmpeg also keeps only a part of some numbers in the headers of VVC: 8 bits of the distances to reference pictures, of the latency of the output, and of the number of tiles in a slice, and 16 bits of the numbers of long-term pictures. If a VVC stream has a buffer model for all units and a second one for the slices, FFmpeg keeps only the second one. The port keeps all numbers.
 - If a header of MPEG-2 has a new intra matrix for the brightness and for the colors, FFmpeg keeps only the second one. The port keeps the two matrices.
+- FFmpeg does not read the header of two types of APV units: the information about an access unit, and the filler. Thus it cannot read a stream with the first type, and it writes incorrect units of the second type. The port reads the header.
+- If the frames in an APV access unit have different numbers of tiles, the option `delete_filler` of `apv_metadata` in FFmpeg can keep some of the bytes without a function. The port removes all of them.
+- If the profile or the level of an LCEVC stream uses the elements for higher values, FFmpeg writes an incorrect configuration when a filter changes the stream. It also keeps only 8 bits of the height in the aspect ratio of a pixel. The port writes the correct values.
 - The filter `h264_metadata` shows one half of the rotation in a message when it moves the rotation to the packet. The port does the same, because the output must agree.
 - FFmpeg stops with an error when it encrypts an AV1 picture that has several groups of tiles. The port writes the picture.
 - `mpegtsraw` reads files that are shorter than 8192 bytes. FFmpeg gives an error for these files.

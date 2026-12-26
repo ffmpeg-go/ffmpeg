@@ -17,6 +17,7 @@ package components
 import (
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/aac"
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/ac3"
+	_ "github.com/ffmpeg-go/ffmpeg/avcodec/apv"
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/av1"
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/bsf"
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/dvbsub"
