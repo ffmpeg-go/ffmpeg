@@ -1,0 +1,6 @@
+siren 1 0 0 - 40 = flt 19 6080 21 5053b88cb8f3a3cf
+siren 1 0 0 - 60 = flt 23 7360 17 21f0b329009f9f25
+siren 1 0 0 - 80 = flt 18 5760 22 eca47f6549902b25
+msnsiren 1 0 0 - 40 rate=16000 = flt 40 12800 0 041443819dc76787
+msnsiren 1 0 0 - 80 rate=16000 = flt 80 25600 0 026edf353b8451f4
+msnsiren 1 0 0 - 100 rate=32000 = flt 40 12800 40 cfea9a3ad36c895d
