@@ -15,10 +15,16 @@
 package main
 
 import (
+	"fmt"
 	"path/filepath"
 	"strings"
 	"testing"
 
+	"github.com/ffmpeg-go/ffmpeg/avcodec"
+	"github.com/ffmpeg-go/ffmpeg/avcodec/cbs"
+	"github.com/ffmpeg-go/ffmpeg/avcodec/dovi"
+	"github.com/ffmpeg-go/ffmpeg/internal/cbstest"
+	"github.com/ffmpeg-go/ffmpeg/internal/dovitest"
 	"github.com/ffmpeg-go/ffmpeg/internal/reftest"
 	"github.com/ffmpeg-go/ffmpeg/internal/testmedia"
 )
@@ -71,6 +77,65 @@ func TestBitstreamFiltersAgainstFFmpeg(t *testing.T) {
 		{"b.mov", "side_data=remove=nosuch"}, {"b.mov", "mjpeg2jpeg"}, {"b.mov", "trim=start=a"}, {"jpeg.mkv", "jpegapp"}, {"a.wav", "pcm_rechunk=n=0"},
 	} {
 		all = append(all, comparison{args: "-i " + c.file + " -c copy -bsf " + c.filter + " -f framecrc -", failure: true})
+	}
+	compareAll(t, input, all)
+}
+
+// TestDolbyVisionAgainstFFmpeg compares the filters for Dolby Vision. They get random metadata.
+func TestDolbyVisionAgainstFFmpeg(t *testing.T) {
+	input := t.TempDir()
+	var all []comparison
+	add := func(name, filter string) {
+		all = append(all, comparison{args: "-i " + name + " -c copy -bsf " + filter + " -f framecrc -"})
+	}
+	for _, profile := range []uint8{4, 5, 7, 8, 10} {
+		packings := []uint8{dovi.PackingNone}
+		if profile >= 8 {
+			packings = append(packings, dovi.PackingLimited, dovi.PackingExtended)
+		}
+		for _, packing := range packings {
+			config := avcodec.DolbyVision{Major: 1, Profile: profile, Level: 6, HasRPU: 1, HasBase: 1, MetadataPacking: packing}
+			if profile == 7 {
+				config.HasEnhancement = 1
+			}
+			name := fmt.Sprintf("%d-%d.mkv", profile, packing)
+			write(t, input, name, dovitest.File(t, uint64(profile+packing), config, 100))
+			for _, output := range packings {
+				add(name, fmt.Sprintf("dovi_rpu=compression=%d", output))
+			}
+			add(name, "dovi_rpu=strip=1")
+			if profile != 10 {
+				for _, mode := range []string{"bl", "bl_rpu", "el", "el_rpu"} {
+					add(name, "dovi_split="+mode)
+				}
+			}
+		}
+	}
+	for _, filter := range []string{"dovi_rpu", "dovi_rpu=compression=2", "dovi_rpu=compression=extended"} {
+		all = append(all, comparison{args: "-i 7-0.mkv -c copy -bsf " + filter + " -f framecrc -", failure: true})
+	}
+	compareAll(t, input, all)
+}
+
+// TestReorderAgainstFFmpeg compares the presentation times that the filter dts2pts calculates for streams with random headers.
+func TestReorderAgainstFFmpeg(t *testing.T) {
+	input := t.TempDir()
+	var all []comparison
+	for seed := range uint64(12) {
+		for _, stream := range []struct {
+			format string
+			id     avcodec.ID
+			make   func(testing.TB, uint64, int) [][]cbs.Unit
+		}{{"h264", avcodec.H264, cbstest.H264}, {"hevc", avcodec.HEVC, cbstest.HEVC}} {
+			if stream.id == avcodec.HEVC && seed == 5 {
+				continue // FFmpeg cannot open this stream.
+			}
+			name := fmt.Sprintf("%d.%s", seed, stream.format)
+			write(t, input, name, cbstest.Reorder(t, stream.id, stream.make(t, seed, 40)))
+			all = append(all, comparison{
+				args: "-i " + name + " -c copy -copyinkf -bsf setts=dts=N*48000:pts=NOPTS:duration=48000,dts2pts -f framecrc -",
+			})
+		}
 	}
 	compareAll(t, input, all)
 }

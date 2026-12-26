@@ -274,30 +274,40 @@ func (h *parser) readSlice(p *avcodec.Parser, stream *avcodec.Parameters, unit [
 	}
 	p.Number = 0
 	if kind != unitInstantRefresh && kind != unitInstantLast {
-		p.Number = h.position(int(r.Bits(s.OrderBits)), s.OrderBits, kind)
+		p.Number = pictureOrder(h.reference, int(r.Bits(s.OrderBits)), s.OrderBits, kind)
 	}
-	// The other pictures do not change the high bits: those of higher temporal layers, and those that a decoder can drop.
-	isLeading := kind >= unitDecodableLeading && kind <= unitSkippedLeadRef
-	isDropped := kind == unitTrailing || kind == unitTemporalSwitch || kind == unitStepSwitch
-	if temporal := unit[1] & 7; temporal == 1 && !isLeading && !isDropped {
+	if isOrderReference(int(unit[1]&7)-1, kind) {
 		h.reference = p.Number
 	}
 	return true
 }
 
-// position calculates the position of a picture in the output order.
+// isOrderReference tells if a picture gives the high bits of the positions to the next pictures. The pictures of higher temporal
+// layers, and those that a decoder can drop, do not do this.
 //
 // Parameters:
+//   - layer: the temporal layer.
+//   - kind: the type of the unit.
+func isOrderReference(layer int, kind byte) bool {
+	isLeading := kind >= unitDecodableLeading && kind <= unitSkippedLeadRef
+	isDropped := kind == unitTrailing || kind == unitTemporalSwitch || kind == unitStepSwitch
+	return layer == 0 && !isLeading && !isDropped
+}
+
+// pictureOrder calculates the position of a picture in the output order.
+//
+// Parameters:
+//   - reference: the position of the last picture for which [isOrderReference] is true.
 //   - low: the low bits of the position.
 //   - lowBits: the number of those bits.
 //   - kind: the type of the unit.
-func (h *parser) position(low, lowBits int, kind byte) int {
+func pictureOrder(reference, low, lowBits int, kind byte) int {
 	if kind >= unitBrokenLink && kind <= unitBrokenLinkEnd {
 		return low
 	}
 	size := 1 << lowBits
-	last := h.reference % size
-	high := h.reference - last
+	last := reference % size
+	high := reference - last
 	switch {
 	case low < last && last-low >= size/2:
 		high += size
