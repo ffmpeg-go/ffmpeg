@@ -80,7 +80,8 @@ type axis struct {
 	targetOffset   int   // The position of the first output sample, in 1/256 of a sample.
 	algorithm      Flags // One flag that selects the algorithm.
 	parameters     [2]float64
-	accurate       bool // The flags contain AccurateRounding.
+	accurate       bool      // The flags contain AccurateRounding.
+	blur           []float64 // An additional filter for the input. It can be empty.
 }
 
 // errFilterTooLarge means that one filter is not sufficient, because the input is too large for the output.
@@ -109,6 +110,9 @@ func newFilterBank(a axis) (*filterBank, error) {
 	size, positions, weights, err := a.weights(one)
 	if err != nil {
 		return nil, err
+	}
+	if len(a.blur) > 0 {
+		size, weights = convolve(weights, positions, size, a.blur)
 	}
 	used := removeSmallWeights(weights, positions, size, one)
 	limit := maximumFilterSize
@@ -197,6 +201,49 @@ func (a *axis) weights(one int64) (int, []int32, []int64, error) {
 		x += 2 * a.step
 	}
 	return size, positions, weights, nil
+}
+
+// convolve joins the filters with a second filter. It changes the positions, and returns the new number of weights for
+// each position and the new weights.
+//
+// Parameters:
+//   - weights: the weights.
+//   - positions: the first input positions.
+//   - size: the number of weights for each position.
+//   - vector: the second filter.
+func convolve(weights []int64, positions []int32, size int, vector []float64) (int, []int64) {
+	joined := size + len(vector) - 1
+	result := make([]int64, joined*len(positions))
+	for i := range positions {
+		w, sums := weights[i*size:(i+1)*size], result[i*joined:(i+1)*joined]
+		for k, factor := range vector {
+			for j, v := range w {
+				sums[k+j] = int64(float64(sums[k+j]) + float64(factor*float64(v)))
+			}
+		}
+		positions[i] += int32((size-1)/2 - (joined-1)/2)
+	}
+	return joined, result
+}
+
+// GaussianVector returns the weights of a Gaussian blur. Their sum is 1.
+//
+// Parameters:
+//   - deviation: the standard deviation in pixels.
+//   - quality: the number of weights for each pixel of the deviation.
+func GaussianVector(deviation, quality float64) []float64 {
+	weights := make([]float64, int(float64(deviation*quality)+0.5)|1)
+	middle := float64(len(weights)-1) * 0.5
+	sum := 0.0
+	for i := range weights {
+		d := float64(i) - middle
+		weights[i] = libm.Exp(-d*d/(2*deviation*deviation)) / math.Sqrt(2*deviation*math.Pi)
+		sum += weights[i]
+	}
+	for i := range weights {
+		weights[i] *= 1 / sum
+	}
+	return weights
 }
 
 // magnitude returns the absolute value of an integer.

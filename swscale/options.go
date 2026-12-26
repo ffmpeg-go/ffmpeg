@@ -139,6 +139,8 @@ type Options struct {
 	Threads      int // The largest number of parts to calculate at the same time. Zero is for all processors.
 
 	InputChroma, OutputChroma ChromaPosition
+
+	LumaFilter []float64 // An additional filter for the luma of the source, in the two directions. It can be empty.
 }
 
 // DefaultOptions returns the options of FFmpeg.

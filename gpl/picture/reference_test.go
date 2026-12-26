@@ -142,3 +142,15 @@ func TestStereoReference(t *testing.T) {
 		filtertest.Compare(t, tall+strings.Replace(text, "scale=48:1440", "pad=48:1440", 1), avfilter.Formats{})
 	}
 }
+
+// TestAdaptiveReference compares the filters that blur only some areas of the picture.
+func TestAdaptiveReference(t *testing.T) {
+	const noise = ",noise=alls=9:allf=t,"
+	for _, text := range []string{
+		"yuv420p,smartblur", "yuva422p" + noise + "smartblur=2.5:-0.7:4", "yuv410p,smartblur=lr=5:ls=1:lt=-9:cr=0.4:cs=0.3:ct=12",
+		"yuva444p" + noise + "smartblur=3:0.5:-20:ar=0.1:as=-1:at=30", "gray,smartblur=0.1:1", "yuv440p" + noise + "smartblur=5:-1:-3",
+		"yuv420p,sab", "yuv410p" + noise + "sab=4:2:100", "yuv444p" + noise + "sab=2.2:0.1:3.3:cr=0.5:cpfr=1.7:cs=0.1", "yuv411p,sab=0.1:2:40",
+	} {
+		filtertest.Compare(t, source+text, avfilter.Formats{}, "-cpuflags", "0")
+	}
+}
