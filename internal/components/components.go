@@ -77,6 +77,7 @@ import (
 	_ "github.com/avsuite-go/ffmpeg/avcodec/qdesign"
 	_ "github.com/avsuite-go/ffmpeg/avcodec/ra144"
 	_ "github.com/avsuite-go/ffmpeg/avcodec/rawvideo"
+	_ "github.com/avsuite-go/ffmpeg/avcodec/simpleaudio"
 	_ "github.com/avsuite-go/ffmpeg/avcodec/sipr"
 	_ "github.com/avsuite-go/ffmpeg/avcodec/siren"
 	_ "github.com/avsuite-go/ffmpeg/avcodec/smpte436"
