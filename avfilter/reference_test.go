@@ -1037,11 +1037,26 @@ func TestPacketReference(t *testing.T) {
 	}
 }
 
-// TestSyncTestReference compares the two outputs of the source avsynctest with FFmpeg.
+// TestSyncTestReference compares the two outputs of the source avsynctest with FFmpeg. A picture shows the sound, because
+// FFmpeg stops with an error if the graph ignores one of the outputs.
 func TestSyncTestReference(t *testing.T) {
-	for _, options := range []string{"d=3.5", "d=9:cycle=1:p=1:s=320x240:fr=8", "d=3:dl=-7:p=2:fr=24000/1001:sr=48000:a=0.33:fg=red:bg=blue@0.5:ag=yellow:s=400x300"} {
-		filtertest.Compare(t, "avsynctest="+options+"[a][v];[v]nullsink;[a]anull", avfilter.Formats{}, "-c", "pcm_s32le")
-		filtertest.Compare(t, "avsynctest="+options+"[a][v];[a]anullsink;[v]null", avfilter.Formats{})
+	for _, options := range []string{
+		"d=3.5:s=400x300:fr=25", "d=9:cycle=1:p=1:s=400x240:fr=8", "d=3:dl=-7:p=2:fr=24000/1001:sr=48000:a=0.33:fg=red:bg=blue@0.5:ag=yellow:s=400x300",
+	} {
+		filtertest.Compare(t, "avsynctest="+options+"[a][v];[a]showwaves=s=400x200:n=1:mode=p2p,format=rgba[w];[v]format=rgba,[w]vstack=shortest=1", avfilter.Formats{})
+	}
+}
+
+// TestPictureSoundReference compares the filter spectrumsynth with FFmpeg.
+func TestPictureSoundReference(t *testing.T) {
+	for _, format := range []string{"gray", "gray16"} {
+		pictures := strings.ReplaceAll("testsrc2=s=66x120:d=1,format=F[m];mandelbrot=s=66x120:end_pts=10,trim=end=1,setsar=1,format=F[p];[m][p]", "F", format)
+		for _, options := range []string{
+			"", "=scale=lin:channels=2:win_func=hann", "=slide=replace:overlap=0.5:win_func=hamming",
+			"=slide=scroll:sample_rate=48000:orientation=horizontal:channels=3", "=slide=rscroll:overlap=0.3:win_func=blackman",
+		} {
+			filtertest.Compare(t, pictures+"spectrumsynth"+options, avfilter.Formats{}, "-c", "pcm_f32le", "-cpuflags", "0")
+		}
 	}
 }
 

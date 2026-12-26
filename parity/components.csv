@@ -2062,7 +2062,7 @@ filter,smptehdbars,core,yes,done,avfilter/source,libavfilter/vsrc_testsrc.c,
 filter,sobel,core,yes,done,avfilter/picture,libavfilter/vf_convolution.c,
 filter,sobel_opencl,gpu,no,todo,,libavfilter/vf_convolution_opencl.c libavfilter/opencl.c,opencl
 filter,sofalizer,wrappers,no,todo,,libavfilter/af_sofalizer.c,libmysofa
-filter,spectrumsynth,core,yes,todo,,libavfilter/vaf_spectrumsynth.c,
+filter,spectrumsynth,core,yes,done,avfilter/sound,libavfilter/vaf_spectrumsynth.c,
 filter,speechnorm,core,yes,done,avfilter/sound,libavfilter/af_speechnorm.c,
 filter,split,core,yes,done,avfilter/flow,libavfilter/split.c,
 filter,spp,gpl,yes,todo,,libavfilter/vf_spp.c libavfilter/qp_table.c,gpl avcodec idctdsp fdctdsp pixblockdsp
