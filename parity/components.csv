@@ -155,7 +155,7 @@ decoder,dfa,core,yes,todo,,libavcodec/dfa.c,
 decoder,dfpwm,core,yes,done,avcodec/simpleaudio,libavcodec/dfpwmdec.c,
 decoder,dirac,core,yes,todo,,libavcodec/diracdec.c libavcodec/dirac.c libavcodec/diracdsp.c libavcodec/diractab.c libavcodec/dirac_arith.c libavcodec/dirac_dwt.c libavcodec/dirac_vlc.c,dirac_parse dwt golomb mpegvideoencdsp qpeldsp videodsp
 decoder,dnxhd,core,yes,todo,,libavcodec/dnxhddec.c libavcodec/dnxhddata.c,blockdsp idctdsp
-decoder,dolby_e,core,yes,todo,,libavcodec/dolby_e.c libavcodec/dolby_e_parse.c libavcodec/kbdwin.c,
+decoder,dolby_e,core,yes,done,avcodec/dolbye,libavcodec/dolby_e.c libavcodec/dolby_e_parse.c libavcodec/kbdwin.c,
 decoder,dpx,core,yes,todo,,libavcodec/dpx.c,
 decoder,dsd_lsbf,core,yes,done,avcodec/dsd,libavcodec/dsddec.c libavcodec/dsd.c,
 decoder,dsd_lsbf_planar,core,yes,done,avcodec/dsd,libavcodec/dsddec.c libavcodec/dsd.c,
@@ -1459,7 +1459,7 @@ parser,dca,core,yes,done,avcodec/dca,libavcodec/dca_parser.c libavcodec/dca_exss
 parser,dirac,core,yes,todo,,libavcodec/dirac_parser.c,
 parser,dnxhd,core,yes,todo,,libavcodec/dnxhd_parser.c libavcodec/dnxhddata.c,
 parser,dnxuc,core,yes,todo,,libavcodec/dnxuc_parser.c,
-parser,dolby_e,core,yes,todo,,libavcodec/dolby_e_parser.c libavcodec/dolby_e_parse.c,
+parser,dolby_e,core,yes,done,avcodec/dolbye,libavcodec/dolby_e_parser.c libavcodec/dolby_e_parse.c,
 parser,dpx,core,yes,todo,,libavcodec/dpx_parser.c,
 parser,dvaudio,core,yes,todo,,libavcodec/dvaudio_parser.c,
 parser,dvbsub,core,yes,done,avcodec/dvbsub,libavcodec/dvbsub_parser.c,
