@@ -113,7 +113,11 @@ func DecodeVideo(tb testing.TB, id avcodec.ID, data []byte, emit func(*avutil.Fr
 // Parameters: refer to DecodeVideo.
 func newClip(tb testing.TB, id avcodec.ID, data []byte) *Clip {
 	tb.Helper()
-	return &Clip{Parameters: avcodec.Parameters{Type: avcodec.Video, ID: id}, Packets: packetsOf(tb, id, data)}
+	clip := &Clip{Parameters: avcodec.Parameters{Type: avcodec.Video, ID: id}, Packets: packetsOf(tb, id, data)}
+	if bytes.HasPrefix(data, []byte(ivfSignature)) && len(data) > 16 { // Some codecs do not have the size in the stream.
+		clip.Width, clip.Height = int(binary.LittleEndian.Uint16(data[12:])), int(binary.LittleEndian.Uint16(data[14:]))
+	}
+	return clip
 }
 
 // CheckDiscard is [Clip.CheckDiscard] for a stream without a container, or an IVF file.
@@ -203,14 +207,17 @@ func summary(decode func(emit func(*avutil.Frame) error)) string {
 //
 // Parameters:
 //   - t: the test.
-//   - id: the codec. Its name is also the name of the format for a stream without a container.
+//   - id: the codec.
 //   - data: the stream without a container, or an IVF file.
 //   - arguments: more arguments for the C version.
 func CompareVideo(t *testing.T, id avcodec.ID, data []byte, arguments ...string) {
 	t.Helper()
-	format := string(id)
-	if bytes.HasPrefix(data, []byte(ivfSignature)) {
+	format := string(id) // The format of a stream without a container usually has the same name.
+	switch {
+	case bytes.HasPrefix(data, []byte(ivfSignature)):
 		format = "ivf"
+	case id == avcodec.MPEG1Video || id == avcodec.MPEG2Video:
+		format = "mpegvideo"
 	}
 	compare(t, format, data, arguments, func(emit func(*avutil.Frame) error) { DecodeVideo(t, id, data, emit) })
 }

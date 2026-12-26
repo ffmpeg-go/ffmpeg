@@ -60,6 +60,8 @@ const (
 	AMV        ID = "amv"
 	SpeedHQ    ID = "speedhq"
 	JPEGLS     ID = "jpegls"
+	IPU        ID = "ipu"
+	Lagarith   ID = "lagarith"
 	H261       ID = "h261"
 	H263       ID = "h263"
 	H263P      ID = "h263p" // H.263+.

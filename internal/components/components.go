@@ -72,6 +72,7 @@ import (
 	_ "github.com/avsuite-go/ffmpeg/avcodec/imc"
 	_ "github.com/avsuite-go/ffmpeg/avcodec/indeo"
 	_ "github.com/avsuite-go/ffmpeg/avcodec/jpeg2000"
+	_ "github.com/avsuite-go/ffmpeg/avcodec/lagarith"
 	_ "github.com/avsuite-go/ffmpeg/avcodec/lame"
 	_ "github.com/avsuite-go/ffmpeg/avcodec/lcevc"
 	_ "github.com/avsuite-go/ffmpeg/avcodec/lossless"
