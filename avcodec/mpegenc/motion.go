@@ -294,7 +294,7 @@ func (s *slice) reconstruct() {
 		} else if s.lastIndex[i] >= 0 {
 			s.unquantize.inter(s, b, i, qscale)
 			inverseTransform.Best(b)
-			addPixels(dst, place.stride, b)
+			addBlock.Best(dst, place.stride, b)
 		}
 	}
 }

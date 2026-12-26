@@ -30,6 +30,7 @@ var (
 	inverseTransform = kernel.New(inverseDCT)
 	readBlock        = kernel.New(readPixels)
 	subtractBlocks   = kernel.New(subtractPixels)
+	addBlock         = kernel.New(addPixels)
 )
 
 // readPixels copies pixels to a block.

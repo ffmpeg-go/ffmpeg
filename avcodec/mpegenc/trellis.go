@@ -26,6 +26,9 @@ import (
 // worstScore is larger than all scores of a trellis.
 const worstScore = 256 * 256 * 256 * 120
 
+// noLengths is the table for a level that is too large for the other tables.
+var noLengths lengthTable
+
 // trellis searches the cheapest path through the coefficients of a block. An index i in the tables is the position after
 // coefficient i-1 in the scan.
 type trellis struct {
@@ -78,26 +81,30 @@ func quantizeTrellis(s *slice, b *block, n, qscale int) (last int, overflow bool
 	t.survivors = append(t.storage[:0], plan.first)
 	for i := plan.first; i <= last; i++ {
 		exact := absolute(int(b[order[i]]))
-		best := worstScore
-		for _, level := range t.levels[i][:t.counts[i]] {
-			distortion := square(s.trellisValue(&plan, level, qscale, int(order[i]))-exact) - exact*exact
+		best, run, level := worstScore, 0, 0
+		for _, v := range t.levels[i][:t.counts[i]] {
+			distortion := square(s.trellisValue(&plan, v, qscale, int(order[i]))-exact) - exact*exact
+			// The tables have the lengths for all runs with this level. The distance between two runs is 2*maxLevel.
+			normal, final := &noLengths, &noLengths
+			column, escape := 0, s.lengths.escape*lambda
+			if uint(v+maxLevel) < 2*maxLevel {
+				normal, final, column, escape = plan.lengths.normal, plan.lengths.last, v+maxLevel, 0
+			}
 			for k := len(t.survivors) - 1; k >= 0; k-- {
-				run := i - t.survivors[k]
-				base := distortion + t.score[t.survivors[k]]
-				score := base + plan.lengths.bits(plan.lengths.normal, run, level, s.lengths.escape)*lambda
-				if score < best {
-					best, t.run[i+1], t.level[i+1] = score, run, level
+				start := t.survivors[k]
+				length := uint(i-start)*2*maxLevel + uint(column)
+				base := distortion + t.score[start] + escape
+				if score := base + int(normal[length%lengthCount])*lambda; score < best {
+					best, run, level = score, i-start, v
 				}
-				if !s.h263 {
-					continue
-				}
-				// The code tells that this is the last coefficient.
-				score = base + plan.lengths.bits(plan.lengths.last, run, level, s.lengths.escape)*lambda
-				if score < bestScore {
-					bestScore, bestEnd, bestRun, bestLevel = score, i+1, run, level
+				if s.h263 { // The code tells that this is the last coefficient.
+					if score := base + int(final[length%lengthCount])*lambda; score < bestScore {
+						bestScore, bestEnd, bestRun, bestLevel = score, i+1, i-start, v
+					}
 				}
 			}
 		}
+		t.run[i+1], t.level[i+1] = run, level
 		t.score[i+1] = best
 		// In MPEG-4, one code is one bit shorter than a code with a shorter run and the same level.
 		limit := best

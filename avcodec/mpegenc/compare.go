@@ -369,12 +369,12 @@ func butterflies(v []int32, step int) {
 // sumPixels adds the pixels of a macroblock.
 //
 // Parameters:
-//   - pixels: the pixels.
+//   - src: the pixels.
 //   - stride: the distance between two rows.
-func sumPixels(pixels []byte, stride int) int {
+func sumPixels(src []byte, stride int) int {
 	sum := uint32(0)
 	for y := range 16 {
-		for _, v := range pixels[y*stride:][:16] {
+		for _, v := range src[y*stride:][:16] {
 			sum += uint32(v)
 		}
 	}
@@ -382,10 +382,10 @@ func sumPixels(pixels []byte, stride int) int {
 }
 
 // sumSquares adds the squares of the pixels of a macroblock. The parameters are the same as for [sumPixels].
-func sumSquares(pixels []byte, stride int) int {
+func sumSquares(src []byte, stride int) int {
 	sum := uint32(0)
 	for y := range 16 {
-		for _, v := range pixels[y*stride:][:16] {
+		for _, v := range src[y*stride:][:16] {
 			sum += uint32(v) * uint32(v)
 		}
 	}
@@ -467,7 +467,7 @@ func (s *slice) compareRate(a, b []byte, stride int) int {
 		copy(result[y*8:][:8], b[y*stride:])
 		copy(original[y*8:][:8], a[y*stride:])
 	}
-	addPixels(result[:], 8, &d)
+	addBlock.Best(result[:], 8, &d)
 	return sse8.Best(result[:], original[:], 8, 8) + (bits*s.qscale*s.qscale*109+64)>>7
 }
 

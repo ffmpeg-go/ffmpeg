@@ -70,7 +70,10 @@ func newScan(order [64]uint8) *scanOrder {
 }
 
 // lengthTable has the number of bits for each run of zeros and each coefficient. The index is run*128 + level + 64.
-type lengthTable [maxLevel * 2 * maxLevel]uint8
+type lengthTable [lengthCount]uint8
+
+// lengthCount is the number of values in a [lengthTable].
+const lengthCount = maxLevel * 2 * maxLevel
 
 // runLengths has the tables for one type of block: for the last coefficient, and for the other coefficients.
 type runLengths struct{ normal, last *lengthTable }

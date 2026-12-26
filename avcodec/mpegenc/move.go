@@ -166,14 +166,14 @@ func moveQuarter(mode moveMode, dst, src []byte, stride, width, position int) {
 		if down != 0 {
 			rows++ // The vertical filter reads one more row.
 		}
-		lowpassRows(horizontal[:], src, stride, width, rows, round)
+		filterRows.Best(horizontal[:], src, stride, width, rows, round)
 		if right != 2 {
 			averageBlocks(horizontal[:], 16, horizontal[:], 16, src[right>>1:], stride, width, rows, round)
 		}
 		block, blockStride = horizontal[:], 16
 	}
 	if down != 0 {
-		lowpassColumns(vertical[:], block, blockStride, width, round)
+		filterColumns.Best(vertical[:], block, blockStride, width, round)
 		if down != 2 {
 			averageBlocks(vertical[:], 16, vertical[:], 16, block[(down>>1)*blockStride:], blockStride, width, width, round)
 		}
@@ -188,6 +188,12 @@ func moveQuarter(mode moveMode, dst, src []byte, stride, width, position int) {
 		}
 	}
 }
+
+// These are the filters for quarter pixels. The first one filters rows, and the second one filters columns.
+var (
+	filterRows    = kernel.New(lowpassRows)
+	filterColumns = kernel.New(lowpassColumns)
+)
 
 // lowpassRows filters the rows of a block to get the pixels in the middle between two columns. The filter does not read more
 // than one pixel after the block. It uses a mirror of the block for the other pixels.
@@ -205,7 +211,7 @@ func lowpassRows(dst, src []byte, stride, width, height int, round uint32) {
 		for x, v := range s {
 			line[x+3] = int32(v)
 		}
-		mirrorEnds(&line, width)
+		mirrorEnds(line[:], width)
 		filterLine(dst[y*16:][:width], &line, 1, int32(15+round))
 	}
 }
@@ -221,7 +227,7 @@ func lowpassColumns(dst, src []byte, stride, width int, round uint32) {
 		for y := range width + 1 {
 			line[y+3] = int32(src[y*stride+x])
 		}
-		mirrorEnds(&line, width)
+		mirrorEnds(line[:], width)
 		filterLine(dst[x:][:(width-1)*16+1], &line, 16, int32(15+round))
 	}
 }
@@ -231,7 +237,7 @@ func lowpassColumns(dst, src []byte, stride, width int, round uint32) {
 // Parameters:
 //   - line: the values. The first value of the line is at index 3.
 //   - width: the index of the last value from the start of the line.
-func mirrorEnds(line *[23]int32, width int) {
+func mirrorEnds[T any](line []T, width int) {
 	for i := range 3 {
 		line[2-i] = line[3+i]
 		line[width+4+i] = line[width+3-i]
