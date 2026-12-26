@@ -91,7 +91,7 @@ func (h *coder[P]) estimateB(e *rateEntry) float32 {
 	for i, near := range h.nearest {
 		intra[i], distances[i], quantizers[i] = near.kind.intra(), abs(f.poc-near.poc), near.quantizerRate
 		if near.kind == TypeReferenceB {
-			quantizers[i] = float32(float64(quantizers[i]) - r.offsetB/2)
+			quantizers[i] = float32(float64(quantizers[i]) - float64(r.offsetB/2))
 		}
 	}
 	var q float32
@@ -178,9 +178,9 @@ func (h *coder[P]) estimateOnePass(window, predicted float64) float32 {
 			if h.param.VariableRate && h.frameIndex > 0 {
 				seconds = float64(f.reorderedPTS-h.reorderedDelay) * float64(h.param.TimeNum) / float64(h.param.TimeDen)
 			}
-			if wanted := seconds * r.bitrate; wanted > 0 {
+			if wanted := float64(seconds * r.bitrate); wanted > 0 {
 				window *= roundedSquareRoot(seconds)
-				overflow = clip(1+(predicted-wanted)/window, 0.5, 2)
+				overflow = clip(1+float64((predicted-wanted)/window), 0.5, 2)
 				scale = float32(float64(scale) * overflow)
 			}
 		}

@@ -85,7 +85,8 @@ func (h *coder[P]) propagateRow(target []uint16, vectors []vector, amounts []int
 //   - average: the mean duration of the pictures.
 //   - distance: the distance to the first reference picture, or zero.
 func (h *coder[P]) finishTree(f *frame[P], average float32, distance int) {
-	factor := int(math.Round(h.clipDuration(float64(average)) / h.clipDuration(float64(f.seconds)) * 256 / treePrecision))
+	ratio := h.clipDuration(float64(average)) / h.clipDuration(float64(f.seconds))
+	factor := int(math.Round(float64(ratio * (256 / treePrecision))))
 	delta := float32(0)
 	if distance > 0 && f.weightedCostDelta[distance-1] > 0 {
 		delta = 1 - f.weightedCostDelta[distance-1]

@@ -500,7 +500,8 @@ func (h *coder[P]) clipCandidates(dst *[16]vector, candidates []vector, predicte
 //   - threshold: the function stops early if the cost is much larger than this value. It gets the smallest cost. It can be nil.
 func (h *coder[P]) search(m *motion[P], candidates []vector, threshold *int) {
 	mb := &h.mb
-	s := &wholeSearch[P]{
+	s := &h.whole
+	*s = wholeSearch[P]{
 		motion: m, compare: h.compareWhole[m.size], source: mb.source(0, m.sourceAt[0]), pix: m.whole.pix,
 		at: m.whole.at + m.y*m.references[0].stride + m.x, stride: m.references[0].stride,
 		minX: mb.wholeMin[0], maxX: mb.wholeMax[0], minY: mb.wholeMin[1], maxY: mb.wholeMax[1],
@@ -512,8 +513,7 @@ func (h *coder[P]) search(m *motion[P], candidates []vector, threshold *int) {
 	s.cost = mostCost
 	precise := mb.subpixel >= 3
 	if precise {
-		var block [16 * 16]P
-		measure := func(v vector) int { return h.measureVector(m, block[:], int(v[0]), int(v[1])) }
+		measure := func(v vector) int { return h.measureVector(m, h.block[:], int(v[0]), int(v[1])) }
 		predicted = vector{
 			int16(min(max(int(m.predicted[0]), 4*s.minX), 4*s.maxX)), int16(min(max(int(m.predicted[1]), 4*s.minY), 4*s.maxY)),
 		}
@@ -639,7 +639,7 @@ func (s *subpixelSearch[P]) try(x, y, direction int) {
 	h, m := s.h, s.motion
 	width, height := blockWidths[m.size], blockHeights[m.size]
 	compare := h.compare[m.size]
-	var buffer [16 * 16]P
+	buffer := &h.block
 	blockX, blockY := x+4*m.x, y+4*m.y
 	measure := func(plane int) int {
 		pix, stride := h.k.getLuma(buffer[:], 16, &m.references[plane], blockX, blockY, width, height, &m.weights[plane])
@@ -687,7 +687,7 @@ func (h *coder[P]) refineSubpixel(m *motion[P], half, quarter int, threshold *in
 		motion: m, h: h, final: final, x: int(m.vector[0]), y: int(m.vector[1]), cost: m.cost, direction: -1, last: -1,
 		chroma: mb.chromaMotion && (m.size <= size8x8 || h.chromaFormat() == chroma444),
 	}
-	var buffer [16 * 16]P
+	buffer := &h.block
 	tryWhole := func(x, y int) bool {
 		if cost := h.measureVector(m, buffer[:], x, y); cost < s.cost {
 			s.x, s.y, s.cost = x, y, cost

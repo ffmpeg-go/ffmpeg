@@ -547,11 +547,12 @@ func (h *coder[P]) searchLevels(d []int32, t *trellis) bool {
 //   - intra, chroma: the type of the macroblock and of the plane.
 //   - index: the index of the block.
 func (h *coder[P]) newTrellis4(matrix, quantizer, category int, intra, chroma bool, index int) *trellis {
-	return &trellis{
+	h.scratch.trellis = trellis{ // The garbage collector is slow if each block has new memory.
 		factors: h.matrices.quant4[matrix][quantizer][:], bias: h.matrices.fullBias4[matrix][quantizer][:],
 		inverse: h.matrices.unquant4[matrix][quantizer][:], scan: scan4[toInt(h.mb.interlaced)][:], category: category,
 		lambda: h.mb.trellisLambda[toInt(chroma)][toInt(intra)], chroma: chroma, index: index,
 	}
+	return &h.scratch.trellis
 }
 
 // trellis4 quantizes a block of 4x4 coefficients. It tells if a level is not zero.
@@ -596,7 +597,8 @@ func (h *coder[P]) trellisChromaMeans(d []int32, quantizer int, intra bool, inde
 //
 // Parameters: refer to [coder.trellis4].
 func (h *coder[P]) trellis8(d *block8, matrix, quantizer, category int, intra, chroma bool, index int) bool {
-	t := &trellis{
+	t := &h.scratch.trellis
+	*t = trellis{
 		factors: h.matrices.quant8[matrix][quantizer][:], bias: h.matrices.fullBias8[matrix][quantizer][:],
 		inverse: h.matrices.unquant8[matrix][quantizer][:], scan: scan8[toInt(h.mb.interlaced)][:], category: category,
 		lambda: h.mb.trellisLambda[toInt(chroma)][toInt(intra)], chroma: chroma, index: index,

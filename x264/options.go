@@ -562,7 +562,7 @@ func setLevel(p *Parameters, value string) (err error) {
 	}
 	v, err := parseFloat(value)
 	if v < 7 {
-		p.Level = int(10*v + 0.5)
+		p.Level = int(float64(10*v) + 0.5)
 		return err
 	}
 	p.Level, err = parseInteger(value)
@@ -629,7 +629,7 @@ func setRate(p *Parameters, value string) error {
 	case rate < 0.0005 || rate > math.MaxInt32:
 		return ErrOptionValue
 	case rate <= math.MaxInt32/1000.0:
-		p.RateNum, p.RateDen = uint32(rate*1000+0.5), 1000
+		p.RateNum, p.RateDen = uint32(float64(rate*1000)+0.5), 1000
 	default:
 		p.RateNum, p.RateDen = uint32(rate), 1
 	}

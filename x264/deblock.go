@@ -243,7 +243,8 @@ type deblocker[P sample] struct {
 	k              *kernels[P]
 	alphaC0Offset  int
 	betaOffset     int
-	smallQuantizer int // The filter does nothing in a macroblock with this quantizer or a smaller one.
+	smallQuantizer int    // The filter does nothing in a macroblock with this quantizer or a smaller one.
+	change         [4]int // The largest change of a sample for each quarter of the edge.
 }
 
 // newDeblocker returns the parameters of the filter for the slice.
@@ -277,7 +278,7 @@ func (d *deblocker[P]) filter(e edgeSamples[P], strength *[4]uint8, quantizer in
 	if *strength == [4]uint8{} {
 		return
 	}
-	var change [4]int
+	change := &d.change
 	for i, s := range strength {
 		change[i] = -1
 		if s > 0 {
@@ -288,7 +289,7 @@ func (d *deblocker[P]) filter(e edgeSamples[P], strength *[4]uint8, quantizer in
 		}
 	}
 	f := pick(e.chroma, d.k.filterChroma, d.k.filterLuma)
-	f(e.pix, e.at, e.across, e.along, alpha, beta, &change, e.count)
+	f(e.pix, e.at, e.across, e.along, alpha, beta, change, e.count)
 }
 
 // deblockRow filters the edges of a row of macroblocks in the decoded picture. For pictures with pairs of field macroblocks, it

@@ -115,7 +115,7 @@ func (h *coder[P]) blurComplexity(number int) {
 	var sum, weights float64
 	add := func(e *rateEntry, distance int, weight float64) {
 		seconds := h.clipDuration(float64(e.duration)*h.toSeconds(1)) / float64(h.standardDuration())
-		weight *= libm.Exp(float64(-distance*distance) / 200)
+		weight = float64(weight * libm.Exp(float64(-distance*distance)/200))
 		weights += weight
 		sum += float64(weight * (e.bits(1) - float64(e.other)) / seconds)
 	}

@@ -180,9 +180,9 @@ func (h *coder[P]) adaptToEnergy(f *frame[P]) {
 	strength := rate.AQStrength * mean
 	mean += (14 - meanSquare) * 0.5 / mean
 	for i, v := range offsets {
-		offsets[i] = strength * (v - mean)
+		offsets[i] = float32(strength * (v - mean))
 		if rate.AQ == AQAutoVarianceBiased {
-			offsets[i] += float32(rate.AQStrength * (1 - 14/float32(v*v)))
+			offsets[i] += float32(rate.AQStrength * (1 - float32(14/float32(v*v))))
 		}
 	}
 }

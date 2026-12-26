@@ -1,3 +1,20 @@
+// The statistics of the x264 encoder
+// Copyright (C) 2003-2025 x264 project
+//
+// This file is part of ffmpeg-go.
+//
+// ffmpeg-go is free software; you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation; either version 2 of the License, or
+// (at your option) any later version.
+//
+// ffmpeg-go is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+
+// Ported to Go from encoder/encoder.c in x264 core 165, commit b35605ac.
+
 package x264
 
 import (
@@ -102,17 +119,17 @@ func (h *coder[P]) updateQuality(out *Picture) (text string) {
 		sum := 0.0
 		for i, errors := range s.squaredErrors {
 			q.PSNR[i] = noiseRatio(float64(errors), float64(pick(i == 0, luma, chroma)), p.Depth)
-			t.psnrPlanes[kind][i] += seconds * q.PSNR[i]
+			t.psnrPlanes[kind][i] += float64(seconds * q.PSNR[i])
 			sum += float64(errors)
 		}
 		q.MeanPSNR = noiseRatio(sum, float64(luma+2*chroma), p.Depth)
-		t.squaredErrors[kind] += seconds * sum
-		t.psnr[kind] += seconds * q.MeanPSNR
+		t.squaredErrors[kind] += float64(seconds * sum)
+		t.psnr[kind] += float64(seconds * q.MeanPSNR)
 		text = fmt.Sprintf(" PSNR Y:%5.2f U:%5.2f V:%5.2f", q.PSNR[0], q.PSNR[1], q.PSNR[2])
 	}
 	if p.Analysis.SSIM {
 		q.SSIM = s.ssim / float64(s.ssimCount)
-		t.ssim[kind] += q.SSIM * seconds
+		t.ssim[kind] += float64(q.SSIM * seconds)
 		text += fmt.Sprintf(" SSIM Y:%.5f", q.SSIM)
 	}
 	return text

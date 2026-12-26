@@ -224,7 +224,9 @@ type coder[P sample] struct {
 	chromaShiftX, chromaShiftY int
 	chromaSizes                [blockSizes]blockSize // The size of the chroma for each size of the luma.
 	scratch                    scratchBuffers
-	borders                    [5][3][]P // The last rows of the macroblocks above, before the deblocking filter. They start at borderStart.
+	block                      [16 * 16]P     // Temporary memory for one prediction.
+	whole                      wholeSearch[P] // The search that operates now.
+	borders                    [5][3][]P      // The last rows of the macroblocks above, before the deblocking filter. They start at borderStart.
 	strengths                  [2][]strengths
 	predict16                  *[7]predictFunc[P]
 	predictChroma              *[7]predictFunc[P]
@@ -239,6 +241,7 @@ type coder[P sample] struct {
 // scratchBuffers has memory for results that a function needs only for a short time.
 type scratchBuffers struct {
 	half    []int32
+	trellis trellis
 	numbers []int
 	costs   []int16
 	found   []int16

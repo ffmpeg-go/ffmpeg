@@ -361,7 +361,7 @@ func (h *coder[P]) openRateControl() error {
 		r.lastKind = sliceI
 	}
 	most := maxQuantizer[P]()
-	r.offsetI, r.offsetB = 6*float64(libm.Log232(p.IPFactor)), 6*float64(libm.Log232(p.PBFactor))
+	r.offsetI, r.offsetB = float64(6*float64(libm.Log232(p.IPFactor))), float64(6*float64(libm.Log232(p.PBFactor)))
 	r.constants[sliceP] = p.Quantizer
 	r.constants[sliceI] = int(clip(float64(p.Quantizer)-r.offsetI+0.5, 0, float64(most)))
 	r.constants[sliceB] = int(clip(float64(p.Quantizer)+r.offsetB+0.5, 0, float64(most)))
