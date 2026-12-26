@@ -949,14 +949,14 @@ The benchmark `BenchmarkKernels` measures each function that has vector code.
 
 If the upper half of a vector register contains data, each change between SSE and AVX instructions is very slow. On a 2.1 GHz Intel Xeon (Emerald Rapids), it needs approximately 50 ns. Go uses SSE instructions to clear and to copy arrays. Go also restores the full registers after it stops a goroutine, and it does not clear the upper halves. Thus a function with only 128-bit vectors can be slow too. [Add an accelerated function](#add-an-accelerated-function) has the rules that prevent this. They made the MPEG-4 encoder 1.4 times faster.
 
-This table compares the vector code with the assembly code. It shows the CPU time of the full command on one core of a 2.1 GHz Intel Xeon, in milliseconds. The values are the median of 5 runs for the encoders and 9 runs for the decoders. The results of the decoders change by up to 10% between runs.
+This table compares the vector code with the assembly code. It shows the CPU time of the full command on one core of a 2.1 GHz Intel Xeon, in milliseconds. The values are the median of 5 runs for the encoders, 9 runs for VP9 and 15 runs for H.264. The results of the decoders change by up to 10% between runs.
 
 | Command | C version, assembly code | Port, vector code | Port, assembly |
 | --- | ---: | ---: | ---: |
 | Encode `mpeg2video` | 172 | 450 | 359 |
 | Encode `mpeg4 -bf 2` | 280 | 872 | 603 |
 | Encode `mpeg4 -bf 2 -flags +qpel` | 1100 | 3124 | 2278 |
-| Decode H.264, 720p, 12 Mbit/s | 553 | 1048 | 970 |
+| Decode H.264, 720p, 12 Mbit/s | 542 | 1121 | 892 |
 | Decode VP9, 1080p | 358 | 737 | 564 |
 
 The assembly functions are up to 3 times faster than the vector functions.
