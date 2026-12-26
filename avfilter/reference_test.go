@@ -18,8 +18,12 @@ import (
 	"hash/adler32"
 	"io"
 	"math"
+	"math/rand/v2"
+	"os"
+	"path/filepath"
 	"regexp"
 	"runtime"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -246,6 +250,35 @@ func TestVideoReference(t *testing.T) {
 		"yuvtestsrc=d=0.1,format=nv42",
 		"yuvtestsrc=d=0.1,format=p412",
 		"yuvtestsrc=d=0.1,format=yuv444p10msb",
+		"pal75bars=d=0.1",
+		"pal75bars=d=0.1:s=99x51,format=yuv410p",
+		"pal100bars=d=0.1:s=720x576,format=yuv422p",
+		"pal100bars=d=0.1,scale=out_range=full",
+		"smptebars=d=0.1",
+		"smptebars=d=0.1:s=177x143,format=yuv411p",
+		"smptebars=d=0.1:s=10x4,format=yuv440p",
+		"smptehdbars=d=0.1:s=1280x720",
+		"smptehdbars=d=0.1:s=321x201,format=yuv444p",
+		"allyuv=d=0.1:r=10",
+		"allrgb=d=0.1:r=10",
+		"haldclutsrc=d=0.1",
+		"haldclutsrc=3:d=0.1,format=abgr",
+		"haldclutsrc=3:d=0.1,format=0bgr",
+		"haldclutsrc=3:d=0.1,format=rgb0",
+		"haldclutsrc=3:d=0.1,format=bgr48",
+		"haldclutsrc=3:d=0.1,format=rgba64",
+		"haldclutsrc=3:d=0.1,format=gbrap",
+		"haldclutsrc=3:d=0.1,format=gbrap12",
+		"haldclutsrc=3:d=0.1,format=gbrp9",
+		"colorspectrum=d=0.1",
+		"colorspectrum=d=0.1:type=white:s=99x51",
+		"colorspectrum=d=0.1:type=all:s=99x52",
+		"colorchart=d=0.1",
+		"colorchart=d=0.1:preset=skintones:patch_size=21x13",
+		"zoneplate=d=0.1:ku=512:kv=128:kt2=39:s=99x51",
+		"zoneplate=d=0.1:kx2=512:ky2=512:xo=5:yo=-7:to=3:k0=99:precision=12,format=yuv444p10",
+		"zoneplate=d=0.1:kx=3:ky=5:kt=7:kxt=11:kyt=13:kxy=1700:kt2=17:s=177x144,format=yuv444p16",
+		"zoneplate=d=0.1:kx2=900000:ky2=700000:kxy=123456",
 
 		"testsrc2=d=0.4,crop=100:50",
 		"testsrc2=d=0.4,crop=in_w/2:in_h/3:n*5:t*100",
@@ -502,6 +535,168 @@ func TestColorReference(t *testing.T) {
 			graphs = append(graphs, fmt.Sprintf(pair+"blend=all_mode=%[2]s", format, mode))
 		}
 		graphs = append(graphs, fmt.Sprintf(pair+"blend=all_mode=%[2]s:all_opacity=0.6", "yuv444p", mode))
+	}
+	for _, text := range graphs {
+		compare(t, text, avfilter.Formats{})
+	}
+}
+
+// TestGradingReference compares the filters that change the colors of each pixel with FFmpeg.
+func TestGradingReference(t *testing.T) {
+	// The picture has all colors, and also gray and saturated colors.
+	const source = "testsrc2=d=0.1:s=99x71,format="
+	graphs := []string{
+		"rgb24,colorbalance=rs=0.3:gm=-0.4:bh=0.7",
+		"bgra,colorbalance=0.3:-0.2:0.5:0.1:0.2:-0.8:-0.1:0.4:0.6:1",
+		"gbrp10,colorbalance=rs=-0.3:bm=0.4:gh=0.7:pl=1",
+		"rgb48,colorbalance=rm=0.3",
+		"rgb24,colorlevels=rimin=0.1:gimax=0.8:bomin=0.2:bomax=0.7",
+		"bgra,colorlevels=rimin=-1:gimax=-1:bimax=-0.5:bimin=-0.1:aomax=0.5",
+		"gbrp12,colorlevels=rimin=0.01:gomax=0.8:bomin=0.02",
+		"rgba64,colorlevels=rimin=0.1:gimax=0.8:bomin=0.2:preserve=lum",
+		"0bgr,colorlevels=rimin=0.1:gimax=0.8:bomin=0.2:preserve=pwr,format=rgb24",
+		"gbrap,colorlevels=rimin=0.1:gimax=0.8:bomin=0.2:preserve=avg",
+		"gbrapf32,colorlevels=rimin=0.1:gimax=0.8:bomin=0.2:preserve=nrm",
+		"gbrpf32,colorlevels=rimin=0.1:gimax=0.8:bomin=0.2",
+		"rgb24,colorcontrast=rc=0.5:gm=-0.3:by=0.8:rcw=0.4:gmw=0.9:byw=0.2:pl=0.5",
+		"gbrp14,colorcontrast=rc=0.5:rcw=0.4",
+		"bgr48,colorcontrast=by=1:byw=1:pl=1",
+		"rgb24,colorcontrast=rc=1",
+		"rgb24,colortemperature=3000",
+		"gbrp,colortemperature=1500:pl=1",
+		"rgba64,colortemperature=12000:mix=0.6:pl=0.3",
+		"gbrpf32,colortemperature=20000",
+		"rgb24,vibrance=1.3",
+		"argb,vibrance=-1.3:2:-3:0.5:alternate=1",
+		"gbrap16,vibrance=0.7:rlum=0.5:glum=0.1:blum=0.9",
+		"gbrpf32,exposure=1.2:0.1",
+		"gbrapf32,exposure=black=1",
+		"gbrpf32,grayworld",
+		"gbrapf32,setparams=color_trc=linear,grayworld",
+		"yuv420p,colorcorrect=0.2:-0.1:0.3:-0.4:1.5",
+		"yuv422p10,colorcorrect=analyze=average",
+		"yuva444p,colorcorrect=analyze=minmax:saturation=-2",
+		"yuv411p,colorcorrect=analyze=median",
+		"yuv420p,colorize=200:0.7:0.3:0.4",
+		"yuva422p12,colorize=30:0.7:0.6:0.9",
+		"yuvj411p,colorize=300:0",
+		"yuv420p,monochrome",
+		"yuv440p10,monochrome=0.5:-0.3:4:0.7",
+	}
+	for _, text := range graphs {
+		compare(t, source+text, avfilter.Formats{})
+	}
+}
+
+// TestNeighborReference compares the filters that use the values near a value with FFmpeg.
+func TestNeighborReference(t *testing.T) {
+	const source = "testsrc2=d=0.1:s=99x71,format="
+	var graphs []string
+	for _, filter := range strings.Fields("prewitt sobel scharr roberts kirsch erosion dilation deflate inflate") {
+		options := "=planes=5:scale=0.4:delta=11"
+		switch filter {
+		default:
+			graphs = append(graphs, "testsrc2=d=0.1:s=1x9,format=gray,"+filter)
+		case "erosion", "dilation":
+			options = "=coordinates=77:threshold0=9:threshold1=0:threshold2=40"
+		case "deflate", "inflate":
+			options = "=threshold0=4:threshold2=0"
+		}
+		for _, format := range []string{"yuv420p", "yuva444p10", "gbrp12", "gray16"} {
+			graphs = append(graphs, source+format+","+filter, source+format+","+filter+options)
+		}
+	}
+	for _, format := range []string{"yuv420p", "yuva444p10", "gbrp12", "gray16"} {
+		for _, options := range []string{
+			"-2 -1 0 -1 1 1 0 1 2",
+			"1|1|1|1|1|1|1|1|1:0m='0 0 0 0 0 0 1 1 1 0 0 1 -3 1 0 0 1 1 1 0 0 0 0 0 0':0bias=7:0rdiv=0.31",
+			"1 2 3 4 5 6 7 8 9 8 7 6 5 4 3 2 1:0mode=row",
+			"1 2 3 4 5 6 7 8 9 8 7 6 5 4 3 2 1:0mode=column:1m='3 1 1':1mode=column:2m=1 1 1:2mode=row",
+			strings.Repeat("1 -1 ", 24) + "3",
+		} {
+			graphs = append(graphs, source+format+",convolution="+options)
+		}
+	}
+	for _, text := range graphs {
+		compare(t, text, avfilter.Formats{})
+	}
+}
+
+// writeTable writes a file with a table of colors for the filters lut1d and lut3d, and returns its name.
+//
+// Parameters:
+//   - name: the name of the file.
+//   - header: the lines before the colors.
+//   - count: the number of colors.
+//   - factor: the largest value of a color. If it is larger than 1, the values are integers.
+func writeTable(t *testing.T, name, header string, count int, factor float64) string {
+	t.Helper()
+	var text strings.Builder
+	text.WriteString(header)
+	random := rand.New(rand.NewPCG(1, 2))
+	for range count {
+		values := [3]string{}
+		for i := range values {
+			if v := random.Float64() * factor; factor > 1 {
+				values[i] = strconv.Itoa(int(v))
+			} else {
+				values[i] = strconv.FormatFloat(v, 'f', 6, 64)
+			}
+		}
+		text.WriteString(strings.Join(values[:], " ") + "\n")
+	}
+	path := filepath.Join(t.TempDir(), name)
+	if err := os.WriteFile(path, []byte(text.String()), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+// TestPlanarHald checks that a table with planes gives the same colors as a packed table.
+func TestPlanarHald(t *testing.T) {
+	for _, method := range []string{"nearest", "trilinear", "pyramid", "prism"} {
+		graph := func(format string) string {
+			return run(t, "haldclutsrc=4:d=0.1,format="+format+",colorbalance=0.3:0.2:0.7[b];testsrc2=d=0.1:s=99x71,format=rgb48,format="+
+				format+"[a];[a][b]haldclut=interp="+method+",format=rgb48", avfilter.Formats{})
+		}
+		if got, want := graph("gbrp16"), graph("rgb48"); got != want {
+			t.Errorf("%s: got %s, want %s", method, got, want)
+		}
+	}
+}
+
+// TestTableReference compares the filters that use tables of colors with FFmpeg.
+func TestTableReference(t *testing.T) {
+	const curves = "3\n0 0.4 1\n0 0.6 1\n2\n0 1\n0 1.5\n4\n0 0.2 0.3 1.1\n0 0.1 0.8 1\n"
+	cube := writeTable(t, "a.cube", "TITLE \"a\"\nLUT_3D_SIZE 5\nDOMAIN_MAX 1.5 2 1.25\n# A comment.\n\n", 125, 1)
+	files := []string{
+		cube,
+		writeTable(t, "a.dat", "3DLUTSIZE 9\n", 729, 1),
+		writeTable(t, "b.dat", "# A comment.\n", 33*33*33, 1),
+		writeTable(t, "a.3dl", "0 64 128\n", 17*17*17, 4095),
+		writeTable(t, "a.m3d", "in 64\nout 1024\nvalues green red blue\n", 64, 1023),
+		writeTable(t, "a.csp", "CSPLUTV100\n3D\nBEGIN METADATA\na\nEND METADATA\n2\n0 1.5\n0 0.9\n2\n0 1\n0 1\n2\n0 1\n0 1\n4 4 4\n", 64, 1),
+		writeTable(t, "b.csp", "CSPLUTV100\n3D\n"+strings.Replace(curves, "2\n0 1\n0 1.5", "3\n0 0.5 1\n0 1.5 2", 1)+"4 4 4\n", 64, 1),
+		writeTable(t, "c.csp", "CSPLUTV100\n3D\n"+curves+"4 4 4\n", 64, 1),
+	}
+	line := writeTable(t, "b.cube", "LUT_1D_SIZE 17\nLUT_1D_INPUT_RANGE 0 1.4\n", 17, 1)
+	csp := writeTable(t, "d.csp", "CSPLUTV100\n1D\n2\n0 1.5\n0 0.9\n2\n0 1\n0 1\n2\n0 1\n0 1\n20\n", 20, 1)
+	const source = "testsrc2=d=0.1:s=99x71,format="
+	graphs := []string{source + "rgb24,lut3d", source + "gbrp,lut1d", source + "rgb24,lut1d=" + csp}
+	for _, file := range files {
+		graphs = append(graphs, source+"rgb24,lut3d="+file)
+	}
+	for i, method := range []string{"nearest", "trilinear", "tetrahedral", "pyramid", "prism"} {
+		format := []string{"rgb24", "bgra64", "gbrp10", "gbrap16", "gbrapf32"}[i]
+		// FFmpeg exchanges the colors of a table that has planes with integers.
+		packed := []string{"rgb24", "bgra64", "rgb48", "rgba64", "gbrapf32"}[i]
+		graphs = append(graphs, source+format+",lut3d="+cube+":interp="+method,
+			source+"gbrpf32,exposure=2:0.2,lut3d="+cube+":interp="+method,
+			"haldclutsrc=4:d=0.1,format="+packed+",colorbalance=0.3:0.2:0.7[b];"+source+packed+"[a];[a][b]haldclut=interp="+method)
+	}
+	for i, method := range []string{"nearest", "linear", "cosine", "cubic", "spline"} {
+		format := []string{"rgb24", "bgra64", "gbrp10", "gbrap16", "gbrp"}[i]
+		graphs = append(graphs, source+format+",lut1d="+line+":"+method, source+"gbrpf32,exposure=2:0.2,lut1d="+line+":"+method)
 	}
 	for _, text := range graphs {
 		compare(t, text, avfilter.Formats{})

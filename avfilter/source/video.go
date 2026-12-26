@@ -23,7 +23,9 @@ package source
 import (
 	"fmt"
 	"io"
+	"maps"
 	"math"
+	"slices"
 
 	"github.com/ffmpeg-go/ffmpeg/avfilter"
 	"github.com/ffmpeg-go/ffmpeg/avfilter/draw"
@@ -42,7 +44,7 @@ type painter interface {
 type generator struct {
 	context       *avfilter.Context
 	painter       painter
-	formats       []avutil.PixelFormat
+	formats       avfilter.Formats
 	width, height int
 	rate, aspect  avutil.Rational
 	duration      int64 // In microseconds, or a negative number.
@@ -51,28 +53,37 @@ type generator struct {
 	pts           int64
 }
 
+// kind describes a source of pictures.
+type kind struct {
+	name, description string
+	first, last       []string          // The options before and after the options that all sources have.
+	aliases           map[string]string // The short names of the options in first and last.
+	formats           func() avfilter.Formats
+	fixed             bool // The user cannot select the size.
+	still             bool // All pictures are equal.
+	make              func(o *avutil.Options) painter
+}
+
 // register adds a source of pictures.
 //
 // Parameters:
-//   - name, description: the texts for the user.
-//   - first, last: the options of the source before and after the options that all sources have.
-//   - aliases: the short names of the options of the source.
-//   - formats: the pixel formats.
-//   - still: true if all pictures are equal.
-//   - make: makes the painter from the options.
-func register(name, description string, first, last []string, aliases map[string]string,
-	formats []avutil.PixelFormat, still bool, make func(o *avutil.Options) painter) {
-	names := map[string]string{"s": "size", "r": "rate", "d": "duration"}
-	for short, long := range aliases {
-		names[short] = long
+//   - k: the description of the source.
+func register(k kind) {
+	names, options := map[string]string{"r": "rate", "d": "duration"}, slices.Clone(k.first)
+	if !k.fixed {
+		names["s"], options = "size", append(options, "size")
 	}
-	options := append(append([]string{}, first...), "size", "rate", "duration", "sar")
+	maps.Copy(names, k.aliases)
+	options = append(append(options, "rate", "duration", "sar"), k.last...)
 	avfilter.Register(&avfilter.Descriptor{
-		Name: name, Description: description, Options: append(options, last...), Aliases: names, Outputs: avfilter.VideoPads,
+		Name: k.name, Description: k.description, Options: options, Aliases: names, Outputs: avfilter.VideoPads,
 		New: func(c *avfilter.Context, o *avutil.Options) (avfilter.Filter, error) {
-			size := avfilter.OptionSize(o, "size", [2]int{320, 240})
+			size := [2]int{320, 240}
+			if !k.fixed {
+				size = avfilter.OptionSize(o, "size", size)
+			}
 			return &generator{
-				context: c, painter: make(o), formats: formats, width: size[0], height: size[1], still: still,
+				context: c, painter: k.make(o), formats: k.formats(), width: size[0], height: size[1], still: k.still,
 				rate:     avutil.Option(o, "rate", avutil.Rational{Num: 25, Den: 1}, avutil.ParseFrameRate),
 				aspect:   avutil.Option(o, "sar", avutil.Rational{Num: 1, Den: 1}, avfilter.ParseFraction),
 				duration: o.Duration("duration", -1),
@@ -81,29 +92,57 @@ func register(name, description string, first, last []string, aliases map[string
 	})
 }
 
+// pixels returns a function that makes formats with only a list of pixel formats. The negotiation changes the lists. Thus each
+// source needs its own list.
+//
+// Parameters:
+//   - names: the names of the pixel formats, with spaces between them.
+func pixels(names string) func() avfilter.Formats {
+	return func() avfilter.Formats {
+		return avfilter.Formats{PixelFormats: avfilter.NewList(avfilter.PixelFormatsByName(names)...)}
+	}
+}
+
 func init() {
-	drawable := avfilter.AnyPixelFormat(draw.Supported).Values()
-	register("nullsrc", "Null video source, return unprocessed video frames.", nil, nil, nil,
-		avfilter.AnyPixelFormat(nil).Values(), false, func(*avutil.Options) painter { return blank{} })
-	register("color", "Provide an uniformly colored input.", []string{"color"}, nil, map[string]string{"c": "color"},
-		drawable, true, func(o *avutil.Options) painter {
+	// anyFormat makes formats with all pixel formats that satisfy a condition.
+	anyFormat := func(condition func(d *avutil.PixelDescriptor) bool) func() avfilter.Formats {
+		return func() avfilter.Formats { return avfilter.Formats{PixelFormats: avfilter.AnyPixelFormat(condition)} }
+	}
+	drawable := anyFormat(draw.Supported)
+	register(kind{
+		name: "nullsrc", description: "Null video source, return unprocessed video frames.",
+		formats: anyFormat(nil), make: func(*avutil.Options) painter { return blank{} },
+	})
+	register(kind{
+		name: "color", description: "Provide an uniformly colored input.", still: true,
+		first: []string{"color"}, aliases: map[string]string{"c": "color"}, formats: drawable,
+		make: func(o *avutil.Options) painter {
 			return &uniform{rgba: avutil.Option(o, "color", [4]uint8{3: 255}, avutil.ParseColor)}
-		})
-	register("testsrc", "Generate test pattern.", nil, []string{"decimals"}, map[string]string{"n": "decimals"},
-		avfilter.PixelFormatsByName("rgb24"), false, func(o *avutil.Options) painter {
-			return &counter{decimals: o.Int("decimals", 0, 0, 17)}
-		})
-	register("testsrc2", "Generate another test pattern.", nil, []string{"alpha"}, nil,
-		drawable, false, func(o *avutil.Options) painter { return &motion{alpha: uint8(o.Int("alpha", 255, 0, 255))} })
-	register("rgbtestsrc", "Generate RGB test pattern.", nil, []string{"complement"}, map[string]string{"co": "complement"},
-		rampFormats, true, func(o *avutil.Options) painter { return &ramp{complement: o.Bool("complement", false)} })
-	register("yuvtestsrc", "Generate YUV test pattern.", nil, nil, nil,
-		yuvRampFormats, true, func(*avutil.Options) painter { return yuvRamp{} })
+		},
+	})
+	register(kind{
+		name: "testsrc", description: "Generate test pattern.",
+		last: []string{"decimals"}, aliases: map[string]string{"n": "decimals"}, formats: pixels("rgb24"),
+		make: func(o *avutil.Options) painter { return &counter{decimals: o.Int("decimals", 0, 0, 17)} },
+	})
+	register(kind{
+		name: "testsrc2", description: "Generate another test pattern.", last: []string{"alpha"}, formats: drawable,
+		make: func(o *avutil.Options) painter { return &motion{alpha: uint8(o.Int("alpha", 255, 0, 255))} },
+	})
+	register(kind{
+		name: "rgbtestsrc", description: "Generate RGB test pattern.", still: true,
+		last: []string{"complement"}, aliases: map[string]string{"co": "complement"}, formats: rampFormats,
+		make: func(o *avutil.Options) painter { return &ramp{complement: o.Bool("complement", false)} },
+	})
+	register(kind{
+		name: "yuvtestsrc", description: "Generate YUV test pattern.", still: true, formats: yuvRampFormats,
+		make: func(*avutil.Options) painter { return yuvRamp{} },
+	})
 }
 
 // Negotiate implements [avfilter.Negotiator].
 func (g *generator) Negotiate() error {
-	g.context.SetCommon(avfilter.Formats{PixelFormats: avfilter.NewList(g.formats...)})
+	g.context.SetCommon(g.formats)
 	return nil
 }
 
@@ -199,7 +238,7 @@ func (u *uniform) paint(g *generator, frame *avutil.Frame) {
 type ramp struct{ complement bool }
 
 // rampFormats are the formats of rgbtestsrc.
-var rampFormats = avfilter.PixelFormatsByName("rgba argb bgra abgr bgr24 rgb24 rgb444le bgr444le rgb565le bgr565le rgb555le bgr555le " +
+var rampFormats = pixels("rgba argb bgra abgr bgr24 rgb24 rgb444le bgr444le rgb565le bgr565le rgb555le bgr555le " +
 	"rgb48le bgr48le rgba64le bgra64le gbrp gbrp9le gbrp10le gbrp12le gbrp14le gbrp16le gbrap gbrap10le gbrap12le " +
 	"gbrap14le gbrap16le x2rgb10le x2bgr10le")
 
@@ -268,7 +307,7 @@ func put(frame *avutil.Frame, c avutil.PixelComponent, x, y, v int) {
 }
 
 // yuvRampFormats are the formats of yuvtestsrc.
-var yuvRampFormats = avfilter.PixelFormatsByName("yuv444p yuvj444p yuv444p9 yuv444p10 yuv444p12 yuv444p14 yuv444p16 vyu444 yuva444p " +
+var yuvRampFormats = pixels("yuv444p yuvj444p yuv444p9 yuv444p10 yuv444p12 yuv444p14 yuv444p16 vyu444 yuva444p " +
 	"yuva444p9 yuva444p10 yuva444p12 yuva444p16 yuv444p10msb yuv444p12msb ayuv uyva ayuv64 vuya vuyx xv48 xv30le v30xle " +
 	"xv36 nv24 nv42 p410 p412 p416")
 
