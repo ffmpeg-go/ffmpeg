@@ -49,6 +49,7 @@ func init() {
 			}
 		}
 	}
+	addAssembly() // This is last, because the assembly code is the fastest.
 }
 
 // The code uses groups of 16 pixels. A group is one row of a block with 16 columns, or two rows of a block with 8 columns.

@@ -2,7 +2,7 @@ name: Set up Go
 description: Install the pinned Go version and restore the build cache.
 inputs:
   level:
-    description: The value of GOEXPERIMENT, which selects the vector code or the plain Go code.
+    description: "simd" for the vector code, "nosimd" for the plain Go code, or "asm" for the vector code and the assembly code.
     required: true
 runs:
   using: composite
@@ -22,6 +22,13 @@ runs:
         restore-keys: |
           go-${{ github.job }}-${{ runner.os }}-${{ runner.arch }}-${{ inputs.level }}-${{ hashFiles('go.work', '**/go.sum') }}-
     - shell: bash
+      env:
+        LEVEL: ${{ inputs.level }}
       run: |
-        echo "GOEXPERIMENT=${{ inputs.level }}" >> "$GITHUB_ENV"
+        if test "$LEVEL" = asm; then
+          echo "GOEXPERIMENT=simd" >> "$GITHUB_ENV"
+          echo "GOFLAGS=-tags=ffasm" >> "$GITHUB_ENV"
+        else
+          echo "GOEXPERIMENT=$LEVEL" >> "$GITHUB_ENV"
+        fi
         echo "CGO_ENABLED=0" >> "$GITHUB_ENV"
