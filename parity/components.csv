@@ -374,7 +374,7 @@ decoder,mxpeg,core,yes,todo,,libavcodec/mxpegdec.c,hpeldsp mjpeg_decoder
 decoder,nellymoser,core,yes,done,avcodec/nellymoser,libavcodec/nellymoserdec.c libavcodec/nellymoser.c,sinewin
 decoder,notchlc,core,yes,todo,,libavcodec/notchlc.c,lzf
 decoder,nuv,core,yes,todo,,libavcodec/nuv.c libavcodec/rtjpeg.c libavcodec/jpegquanttables.c,idctdsp
-decoder,on2avc,core,yes,todo,,libavcodec/on2avc.c libavcodec/on2avcdata.c,
+decoder,on2avc,core,yes,done,avcodec/on2avc,libavcodec/on2avc.c libavcodec/on2avcdata.c,
 decoder,opus,core,yes,done,avcodec/opus,libavcodec/opus/dec.c libavcodec/opus/dec_celt.c libavcodec/opus/celt.c libavcodec/opus/frame_duration_tab.c libavcodec/opus/pvq.c libavcodec/opus/silk.c libavcodec/opus/tab.c libavcodec/opus/dsp.c libavcodec/opus/parse.c libavcodec/opus/rc.c libavcodec/vorbis_data.c,swresample
 decoder,osq,core,yes,todo,,libavcodec/osq.c,
 decoder,paf_audio,core,yes,todo,,libavcodec/pafaudio.c,

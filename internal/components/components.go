@@ -66,6 +66,7 @@ import (
 	_ "github.com/avsuite-go/ffmpeg/avcodec/msrle"
 	_ "github.com/avsuite-go/ffmpeg/avcodec/musepack"
 	_ "github.com/avsuite-go/ffmpeg/avcodec/nellymoser"
+	_ "github.com/avsuite-go/ffmpeg/avcodec/on2avc"
 	_ "github.com/avsuite-go/ffmpeg/avcodec/opus"
 	_ "github.com/avsuite-go/ffmpeg/avcodec/pcm"
 	_ "github.com/avsuite-go/ffmpeg/avcodec/png"
