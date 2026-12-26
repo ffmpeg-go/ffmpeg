@@ -240,7 +240,10 @@ func Check(t *testing.T, archive, list string) {
 			if got := NewStream(t, name, file).Summary(t); got != want {
 				t.Errorf("got  %s\nwant %s", got, want)
 			}
-			t.Run("reference", func(t *testing.T) { compare(t, name, file) })
+			t.Run("reference", func(t *testing.T) {
+				t.Parallel()
+				compare(t, name, file)
+			})
 		})
 	}
 	for name, file := range files {
@@ -259,9 +262,13 @@ func compare(t *testing.T, name string, file []byte) {
 	if err := os.WriteFile(input, file, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	var arguments []string
-	if ext := path.Ext(name); ext != ".nut" && ext != ".avi" && ext != ".apng" {
-		arguments = []string{"-f", "image2", "-pattern_type", "none", "-c:v", path.Dir(name)}
+	arguments := []string{"-cpuflags", "0"} // Some transforms have a different result with the assembly for x86.
+	switch path.Ext(name) {
+	case ".nut", ".apng":
+	case ".avi":
+		arguments = append(arguments, "-c:v", path.Dir(name)) // The container has no tag for some codecs.
+	default:
+		arguments = append(arguments, "-f", "image2", "-pattern_type", "none", "-c:v", path.Dir(name))
 	}
 	arguments = append(arguments, "-i", input, "-fps_mode", "passthrough", "-f", "rawvideo", "-")
 	want := reftest.FFmpeg(t, arguments...)

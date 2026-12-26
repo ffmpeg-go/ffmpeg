@@ -34,6 +34,7 @@ const NoGolomb = math.MaxUint32
 //   - limit: a code with limit-1 zeros has a number of the size escape, and a code with more zeros is not permitted.
 //   - escape: the size of the number in such a code, or zero if it is not permitted.
 func (r *Reader) Golomb(k, limit, escape int) uint32 {
+	start := r.pos
 	zeros := r.Zeros(limit)
 	switch {
 	case zeros < limit-1:
@@ -41,6 +42,7 @@ func (r *Reader) Golomb(k, limit, escape int) uint32 {
 	case zeros == limit-1 && escape > 0:
 		return r.Bits(escape) + 1
 	}
+	r.pos = start + limit + 1 // JPEG-LS continues after a code that is not permitted.
 	return NoGolomb
 }
 

@@ -31,16 +31,25 @@ import (
 const (
 	markerFirstFrame = 0xC0 // SOF0
 	markerLastFrame  = 0xCF
+	markerLossless   = 0xC3
 	markerHuffman    = 0xC4
 	markerExtension  = 0xC8
 	markerArithmetic = 0xCC
 	markerStart      = 0xD8
 	markerScan       = 0xDA
+	markerEnd        = 0xD9
 	markerQuantizer  = 0xDB
+	markerRestarts   = 0xDD
 	markerJFIF       = 0xE0
 	markerAPP1       = 0xE1
+	markerAPP2       = 0xE2
 	markerAdobe      = 0xEE
 	markerAPP15      = 0xEF
+	markerLS         = 0xF7 // SOF55
+	markerParameters = 0xF8 // LSE
+	markerComment    = 0xFE
+	markerRestart    = 0xD0 // RST0
+	lastRestart      = 0xD7
 )
 
 // header contains the properties of a picture.

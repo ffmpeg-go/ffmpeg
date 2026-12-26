@@ -28,16 +28,6 @@ import (
 	"github.com/ffmpeg-go/ffmpeg/avutil"
 )
 
-// These are the markers that only the encoders write.
-const (
-	markerLossless = 0xC3 // SOF3
-	markerRestart  = 0xD0 // The first of eight markers.
-	markerEnd      = 0xD9
-	markerInterval = 0xDD
-	markerAPP2     = 0xE2
-	markerComment  = 0xFE
-)
-
 // StartOfPicture and EndOfPicture are the first and the last two bytes of a picture.
 var (
 	StartOfPicture = []byte{0xFF, markerStart}
@@ -115,25 +105,25 @@ func isLimitedFormat(format *avcodec.Parameters) bool {
 	return false
 }
 
-// component is the size of a component in a group of blocks.
-type component struct{ columns, rows int }
+// componentSize is the size of a component in a group of blocks.
+type componentSize struct{ columns, rows int }
 
-// components returns the sizes of the components.
+// componentSizes returns the sizes of the components.
 //
 // Parameters:
 //   - format: the format of the pictures.
-func components(format *avcodec.Parameters) []component {
+func componentSizes(format *avcodec.Parameters) []componentSize {
 	d := format.PixelFormat.Descriptor()
 	switch {
 	case d.Flags&avutil.PixelRGB != 0 && d.Flags&avutil.PixelAlpha != 0:
-		return []component{{1, 1}, {1, 1}, {1, 1}, {1, 1}}
+		return []componentSize{{1, 1}, {1, 1}, {1, 1}, {1, 1}}
 	case d.Flags&avutil.PixelRGB != 0:
-		return []component{{1, 1}, {1, 1}, {1, 1}}
+		return []componentSize{{1, 1}, {1, 1}, {1, 1}}
 	case d.ChromaShiftX+d.ChromaShiftY == 0:
-		return []component{{1, 2}, {1, 2}, {1, 2}}
+		return []componentSize{{1, 2}, {1, 2}, {1, 2}}
 	}
-	chroma := component{2 >> d.ChromaShiftX, 2 >> d.ChromaShiftY}
-	return []component{{2, 2}, chroma, chroma}
+	chroma := componentSize{2 >> d.ChromaShiftX, 2 >> d.ChromaShiftY}
+	return []componentSize{{2, 2}, chroma, chroma}
 }
 
 // AppendHeader writes all segments up to the coded pixels.
@@ -146,7 +136,7 @@ func (p *Picture) AppendHeader(data []byte) ([]byte, error) {
 	if err != nil {
 		return data, err
 	}
-	sizes, matrix := components(p.Format), byte(0)
+	sizes, matrix := componentSizes(p.Format), byte(0)
 	if p.Matrices != nil {
 		if p.Matrices[0] != p.Matrices[1] {
 			matrix = 1
@@ -159,7 +149,7 @@ func (p *Picture) AppendHeader(data []byte) ([]byte, error) {
 	}
 	width, height := uint16(p.Format.Width), uint16(p.Format.Height)
 	if p.IsSplit {
-		data = appendSegment(data, markerInterval, binary.BigEndian.AppendUint16(nil, uint16((p.Format.Width-1)/(8*sizes[0].columns)+1)))
+		data = appendSegment(data, markerRestarts, binary.BigEndian.AppendUint16(nil, uint16((p.Format.Width-1)/(8*sizes[0].columns)+1)))
 	}
 	var tables []byte
 	for i, codes := range [4]*Codes{p.Tables.Means[0], p.Tables.Means[1], p.Tables.Details[0], p.Tables.Details[1]} {

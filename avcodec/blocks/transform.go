@@ -21,7 +21,11 @@
 // movement of blocks by parts of a pixel.
 package blocks
 
-import "github.com/ffmpeg-go/ffmpeg/internal/kernel"
+import (
+	"encoding/binary"
+
+	"github.com/ffmpeg-go/ffmpeg/internal/kernel"
+)
 
 // Block has the pixels or the coefficients of a square with eight rows.
 type Block = [64]int16
@@ -104,6 +108,18 @@ func addMean(dst []byte, stride int, mean int16) {
 		for x := range d {
 			d[x] = clipByte(int32(d[x]) + v)
 		}
+	}
+}
+
+// WriteMean writes the inverse transform of a block that has only the first coefficient.
+//
+// Parameters:
+//   - dst, stride: refer to [addPixels].
+//   - mean: the coefficient.
+func WriteMean(dst []byte, stride int, mean int16) {
+	row := uint64(clipByte(inverseMean(mean))) * 0x0101010101010101
+	for y := range 8 {
+		binary.LittleEndian.PutUint64(dst[y*stride:], row)
 	}
 }
 

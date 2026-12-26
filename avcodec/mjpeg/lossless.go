@@ -70,7 +70,7 @@ type losslessEncoder struct {
 	parameters avcodec.Parameters
 	picture    Picture
 	prediction prediction
-	components []component
+	components []componentSize
 	pixels     bitio.Writer
 	output     bitio.Writer
 	row        [][4]int  // The last row of a picture with the colors red, green and blue, after the color transform.
@@ -83,7 +83,7 @@ type losslessEncoder struct {
 //   - frames: the format of the frames.
 //   - o: the options.
 func newLosslessEncoder(frames *avcodec.Parameters, o *avutil.Options) (avcodec.Encoder, error) {
-	e := &losslessEncoder{parameters: *frames, components: components(frames), row: make([][4]int, frames.Width+1)}
+	e := &losslessEncoder{parameters: *frames, components: componentSizes(frames), row: make([][4]int, frames.Width+1)}
 	e.prediction = prediction(o.NamedInt("pred", int(predictLeft), int(predictLeft), int(predictCorner), map[string]int{
 		"left": int(predictLeft), "plane": int(predictAbove), "median": int(predictCorner),
 	}))

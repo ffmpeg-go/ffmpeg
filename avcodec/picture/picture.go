@@ -34,6 +34,12 @@ type Reader interface {
 	base() *Base
 }
 
+// Follower is a [Reader] that can have more than one picture in a packet. It sets the duration of all pictures.
+type Follower interface {
+	// NextPicture returns the next picture of the last packet, or nil. The method sets the time.
+	NextPicture() *avutil.Frame
+}
+
 // Base is the common part of the decoders.
 type Base struct {
 	// Stream has the properties of the frames. A decoder changes them when it reads a header.
@@ -77,16 +83,40 @@ func (b *Base) SetSize(width, height int) error {
 // NewFrame returns a frame with the properties of the stream. All its bytes are zero. If the codec has only independent
 // pictures, the frame has the properties of such a picture.
 func (b *Base) NewFrame() (*avutil.Frame, error) {
+	return b.newFrame(b.Stream.Width, b.Stream.Height, 1)
+}
+
+// NewBlockFrame is [Base.NewFrame] for a codec that divides the picture into blocks. Each plane has sufficient space after its
+// last row and column for blocks that are only partially visible.
+//
+// Parameters:
+//   - width, height: the size of the frame, which can be larger than the size in the stream.
+func (b *Base) NewBlockFrame(width, height int) (*avutil.Frame, error) {
+	const largest = 32 // Two fields with the largest blocks.
+	return b.newFrame(width, height, largest)
+}
+
+// newFrame returns a frame.
+//
+// Parameters:
+//   - width, height: the size.
+//   - block: the size of the memory is a multiple of this number of rows. If it is not 1, this also applies to the columns.
+func (b *Base) newFrame(width, height, block int) (*avutil.Frame, error) {
 	s := &b.Stream
+	const alignment = 64 // FFmpeg examines the size of the picture after it adds the padding of the rows.
+	complete := (width + alignment - 1) &^ (alignment - 1)
+	if err := avutil.CheckImageSize(complete, height); err != nil {
+		return nil, err
+	}
 	f := &avutil.Frame{
-		PixelFormat: s.PixelFormat, Width: s.Width, Height: s.Height, SampleAspect: s.SampleAspect, Color: s.Color,
+		PixelFormat: s.PixelFormat, Width: width, Height: (height + block - 1) / block * block,
+		SampleAspect: s.SampleAspect, Color: s.Color,
+	}
+	if block != 1 {
+		f.Width = complete
 	}
 	if b.intra {
 		f.Key, f.Picture = true, avutil.PictureI
-	}
-	const alignment = 64 // FFmpeg examines the size of the picture after it adds the padding of the rows.
-	if err := avutil.CheckImageSize((s.Width+alignment-1)&-alignment, s.Height); err != nil {
-		return nil, err
 	}
 	if err := f.AllocateImage(); err != nil {
 		return nil, err
@@ -94,6 +124,7 @@ func (b *Base) NewFrame() (*avutil.Frame, error) {
 	for _, plane := range f.Data {
 		clear(plane)
 	}
+	f.Width, f.Height = width, height
 	return f, nil
 }
 
@@ -145,12 +176,28 @@ func (d decoder) Decode(packet *avcodec.Packet, emit func(*avutil.Frame) error) 
 	if err != nil || f == nil {
 		return err
 	}
-	defer f.Release()
+	defer func() { f.Release() }()
 	if packet.Discard {
 		return nil
 	}
-	f.PTS, f.Duration = d.base().times.Guess(packet.PTS, packet.DTS), packet.Duration
-	return emit(f)
+	f.PTS = d.base().times.Guess(packet.PTS, packet.DTS)
+	follower, isFollower := d.Reader.(Follower)
+	if !isFollower {
+		f.Duration = packet.Duration
+	}
+	if err := emit(f); err != nil {
+		return err
+	}
+	if isFollower {
+		for next := follower.NextPicture(); next != nil; next = follower.NextPicture() {
+			f.Release()
+			f = next
+			if err := emit(f); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 // Close implements [avcodec.Closer].

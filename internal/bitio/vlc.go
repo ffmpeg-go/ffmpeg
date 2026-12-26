@@ -184,35 +184,41 @@ func (v *VLC) add(size int, codes []Code, little bool) (int, error) {
 	return start, nil
 }
 
+// Find returns the symbol and the number of bits of the first code in a window. If the code does not exist, the symbol is -1.
+//
+// Parameters:
+//   - window: the bits from [Reader.Window]. The first bit is the highest one.
+func (v *VLC) Find(window uint64) (symbol int32, length int) {
+	e := v.entries[window>>(64-uint(v.bits))]
+	if e.length >= 0 {
+		return e.symbol, int(e.length)
+	}
+	return v.findLong(e, window)
+}
+
+// findLong is [VLC.Find] for a code that needs more than one level.
+//
+// Parameters:
+//   - e: the entry of the first level.
+//   - window: the bits.
+func (v *VLC) findLong(e vlcEntry, window uint64) (symbol int32, length int) {
+	for used := uint(v.bits); e.length < 0; {
+		window <<= used
+		length += int(used)
+		used = uint(-e.length)
+		e = v.entries[uint64(e.symbol)+window>>(64-used)]
+	}
+	return e.symbol, length + int(e.length)
+}
+
 // VLC reads one code and returns its symbol. If the code does not exist, the result is -1.
 //
 // Parameters:
 //   - v: the table.
 func (r *Reader) VLC(v *VLC) int32 {
-	window := r.window()
-	e := v.entries[window>>(64-uint(v.bits))]
-	if e.length >= 0 {
-		r.pos += int(e.length)
-		return e.symbol
-	}
-	return r.longVLC(v, e, window)
-}
-
-// longVLC is [Reader.VLC] for a code that needs more than one level.
-//
-// Parameters:
-//   - v: the table.
-//   - e: the entry of the first level.
-//   - window: the next bits.
-func (r *Reader) longVLC(v *VLC, e vlcEntry, window uint64) int32 {
-	for used := uint(v.bits); e.length < 0; {
-		window <<= used
-		r.pos += int(used)
-		used = uint(-e.length)
-		e = v.entries[uint64(e.symbol)+window>>(64-used)]
-	}
-	r.pos += int(e.length)
-	return e.symbol
+	symbol, length := v.Find(r.window())
+	r.pos += length
+	return symbol
 }
 
 // VLC reads one code and returns its symbol. If the code does not exist, the result is -1.
