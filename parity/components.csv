@@ -75,7 +75,7 @@ decoder,adpcm_xmd,core,yes,done,avcodec/adpcm,libavcodec/adpcm.c libavcodec/adpc
 decoder,adpcm_yamaha,core,yes,done,avcodec/adpcm,libavcodec/adpcm.c libavcodec/adpcm_data.c,
 decoder,adpcm_zork,core,yes,done,avcodec/adpcm,libavcodec/adpcm.c libavcodec/adpcm_data.c,
 decoder,agm,core,yes,todo,,libavcodec/agm.c libavcodec/jpegquanttables.c,idctdsp
-decoder,ahx,gpl,yes,todo,,libavcodec/mpegaudiodec_float.c,lgpl_gpl mpegaudio ahx_to_mp2_bsf
+decoder,ahx,gpl,yes,done,gpl/ahx,libavcodec/mpegaudiodec_float.c,lgpl_gpl mpegaudio ahx_to_mp2_bsf
 decoder,aic,core,yes,todo,,libavcodec/aic.c,golomb idctdsp
 decoder,alac,core,yes,done,avcodec/alac,libavcodec/alac.c libavcodec/alac_data.c libavcodec/alacdsp.c,
 decoder,alac_at,gpu,no,todo,,libavcodec/audiotoolboxdec.c,audiotoolbox
@@ -90,7 +90,7 @@ decoder,amv,core,yes,todo,,,sp5x_decoder
 decoder,anm,core,yes,todo,,libavcodec/anm.c,
 decoder,ansi,core,yes,todo,,libavcodec/ansi.c libavcodec/cga_data.c,
 decoder,anull,core,yes,done,avcodec/simpleaudio,libavcodec/null.c,
-decoder,apac,core,yes,todo,,libavcodec/apac.c,
+decoder,apac,core,yes,done,avcodec/lossless,libavcodec/apac.c,
 decoder,ape,core,yes,done,avcodec/ape,libavcodec/apedec.c,bswapdsp llauddsp
 decoder,apng,core,yes,done,avcodec/png,libavcodec/png.c libavcodec/pngdec.c libavcodec/pngdsp.c,inflate_wrapper
 decoder,aptx,core,yes,done,avcodec/aptx,libavcodec/aptxdec.c libavcodec/aptx.c,
@@ -189,7 +189,7 @@ decoder,exr,core,yes,todo,,libavcodec/exr.c libavcodec/exrdsp.c libavcodec/half2
 decoder,fastaudio,core,yes,done,avcodec/simpleaudio,libavcodec/fastaudio.c,
 decoder,ffv1,core,yes,todo,,libavcodec/ffv1dec.c libavcodec/ffv1_parse.c libavcodec/ffv1.c,rangecoder
 decoder,ffvhuff,core,yes,todo,,,huffyuv_decoder
-decoder,ffwavesynth,core,yes,todo,,libavcodec/ffwavesynth.c,
+decoder,ffwavesynth,core,yes,done,avcodec/wavesynth,libavcodec/ffwavesynth.c,
 decoder,fic,core,yes,todo,,libavcodec/fic.c,golomb
 decoder,fits,core,yes,todo,,libavcodec/fitsdec.c libavcodec/fits.c,
 decoder,flac,core,yes,done,avcodec/flac,libavcodec/flacdec.c libavcodec/flacdata.c libavcodec/flacdsp.c libavcodec/flac.c,
@@ -201,7 +201,7 @@ decoder,fmvc,core,yes,todo,,libavcodec/fmvc.c,
 decoder,fourxm,core,yes,todo,,libavcodec/4xm.c,blockdsp bswapdsp
 decoder,fraps,core,yes,todo,,libavcodec/fraps.c,bswapdsp huffman
 decoder,frwu,core,yes,todo,,libavcodec/frwu.c,
-decoder,ftr,core,yes,todo,,libavcodec/ftr.c,adts_header
+decoder,ftr,core,yes,done,avcodec/ftr,libavcodec/ftr.c,adts_header
 decoder,g2m,core,yes,todo,,libavcodec/g2meet.c libavcodec/elsdec.c libavcodec/mjpegdec_common.c,zlib blockdsp idctdsp jpegtables
 decoder,g723_1,core,yes,done,avcodec/g723,libavcodec/g723_1dec.c libavcodec/g723_1.c libavcodec/acelp_vectors.c libavcodec/celp_filters.c,celp_math
 decoder,g728,core,yes,done,avcodec/g728,libavcodec/g728dec.c libavcodec/celp_filters.c,
@@ -1445,7 +1445,7 @@ parser,aac,core,yes,done,avcodec/aac,libavcodec/aac_parser.c libavcodec/aac_ac3_
 parser,aac_latm,core,yes,done,avcodec/aac,libavcodec/latm_parser.c,
 parser,ac3,core,yes,done,avcodec/ac3,libavcodec/aac_ac3_parser.c libavcodec/ac3tab.c libavcodec/ac3_channel_layout_tab.c,
 parser,adx,core,yes,done,avcodec/adx,libavcodec/adx_parser.c,
-parser,ahx,gpl,yes,todo,,libavcodec/ahx_parser.c,lgpl_gpl
+parser,ahx,gpl,yes,done,gpl/ahx,libavcodec/ahx_parser.c,lgpl_gpl
 parser,amr,core,yes,done,avcodec/amr,libavcodec/amr_parser.c,
 parser,apv,core,yes,done,avcodec/apv,libavcodec/apv_parser.c,cbs_apv
 parser,av1,core,yes,done,avcodec/av1,libavcodec/av1_parser.c libavcodec/av1_parse.c,cbs_av1
@@ -1468,7 +1468,7 @@ parser,dvdsub,core,yes,done,avcodec/dvd,libavcodec/dvdsub_parser.c,
 parser,evc,core,yes,done,avcodec/evc,libavcodec/evc_parser.c,evcparse
 parser,ffv1,core,yes,todo,,libavcodec/ffv1_parser.c libavcodec/ffv1_parse.c libavcodec/ffv1.c,rangecoder
 parser,flac,core,yes,done,avcodec/flac,libavcodec/flac_parser.c libavcodec/flacdata.c libavcodec/flac.c,
-parser,ftr,core,yes,todo,,libavcodec/ftr_parser.c,adts_header mpeg4audio
+parser,ftr,core,yes,done,avcodec/ftr,libavcodec/ftr_parser.c,adts_header mpeg4audio
 parser,g723_1,core,yes,done,avcodec/g723,libavcodec/g723_1_parser.c,
 parser,g729,core,yes,done,avcodec/g729,libavcodec/g729_parser.c,
 parser,gif,core,yes,todo,,libavcodec/gif_parser.c,
@@ -1483,7 +1483,7 @@ parser,jpeg2000,core,yes,todo,,libavcodec/jpeg2000_parser.c,
 parser,jpegxl,core,yes,todo,,libavcodec/jpegxl_parser.c libavcodec/jpegxl_parse.c,
 parser,jpegxs,core,yes,todo,,libavcodec/jpegxs_parser.c,
 parser,lcevc,core,yes,done,avcodec/lcevc,libavcodec/lcevc_parser.c libavcodec/lcevctab.c,
-parser,misc4,core,yes,todo,,libavcodec/misc4_parser.c,
+parser,misc4,core,yes,done,avcodec/simpleaudio,libavcodec/misc4_parser.c,
 parser,mjpeg,core,yes,done,avcodec/mjpeg,libavcodec/mjpeg_parser.c,
 parser,mlp,core,yes,done,avcodec/mlp,libavcodec/mlp_parse.c libavcodec/mlp_parser.c libavcodec/mlp.c,
 parser,mpeg4video,core,yes,done,avcodec/mpeg4video,libavcodec/mpeg4video_parser.c libavcodec/h263.c libavcodec/mpeg4videodec.c libavcodec/mpeg4video.c libavcodec/ituh263dec.c libavcodec/h263data.c,mpegvideodec
@@ -1511,7 +1511,7 @@ parser,xbm,core,yes,todo,,libavcodec/xbm_parser.c,
 parser,xma,core,yes,done,avcodec/wma,libavcodec/xma_parser.c,
 parser,xwd,core,yes,todo,,libavcodec/xwd_parser.c,
 bsf,aac_adtstoasc,core,yes,done,avcodec/aac,libavcodec/bsf/aac_adtstoasc.c,adts_header mpeg4audio
-bsf,ahx_to_mp2,gpl,yes,todo,,libavcodec/bsf/ahx_to_mp2.c,lgpl_gpl
+bsf,ahx_to_mp2,gpl,yes,done,gpl/ahx,libavcodec/bsf/ahx_to_mp2.c,lgpl_gpl
 bsf,apv_metadata,core,yes,done,avcodec/apv,libavcodec/bsf/apv_metadata.c,cbs_apv
 bsf,av1_frame_merge,core,yes,done,avcodec/av1,libavcodec/bsf/av1_frame_merge.c,cbs_av1
 bsf,av1_frame_split,core,yes,done,avcodec/av1,libavcodec/bsf/av1_frame_split.c,cbs_av1

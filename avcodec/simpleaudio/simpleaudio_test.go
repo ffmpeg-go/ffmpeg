@@ -13,6 +13,7 @@
 package simpleaudio
 
 import (
+	"bytes"
 	_ "embed"
 	"encoding/binary"
 	"fmt"
@@ -166,3 +167,34 @@ func FuzzDecoders(f *testing.F) { codectest.FuzzList(f, decoders) }
 
 // BenchmarkDecoders measures the speed of each decoder.
 func BenchmarkDecoders(b *testing.B) { codectest.BenchmarkDecoders(b, decoders, correct) }
+
+// TestMisc4Parser divides a stream into frames that start with a marker.
+func TestMisc4Parser(t *testing.T) {
+	for rate, marker := range map[int][]byte{8000: {0, 0, 1, 0x1B}, 32000: {0, 0, 2, 0xB2}} {
+		var packets [][]byte
+		for i := range 20 {
+			packets = append(packets, append(bytes.Clone(marker), bytes.Repeat([]byte{byte(i + 5)}, 30+i)...))
+		}
+		data := bytes.Join(packets, nil)
+		for _, block := range []int{1, 7, 100, len(data)} {
+			parser, stream := avcodec.NewParser("misc4"), &avcodec.Parameters{SampleRate: rate}
+			var got [][]byte
+			for rest := data; ; {
+				part := rest[:min(block, len(rest))]
+				frame, used := parser.Parse(stream, part, avutil.NoTimestamp, avutil.NoTimestamp, -1)
+				if rest = rest[used:]; len(frame) > 0 {
+					got = append(got, bytes.Clone(frame))
+				} else if len(part) == 0 {
+					break
+				}
+			}
+			// FFmpeg does not find a marker in the first 4 bytes of a call.
+			if block == len(data) && !slices.EqualFunc(got, packets, bytes.Equal) {
+				t.Errorf("rate %d: got %d packets, want %d", rate, len(got), len(packets))
+			}
+			if !bytes.Equal(bytes.Join(got, nil), data) {
+				t.Errorf("rate %d, block size %d: the parser changed the data", rate, block)
+			}
+		}
+	}
+}

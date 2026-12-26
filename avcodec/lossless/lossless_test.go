@@ -437,6 +437,62 @@ type example struct {
 	data          []byte
 }
 
+// apacStream makes a stream for A-pac.
+//
+// Parameters:
+//   - channels, depth: the format of the samples.
+//   - blocks: the number of blocks of each channel.
+func apacStream(channels, depth, blocks int) []byte {
+	s, sizes, counts := newStream(), []int{depth, depth}, []int{apacBlock, apacBlock}
+	for range blocks {
+		// The channels have an equal number of samples.
+		change, count := s.random.Bits(3), int(s.random.Bits(4))
+		for c := range channels {
+			if change == 7 {
+				counts[c] = count
+				s.w.Bits(7, 7<<4|uint32(count))
+			}
+			size := min(max(sizes[c]+int(s.random.Bits(2))-2, 0), 6)
+			switch size - sizes[c] {
+			case 0:
+				s.w.Bits(1, 0)
+			case 1, -1:
+				s.w.Bits(3, 4|uint32(max(size-sizes[c], 0)))
+			default:
+				s.w.Bits(8, 6<<5|uint32(size))
+			}
+			sizes[c] = size
+			for range counts[c] {
+				s.w.Bits(size, s.random.Bits(size))
+			}
+		}
+	}
+	return s.w.Bytes()
+}
+
+// apacParameters returns the format of an A-pac stream.
+//
+// Parameters:
+//   - channels, depth: the format of the samples.
+func apacParameters(channels, depth int) *avcodec.Parameters {
+	return &avcodec.Parameters{
+		Type: avcodec.Audio, SampleRate: 44100, Layout: avutil.ChannelLayout{Channels: channels}, BitsPerCodedSample: depth,
+	}
+}
+
+// TestAPAC decodes A-pac streams with all types of headers.
+func TestAPAC(t *testing.T) {
+	for _, test := range []struct {
+		channels, depth int
+		want            string
+	}{{1, 16, "s16p 4 22494 0 8a221b684cb4b753"}, {2, 16, "s16p 9 21577 0 7025a9c90893f08f"}, {2, 8, "u8p 9 21577 0 0075bb8fe9944bd9"}} {
+		t.Run(fmt.Sprint(test.channels, test.depth), func(t *testing.T) {
+			packets := slices.Collect(slices.Chunk(apacStream(test.channels, test.depth, 3000), 777))
+			codectest.CheckSummary(t, test.want, "apac", apacParameters(test.channels, test.depth), packets, map[string]string{})
+		})
+	}
+}
+
 // examples returns a stream for each decoder.
 //
 // Parameters:
@@ -456,6 +512,7 @@ func examples(t testing.TB, blocks int) []example {
 		{"wavarc_5ELP", "wavarc", wavarcParameters("5ELP", 2, 8), wavarcStream("5ELP", 2, 8, blocks)},
 		{"osq", "osq", &withHeader, osqStream(t, header, blocks)},
 		{"rka", "rka", rkaParameters(2, 16, 0, 1), testmedia.Noise(2000 * blocks)},
+		{"apac", "apac", apacParameters(2, 16), apacStream(2, 16, 10*blocks)},
 		{"bonk", "bonk", &bonk, testmedia.Noise(16000)},
 	}
 }

@@ -10,5 +10,5 @@
 // MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
 // Lesser General Public License for more details.
 
-// Package lossless contains the decoders for rare lossless audio formats: Bonk, OSQ, RKA, Shorten and WavArc.
+// Package lossless contains the decoders for rare lossless audio formats: A-pac, Bonk, OSQ, RKA, Shorten and WavArc.
 package lossless
