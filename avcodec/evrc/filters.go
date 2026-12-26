@@ -28,7 +28,7 @@ import (
 var sinc = func() (table [sincSteps][sincTaps]float32) {
 	const width = float32(2 / (2*sincHalf + 1.0))
 	for i := range table {
-		position := (float32(i) - sincSteps/2) / sincSteps
+		position := float32((float32(i) - sincSteps/2) / sincSteps)
 		for n := range table[i] {
 			table[i][n] = 0.9
 			distance := position - float32(n-sincHalf)
@@ -87,7 +87,7 @@ func (e *excitation) addPitch(lags [3]float32, gain float32, size int) {
 //   - lag: the distance to the position. It can be so short that the filter reads the result.
 func (e *excitation) interpolate(at int, lag float32) {
 	whole := int(math.RoundToEven(float64(lag)))
-	step := int((float64(float32(whole)-lag)+0.5)*sincSteps + 0.5)
+	step := int(float64((float64(float32(whole)-lag)+0.5)*sincSteps) + 0.5)
 	if step == sincSteps {
 		step = 0
 		whole--
