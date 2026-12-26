@@ -221,19 +221,26 @@ func TestNUTAgainstFFmpeg(t *testing.T) {
 // TestStudioMuxersAgainstFFmpeg compares the files of the muxers for GXF, WTV and SWF with those of FFmpeg.
 func TestStudioMuxersAgainstFFmpeg(t *testing.T) {
 	for _, c := range []struct {
-		format           string
+		archive, format  string   // The package with the test files, and the name of the muxer.
 		options, failure []string // The options for files that both versions must write, and for files that they must refuse.
 	}{
-		{"gxf", []string{"-i two.gxf -map 0", "-i pal.gxf -map 0", "-i m1.gxf -map 0", "-i mj.gxf -map 0", "-i order.gxf", "-i long.ts",
+		{"gxf", "gxf", []string{"-i two.gxf -map 0", "-i pal.gxf -map 0", "-i m1.gxf -map 0", "-i mj.gxf -map 0", "-i order.gxf", "-i long.ts",
 			"-i two.gxf -metadata timecode=1:2:3:4"}, []string{"-i two.gxf -map 0:1 -map 0:0", "-i two.gxf -metadata timecode=33:2:3:4"}},
-		{"wtv", []string{"-i all.wtv -map 0", "-i plain.wtv -metadata comment=A -metadata artist=\u00FC", "-i mp1a.wtv", "-i stream2late.wtv", "-i long.ts", "-i long.wav"},
+		{"wtv", "wtv", []string{"-i all.wtv -map 0", "-i plain.wtv -metadata comment=A -metadata artist=\u00FC", "-i mp1a.wtv", "-i stream2late.wtv", "-i long.ts", "-i long.wav"},
 			[]string{"-i subs.wtv -map 0:4", "-i long.wav -c opus -strict -2"}},
-		{"swf", []string{"-i e.swf", "-i 128x96.avi", "-i 128x96.avi -i e.swf"}, []string{"-i long.wav -c copy", "-i long.wav -c opus -strict -2"}},
+		{"swf", "swf", []string{"-i e.swf", "-i 128x96.avi", "-i 128x96.avi -i e.swf"}, []string{"-i long.wav -c copy", "-i long.wav -c opus -strict -2"}},
+		{"astc", "astc", []string{"-i a33_20_7_3.astc", "-i a65_47_8_5.astc"}, []string{"-i long.wav -c copy"}},
+		{"astc", "ktx", []string{"-i a65_47_8_5.astc", "-i k0.ktx"}, []string{"-i a33_20_4_4_4.astc", "-i a33_20_7_3.astc", "-i long.wav -c copy"}},
+		{"mpf", "jpeg_mpf", []string{
+			"-i src-e.jpg", "-i src-x.jpg",
+			"-i src-e.jpg -i src-gx.jpg -map 0 -map 1 -c copy -stream_group type=gain_map:st=1:st=0",
+			"-i src-x.jpg -i src-g.jpg -map 0 -map 1 -c copy -stream_group type=gain_map:el_index=1:st=0:st=1",
+		}, []string{"-i src-e.jpg -i src-2.jpg -map 0 -map 1 -c copy -stream_group type=gain_map:st=1:st=0", "-i long.wav -c copy"}},
 	} {
 		input := t.TempDir()
-		for name, data := range formattest.Archive(t, "../../../avformat/"+c.format+"/testdata/files.zip") {
-			if strings.HasSuffix(name, c.format) {
-				write(t, input, name, data)
+		for name, data := range formattest.Archive(t, "../../../avformat/"+c.archive+"/testdata/files.zip") {
+			if !strings.HasSuffix(name, ".txt") {
+				write(t, input, filepath.Base(name), data)
 			}
 		}
 		write(t, input, "long.wav", testmedia.WAVE(48000, 2, testmedia.Audio(48000*4, 2)))
@@ -246,7 +253,7 @@ func TestStudioMuxersAgainstFFmpeg(t *testing.T) {
 				if rest = "-c " + rest; !changed {
 					rest = "-c copy"
 				}
-				all = append(all, comparison{args: from + " " + rest + " -bitexact OUT/out." + c.format, out: "out." + c.format, failure: failure})
+				all = append(all, comparison{args: from + " " + rest + " -bitexact -f " + c.format + " OUT/out." + c.format, out: "out." + c.format, failure: failure})
 			}
 		}
 		add(c.options, false)

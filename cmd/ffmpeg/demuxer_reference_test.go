@@ -165,12 +165,14 @@ var needDecoder = map[string]bool{
 // cannotCopy lists the names or the extensions of the small files that the program cannot copy. AC-4 and SMPTE 337M files do not contain the
 // sample rate. The other files have no streams.
 var cannotCopy = map[string]bool{".ac4": true, ".s337m": true, "bad.txd": true, "none.scd": true, "none.nsp": true, "badtable.usm": true,
-	"badmap.gxf": true, "badver.gxf": true, "type24.gxf": true, "far.swf": true, "jpgcut2.swf": true, "bmppal.swf": true}
+	"badmap.gxf": true, "badver.gxf": true, "type24.gxf": true, "far.swf": true, "jpgcut2.swf": true, "bmppal.swf": true,
+	"badaxis.fits": true, "badbits.fits": true, "bs0.fits": true, "gcneg.fits": true, "huge.fits": true, "neg.fits": true,
+	"nodata.fits": true, "noend.fits": true, "noend2.fits": true, "nonum.fits": true, "order.fits": true}
 
 // TestSmallFilesAgainstFFmpeg compares the demuxers for old and rare formats with the C version.
 func TestSmallFilesAgainstFFmpeg(t *testing.T) {
 	const reference = ".txt"
-	archives := []string{"gameaudio/files", "gxf/files", "oldvideo/files", "oldvideo/rare", "oma/files", "rareaudio/files", "rawaudio/files", "recorder/files", "swf/files", "wtv/files"}
+	archives := []string{"astc/files", "fits/files", "gameaudio/files", "gxf/files", "mpf/files", "oldvideo/files", "oldvideo/rare", "oma/files", "rareaudio/files", "rawaudio/files", "recorder/files", "swf/files", "textscreen/files", "wtv/files"}
 	for _, name := range archives {
 		directory, archive := filepath.Split(name)
 		input := t.TempDir()
@@ -194,7 +196,8 @@ func TestSmallFilesAgainstFFmpeg(t *testing.T) {
 			}
 			from += base + " -c copy -copyinkf -f framecrc -"
 			c := comparison{args: from, failure: cannotCopy[base] || cannotCopy[filepath.Ext(base)]}
-			if directory == "oldvideo/" || directory == "swf/" {
+			switch directory {
+			case "fits/", "oldvideo/", "swf/", "textscreen/":
 				c.ignore = "#dimensions" // For some formats only the decoder knows the picture size, and most decoders do not exist yet.
 			}
 			startNeeds, seekNeeds := needDecoder[base]
