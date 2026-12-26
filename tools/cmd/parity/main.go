@@ -14,8 +14,8 @@
 //
 // Usage, from the repository root:
 //
-//	parity check                    check the ledger and its report
-//	parity summary                  write the report again
+//	parity check                    check the ledger
+//	parity summary                  show the report
 //	parity import SOURCE CONFIG     read the components from FFmpeg and keep the recorded progress
 package main
 
@@ -29,10 +29,7 @@ import (
 	"github.com/ffmpeg-go/ffmpeg/tools/internal/ledger"
 )
 
-const (
-	ledgerPath  = "parity/components.csv"
-	summaryPath = "parity/README.md"
-)
+const ledgerPath = "parity/components.csv"
 
 func main() {
 	if err := run(os.Args[1:]); err != nil {
@@ -54,30 +51,21 @@ func run(args []string) error {
 		if err != nil {
 			return err
 		}
-		return writeSummary(components)
+		_, err = fmt.Print(ledger.Summary(components))
+		return err
 	case len(args) == 3 && args[0] == "import":
 		return importComponents(args[1], args[2])
 	}
 	return errors.New("usage: parity check | summary | import SOURCE CONFIG")
 }
 
-// check makes sure that the ledger is correct and that the report agrees with it.
+// check makes sure that the ledger is correct.
 func check() error {
 	components, err := ledger.ReadFile(ledgerPath)
 	if err != nil {
 		return err
 	}
-	if err := ledger.Check(components, "."); err != nil {
-		return err
-	}
-	summary, err := os.ReadFile(summaryPath)
-	if err != nil {
-		return err
-	}
-	if string(summary) != ledger.Summary(components) {
-		return fmt.Errorf("%s is out of date. Run \"make parity\"", summaryPath)
-	}
-	return nil
+	return ledger.Check(components, ".")
 }
 
 // importComponents writes a new ledger from the FFmpeg source and keeps the progress of the old one.
@@ -101,16 +89,5 @@ func importComponents(source, config string) error {
 	if err := ledger.Write(&out, components); err != nil {
 		return err
 	}
-	if err := os.WriteFile(ledgerPath, out.Bytes(), 0o644); err != nil {
-		return err
-	}
-	return writeSummary(components)
-}
-
-// writeSummary writes the report.
-//
-// Parameters:
-//   - components: the rows of the ledger.
-func writeSummary(components []ledger.Component) error {
-	return os.WriteFile(summaryPath, []byte(ledger.Summary(components)), 0o644)
+	return os.WriteFile(ledgerPath, out.Bytes(), 0o644)
 }
