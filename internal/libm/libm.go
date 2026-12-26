@@ -17,7 +17,7 @@
 // exceptions. The C library has almost the same accuracy. But the package math often has a different last bit.
 //
 // The sine and the cosine are fast enough for each sample. The other functions are slow. Use them to make tables. For each sample,
-// use [FastExp] or the functions for float32.
+// use [FastExp], [FastLog] and similar functions, or the functions for float32.
 package libm
 
 import "math"
@@ -78,6 +78,9 @@ var (
 	halfPi = [3]float64{0x1.921fb54442d18p+0, 0x1.1a62633145c07p-54, -0x1.f1976b7ed8fbcp-110}
 	ln2    = [3]float64{0x1.62e42fefa39efp-1, 0x1.abc9e3b39803fp-56, 0x1.7b57a079a1934p-111}
 )
+
+// inverseLn2 is 1/ln(2).
+var inverseLn2 = double{1.4426950408889634, 2.0355273740931033e-17}
 
 // reduce returns x - n*c.
 //
@@ -342,6 +345,12 @@ func Sinh(x float64) float64 {
 	return series(variable, variable.mul(variable), 2, 2).high
 }
 
+// Cosh returns the hyperbolic cosine of x.
+//
+// Parameters:
+//   - x: the argument, from -300 to 300.
+func Cosh(x float64) float64 { return series(double{1, 0}, twoProduct(x, x), 1, 2).high }
+
 // Log returns the natural logarithm of x.
 //
 // Parameters:
@@ -362,7 +371,7 @@ func Log10(x float64) float64 {
 		fraction, exponent = fraction*2, exponent-1
 	}
 	const high, low = 0x1.34413509f6p-2, 0x1.9fef311f12b36p-42 // The logarithm of 2.
-	return float64(float64(exponent)*low) + float64(math.Log10E*Log(fraction)) + float64(float64(exponent)*high)
+	return float64(float64(exponent)*low) + float64(math.Log10E*FastLog(fraction)) + float64(float64(exponent)*high)
 }
 
 // Pow returns x to the power y. The number x must be positive.
@@ -399,8 +408,7 @@ func Log2(x float64) float64 {
 	if fraction == 0.5 || !(x > 0 && x <= math.MaxFloat64) {
 		return math.Log2(x)
 	}
-	// Two numbers show the factor 1/ln(2) with sufficient accuracy.
-	part := logarithmOf(fraction).mul(double{1.4426950408889634, 2.0355273740931033e-17})
+	part := logarithmOf(fraction).mul(inverseLn2)
 	return double{float64(exponent), 0}.add(part).high
 }
 

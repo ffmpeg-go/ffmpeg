@@ -328,6 +328,8 @@ type loudWindow struct {
 	position    int       // The position of the oldest sample.
 	ring        []float64
 	front, back int
+	used        int  // The filter uses only this number of positions in the ring.
+	keepEqual   bool // The ring can contain equal values.
 }
 
 // newLoudWindow makes a window.
@@ -335,7 +337,7 @@ type loudWindow struct {
 // Parameters:
 //   - size: the number of samples in the window.
 func newLoudWindow(size int) loudWindow {
-	w := loudWindow{samples: make([]float64, size), ring: make([]float64, size)}
+	w := loudWindow{samples: make([]float64, size), ring: make([]float64, size), used: size}
 	for i := range w.ring {
 		w.ring[i] = -1
 	}
@@ -348,10 +350,17 @@ func newLoudWindow(size int) loudWindow {
 //   - i: the position.
 func (w *loudWindow) before(i int) int {
 	if i == 0 {
-		return len(w.ring) - 1
+		return w.used - 1
 	}
 	return i - 1
 }
+
+// replaces tells if a new value makes an older one unnecessary.
+//
+// Parameters:
+//   - x: the new value.
+//   - old: the older value.
+func (w *loudWindow) replaces(x, old float64) bool { return x > old || x == old && !w.keepEqual }
 
 // add replaces the oldest sample. It returns the largest absolute value.
 //
@@ -373,7 +382,7 @@ func (w *loudWindow) add(x float64) float64 {
 		}
 		empty = w.front == w.back
 	}
-	if !empty && x >= w.ring[w.front] {
+	if !empty && w.replaces(x, w.ring[w.front]) {
 		for w.back != w.front {
 			w.ring[w.front] = -1
 			w.front = w.before(w.front)
@@ -381,11 +390,11 @@ func (w *loudWindow) add(x float64) float64 {
 		w.ring[w.front] = -1
 		empty = true
 	}
-	for !empty && x >= w.ring[w.back] {
+	for !empty && w.replaces(x, w.ring[w.back]) {
 		w.ring[w.back] = -1
 		if w.back == w.front {
 			empty = true
-		} else if w.back++; w.back == len(w.ring) {
+		} else if w.back++; w.back == w.used {
 			w.back = 0
 		}
 	}

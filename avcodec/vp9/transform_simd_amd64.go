@@ -23,12 +23,15 @@ package vp9
 import (
 	"encoding/binary"
 	"simd/archsimd"
+
+	"github.com/ffmpeg-go/ffmpeg/internal/pixels"
 )
 
 // addTransformAVX2 is [addTransform] with vectors.
 //
 // Parameters: refer to [transformer].
 func addTransformAVX2(dst area[uint8], in []int32, size, kind int, e extent, _ int32) {
+	pixels.PrepareSmallVectors()
 	// The buffers for the small transforms are small, because the program must clear them before each call.
 	if size <= transform8 {
 		var middle [8]archsimd.Int32x8

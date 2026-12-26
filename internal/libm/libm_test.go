@@ -208,6 +208,46 @@ func TestErf(t *testing.T) {
 	}
 }
 
+// TestHyperbolic compares the hyperbolic functions with the package math.
+func TestHyperbolic(t *testing.T) {
+	for i := range 20000 {
+		x := float64(i-10000) * 0.0019345
+		if got, want := Tanh(x), math.Tanh(x); math.Abs(got-want) > math.Abs(want)*0x1p-51 {
+			t.Fatalf("Tanh(%v) = %x, want %x", x, got, want)
+		}
+		if got, want := Cosh(x), math.Cosh(x); math.Abs(got-want) > want*0x1p-51 {
+			t.Fatalf("Cosh(%v) = %x, want %x", x, got, want)
+		}
+	}
+}
+
+// TestFast compares the fast functions with the accurate ones. Only a few results can have a different last bit.
+func TestFast(t *testing.T) {
+	cube := func(f func(x, y float64) float64) func(float64) float64 {
+		return func(x float64) float64 { return f(math.Abs(x), 3) }
+	}
+	for name, f := range map[string]struct{ fast, accurate func(float64) float64 }{
+		"FastAtan": {FastAtan, func(x float64) float64 { return Atan2(x, 1) }},
+		"FastExp2": {FastExp2, Exp2},
+		"FastLog2": {func(x float64) float64 { return FastLog2(math.Abs(x)) }, func(x float64) float64 { return Log2(math.Abs(x)) }},
+		"FastPow":  {cube(FastPow), cube(Pow)},
+	} {
+		different := 0
+		for i := range 40000 {
+			x := float64(i-20000) * 0.0003123456789
+			if got, want := f.fast(x), f.accurate(x); got != want {
+				different++
+				if math.Abs(got-want) > math.Abs(want)*0x1p-52 {
+					t.Fatalf("%s(%v) = %x, want %x", name, x, got, want)
+				}
+			}
+		}
+		if different > 800 {
+			t.Errorf("%s: %d results of 40000 are different", name, different)
+		}
+	}
+}
+
 // BenchmarkFastLog measures the fast function with different arguments.
 func BenchmarkFastLog(b *testing.B) {
 	x, sum := 1e-5, 0.
@@ -335,6 +375,9 @@ func TestSinglePrecision(t *testing.T) {
 		{"Log1032", Log1032, math.Inf(1), 0xceb1bccc},
 		{"Exp232", Exp232, 150, 0xec3e3b29},
 		{"Exp32", Exp32, 100, 0xc214ff4f},
+		{"Tanh32", Tanh32, math.Inf(1), 0x91cd7e53},
+		{"Tan32", Tan32, 2.3, 0x5b97da9c},
+		{"Erf32", Erf32, math.Inf(1), 0xbabbd1f2},
 		{"Pow32 base", func(x float32) float32 { return Pow32(x, 0.29) }, math.Inf(1), 0xdaf202cd},
 		{"Pow32 exponent", func(x float32) float32 { return Pow32(1.37, x) }, 300, 0x7a0a3bbf},
 	} {
