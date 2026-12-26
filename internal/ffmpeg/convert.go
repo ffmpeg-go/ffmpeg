@@ -18,13 +18,13 @@
 package ffmpeg
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"github.com/ffmpeg-go/ffmpeg/avcodec"
 	"github.com/ffmpeg-go/ffmpeg/avutil"
 	"github.com/ffmpeg-go/ffmpeg/internal/cmdutil"
 	"slices"
-	"sync/atomic"
 	"time"
 )
 
@@ -36,7 +36,7 @@ import (
 type conversion struct {
 	command *commandLine
 	log     *cmdutil.Logger
-	stop    *atomic.Bool // Another goroutine sets it to complete the output early.
+	context context.Context // Another goroutine cancels it to stop the inputs and complete the output early.
 
 	devices deviceSet
 	inputs  []*inputFile
@@ -162,7 +162,7 @@ func (c *conversion) open() error {
 
 // process converts all data.
 func (c *conversion) process() error {
-	for !c.stop.Load() {
+	for c.context.Err() == nil {
 		s := c.nextStream()
 		if s == nil {
 			return nil

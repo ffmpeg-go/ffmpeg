@@ -111,6 +111,13 @@ func (v sideDataView) showOfFrame(data avutil.FrameData, rate avutil.Rational) {
 		v.showLight(info.ContentLight)
 	case avcodec.FrameAmbientViewing:
 		v.showAmbient(info.AmbientViewing)
+	case avcodec.FrameICCProfile:
+		if info.Name != "" {
+			w.String("name", info.Name)
+		}
+		w.Integer("size", int64(len(info.Data)))
+	case avcodec.FrameEXIF:
+		w.Integer("size", int64(len(info.Data)))
 	}
 }
 

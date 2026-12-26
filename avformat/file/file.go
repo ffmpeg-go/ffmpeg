@@ -30,9 +30,9 @@ import (
 )
 
 func init() {
-	avformat.RegisterProtocol(&avformat.Protocol{Name: "file", Open: openFile})
-	avformat.RegisterProtocol(&avformat.Protocol{Name: "pipe", Open: openPipe})
-	avformat.RegisterProtocol(&avformat.Protocol{Name: "fd", Open: openDescriptor})
+	avformat.RegisterProtocol(&avformat.Protocol{Name: "file", Open: openFile, Allowed: "file,crypto,data"})
+	avformat.RegisterProtocol(&avformat.Protocol{Name: "pipe", Open: openPipe, Allowed: "crypto,data"})
+	avformat.RegisterProtocol(&avformat.Protocol{Name: "fd", Open: openDescriptor, Allowed: "crypto,data"})
 }
 
 // resource is an open file or pipe.
@@ -64,11 +64,11 @@ func (r *resource) Size() int64 {
 // openFile opens a path. The prefix "file:" is optional.
 //
 // Parameters: refer to [avformat.Protocol].
-func openFile(address string, write bool) (avformat.Resource, error) {
+func openFile(address string, a *avformat.Access) (avformat.Resource, error) {
 	path := strings.TrimPrefix(address, "file:")
 	var f *os.File
 	var err error
-	if write {
+	if isOutput(a) {
 		f, err = os.Create(path)
 	} else {
 		f, err = os.Open(path)
@@ -90,10 +90,10 @@ func openFile(address string, write bool) (avformat.Resource, error) {
 // openPipe opens "pipe:" or "pipe:NUMBER". The number is a file descriptor. A pipe is never seekable.
 //
 // Parameters: refer to [avformat.Protocol].
-func openPipe(address string, write bool) (avformat.Resource, error) {
+func openPipe(address string, a *avformat.Access) (avformat.Resource, error) {
 	number := strings.TrimPrefix(address, "pipe:")
 	if number == "" {
-		return &resource{File: standardStream(write), keep: true}, nil
+		return &resource{File: standardStream(isOutput(a)), keep: true}, nil
 	}
 	descriptor, err := strconv.ParseUint(number, 10, 31)
 	if err != nil {
@@ -109,17 +109,23 @@ func openPipe(address string, write bool) (avformat.Resource, error) {
 // openDescriptor opens "fd:", which is the standard input or output. It is seekable if it is a file.
 //
 // Parameters: refer to [avformat.Protocol].
-func openDescriptor(address string, write bool) (avformat.Resource, error) {
+func openDescriptor(address string, a *avformat.Access) (avformat.Resource, error) {
 	if address != "fd:" {
 		return nil, errors.New("the fd protocol does not support a file descriptor in the address")
 	}
-	f := standardStream(write)
+	f := standardStream(isOutput(a))
 	info, err := f.Stat()
 	if err != nil {
 		return nil, err
 	}
 	return &resource{File: f, seekable: info.Mode().IsRegular(), keep: true}, nil
 }
+
+// isOutput tells if the program writes to the resource.
+//
+// Parameters:
+//   - a: refer to [avformat.Protocol].
+func isOutput(a *avformat.Access) bool { return a.Direction&avformat.ForWriting != 0 }
 
 // standardStream returns the standard output or the standard input.
 //

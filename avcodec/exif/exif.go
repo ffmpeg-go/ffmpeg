@@ -283,6 +283,33 @@ func Matrix(orientation int) (m avcodec.DisplayMatrix, correct bool) {
 	return m, true
 }
 
+// Attach adds the properties of a camera to a frame.
+//
+// The frame gets a display matrix if the data has an orientation. Then the function removes the orientation from the data, so
+// that a program does not rotate the picture two times.
+//
+// Parameters:
+//   - f: the frame.
+//   - metadata: the function adds the properties to it.
+//   - data: the properties.
+//   - format: the format of the data.
+func Attach(f *avutil.Frame, metadata *avutil.Dict, data []byte, format Format) error {
+	d, err := Parse(data, format)
+	if err != nil {
+		return err
+	}
+	if e := d.Get(Orientation); e != nil && e.Type == Short && len(e.Integers()) > 0 {
+		if m, correct := Matrix(int(e.Integers()[0])); correct {
+			f.SideData = append(f.SideData, avcodec.FrameDisplayMatrix{DisplayMatrix: m})
+			d.Remove(Orientation)
+			data = d.Append(nil, TIFF)
+		}
+	}
+	d.AddTo(metadata)
+	f.SideData = append(f.SideData, avcodec.FrameEXIF{Data: string(data)})
+	return nil
+}
+
 // floats returns the values of an entry that contains floating-point numbers.
 func (e *Entry) floats() (values []float64) {
 	for data := range slices.Chunk(e.Data, typeSizes[e.Type].value) {

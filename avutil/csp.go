@@ -17,6 +17,8 @@
 
 package avutil
 
+import "math/big"
+
 // lumaCoefficients gives the parts of red, green and blue in the luma, multiplied by 100000.
 var lumaCoefficients = map[ColorSpace][3]float64{
 	SpaceFCC:       {30000, 59000, 11000},
@@ -122,6 +124,33 @@ var gamuts = map[ColorPrimaries]Gamut{
 func (v ColorPrimaries) Gamut() (g Gamut, ok bool) {
 	g, ok = gamuts[v]
 	return g, ok
+}
+
+// near tells if the sum of the differences between the coordinates of all colors is less than 1/1000.
+//
+// Parameters:
+//   - other: the other gamut.
+func (g Gamut) near(other Gamut) bool {
+	sum, difference := new(big.Rat), new(big.Rat)
+	add := func(a, b Rational) {
+		difference.Sub(big.NewRat(int64(a.Num), int64(a.Den)), big.NewRat(int64(b.Num), int64(b.Den)))
+		sum.Add(sum, difference.Abs(difference))
+	}
+	for _, pair := range [][2]Chromaticity{{g.Red, other.Red}, {g.Green, other.Green}, {g.Blue, other.Blue}, {g.White, other.White}} {
+		add(pair[0].X, pair[1].X)
+		add(pair[0].Y, pair[1].Y)
+	}
+	return sum.Cmp(big.NewRat(1, 1000)) < 0
+}
+
+// Primaries returns the color primaries that are almost the same as a gamut, or [PrimariesUnspecified].
+func (g Gamut) Primaries() ColorPrimaries {
+	for p := PrimariesBT709; p <= PrimariesEBU3213; p++ {
+		if known, ok := p.Gamut(); ok && g.near(known) {
+			return p
+		}
+	}
+	return PrimariesUnspecified
 }
 
 // DisplayGamma returns the exponent that is approximately the function of a display for a transfer function. The result is

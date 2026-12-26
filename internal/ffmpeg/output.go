@@ -19,6 +19,7 @@ package ffmpeg
 
 import (
 	"cmp"
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -40,6 +41,7 @@ type outputFile struct {
 	options    *fileOptions
 	format     *avformat.MuxerDescriptor
 	out        *avformat.Output
+	cancel     context.CancelFunc // It releases the resources of the context for the file.
 	streams    []outputStream
 
 	start    int64 // The value of the option -ss in microseconds, or avutil.NoTimestamp.
@@ -152,6 +154,13 @@ func (c *conversion) openOutput(o *fileOptions) error {
 		}
 	}
 	o.privateFor(&f.format.Descriptor, avformat.OutputOptionNames)
+	// An interrupt stops the attempt to open the file, but after that the program must be able to complete the file.
+	ctx, cancel := context.WithCancel(context.Background())
+	f.cancel = cancel
+	defer context.AfterFunc(c.context, cancel)()
+	f.out.Access = avformat.Access{
+		Direction: avformat.ForWriting, Context: ctx, Options: o.protocolOptions(f.format), Warn: f.out.Warn,
+	}
 	if err := o.checkPrivate(); err != nil {
 		return err
 	}
@@ -160,7 +169,7 @@ func (c *conversion) openOutput(o *fileOptions) error {
 		if err := c.checkOverwrite(path); err != nil {
 			return err
 		}
-		resource, err := avformat.OpenResource(path, true)
+		resource, err := f.out.Access.Open(path)
 		if err != nil {
 			return err
 		}
@@ -570,6 +579,7 @@ func (f *outputFile) close(failed bool) error {
 		f.packets.release()
 	}
 	closeErr := f.out.Close()
+	f.cancel()
 	if failed || err != nil {
 		return errors.Join(err, closeErr)
 	}

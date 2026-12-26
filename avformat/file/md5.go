@@ -32,17 +32,18 @@ func init() { avformat.RegisterProtocol(&avformat.Protocol{Name: "md5", Open: op
 // digest calculates the MD5 checksum of an output. It writes only this checksum.
 type digest struct {
 	hash.Hash
+	access  *avformat.Access
 	address string // The destination of the checksum, or empty for the standard output.
 }
 
 // openMD5 opens "md5:" or "md5:ADDRESS".
 //
 // Parameters: refer to [avformat.Protocol].
-func openMD5(address string, write bool) (avformat.Resource, error) {
-	if !write {
+func openMD5(address string, a *avformat.Access) (avformat.Resource, error) {
+	if !isOutput(a) {
 		return nil, errors.New("the md5 protocol is only for outputs")
 	}
-	return &digest{md5.New(), strings.TrimPrefix(address, "md5:")}, nil
+	return &digest{md5.New(), a, strings.TrimPrefix(address, "md5:")}, nil
 }
 
 // Close writes the checksum.
@@ -51,7 +52,7 @@ func (d *digest) Close() error {
 	if address == "" {
 		address = "pipe:"
 	}
-	out, err := avformat.OpenResource(address, true)
+	out, err := d.access.Open(address)
 	if err != nil {
 		return err
 	}

@@ -55,6 +55,7 @@ type chunkMuxer struct {
 type chunk struct {
 	avformat.Resource // It is always nil. The muxer only uses the methods below.
 	bytes.Buffer
+	access  *avformat.Access
 	pattern string // The address with the position of the number.
 	number  int64
 }
@@ -74,7 +75,7 @@ func (c *chunk) Close() error {
 	if err != nil {
 		return err
 	}
-	file, err := avformat.OpenResource(address, true)
+	file, err := c.access.Open(address)
 	if err != nil {
 		return err
 	}
@@ -112,7 +113,7 @@ func newChunkMuxer(out *avformat.Output, options *avutil.Options) (avformat.Muxe
 	if err != nil {
 		return nil, err
 	}
-	resource, err := avformat.OpenResource(header, true)
+	resource, err := out.Access.Open(header)
 	if err != nil {
 		return nil, err
 	}
@@ -144,7 +145,7 @@ func (m *chunkMuxer) WriteHeader() error { return nil }
 
 // startChunk starts a chunk.
 func (m *chunkMuxer) startChunk() {
-	m.inner.Writer = avformat.NewWriter(&chunk{pattern: m.out.Address, number: m.index})
+	m.inner.Writer = avformat.NewWriter(&chunk{access: &m.out.Access, pattern: m.out.Address, number: m.index})
 	m.index++
 	m.open = true
 }
