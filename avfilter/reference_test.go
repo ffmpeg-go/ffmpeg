@@ -2045,6 +2045,30 @@ func TestFrequencyReference(t *testing.T) {
 	}
 }
 
+// TestSpectrogramReference compares the filters that show the spectrum of sound over the time with FFmpeg.
+func TestSpectrogramReference(t *testing.T) {
+	const pair = "aevalsrc='sin(n/9)*(0.6+0.4*sin(t*9))|0.8*sin(n/7.3+t)*random(0)':d=0.9:s=44100,"
+	const four = "aevalsrc='sin(n/9)*0.5|sin(n/7)*0.9|random(0)-0.5|sin(n*n/5000)':c=quad:d=1.1:s=8000,"
+	graphs := []string{
+		pair + "showspectrum", pair + "showspectrum=s=200x128:slide=scroll:legend=1", pair + "showspectrum=s=30x128:slide=fullframe:legend=1:mode=separate",
+		pair + "showspectrum=s=128x100:slide=scroll:legend=1:orientation=horizontal:mode=separate", pair + "showspectrum=s=128x200:slide=rscroll:orientation=horizontal:scale=log",
+		pair + "showspectrum=s=200x128:slide=rscroll:overlap=0.7", pair + "showspectrum=s=50x128:slide=lreplace:overlap=1:win_func=blackman",
+		pair + "showspectrum=s=256x30:slide=lreplace:orientation=horizontal:fps=10", pair + "showspectrum=s=256x30:slide=fullframe:orientation=horizontal:legend=1",
+		pair + "showspectrum=s=100x128:data=phase:scale=lin", pair + "showspectrum=s=100x128:data=uphase:scale=cbrt", pair + "showspectrum=s=100x128:data=uphase:scale=4thrt:mode=separate:slide=scroll",
+		pair + "showspectrum=s=100x128:start=1000:stop=9000:legend=1", four + "showspectrum=s=128x100:start=100:stop=9000:orientation=horizontal:fscale=log:legend=1:slide=fullframe",
+		pair + "showspectrum=s=100x256:fscale=log:scale=5thrt:saturation=-2:rotation=0.3,format=yuva444p", pair + "showspectrum=s=100x128:gain=5:opacity=0.3:limit=-10:drange=70:scale=log:legend=1,format=yuva444p",
+		pair + "showspectrum=s=100x128:legend=1,format=rgb24",
+		pair + "showspectrumpic=s=500x256", pair + "showspectrumpic=s=500x256:mode=separate:color=channel:scale=sqrt", four + "showspectrumpic=s=512x130:mode=separate:orientation=horizontal:start=50:stop=3000",
+		four + "showspectrumpic=s=333x64:legend=0:fscale=log:gain=3", four + "showspectrumpic=s=10x32:orientation=horizontal:scale=lin:color=channel",
+	}
+	for _, color := range []string{"rainbow", "moreland", "nebulae", "fire", "fiery", "fruit", "cool", "magma", "green", "viridis", "plasma", "cividis", "terrain"} {
+		graphs = append(graphs, pair+"showspectrumpic=s=100x64:rotation=-0.1:color="+color)
+	}
+	for _, graph := range graphs {
+		filtertest.Compare(t, graph, avfilter.Formats{}, "-cpuflags", "0")
+	}
+}
+
 // TestPhaseReference compares the messages of the filter aphasemeter with FFmpeg.
 func TestPhaseReference(t *testing.T) {
 	const sound = "aevalsrc='sin(n/9)|if(lt(mod(t,3),1),sin(n/9),if(lt(mod(t,3),2),-sin(n/9),random(0)))':d=5.5:s=8000,"

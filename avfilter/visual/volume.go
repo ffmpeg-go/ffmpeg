@@ -19,6 +19,7 @@ package visual
 
 import (
 	"encoding/binary"
+	"iter"
 	"math"
 
 	"github.com/ffmpeg-go/ffmpeg/avfilter"
@@ -263,23 +264,37 @@ func (v *volumeMeter) drawTexts(picture *avutil.Frame) {
 //   - text: the text.
 //   - vertical: the text goes from the top to the bottom.
 func invertText(picture *avutil.Frame, x, y int, text string, vertical bool) {
+	for column, line := range textPixels(text, vertical) {
+		if column += x; column < picture.Width && line+y < picture.Height {
+			pixel := row(picture, line+y)[column*4:]
+			binary.LittleEndian.PutUint32(pixel, ^binary.LittleEndian.Uint32(pixel))
+		}
+	}
+}
+
+// textPixels returns the column and the row of each pixel in a text.
+//
+// Parameters:
+//   - text: the text.
+//   - vertical: the text goes from the top to the bottom.
+func textPixels(text string, vertical bool) iter.Seq2[int, int] {
 	font := draw.CGA
-	for i, character := range []byte(text) {
-		for line := range font.Height {
-			bits := font.Row(character, line)
-			for column := range 8 {
-				if bits>>(7-column)&1 == 0 {
-					continue
+	return func(yield func(x, y int) bool) {
+		for i, character := range []byte(text) {
+			for line := range font.Height {
+				bits := font.Row(character, line)
+				for column := range 8 {
+					if bits>>(7-column)&1 == 0 {
+						continue
+					}
+					x, y := i*8+column, line
+					if vertical {
+						x, y = font.Height-1-line, i*10+column
+					}
+					if !yield(x, y) {
+						return
+					}
 				}
-				px, py := x+i*8+column, y+line
-				if vertical {
-					px, py = x+font.Height-1-line, y+i*10+column
-				}
-				if px >= picture.Width || py >= picture.Height {
-					continue
-				}
-				pixel := row(picture, py)[px*4:]
-				binary.LittleEndian.PutUint32(pixel, ^binary.LittleEndian.Uint32(pixel))
 			}
 		}
 	}

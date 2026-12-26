@@ -72,10 +72,27 @@ type spectrum struct {
 //   - o: the options.
 //   - size, smallest: the default size and the smallest size of the window.
 func newSpectrum(o *avutil.Options, size, smallest int) spectrum {
-	return spectrum{
-		size:  o.Int("win_size", size, smallest, 65536),
-		shape: window.Function(o.NamedInt("win_func", int(window.Hann), 0, int(window.Kaiser), window.Names)),
-	}
+	return spectrum{size: o.Int("win_size", size, smallest, 65536), shape: windowShape(o)}
+}
+
+// windowShape reads the option win_func.
+//
+// Parameters:
+//   - o: the options.
+func windowShape(o *avutil.Options) window.Function {
+	return window.Function(o.NamedInt("win_func", int(window.Hann), 0, int(window.Kaiser), window.Names))
+}
+
+// shift moves the samples in a window and adds new ones at the end.
+//
+// Parameters:
+//   - samples: the samples in the window.
+//   - fresh: the new samples. If there are fewer than step, the others have the value 0.
+//   - step: the number of samples that leave the window.
+func shift(samples, fresh []float32, step int) {
+	copy(samples, samples[step:])
+	end := samples[len(samples)-step:]
+	clear(end[copy(end, fresh):])
 }
 
 // prepare makes the tables.
@@ -209,9 +226,7 @@ func (f *frequencyPlot) columns(i int, width float64) [2]int {
 // paint implements [painter].
 func (f *frequencyPlot) paint(s *screen, sound *avutil.Frame) (*avutil.Frame, error) {
 	for c, samples := range f.samples {
-		copy(samples, samples[s.samples:])
-		fresh := samples[f.size-s.samples:]
-		clear(fresh[copy(fresh, avutil.View[float32](sound.Data[c])[:sound.Samples]):])
+		shift(samples, avutil.View[float32](sound.Data[c])[:sound.Samples], s.samples)
 	}
 	out := s.output()
 	pts := avutil.RescaleTime(sound.PTS, s.context.Inputs[0].TimeBase, out.TimeBase)

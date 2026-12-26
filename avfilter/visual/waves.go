@@ -20,7 +20,6 @@ package visual
 import (
 	"encoding/binary"
 	"errors"
-	"io"
 	"math"
 
 	"github.com/ffmpeg-go/ffmpeg/avfilter"
@@ -50,9 +49,9 @@ func init() {
 		New: func(c *avfilter.Context, o *avutil.Options) (avfilter.Filter, error) {
 			size := avfilter.OptionSize(o, "size", [2]int{600, 240})
 			return &waveSummary{
-				pictureOutput: pictureOutput{context: c, width: size[0], height: size[1], rate: avutil.Rational{Num: 1, Den: 1}},
-				wavePen:       newWavePen(o, waveCentered),
-				peak:          o.NamedInt("filter", 0, 0, 1, map[string]int{"average": 0, "peak": 1}) == 1,
+				summary: newSummary(c, size),
+				wavePen: newWavePen(o, waveCentered),
+				peak:    o.NamedInt("filter", 0, 0, 1, map[string]int{"average": 0, "peak": 1}) == 1,
 			}, nil
 		},
 	})
@@ -371,11 +370,9 @@ func (w *waveHistory) paint(s *screen, sound *avutil.Frame) (*avutil.Frame, erro
 
 // waveSummary is the filter showwavespic. It makes one picture for the complete sound.
 type waveSummary struct {
-	pictureOutput
+	summary
 	*wavePen
-	peak   bool // Use the largest sample. If it is false, use the average.
-	sounds []*avutil.Frame
-	total  int
+	peak bool // Use the largest sample. If it is false, use the average.
 }
 
 // Negotiate implements [avfilter.Negotiator].
@@ -389,34 +386,8 @@ func (w *waveSummary) Negotiate() error {
 // ConfigureOutput implements [avfilter.OutputConfigurer].
 func (w *waveSummary) ConfigureOutput(out *avfilter.Link) error {
 	w.describe(out)
+	w.make = w.summarize
 	w.prepare(w.context.Inputs[0].Layout.Channels, w.height, out.PixelFormat == avutil.PixelFormatGRAY8, w.rate)
-	return nil
-}
-
-// Activate implements [avfilter.Activator].
-func (w *waveSummary) Activate() error {
-	if w.context.StopIfClosed() {
-		return nil
-	}
-	in, out := w.context.Inputs[0], w.context.Outputs[0]
-	for sound := in.Next(); sound != nil; sound = in.Next() {
-		w.sounds = append(w.sounds, sound)
-		w.total += sound.Samples
-	}
-	status, _ := in.Status()
-	if status == nil {
-		return w.context.ForwardRequest()
-	}
-	if status == io.EOF && len(w.sounds) > 0 {
-		picture, err := w.summarize()
-		if err != nil {
-			return err
-		}
-		if err := w.send(picture); err != nil {
-			return err
-		}
-	}
-	out.Finish(status, 1)
 	return nil
 }
 
@@ -478,12 +449,5 @@ func (w *waveSummary) measure(levels []int64, samples []int16) {
 			}
 		}
 		levels[c] = level
-	}
-}
-
-// Close implements [avfilter.Closer].
-func (w *waveSummary) Close() {
-	for _, sound := range w.sounds {
-		sound.Release()
 	}
 }

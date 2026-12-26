@@ -18,6 +18,7 @@
 package visual
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/ffmpeg-go/ffmpeg/avfilter"
@@ -32,6 +33,12 @@ type painter interface {
 	// paint returns the picture for a part of the sound. The time of the picture is in the time base of the input. If
 	// the result is nil, there is no picture for this part.
 	paint(s *screen, sound *avutil.Frame) (*avutil.Frame, error)
+}
+
+// finisher is a [painter] that has more to do at the end of the sound.
+type finisher interface {
+	// finish returns the last picture and the end time in the time base of the output. The picture can be nil.
+	finish(s *screen) (*avutil.Frame, int64)
 }
 
 // pictureOutput sends pictures to the last output of a filter. The filters of this package embed it.
@@ -67,17 +74,21 @@ type kind struct {
 	samples           []avutil.SampleFormat
 	pixels            []avutil.PixelFormat // The default is RGBA.
 	stereo            bool                 // The filter accepts stereo sound only.
+	ownRate           bool                 // The painter sets the rate of the pictures. There is no option for it.
 	make              func(o *avutil.Options) (painter, error)
 }
 
 // register adds filters to the list of filters.
 //
 // Parameters:
-//   - kinds: the filters. Each one also gets the options rate and size.
+//   - kinds: the filters. They also get the options rate and size, if the painter does not have its own.
 func register(kinds ...kind) {
 	for _, k := range kinds {
-		aliases := map[string]string{"r": "rate"}
-		options := append([]string{"rate"}, k.options...)
+		aliases, options := map[string]string{}, slices.Clone(k.options)
+		if !k.ownRate {
+			aliases["r"] = "rate"
+			options = append(options, "rate")
+		}
 		if k.size != [2]int{} {
 			aliases["s"] = "size"
 			options = append(options, "size")
@@ -160,7 +171,16 @@ func (s *screen) Activate() error {
 		return s.send(picture)
 	}
 	if status, pts := in.Status(); status != nil {
-		out.Finish(status, avutil.RescaleTime(pts, in.TimeBase, out.TimeBase))
+		pts = avutil.RescaleTime(pts, in.TimeBase, out.TimeBase)
+		if f, ok := s.painter.(finisher); ok {
+			var picture *avutil.Frame
+			if picture, pts = f.finish(s); picture != nil {
+				if err := s.send(picture); err != nil {
+					return err
+				}
+			}
+		}
+		out.Finish(status, pts)
 		return nil
 	}
 	if in.QueuedSamples() >= s.samples {
