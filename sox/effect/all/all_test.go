@@ -85,6 +85,7 @@ var examples = []string{
 	"spectrogram -o " + os.DevNull,
 	"noiseprof",
 	"noisered testdata/noise.txt",
+	"speexdsp",
 }
 
 // BenchmarkEffects measures the examples.
@@ -103,14 +104,7 @@ func TestBufferSize(t *testing.T) {
 					}
 					c.Rate = frames / 10
 				}
-				in := c.Input()
-				want, _ := soxtest.Run(t, c, in)
-				for _, size := range []int{3, 7, 100} {
-					c.BufferSize = size
-					if got, _ := soxtest.Run(t, c, in); !slices.Equal(got, want) {
-						t.Errorf("%d frames: the output changes with a buffer of %d samples", frames, size)
-					}
-				}
+				soxtest.CheckBufferSizes(t, c)
 			}
 			if !strings.HasPrefix(text, "fade") {
 				soxtest.Run(t, soxtest.Case{Effects: text}, nil) // A sound without samples must not cause a failure.
@@ -146,6 +140,7 @@ func TestErrors(t *testing.T) {
 		"spectrogram 1", "spectrogram -k", "spectrogram -x 99", "spectrogram -x 200 -X 9 -d 1", "spectrogram -y 100 -Y 300",
 		"spectrogram -L -R 0:9k", "spectrogram -R 100", "spectrogram -R 9:x", "spectrogram -R 9:8", "spectrogram -w H", "spectrogram -d x",
 		"spectrogram -S x", "spectrogram -S 2", "spectrogram -f 44100", "spectrogram -Z 101", "noiseprof 1 2", "noiseprof testdata/missing/file", "noisered testdata/missing.txt", "noisered testdata/noise.txt 2",
+		"speexdsp 1", "speexdsp -x", "speexdsp -agc 0", "speexdsp -denoise 101", "speexdsp -spf", "speexdsp -spf -agc", "speexdsp -fps x",
 	} {
 		args := soxtest.Split(text)[0]
 		chain := soxtest.NewChain(t, soxtest.Case{}, 88200)
@@ -161,18 +156,22 @@ func TestLedger(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	done, total := 0, 0
-	for _, row := range regexp.MustCompile(`(?m)^\| `+"`(\\w+)`"+` \| (\w+) \|`).FindAllStringSubmatch(string(text), -1) {
+	done, total, separate := 0, 0, 0
+	for _, row := range regexp.MustCompile(`(?m)^\| `+"`(\\w+)`"+` \| (\w+) \| (.*?) \|`).FindAllStringSubmatch(string(text), -1) {
 		total++
 		if row[2] == "done" {
 			done++
+		}
+		if strings.HasPrefix(row[3], "`dolby/") {
+			separate++ // A separate module has this effect.
+			continue
 		}
 		if registered := effect.Find(row[1]) != nil; registered != (row[2] == "done") {
 			t.Errorf("%s: the ledger shows %q, but the effect is registered: %t", row[1], row[2], registered)
 		}
 	}
-	if registered := len(slices.Collect(effect.All())); done != registered {
-		t.Errorf("the ledger has %d effects that are done, but %d are registered", done, registered)
+	if registered := len(slices.Collect(effect.All())); done-separate != registered {
+		t.Errorf("the ledger has %d effects of this module that are done, but %d are registered", done-separate, registered)
 	}
 	if summary := fmt.Sprintf("%d of %d effects", done, total); !strings.Contains(string(text), summary) {
 		t.Errorf("the summary of the ledger must contain %q", summary)

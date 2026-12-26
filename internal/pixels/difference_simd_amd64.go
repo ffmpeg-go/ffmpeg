@@ -22,6 +22,7 @@ import "simd/archsimd"
 
 func init() {
 	sumByteDifferences.Add("avx2", sumDifferencesAVX2, archsimd.X86.AVX2())
+	sumWordDifferences.Add("avx2", sumWordDifferencesAVX2, archsimd.X86.AVX2())
 	sumByteSquares.Add("avx2", sumSquaresAVX2, archsimd.X86.AVX2())
 }
 
@@ -40,6 +41,34 @@ func sumDifferencesAVX2(a, b []uint8) uint64 {
 		a, b = a[16:], b[16:]
 	}
 	total := half.GetElem(0) + half.GetElem(1)
+	archsimd.ClearAVXUpperBits()
+	return total + sumDifferences(a, b)
+}
+
+// sumWordDifferencesAVX2 is [sumDifferences] with vectors.
+//
+// Parameters: refer to sumDifferences.
+func sumWordDifferencesAVX2(a, b []uint16) uint64 {
+	const block = 1 << 18 // The sums of a larger block do not fit in 32 bits.
+	low := archsimd.BroadcastUint32x8(65535)
+	total := uint64(0)
+	for len(a) >= 16 {
+		sum := archsimd.Uint32x8{}
+		size := min(len(a), block) &^ 15
+		p, q := a[:size], b[:size]
+		for len(p) >= 16 && len(q) >= 16 {
+			v, w := archsimd.LoadUint16x16(p), archsimd.LoadUint16x16(q)
+			pairs := v.Max(w).Sub(v.Min(w)).ReshapeToUint32s()
+			sum = sum.Add(pairs.And(low)).Add(pairs.ShiftAllRight(16))
+			p, q = p[16:], q[16:]
+		}
+		var parts [8]uint32
+		sum.Store(parts[:])
+		for _, v := range parts {
+			total += uint64(v)
+		}
+		a, b = a[size:], b[size:]
+	}
 	archsimd.ClearAVXUpperBits()
 	return total + sumDifferences(a, b)
 }

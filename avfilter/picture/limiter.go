@@ -13,7 +13,7 @@
 // MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
 // Lesser General Public License for more details.
 
-// Ported to Go from libavfilter/vf_limiter.c, libavfilter/vf_lumakey.c and libavfilter/vf_pixelize.c in FFmpeg 9.1.
+// Ported to Go from libavfilter/vf_limiter.c, libavfilter/vf_lumakey.c, libavfilter/vf_pixelize.c and libavfilter/vf_maskfun.c in FFmpeg 9.1.
 
 package picture
 
@@ -54,6 +54,14 @@ func init() {
 			p := &pixelize{planeFilter: newPlaneFilter(c, o), width: o.Int("width", 16, 1, 1024), height: o.Int("height", 16, 1, 1024)}
 			p.mode = avutil.Choice(o, "mode", blockMean, map[string]blockMode{"avg": blockMean, "min": blockSmallest, "max": blockLargest})
 			return p, nil
+		},
+	})
+	avfilter.Register(&avfilter.Descriptor{
+		Name: "maskfun", Description: "Create Mask.", Options: []string{"low", "high", "planes", "fill", "sum"},
+		Inputs: avfilter.VideoPads, Outputs: avfilter.VideoPads, Timeline: avfilter.GenericTimeline,
+		New: func(c *avfilter.Context, o *avutil.Options) (avfilter.Filter, error) {
+			number := func(name string, value int) int { return o.Int(name, value, 0, 65535) }
+			return &maskMaker{planeFilter: newPlaneFilter(c, o), low: number("low", 10), high: number("high", 10), fill: number("fill", 0), mean: number("sum", 10)}, nil
 		},
 	})
 }
@@ -289,4 +297,91 @@ func combineBlock[T uint8 | uint16](result uint64, row []T, mode blockMode) uint
 		}
 	}
 	return result
+}
+
+// maskMaker makes the dark pixels black and the bright pixels white. A picture that is too bright becomes a picture with one color.
+type maskMaker struct {
+	planeFilter
+	low, high int // Values up to low become 0. Values above high become the largest value.
+	fill      int // The value of all pixels of a picture that is too bright.
+	mean      int // The mean value of a picture that is too bright.
+	table     *pixels.Table
+}
+
+// ConfigureInput implements [avfilter.InputConfigurer].
+func (m *maskMaker) ConfigureInput(in *avfilter.Link) error {
+	depth := in.PixelFormat.Descriptor().Component[0].Depth
+	m.table = pixels.NewTable(depth, func(v int) int {
+		switch {
+		case v <= m.low:
+			return 0
+		case v > m.high:
+			return 1<<depth - 1
+		}
+		return v
+	})
+	return nil
+}
+
+// FilterFrame implements [avfilter.FrameFilter].
+func (m *maskMaker) FilterFrame(_ *avfilter.Link, frame *avutil.Frame) error {
+	if m.tooBright(frame) {
+		return m.pushFill(frame)
+	}
+	return pixels.Edit(m.Context, frame, func(frame *avutil.Frame) {
+		rows := pixels.PlaneRows(frame)
+		size := frame.PixelFormat.Descriptor().Component[0].Step
+		m.each(frame, func(plane int) {
+			for y := range rows[plane].Height {
+				m.table.Apply(rows[plane].Row(y), size)
+			}
+		})
+	})
+}
+
+// tooBright compares the sum of the selected planes with the limit.
+//
+// Parameters:
+//   - frame: the picture.
+func (m *maskMaker) tooBright(frame *avutil.Frame) bool {
+	sum, limit := 0, 0
+	wide := frame.PixelFormat.Descriptor().Component[0].Depth > 8
+	m.each(frame, func(plane int) {
+		width, height := pixels.PlaneSize(frame, plane)
+		limit += m.mean * width * height
+		for y := range height {
+			if wide {
+				sum += sumRow(pixels.PlaneRow[uint16](frame, plane, y, width))
+			} else {
+				sum += sumRow(pixels.PlaneRow[uint8](frame, plane, y, width))
+			}
+		}
+	})
+	return m.selected != 0 && sum >= limit
+}
+
+// pushFill sends a picture with one color.
+//
+// Parameters:
+//   - frame: the picture that it replaces.
+func (m *maskMaker) pushFill(frame *avutil.Frame) error {
+	defer frame.Release()
+	link := m.Context.Outputs[0]
+	out, err := link.NewVideoFrame()
+	if err != nil {
+		return err
+	}
+	out.PTS = frame.PTS
+	depth := out.PixelFormat.Descriptor().Component[0].Depth
+	fill := min(m.fill, 1<<depth-1)
+	for _, rows := range pixels.PlaneRows(out) {
+		for y := range rows.Height {
+			if depth > 8 {
+				fillRow(avutil.View[uint16](rows.Row(y)), uint16(fill))
+			} else {
+				fillRow(rows.Row(y), uint8(fill))
+			}
+		}
+	}
+	return link.Push(out)
 }

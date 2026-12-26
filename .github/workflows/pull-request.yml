@@ -30,6 +30,8 @@ jobs:
         run: test -z "$(gofmt -l . | tee /dev/stderr)"
       - name: Find fused operations
         run: go run ./tools/cmd/fused $(go list -m -f '{{.Dir}}/...')
+      - name: Find AVX-512 instructions in AVX2 code
+        run: go run ./tools/cmd/avx2 $(go list -m -f '{{.Dir}}/...')
       - name: Check the parity ledger
         run: go run ./tools/cmd/parity check
       - name: Find the affected packages
@@ -61,3 +63,26 @@ jobs:
           packages: ${{ needs.select.outputs.packages }}
           reference: ${{ needs.select.outputs.reference }}
           sox-reference: ${{ needs.select.outputs.sox-reference }}
+
+  # The branch rule for main requires this check. A skipped matrix job does not
+  # report its expanded names, so this job reports one result for all jobs.
+  passed:
+    name: CI passed
+    needs: [select, test]
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check the results
+        env:
+          SELECT: ${{ needs.select.result }}
+          TEST: ${{ needs.test.result }}
+          PACKAGES: ${{ needs.select.outputs.packages }}
+        run: |
+          echo "select: $SELECT, test: $TEST"
+          test "$SELECT" = success || exit 1
+          # The test job can be skipped only when no package is affected.
+          if test -z "$PACKAGES"; then
+            test "$TEST" = skipped
+          else
+            test "$TEST" = success
+          fi

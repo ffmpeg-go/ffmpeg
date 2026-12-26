@@ -1,6 +1,6 @@
 # Parity with SoX
 
-The port follows sox_ng 14.9.0.1. It has 66 of 69 effects.
+The port follows sox_ng 14.9.0.1. It has 68 of 69 effects.
 
 An effect is `done` when its output agrees with the C version. A test compares this list with the effects in the module, so update the list when you add an effect. These effects are not a part of the [FFmpeg parity report](../parity/README.md).
 
@@ -22,7 +22,7 @@ An effect is `done` when its output agrees with the C version. A test compares t
 | `deemph` | done | `effect/filter` | `biquads.c` |  |
 | `delay` | done | `effect/channel` | `delay.c` |  |
 | `dither` | done | `effect/dither` | `dither.c` |  |
-| `dolbyb` | todo |  | `dolbyb.c` | Its licence is GPL 2 only. It needs its own module. |
+| `dolbyb` | done | `dolby/typeb` | `dolbyb.c` | Its licence is GPL 2 only. It is in the [module for tapes](dolby/README.md). |
 | `dop` | done | `effect/dither` | `dop.c` |  |
 | `downsample` | done | `effect/edit` | `downsample.c` |  |
 | `earwax` | done | `effect/channel` | `earwax.c` |  |
@@ -61,7 +61,7 @@ An effect is `done` when its output agrees with the C version. A test compares t
 | `softvol` | done | `effect/level` | `softvol.c` |  |
 | `spectrogram` | done | `effect/spectrogram` | `spectrogram.c` | The test compares the pixels of the pictures. |
 | `speed` | done | `effect/tempo` | `speed.c` |  |
-| `speexdsp` | todo |  | `speexdsp.c` | It needs the library SpeexDSP. |
+| `speexdsp` | done | `effect/noise` | `speexdsp.c` | It includes a port of a part of the library SpeexDSP. |
 | `splice` | done | `effect/edit` | `splice.c` |  |
 | `stat` | done | `effect/analysis` | `stat.c` |  |
 | `stats` | done | `effect/analysis` | `stats.c` |  |

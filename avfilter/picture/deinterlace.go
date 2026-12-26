@@ -521,4 +521,4 @@ func bwdifMiddlePlain(dst []uint16, r *fieldRows, first, last int, _ bool) {
 //
 // Parameters:
 //   - a, b: the numbers.
-func distance(a, b int) int { return max(a-b, b-a) }
+func distance[T int | int32](a, b T) T { return max(a-b, b-a) }

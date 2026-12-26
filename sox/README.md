@@ -6,7 +6,7 @@ This module is a port of [SoX](https://codeberg.org/sox_ng/sox_ng), the audio to
 
 ## Status
 
-The port has 66 of the 69 effects. They give the same sound as the C version. The [list of effects](PARITY.md) shows which ones are ready. The `sox` command and the file formats come next.
+The port has 68 of the 69 effects. They give the same sound as the C version. The [list of effects](PARITY.md) shows which ones are ready. The `sox` command and the file formats come next.
 
 ## Use it in a program
 
@@ -27,6 +27,8 @@ err = chain.Run(source, destination)
 ## Licence
 
 The licence is the GPL, version 2 or later. A program that includes this module must follow it. The other parts of ffmpeg-go do not need this module.
+
+The [Dolby noise reduction for tapes](dolby/README.md) is a separate module with the GPL, version 2 only.
 
 ## More information
 

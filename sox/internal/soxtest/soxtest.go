@@ -142,6 +142,23 @@ func Compare(t *testing.T, cases []Case) {
 	}
 }
 
+// CheckBufferSizes checks that the output of the port does not depend on the size of the buffers.
+//
+// Parameters:
+//   - t: the test.
+//   - c: the effects and the sound.
+func CheckBufferSizes(t *testing.T, c Case) {
+	t.Helper()
+	in := c.Input()
+	want, _ := Run(t, c, in)
+	for _, size := range []int{3, 7, 100} {
+		c.BufferSize = size
+		if got, _ := Run(t, c, in); !slices.Equal(got, want) {
+			t.Errorf("%d frames: the output changes with a buffer of %d samples", c.Frames, size)
+		}
+	}
+}
+
 // CompareReports tests that the port and the C version write the same text about a sound.
 //
 // Parameters:
