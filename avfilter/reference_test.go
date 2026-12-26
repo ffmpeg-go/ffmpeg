@@ -1038,8 +1038,8 @@ func TestCombineReference(t *testing.T) {
 
 // TestRateReference compares the messages of the filter that measures changes of the frame rate with FFmpeg.
 func TestRateReference(t *testing.T) {
-	// FFmpeg makes a graph without frames first.
-	empty := regexp.MustCompile(`(?m)^\[Parsed_vfrdet_\d\] VFR:-nan \(0/0\)\n`)
+	// FFmpeg makes a graph without frames first. The processor selects the sign of the result.
+	empty := regexp.MustCompile(`(?m)^\[Parsed_vfrdet_\d\] VFR:-?nan \(0/0\)\n`)
 	for _, text := range []string{"vfrdet", "select=not(mod(n\\,3))+eq(n\\,4),vfrdet", "setpts=N*N/10/TB,vfrdet"} {
 		filtertest.CompareMessages(t, "testsrc2=d=1:s=64x64:r=10,"+text, empty)
 	}
