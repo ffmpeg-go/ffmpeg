@@ -64,6 +64,7 @@ The tests in `x264/libx264` compare the packets for approximately 130 groups of 
 
 - There is no code for OpenCL. The encoder accepts the options for OpenCL and for the instructions of the processor, but they have no effect.
 - The option `cpu-independent` of x264 is always on, thus the output does not depend on the processor. The usual output of x264 with assembly code is a little different.
+- With slice threads, x264 without assembly code sometimes makes a different stream: 13 of 400 runs on a computer with a high load. The port made the same stream in all runs.
 - If threads and a limit for the buffer (`-bufsize`) are used together, the output of x264 can be different each time. The output of the port can also change then.
 - The command shows the warnings of x264 when the encoder starts. It does not show the other messages, such as the table with the statistics at the end.
 - FFmpeg stops with a failure for gray pictures with `-flags +psnr`. The port calculates the quality of the luma.

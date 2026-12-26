@@ -133,14 +133,15 @@ var badOptions = []string{
 	"-x264opts ref=abc",
 }
 
-// files has complete commands that must give the same file as the C version.
+// files has complete commands that must give the same file as the C version. There is no command with threads for slices, because the
+// C version sometimes gives a different result with them. [TestChecksums] examines this method.
 var files = []string{
 	"-threads 1 -f mp4", "-threads 1 -f mov", "-threads 1 -f matroska", "-c:v h264 -threads 1 -f nut", "-c:v libx264 -threads 1 -f mpegts",
 	"-c:v libx264 -threads 1 -f h264", "-c:v libx264 -threads 1 -flags +ildct -vf setfield=tff -f mov",
 	"-c:v libx264 -threads 1 -f mp4 -x264-params annexb=0", "-c:v libx264 -threads 1 -b:v 500k -maxrate 600k -bufsize 700k -f mp4",
 	"-c:v libx264 -threads 1 -color_primaries bt2020 -color_trc smpte2084 -colorspace bt2020nc -pix_fmt yuv420p10le -f matroska",
 	"-c:v libx264rgb -threads 1 -f nut", "-c:v libx264rgb -threads 1 -qp 0 -pix_fmt rgb24 -f h264", "-c:v libx264rgb -threads 1 -pix_fmt bgr0 -flags +psnr -f nut",
-	"-c:v libx264 -threads 2 -f mp4", "-c:v libx264 -threads 5 -b:v 300k -flags +psnr -ssim 1 -f nut", "-c:v libx264 -threads 4 -thread_type slice -f nut",
+	"-c:v libx264 -threads 2 -f mp4", "-c:v libx264 -threads 5 -b:v 300k -flags +psnr -ssim 1 -f nut",
 }
 
 // convert runs a command in a new directory, and returns the contents of all files that the command makes.
