@@ -2091,6 +2091,20 @@ func TestWaveletReference(t *testing.T) {
 	}
 }
 
+// TestConstantQReference compares the filter showcqt with FFmpeg.
+func TestConstantQReference(t *testing.T) {
+	const pair = "aevalsrc='sin(n/9)*(0.6+0.4*sin(t*9))|0.8*sin(n/7.3+t)*random(0)':d=0.5:s=44100,"
+	for _, graph := range []string{
+		pair + "showcqt", pair + "showcqt=s=960x540:count=3:fps=30,format=rgb24", pair + "showcqt=s=320x180:sono_g=1:bar_g=2:bar_t=0.5,format=yuv422p",
+		pair + "showcqt=s=480x270:sono_g=4:bar_g=5:bar_t=0,format=yuv444p", pair + "showcqt=s=640x400:csp=bt709:bar_h=100:axis_h=40:attack=0.05:tc=0.3",
+		pair + "showcqt=s=640x400:sono_h=0:fcount=1:sono_v=9*b_weighting(f):bar_v=a_weighting(f)*4+sono_v,format=rgb24", pair + "showcqt=fullhd=0:axis=0:csp=bt2020ncl:cscheme=0.1|0.2|0.3|0.4|0.5|1",
+		pair + "showcqt=s=640x400:basefreq=100:endfreq=5000:axis_h=20:count=1:fps=17:tlength=0.05+10/f", pair + "showcqt=s=320x200:bar_h=0:csp=fcc:fontcolor=r(1)+g(midi(f)/128):axis_h=32",
+		pair + "aformat=r=8000,showcqt=s=320x200:csp=smpte240m:sono_h=100:tlength=0.2:gamma=7",
+	} {
+		filtertest.Compare(t, graph, avfilter.Formats{}, "-cpuflags", "0")
+	}
+}
+
 // TestPhaseReference compares the messages of the filter aphasemeter with FFmpeg.
 func TestPhaseReference(t *testing.T) {
 	const sound = "aevalsrc='sin(n/9)|if(lt(mod(t,3),1),sin(n/9),if(lt(mod(t,3),2),-sin(n/9),random(0)))':d=5.5:s=8000,"

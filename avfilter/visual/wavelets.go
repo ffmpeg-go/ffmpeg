@@ -123,7 +123,7 @@ func (c frequencyCurve) frequency(x float32) (hertz, slope float32) {
 		return hertz, squareRoot(float32(hertz*hertz)+360000) / 6
 	case frequencyMel:
 		hertz = float32(700 * (libm.Pow32(10, x/2595) - 1))
-		return hertz, float32(float32(hertz+700) * math.Ln10) / 2595
+		return hertz, float32(float32(hertz+700)*math.Ln10) / 2595
 	case frequencyERB:
 		hertz = 676170.4/(47.06538-libm.Exp32(x*.08950404)) - 14678.49
 		return hertz, (float32(hertz*hertz) + float32(14990.4*hertz) + 4577850) / 160514
