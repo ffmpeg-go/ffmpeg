@@ -24,6 +24,7 @@ import (
 	"simd/archsimd"
 
 	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/ffmpeg-go/ffmpeg/internal/pixels"
 )
 
 // The functions in this file join products and change the size of the samples. The portable vector package cannot do
@@ -38,12 +39,22 @@ func init() {
 	scaleWords.Add("avx2", scaleWordsAVX2, supported)
 	mixWords.Add("avx2", mixWordsAVX2, supported)
 	packBytes.Add("avx2", packBytesAVX2, supported)
+	mixBytes.Add("avx2", mixBytesAVX2, supported)
+	addAssembly() // This is last, because the assembly code is the fastest.
 }
 
 // scaleBytesAVX2 is [scaleLine] with vectors.
 //
 // Parameters: refer to [scaleLine].
 func scaleBytesAVX2(dst []int16, src []uint8, bank *filterBank, shift int) {
+	if len(bank.short) > 0 {
+		scaleShortAVX2(dst, src, bank, shift)
+		return
+	}
+	if bank.size <= vectorSize {
+		scaleEightAVX2(dst, src, bank, shift)
+		return
+	}
 	shifts := archsimd.BroadcastUint32x4(uint32(shift))
 	size := bank.paddedSize()
 	done, filters := 0, bank.padded
@@ -53,6 +64,57 @@ func scaleBytesAVX2(dst []int16, src []uint8, bank *filterBank, shift int) {
 		a, b := sumBytes(src[p[0]:], f[:size]), sumBytes(src[p[1]:], f[size:2*size])
 		c, d := sumBytes(src[p[2]:], f[2*size:3*size]), sumBytes(src[p[3]:], f[3*size:])
 		storeWords(dst[done:], a.ConcatAddPairs(b).ConcatAddPairs(c.ConcatAddPairs(d)).ShiftRight(shifts))
+	}
+	archsimd.ClearAVXUpperBits()
+	scaleRemainder(dst, src, bank, shift, done)
+}
+
+// scaleShortAVX2 is [scaleLine] for filters with [shortSize] coefficients.
+//
+// Parameters: refer to scaleLine.
+func scaleShortAVX2(dst []int16, src []uint8, bank *filterBank, shift int) {
+	shifts := archsimd.BroadcastUint32x8(uint32(shift))
+	done := 0
+	for end := bank.groupsBefore(len(dst), len(src)-shortSize) &^ 7; done < end; done += 8 {
+		p := (*[8]int32)(bank.positions[done:])
+		// sums returns the four parts of two sums in each half.
+		sums := func(i int) archsimd.Int32x8 {
+			four := archsimd.BroadcastUint32x4(binary.LittleEndian.Uint32(src[p[i]:])).
+				SetElem(1, binary.LittleEndian.Uint32(src[p[i+1]:])).
+				SetElem(2, binary.LittleEndian.Uint32(src[p[i+2]:])).
+				SetElem(3, binary.LittleEndian.Uint32(src[p[i+3]:]))
+			filters := archsimd.LoadInt16x16(bank.short[(done+i)*shortSize:])
+			return four.AsUint8x16().ExtendToUint16().BitsToInt16().DotProductPairs(filters)
+		}
+		// The addition gives the samples 0, 1, 4, 5, 2, 3, 6, 7.
+		v := sums(0).ConcatAddPairsGrouped(sums(4)).ShiftRight(shifts)
+		a, b := v.GetLo().ToBits().AsUint64x2(), v.GetHi().ToBits().AsUint64x2()
+		words := a.InterleaveLo(b).AsInt32x4().SaturateToInt16Concat(a.InterleaveHi(b).AsInt32x4())
+		words.StoreArray((*[8]int16)(dst[done:]))
+	}
+	archsimd.ClearAVXUpperBits()
+	scaleRemainder(dst, src, bank, shift, done)
+}
+
+// scaleEightAVX2 is [scaleLine] for filters with eight coefficients.
+//
+// Parameters: refer to scaleLine.
+func scaleEightAVX2(dst []int16, src []uint8, bank *filterBank, shift int) {
+	shifts := archsimd.BroadcastUint32x4(uint32(shift))
+	done := 0
+	for end := bank.groupsBefore(len(dst), len(src)-vectorSize); done < end; done += 4 {
+		p := (*[4]int32)(bank.positions[done:])
+		// sums returns the four parts of a sum in each half.
+		sums := func(i int) archsimd.Int32x8 {
+			two := archsimd.BroadcastUint64x2(binary.LittleEndian.Uint64(src[p[i]:])).
+				SetElem(1, binary.LittleEndian.Uint64(src[p[i+1]:]))
+			filters := archsimd.LoadInt16x16(bank.padded[(done+i)*vectorSize:])
+			return two.AsUint8x16().ExtendToUint16().BitsToInt16().DotProductPairs(filters)
+		}
+		pairs := sums(0).ConcatAddPairsGrouped(sums(2)) // Two parts of the sums 0 and 2, and then of the sums 1 and 3.
+		even, odd := pairs.GetLo(), pairs.GetHi()
+		v := even.ConcatAddPairs(odd) // The samples 0, 2, 1, 3.
+		storeWords(dst[done:], v.InterleaveLo(v.AsUint64x2().InterleaveHi(v.AsUint64x2()).AsInt32x4()).ShiftRight(shifts))
 	}
 	archsimd.ClearAVXUpperBits()
 	scaleRemainder(dst, src, bank, shift, done)
@@ -143,13 +205,48 @@ func mixWordsAVX2(dst []int32, lines [][]int16, filter []int16, bias *[8]int32, 
 		sum.ShiftRight(shifts).Store(dst[x:])
 	}
 	archsimd.ClearAVXUpperBits()
-	if width < len(dst) {
-		rest := make([][]int16, len(lines))
-		for i := range rest {
-			rest[i] = lines[i][width:]
-		}
-		mixPlain(dst[width:], rest, filter, bias, shift)
+	mixPlain(dst[width:], rowsFrom(lines, width), filter, bias, shift)
+}
+
+// rowsFrom returns the parts of rows from a position.
+//
+// Parameters:
+//   - lines: the rows.
+//   - x: the position.
+func rowsFrom(lines [][]int16, x int) [][]int16 {
+	rest := make([][]int16, len(lines))
+	for i := range rest {
+		rest[i] = lines[i][x:]
 	}
+	return rest
+}
+
+// mixBytesAVX2 is [mixBytesPlain] with vectors.
+//
+// Parameters: refer to [mixBytes].
+func mixBytesAVX2(dst []byte, lines [][]int16, filter []int16, bias *[8]int32, shift int) {
+	const group = 2 * vectorSize
+	width := len(dst) &^ (group - 1)
+	shifts, zero := archsimd.BroadcastUint32x8(uint32(shift)), archsimd.BroadcastInt16x16(0)
+	low := archsimd.LoadInt32x4Array((*[4]int32)(bias[:]))
+	high := archsimd.LoadInt32x4Array((*[4]int32)(bias[4:]))
+	firstLow, firstHigh := zero.AsInt32x8().SetLo(low).SetHi(low), zero.AsInt32x8().SetLo(high).SetHi(high)
+	for x := 0; x < width; x += group {
+		a, b := firstLow, firstHigh
+		for i := 0; i < len(filter); i += 2 {
+			row, below, scale := archsimd.LoadInt16x16(lines[i][x:]), zero, int32(filter[i])&0xFFFF
+			if i+1 < len(filter) {
+				below, scale = archsimd.LoadInt16x16(lines[i+1][x:]), scale|int32(filter[i+1])<<16
+			}
+			pair := archsimd.BroadcastInt32x8(scale).AsInt16x16()
+			a = a.Add(row.InterleaveLoGrouped(below).DotProductPairs(pair))
+			b = b.Add(row.InterleaveHiGrouped(below).DotProductPairs(pair))
+		}
+		words := a.ShiftRight(shifts).SaturateToInt16ConcatGrouped(b.ShiftRight(shifts))
+		pixels.LimitToBytes(words).StoreArray((*[group]uint8)(dst[x:]))
+	}
+	archsimd.ClearAVXUpperBits()
+	mixBytesPlain(dst[width:], rowsFrom(lines, width), filter, bias, shift)
 }
 
 // packBytesAVX2 is [packPlain] with vectors.

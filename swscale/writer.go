@@ -142,6 +142,22 @@ func mixPlain[T line](dst []int32, lines [][]T, filter []int16, bias *[8]int32, 
 	}
 }
 
+// mixBytes does the work of [mix] and [packBytes]. The parameters are the output and the other parameters of mix.
+var mixBytes = kernel.New(mixBytesPlain)
+
+// mixBytesPlain is [mixBytes] without vectors.
+//
+// Parameters: refer to mixBytes.
+func mixBytesPlain(dst []byte, lines [][]int16, filter []int16, bias *[8]int32, shift int) {
+	for x := range dst {
+		sum := bias[x&7]
+		for i, c := range filter {
+			sum += int32(lines[i][x]) * int32(c)
+		}
+		dst[x] = uint8(clipByte(sum >> shift))
+	}
+}
+
 // constant returns a bias that is equal for all samples.
 func constant(v int32) *[8]int32 { return &[8]int32{v, v, v, v, v, v, v, v} }
 
@@ -344,8 +360,13 @@ func (w *componentWriter[T]) component(dst *picture, i, y, width int, lines [][]
 			bias[j] = int32(dither8x8x128.row(y)[(j+offset)&7]) << 12
 		}
 	}
+	row := dst.row(to.plane, y)
+	if words, ok := any(lines).([][]int16); ok && to.bytes == 1 && to.step == 1 {
+		mixBytes.Best(row[to.offset:][:width], words, filter, bias, shift)
+		return
+	}
 	mix(values, lines, filter, bias, shift)
-	to.write(dst.row(to.plane, y), values, 0)
+	to.write(row, values, 0)
 }
 
 // grayRounding returns the bias of FFmpeg for the format YA16.

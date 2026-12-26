@@ -17,6 +17,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/ffmpeg-go/ffmpeg/avutil"
 	"github.com/ffmpeg-go/ffmpeg/internal/kernel"
 )
 
@@ -60,7 +61,7 @@ func randomSamples[T sample | line](random *rand.Rand, count int) []T {
 //   - shift: the shift for the type of the input.
 func checkLine[S sample](t *testing.T, table *kernel.Table[func([]int16, []S, *filterBank, int)], shift int) {
 	random := rand.New(rand.NewPCG(1, 2))
-	for _, algorithm := range []Flags{Point, FastBilinear, Bicubic, Lanczos, Area} {
+	for _, algorithm := range []Flags{Point, FastBilinear, Bilinear, Bicubic, Lanczos, Area} {
 		for _, sizes := range [][2]int{{64, 64}, {64, 13}, {13, 64}, {200, 101}, {317, 40}, {1920, 77}, {9, 1000}} {
 			bank, err := newFilterBank(axis{
 				source: sizes[0], target: sizes[1], step: (int64(sizes[0])<<16 + int64(sizes[1])/2) / int64(sizes[1]),
@@ -103,6 +104,11 @@ func TestVariants(t *testing.T) {
 				f(dst, lines, filter, &bias, size)
 				return dst
 			})
+			checkVariants(t, mixBytes, func(f func([]byte, [][]int16, []int16, *[8]int32, int)) []byte {
+				dst := make([]byte, 45)
+				f(dst, lines, filter, &bias, 12+size)
+				return dst
+			})
 		}
 	})
 	t.Run("pack", func(t *testing.T) {
@@ -117,4 +123,49 @@ func TestVariants(t *testing.T) {
 			}
 		}
 	})
+}
+
+// TestLevels makes sure that the formula for RGB gives the same pixels as the tables.
+func TestLevels(t *testing.T) {
+	random := rand.New(rand.NewPCG(5, 6))
+	const width = 67
+	for _, name := range []string{"rgb24", "bgr24", "rgba", "bgra", "argb", "abgr"} {
+		pixelFormat, err := avutil.ParsePixelFormat(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for i := range 200 {
+			change := noAdjustment
+			if i > 1 {
+				scale := func() int64 { return int64(1<<15 + random.IntN(1<<16)) } // From 0.5 to 1.5.
+				change = adjustment{int64(random.IntN(1<<13) - 1<<12), scale(), scale()}
+			}
+			colors := newYUVToRGB(defaultMatrix, i&1 != 0, change, describe(pixelFormat), i&2 != 0)
+			if colors.formula == nil {
+				if i < 2 {
+					t.Fatalf("%s has no formula", name)
+				}
+				continue
+			}
+			y, u, v := randomSamples[uint8](random, width), randomSamples[uint8](random, width/2+1), randomSamples[uint8](random, width/2+1)
+			checkVariants(t, levelBytes, func(f levelRow[uint8]) []byte {
+				dst := make([]byte, width*colors.formula.size)
+				f(dst, y, u, v, colors)
+				return dst
+			})
+			// The scaler can make values that are a little out of range.
+			widen := func(samples []uint8) []int32 {
+				values := make([]int32, len(samples))
+				for i, v := range samples {
+					values[i] = int32(v)*3/2 - 64
+				}
+				return values
+			}
+			checkVariants(t, levelValues, func(f levelRow[int32]) []byte {
+				dst := make([]byte, width*colors.formula.size)
+				f(dst, widen(y), widen(u), widen(v), colors)
+				return dst
+			})
+		}
+	}
 }

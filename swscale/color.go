@@ -131,6 +131,7 @@ type yuvToRGB struct {
 	redFromV, greenFromV, greenFromU, blueFromU           int32
 	red, green, blue                                      []uint32 // A pixel with one color, from the luma and an offset.
 	redOffsets, greenOffsetsU, greenOffsetsV, blueOffsets [chromaEntries]int32
+	formula                                               *levelFormula // Nil if only the tables have the levels.
 }
 
 // scaleToInt16 returns the high part of a coefficient, limited to 16 bits.
@@ -177,17 +178,19 @@ func newYUVToRGB(m matrix, full bool, a adjustment, f format, opaque bool) *yuvT
 	if full {
 		origin = 384 + lumaHeadroom
 	}
-	offsets := func(table *[chromaEntries]int32, k, origin int64) {
+	offsets := func(table *[chromaEntries]int32, k, origin int64) chromaFormula {
 		k = (k<<16 + 0x8000) / max(cy, 1)
 		for i := range table {
 			table[i] = int32(origin - k>>9 + clipByte(int64(i-chromaHeadroom))*k>>16)
 		}
+		return chromaFormula{origin - k>>9, k}
 	}
-	offsets(&c.redOffsets, crv, origin)
-	offsets(&c.greenOffsetsU, cgu, origin)
-	offsets(&c.greenOffsetsV, cgv, 0)
-	offsets(&c.blueOffsets, cbu, origin)
+	formula := newLevelFormula(cy, oy, offsets(&c.redOffsets, crv, origin), offsets(&c.greenOffsetsU, cgu, origin),
+		offsets(&c.greenOffsetsV, cgv, 0), offsets(&c.blueOffsets, cbu, origin))
 	c.fillTables(cy, oy, f, opaque)
+	if formula != nil && formula.setLayout(f, opaque) {
+		c.formula = formula
+	}
 	return c
 }
 
@@ -203,7 +206,7 @@ func (c *yuvToRGB) fillTables(scale, offset int64, f format, opaque bool) {
 	// put stores a color from the level, with a delay for the dither of formats with a small number of levels.
 	put := func(table *[]uint32, delay, base int, value func(level uint32) uint32) {
 		*table = make([]uint32, lumaEntries)
-		level := -(384 << 16) - lumaHeadroom*scale - offset
+		level := firstLevel(scale, offset)
 		for i := delay; i < lumaEntries; i++ {
 			(*table)[i] = value(uint32(clipBits(int32((level+0x8000)>>(24-depth)), depth))) << base
 			level += scale
@@ -274,6 +277,11 @@ func (c *yuvToRGB) fillTables(scale, offset int64, f format, opaque bool) {
 		}
 	}
 }
+
+// firstLevel returns the level of the first entry of the color tables, multiplied by 65536.
+//
+// Parameters: refer to [yuvToRGB.fillTables].
+func firstLevel(scale, offset int64) int64 { return -(384 << 16) - lumaHeadroom*scale - offset }
 
 // pick returns the positions of the luma value 0 in the tables of red, green and blue for a chroma value.
 //

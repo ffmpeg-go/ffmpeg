@@ -31,17 +31,27 @@ type filterBank struct {
 	coefficients []int16 // The coefficients of position i start at i*size.
 	positions    []int32 // The first input position for each output position.
 	padded       []int16 // The coefficients with zeros, so that each filter has a multiple of vectorSize values.
+	short        []int16 // The same with shortSize values for each filter. It is empty if a filter has more coefficients.
 }
 
 // vectorSize is the number of coefficients that the accelerated functions use at the same time.
 const vectorSize = 8
 
-// pad calculates the field padded.
+// shortSize is the number of coefficients that the fast functions use for each position if that is sufficient.
+const shortSize = 4
+
+// pad calculates the fields padded and short.
 func (b *filterBank) pad() {
 	size := b.paddedSize()
 	b.padded = make([]int16, len(b.positions)*size)
 	for i := range b.positions {
 		copy(b.padded[i*size:], b.at(i))
+	}
+	if b.size <= shortSize {
+		b.short = make([]int16, len(b.positions)*shortSize)
+		for i := range b.positions {
+			copy(b.short[i*shortSize:], b.at(i))
+		}
 	}
 }
 
