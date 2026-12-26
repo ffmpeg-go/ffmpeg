@@ -310,7 +310,7 @@ func (t *tree) temporalVector(b *predictionBlock, list int, index int8) (v vecto
 //   - x, y: the position of the block.
 //   - list, index: the reference of the necessary vector.
 func (t *tree) vectorOf(other *picture, x, y, list int, index int8) (v vector, found bool) {
-	other.wait(y + 1)
+	other.rows.Wait(y + 1)
 	m := &other.motion[y>>2*t.unitColumns+x>>2]
 	if m.lists == 0 {
 		return v, false

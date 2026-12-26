@@ -65,6 +65,7 @@ The library supports only 64-bit processors. Install the Go version that `go.wor
 | `avcodec/hevc` | The decoder for HEVC with 8, 10 and 12 bits, and the formats 4:0:0, 4:2:0, 4:2:2 and 4:4:4. [The HEVC decoder](#the-hevc-decoder) describes its parts. The parser, the syntax of the headers and the filters are in the same package |
 | `avcodec/cabac` | The arithmetic decoder of HEVC |
 | `avcodec/vp9` | The decoder for VP9 with all profiles: 8, 10 and 12 bits, and the formats 4:2:0, 4:2:2, 4:4:0, 4:4:4 and RGB. [The VP9 decoder](#the-vp9-decoder) describes its parts |
+| `avcodec/dav1d` | The decoder `libdav1d` for AV1 with all profiles: 8, 10 and 12 bits, and the formats 4:0:0, 4:2:0, 4:2:2, 4:4:4 and RGB. It is a port of dav1d, the library that FFmpeg uses for AV1. [The AV1 decoder](#the-av1-decoder) describes its parts |
 | `avcodec/blocks` | The operations on blocks of pixels that many video codecs have in common: the transform with 8x8 coefficients, and the movement of blocks by half and quarter pixels |
 | `avcodec/mpegenc` | The encoders for MPEG-1, MPEG-2 and MPEG-4 video. [The MPEG video encoders](#the-mpeg-video-encoders) describes their parts |
 | `avcodec/conceal` | The repair of pictures that have damaged or lost macroblocks. A decoder gives its data through the interface `conceal.Codec` |
@@ -353,6 +354,29 @@ The type `decoder` divides a packet into frames, reads the headers and keeps the
 | `loopfilter.go` | Finds the edges of the transform blocks and filters them |
 
 `kernels.go` has the table of the functions with vector code. The option `threads` sets the number of cores. The decoder uses one goroutine for each column of tiles and one for the loop filter. The number of goroutines does not change the output. A narrow video has only one column of tiles.
+
+### The AV1 decoder
+
+FFmpeg decodes AV1 with a separate library or with the graphics processor. Thus this decoder is a port of [dav1d](https://code.videolan.org/videolan/dav1d) 1.6.0, which has the BSD 2-clause licence. The files keep the notices of dav1d, and the directory contains its licence and its patent licence.
+
+The type `decoder` divides a packet into units and keeps the reference frames. The type `frame` decodes one frame. The work on a frame has three stages, and each stage uses rows of superblocks. These are the steps:
+
+| File | Function |
+| --- | --- |
+| `decoder.go`, `sequence.go`, `header.go` | Read the headers, start the frames, and give them to the user |
+| `frame.go`, `tile.go` | Divide a frame into tiles and rows of superblocks, and start the three stages |
+| `entropy.go`, `model.go`, `context.go` | The arithmetic decoder, its probabilities, and the data of the adjacent blocks |
+| `modes.go`, `modesinter.go`, `palette.go`, `motion.go`, `warp.go`, `coefficients.go` | The first stage: read the modes, the palettes, the vectors and the coefficients of a block |
+| `plan.go` | Keeps the data that the filters use |
+| `painter.go`, `painterinter.go`, `intra.go`, `inter.go`, `masks.go`, `transform.go` | The second stage: make the samples. The type `samplePainter` is generic, with one version for 8 bits and one for more bits |
+| `filter.go`, `deblock.go`, `directional.go`, `restoration.go` | The third stage: filter the edges of the blocks, apply the directional filter, change the width (super resolution), and apply the restoration filters |
+| `grain.go` | Adds the film grain to a copy of the frame |
+
+`kernels.go` has the table of the functions with vector code, and the files `*_simd_amd64.go` have the vector code. The transforms and the prediction from adjacent samples have only plain code.
+
+The option `threads` sets the number of cores, and `max_frame_delay` sets the number of frames that the decoder decodes at the same time. A frame waits for the necessary rows of its reference frames. The number of threads does not change the output.
+
+The tests also decode random streams. `generate_test.go` makes these streams with almost all tools of the format. The file `testdata/random.txt` has the results of dav1d for them.
 
 ### The MPEG video encoders
 
@@ -954,6 +978,16 @@ This table shows the same times for HEVC. The videos are conformance streams, an
 
 With four threads, the port decodes the first video in 1007 ms. The vector code calculates the samples between two samples 10 to 25 times faster than the plain code, and calculates the transforms 4 to 10 times faster.
 
+This table shows the same times for AV1, with dav1d as the C version. The videos have 2560x1600 samples in the format 4:2:0. The values are the shortest time of 5 runs.
+
+| Video | C version, assembly code | C version, C code | Port, vector code | Port, plain Go |
+| --- | ---: | ---: | ---: | ---: |
+| 40 frames from SVT-AV1, 8 bits | 1069 | 4085 | 3942 | 11500 |
+| 24 frames from libaom, 8 bits | 624 | 2191 | 2507 | 6161 |
+| 24 frames with film grain, 10 bits | 924 | 2541 | 2857 | 7798 |
+
+With four threads, the port decodes the first video in 2111 ms. The vector code calculates the samples between two samples 8 to 20 times faster than the plain code. The directional filter is 10 times faster, and the Wiener filter is 6 to 14 times faster.
+
 This table shows the time to encode 50 frames of 1280x720 video with 5 Mbit/s, on one core of a 2.1 GHz Intel Xeon. The values are the median time of 3 runs, in milliseconds.
 
 | Encoder and options | C version, assembly code | C version, C code | Port, vector code | Port, plain Go |
@@ -1054,6 +1088,8 @@ These parts have a different behaviour:
 - If a VP9 stream has coefficients that are too large for the format, the assembly code and the C code of FFmpeg give different samples. The port agrees with the C code (`-cpuflags 0`).
 - If a VP9 block uses a reference with a size that is not permitted, FFmpeg adds its coefficients to a subsequent block. The port removes them.
 - The VP9 decoder does not export the quantizers (`-export_side_data venc_params`).
+- The AV1 decoder agrees with dav1d 1.6.0. If a stream is damaged, the number of frames can be different, because dav1d removes different reference frames for different numbers of threads.
+- FFmpeg can also decode AV1 with `libaom` or with the graphics processor. The port has only the decoder `libdav1d`.
 - The HEVC decoder does not add film grain to the pictures, and does not export the messages for film grain, HDR10+, HDR Vivid and Dolby Vision.
 - The HEVC decoder ignores the layers above the base layer, such as a second view or an alpha layer. FFmpeg also decodes an alpha layer.
 - For HEVC with 12 bits and a quantizer of 50 or 51, FFmpeg loses coefficients, because two tables are too short. The port uses the correct values.

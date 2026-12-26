@@ -128,7 +128,7 @@ func (m *Messages) Add(kind int, data []byte) {
 	r := bitio.NewReader(data)
 	switch kind {
 	case typeRegistered:
-		m.addRegistered(data)
+		m.AddRegistered(data)
 	case typeUnregistered:
 		if len(data) >= identifierSize {
 			m.userData = append(m.userData, string(data))
@@ -165,11 +165,11 @@ func (m *Messages) Add(kind int, data []byte) {
 	}
 }
 
-// addRegistered reads a message of an organization. ITU-T T.35 gives the numbers of the countries and of the organizations.
+// AddRegistered reads a message of an organization. ITU-T T.35 gives the numbers of the countries and of the organizations.
 //
 // Parameters:
 //   - data: the contents.
-func (m *Messages) addRegistered(data []byte) {
+func (m *Messages) AddRegistered(data []byte) {
 	const (
 		captions    = "\xB5\x00\x31GA94" // ATSC, with closed captions.
 		format      = "\xB5\x00\x31DTG1" // ATSC, with the active format.

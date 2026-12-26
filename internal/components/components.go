@@ -25,6 +25,7 @@ import (
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/bitmapsub"
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/bsf"
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/captions"
+	_ "github.com/ffmpeg-go/ffmpeg/avcodec/dav1d"
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/dca"
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/dv"
 	_ "github.com/ffmpeg-go/ffmpeg/avcodec/dvbsub"

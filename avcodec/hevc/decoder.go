@@ -29,6 +29,7 @@ import (
 	"github.com/ffmpeg-go/ffmpeg/avcodec/cbs"
 	"github.com/ffmpeg-go/ffmpeg/avcodec/nal"
 	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/ffmpeg-go/ffmpeg/internal/progress"
 )
 
 func init() {
@@ -493,7 +494,7 @@ func (d *decoder) newPicture(l *layout) *picture {
 		}
 	}
 	if p == nil {
-		p = newPicture()
+		p = new(picture)
 		d.buffer.pictures = append(d.buffer.pictures, p)
 	}
 	p.release()
@@ -563,7 +564,7 @@ func (d *decoder) emit(lag int, emit func(*avutil.Frame) error) error {
 	for len(d.outputs) > 0 && d.outputs[0].packet+lag <= d.packets {
 		o := d.outputs[0]
 		d.outputs = d.outputs[1:]
-		for o.picture.rows.Load() < allRows {
+		for !o.picture.rows.Has(progress.All) {
 			d.finishJob()
 		}
 		o.picture.jobs--

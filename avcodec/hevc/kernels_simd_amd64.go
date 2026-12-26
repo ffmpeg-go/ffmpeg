@@ -26,6 +26,8 @@ import (
 	"encoding/binary"
 	"simd/archsimd"
 	"unsafe"
+
+	"github.com/ffmpeg-go/ffmpeg/internal/pixels"
 )
 
 func init() {
@@ -55,106 +57,6 @@ func canRead[P sample](a area[P], width, height int) bool {
 	return len(a.pix) >= (height-1)*a.stride+width
 }
 
-// signed returns the same memory with the type int16. The values must have a maximum of 15 bits.
-//
-// Parameters:
-//   - list: the memory. It must not be empty.
-func signed(list []uint16) []int16 {
-	return unsafe.Slice((*int16)(unsafe.Pointer(&list[0])), len(list))
-}
-
-// storeBytes writes the first samples of a vector.
-//
-// Parameters:
-//   - dst: the output.
-//   - v: the samples.
-//   - width: the number of samples. It is an even number. If it is larger than 32, the function writes 32 samples.
-func storeBytes(dst []uint8, v archsimd.Uint8x32, width int) {
-	if width >= 32 {
-		v.Store(dst)
-		return
-	}
-	part := v.GetLo()
-	if width&16 != 0 {
-		part.Store(dst)
-		dst, part = dst[16:], v.GetHi()
-	}
-	storeFewBytes(dst, part, width&15)
-}
-
-// storeFewBytes writes the first samples of a small vector.
-//
-// Parameters:
-//   - dst, v: refer to [storeBytes].
-//   - width: the number of samples. It is an even number. If it is larger than 16, the function writes 16 samples.
-func storeFewBytes(dst []uint8, v archsimd.Uint8x16, width int) {
-	if width >= 16 {
-		v.Store(dst)
-		return
-	}
-	rest := v.AsUint64x2().GetElem(0)
-	if width&8 != 0 {
-		binary.LittleEndian.PutUint64(dst, rest)
-		dst, rest = dst[8:], v.AsUint64x2().GetElem(1)
-	}
-	if width&4 != 0 {
-		binary.LittleEndian.PutUint32(dst, uint32(rest))
-		dst, rest = dst[4:], rest>>32
-	}
-	if width&2 != 0 {
-		binary.LittleEndian.PutUint16(dst, uint16(rest))
-	}
-}
-
-// storeWords writes the first samples of a vector.
-//
-// Parameters:
-//   - dst: the output.
-//   - v: the samples.
-//   - width: the number of samples. It is an even number. If it is larger than 16, the function writes 16 samples.
-func storeWords(dst []uint16, v archsimd.Uint16x16, width int) {
-	if width >= 16 {
-		v.Store(dst)
-		return
-	}
-	part := v.GetLo()
-	if width&8 != 0 {
-		part.Store(dst)
-		dst, part = dst[8:], v.GetHi()
-	}
-	if width&4 != 0 {
-		dst[0], dst[1], dst[2], dst[3] = part.GetElem(0), part.GetElem(1), part.GetElem(2), part.GetElem(3)
-		dst, part = dst[4:], part.AsUint64x2().InterleaveHi(part.AsUint64x2()).AsUint16x8()
-	}
-	if width&2 != 0 {
-		dst[0], dst[1] = part.GetElem(0), part.GetElem(1)
-	}
-}
-
-// lowBytes has the positions of the lower bytes of 16-bit values in each half of a vector.
-var lowBytes = [32]int8{
-	0, 2, 4, 6, 8, 10, 12, 14, -1, -1, -1, -1, -1, -1, -1, -1, 0, 2, 4, 6, 8, 10, 12, 14, -1, -1, -1, -1, -1, -1, -1, -1,
-}
-
-// limitWords changes values to the nearest values that are possible for a sample.
-//
-// Parameters:
-//   - v: the values.
-//   - most: the largest value of a sample.
-func limitWords(v, most archsimd.Int16x16) archsimd.Uint16x16 {
-	return v.Max(archsimd.Int16x16{}).Min(most).ToBits()
-}
-
-// limitBytes changes values to the nearest values that are possible for a sample with 8 bits.
-//
-// Parameters:
-//   - v: the values.
-func limitBytes(v archsimd.Int16x16) archsimd.Uint8x16 {
-	words := limitWords(v, archsimd.BroadcastInt16x16(255))
-	bytes := words.AsUint8x32().PermuteOrZeroGrouped(archsimd.LoadInt8x32Array(&lowBytes)).AsUint64x4()
-	return bytes.GetLo().InterleaveLo(bytes.GetHi()).AsUint8x16()
-}
-
 // addResidualBytesAVX2 is [addResidual] with vectors.
 //
 // Parameters: refer to addResidual.
@@ -170,8 +72,8 @@ func addResidualBytesAVX2(dst area[uint8], residual *[32 * 32]int16, size int, _
 			}
 			sum := before.AsUint8x16().ExtendLo8ToUint16().BitsToInt16().AddSaturated(archsimd.LoadInt16x8(residual[y*size:]))
 			sum = sum.Max(archsimd.Int16x8{}).Min(archsimd.BroadcastInt16x8(255))
-			bytes := sum.AsUint8x16().PermuteOrZero(archsimd.LoadInt8x16(lowBytes[:]))
-			storeFewBytes(row, bytes, size)
+			bytes := sum.AsUint8x16().PermuteOrZero(archsimd.LoadInt8x16Array(&pixels.LowBytes))
+			pixels.StoreFewBytes(row, bytes, size)
 		}
 		return
 	}
@@ -179,7 +81,7 @@ func addResidualBytesAVX2(dst area[uint8], residual *[32 * 32]int16, size int, _
 		row, in := dst.pix[y*dst.stride:][:size], residual[y*size:][:size]
 		for x := 0; x+16 <= size; x += 16 {
 			before := archsimd.LoadUint8x16(row[x:]).ExtendToUint16().BitsToInt16()
-			limitBytes(before.AddSaturated(archsimd.LoadInt16x16(in[x:]))).Store(row[x:])
+			pixels.LimitToBytes(before.AddSaturated(archsimd.LoadInt16x16(in[x:]))).Store(row[x:])
 		}
 	}
 	archsimd.ClearAVXUpperBits()
@@ -192,7 +94,7 @@ func addResidualWordsAVX2(dst area[uint16], residual *[32 * 32]int16, size int, 
 	if size < 16 {
 		limit := archsimd.BroadcastInt16x8(int16(most))
 		for y := range size {
-			row, in := signed(dst.pix[y*dst.stride:]), residual[y*size:]
+			row, in := pixels.Signed(dst.pix[y*dst.stride:]), residual[y*size:]
 			if size == 4 {
 				before := archsimd.Int64x2{}.SetElem(0, *(*int64)(unsafe.Pointer(&row[:4][0]))).AsInt16x8()
 				sum := before.AddSaturated(archsimd.LoadInt16x8(in)).Max(archsimd.Int16x8{}).Min(limit)
@@ -208,7 +110,7 @@ func addResidualWordsAVX2(dst area[uint16], residual *[32 * 32]int16, size int, 
 		row, in := dst.pix[y*dst.stride:][:size], residual[y*size:][:size]
 		for x := 0; x+16 <= size; x += 16 {
 			before := archsimd.LoadUint16x16(row[x:]).BitsToInt16()
-			limitWords(before.AddSaturated(archsimd.LoadInt16x16(in[x:])), limit).Store(row[x:])
+			pixels.LimitWords(before.AddSaturated(archsimd.LoadInt16x16(in[x:])), limit).Store(row[x:])
 		}
 	}
 	archsimd.ClearAVXUpperBits()
@@ -241,7 +143,7 @@ func roundBytesAVX2(dst area[uint8], src *predicted, width, height int, shift ui
 	for y := range height {
 		out, in := dst.pix[y*dst.stride:], src[y*partStride:][:partStride]
 		for x := 0; x < width; x += 16 {
-			storeFewBytes(out[x:], limitBytes(r.apply(archsimd.LoadInt16x16(in[x:]))), width-x)
+			pixels.StoreFewBytes(out[x:], pixels.LimitToBytes(r.apply(archsimd.LoadInt16x16(in[x:]))), width-x)
 		}
 	}
 	archsimd.ClearAVXUpperBits()
@@ -255,7 +157,7 @@ func roundWordsAVX2(dst area[uint16], src *predicted, width, height int, shift u
 	for y := range height {
 		out, in := dst.pix[y*dst.stride:], src[y*partStride:][:partStride]
 		for x := 0; x < width; x += 16 {
-			storeWords(out[x:], limitWords(r.apply(archsimd.LoadInt16x16(in[x:])), limit), width-x)
+			pixels.StoreWords(out[x:], pixels.LimitWords(r.apply(archsimd.LoadInt16x16(in[x:])), limit), width-x)
 		}
 	}
 	archsimd.ClearAVXUpperBits()
@@ -270,7 +172,7 @@ func averageBytesAVX2(dst area[uint8], a, b *predicted, width, height int, shift
 		out, first, second := dst.pix[y*dst.stride:], a[y*partStride:][:partStride], b[y*partStride:][:partStride]
 		for x := 0; x < width; x += 16 {
 			sum := archsimd.LoadInt16x16(first[x:]).AddSaturated(archsimd.LoadInt16x16(second[x:]))
-			storeFewBytes(out[x:], limitBytes(r.apply(sum)), width-x)
+			pixels.StoreFewBytes(out[x:], pixels.LimitToBytes(r.apply(sum)), width-x)
 		}
 	}
 	archsimd.ClearAVXUpperBits()
@@ -285,7 +187,7 @@ func averageWordsAVX2(dst area[uint16], a, b *predicted, width, height int, shif
 		out, first, second := dst.pix[y*dst.stride:], a[y*partStride:][:partStride], b[y*partStride:][:partStride]
 		for x := 0; x < width; x += 16 {
 			sum := archsimd.LoadInt16x16(first[x:]).AddSaturated(archsimd.LoadInt16x16(second[x:]))
-			storeWords(out[x:], limitWords(r.apply(sum), limit), width-x)
+			pixels.StoreWords(out[x:], pixels.LimitWords(r.apply(sum), limit), width-x)
 		}
 	}
 	archsimd.ClearAVXUpperBits()
@@ -334,7 +236,7 @@ func interpolateWordsAVX2(dst *predicted, src area[uint16], width, height int, f
 		interpolate(dst, src, width, height, filterX, filterY, depth, rows)
 		return
 	}
-	pix := signed(src.pix)
+	pix := pixels.Signed(src.pix)
 	switch {
 	case filterX == nil && filterY == nil:
 		factor := archsimd.BroadcastInt16x16(1 << (14 - depth))
@@ -454,7 +356,7 @@ func filterByteColumns(dst *predicted, src area[uint8], width, height int, f *[8
 // Parameters:
 //   - f, i: refer to [tapPairs].
 func wordPairs(f *[8]int8, i int) archsimd.Int16x16 {
-	return archsimd.BroadcastInt32x8(joinFactors(int16(f[2*i]), int16(f[2*i+1]))).AsInt16x16()
+	return archsimd.BroadcastInt32x8(pixels.JoinFactors(int16(f[2*i]), int16(f[2*i+1]))).AsInt16x16()
 }
 
 // filterWords applies a filter to values of 16 bits.
@@ -530,7 +432,7 @@ func offsetByteBandsAVX2(dst, src area[uint8], width, height int, bands *[32]int
 			band := v.AsUint16x16().ShiftAllRight(3).AsUint8x32().And(bits)
 			change := lower.PermuteOrZeroGrouped(band.Add(addLower).BitsToInt8())
 			change = change.Or(upper.PermuteOrZeroGrouped(band.Sub(subUpper).BitsToInt8()))
-			storeBytes(out[x:], addToBytes(v, change), width-x)
+			pixels.StoreBytes(out[x:], addToBytes(v, change), width-x)
 		}
 	}
 	archsimd.ClearAVXUpperBits()
@@ -553,7 +455,7 @@ func offsetByteEdgesAVX2(dst, src area[uint8], width, height, step int, values *
 			a, b := archsimd.LoadUint8x32(first[x:]), archsimd.LoadUint8x32(second[x:])
 			// A mask is -1, thus the difference of two masks is 1 if the sample is larger, and -1 if it is smaller.
 			kind := two.Add(isSame(v.Min(a), v)).Sub(isSame(v.Max(a), v)).Add(isSame(v.Min(b), v)).Sub(isSame(v.Max(b), v))
-			storeBytes(out[x:], addToBytes(v, table.PermuteOrZeroGrouped(kind.BitsToInt8())), width-x)
+			pixels.StoreBytes(out[x:], addToBytes(v, table.PermuteOrZeroGrouped(kind.BitsToInt8())), width-x)
 		}
 	}
 	archsimd.ClearAVXUpperBits()
@@ -584,7 +486,7 @@ func offsetWordBandsAVX2(dst, src area[uint16], width, height int, bands *[32]in
 			band := v.MulHigh(factor).ShiftAllLeft(8)
 			change := lower.PermuteOrZeroGrouped(band.Add(addLower).AsInt8x32())
 			change = change.Or(upper.PermuteOrZeroGrouped(band.Add(addUpper).AsInt8x32()))
-			storeWords(out[x:], limitWords(v.BitsToInt16().Add(change.AsInt16x16().ShiftAllRight(8)), most), width-x)
+			pixels.StoreWords(out[x:], pixels.LimitWords(v.BitsToInt16().Add(change.AsInt16x16().ShiftAllRight(8)), most), width-x)
 		}
 	}
 	archsimd.ClearAVXUpperBits()
@@ -602,14 +504,14 @@ func offsetWordEdgesAVX2(dst, src area[uint16], width, height, step int, values 
 	upperByte := archsimd.BroadcastInt16x16(0x80)
 	for y := range height {
 		start := (y+1)*src.stride + 1
-		out, in, first, second := dst.pix[y*dst.stride:], signed(src.pix[start:]), signed(src.pix[start+step:]), signed(src.pix[start-step:])
+		out, in, first, second := dst.pix[y*dst.stride:], pixels.Signed(src.pix[start:]), pixels.Signed(src.pix[start+step:]), pixels.Signed(src.pix[start-step:])
 		for x := 0; x < width; x += 16 {
 			v := archsimd.LoadInt16x16(in[x:])
 			a, b := archsimd.LoadInt16x16(first[x:]), archsimd.LoadInt16x16(second[x:])
 			kind := two.Add(a.Greater(v).ToInt16x16()).Sub(v.Greater(a).ToInt16x16())
 			kind = kind.Add(b.Greater(v).ToInt16x16()).Sub(v.Greater(b).ToInt16x16())
 			change := table.PermuteOrZeroGrouped(kind.ShiftAllLeft(8).Or(upperByte).AsInt8x32()).AsInt16x16().ShiftAllRight(8)
-			storeWords(out[x:], limitWords(v.Add(change), limit), width-x)
+			pixels.StoreWords(out[x:], pixels.LimitWords(v.Add(change), limit), width-x)
 		}
 	}
 	archsimd.ClearAVXUpperBits()

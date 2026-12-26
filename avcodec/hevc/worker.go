@@ -20,6 +20,8 @@
 
 package hevc
 
+import "github.com/ffmpeg-go/ffmpeg/internal/progress"
+
 // job is the decoding of a picture after its headers.
 type job struct {
 	layout  *layout
@@ -45,7 +47,7 @@ type worker struct {
 func (w *worker) run(j *job) {
 	// The other goroutines must not wait for a picture that is damaged.
 	defer func() {
-		j.picture.report(allRows)
+		j.picture.rows.Report(progress.All)
 		close(j.done)
 	}()
 	t := &w.tree
@@ -106,5 +108,5 @@ func (w *worker) filterRow(row int) {
 	if t.sps.SampleAdaptiveOffsetEnabledFlag {
 		t.painter.addOffsets(t, row)
 	}
-	t.picture.report((row+1)<<t.blockBits - offsetBorder)
+	t.picture.rows.Report((row+1)<<t.blockBits - offsetBorder)
 }

@@ -21,11 +21,10 @@
 package hevc
 
 import (
-	"sync"
-	"sync/atomic"
 	"unsafe"
 
 	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/ffmpeg-go/ffmpeg/internal/progress"
 )
 
 // sample is the type of one value in a picture: uint8 for a depth of 8 bits, and uint16 for the other depths.
@@ -70,46 +69,10 @@ const (
 	damaged                   // The picture depends on an absent picture. This is not a reason to keep it.
 )
 
-// progress lets a goroutine wait for the rows of a picture that a different goroutine decodes.
-type progress struct {
-	mutex sync.Mutex
-	more  sync.Cond
-	rows  atomic.Int32 // The number of complete rows of luma.
-}
-
-// allRows is the number of rows of a complete picture.
-const allRows = 1 << 30
-
-// report tells the other goroutines that rows are complete.
-//
-// Parameters:
-//   - rows: the number of complete rows, from the top.
-func (p *progress) report(rows int) {
-	p.mutex.Lock()
-	p.rows.Store(int32(rows))
-	p.mutex.Unlock()
-	p.more.Broadcast()
-}
-
-// wait waits for rows.
-//
-// Parameters:
-//   - rows: the number of rows, from the top.
-func (p *progress) wait(rows int) {
-	if p.rows.Load() >= int32(rows) {
-		return
-	}
-	p.mutex.Lock()
-	for p.rows.Load() < int32(rows) {
-		p.more.Wait()
-	}
-	p.mutex.Unlock()
-}
-
 // picture is a decoded picture with the data that other pictures need for their prediction.
 type picture struct {
 	samples
-	progress
+	rows    progress.Rows // The complete rows of luma.
 	buffer  *avutil.Buffer
 	strides [3]int       // In samples.
 	frame   avutil.Frame // The properties for the user.
@@ -122,13 +85,6 @@ type picture struct {
 	motion []motion         // For each unit of 4x4 samples.
 	lists  []referenceLists // The references of each slice.
 	owners []uint16         // The index in lists, for each coding tree block.
-}
-
-// newPicture makes a picture without memory for samples.
-func newPicture() *picture {
-	p := &picture{}
-	p.more.L = &p.mutex
-	return p
 }
 
 // allocate gives the picture the memory for a format. The picture must not have a buffer.
@@ -168,7 +124,7 @@ func (p *picture) allocate(l *layout) {
 	p.motion = cleared(p.motion, l.unitColumns*l.unitRows)
 	p.owners = cleared(p.owners, l.columns*l.rows)
 	p.lists = p.lists[:0]
-	p.rows.Store(0)
+	p.rows.Reset()
 }
 
 // release gives the memory of the samples back.
