@@ -21,6 +21,7 @@ import (
 	"errors"
 	"io"
 	"math"
+	"slices"
 
 	"github.com/ffmpeg-go/ffmpeg/avutil"
 )
@@ -92,8 +93,8 @@ func ParseSyncOptions(o *avutil.Options) SyncOptions {
 	}
 }
 
-// Synchronizer finds the frames of several inputs that belong together. A filter with one output embeds it and gets the
-// method Activate from it.
+// Synchronizer finds the frames of several inputs that belong together. A filter embeds it and gets the method Activate
+// from it.
 type Synchronizer struct {
 	Inputs   []SyncInput
 	TimeBase avutil.Rational // The time base of the events.
@@ -242,13 +243,15 @@ func (s *Synchronizer) Activate() error {
 	return err
 }
 
-// end stops the output.
+// end stops the outputs.
 //
 // Parameters:
 //   - pts: the time of the end, or avutil.NoTimestamp.
 func (s *Synchronizer) end(pts int64) {
 	s.ended, s.ready = true, false
-	s.context.Outputs[0].Finish(io.EOF, pts)
+	for _, out := range s.context.Outputs {
+		out.Finish(io.EOF, pts)
+	}
 }
 
 // updateLevel finds the highest level of the inputs that are not at their end.
@@ -357,7 +360,7 @@ func (s *Synchronizer) fill() (complete bool, err error) {
 	if len(missing) == 0 {
 		return true, nil
 	}
-	if len(missing) == active && !c.Outputs[0].Wanted() {
+	if len(missing) == active && !slices.ContainsFunc(c.Outputs, (*Link).Wanted) {
 		return false, ErrNotReady
 	}
 	for _, link := range missing {

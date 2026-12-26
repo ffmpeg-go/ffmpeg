@@ -1524,3 +1524,34 @@ func TestScopeReference(t *testing.T) {
 		filtertest.Compare(t, source+"format="+graph, avfilter.Formats{})
 	}
 }
+
+// TestControlReference compares the filters that control the streams of a graph but do not change the pictures or the sound.
+func TestControlReference(t *testing.T) {
+	const video, audio = "testsrc2=d=1:s=64x48:r=10", "sine=d=1:r=8000,asetnsamples=300"
+	for _, text := range []string{
+		video + ",segment=frames=3|7[a][b][c];[c][a][b]concat=n=3",
+		video + ",segment=frames=2|+3|+4[a][b][c][d];[b][a][d][c]concat=n=4",
+		video + ",segment=timestamps=0.25|+0.5[a][b][c];[a][b][c]concat=n=3,setpts=N",
+		video + ",split[x][y];[y]crop=32:24,format=gray[z];[x][z]streamselect=inputs=2:map=1",
+		video + ",split[x][y];[y]fps=25,hflip[z];[x][z]streamselect=map=1",
+		video + ",perms=random:seed=1,perms=rw,hflip,perms=toggle,drawbox=c=red,perms=ro,drawbox=x=9,sidedata=delete,sidedata=delete:DISPLAYMATRIX",
+	} {
+		filtertest.Compare(t, text, avfilter.Formats{})
+	}
+	for _, text := range []string{
+		audio + ",asegment=samples=1000|3100[a][b][c];[c][a][b]concat=n=3:v=0:a=1",
+		audio + ",asegment=timestamps=0.1|0.1|+0.3[a][b][c][d];[d][c][b][a]concat=n=4:v=0:a=1",
+		audio + ",asplit[x][y];[y]volume=0.5,asetnsamples=500[z];[x][z]astreamselect=map=1", audio + ",asplit[x][y];[y]volume=0.5,asetnsamples=500[z];[x][z]astreamselect=map=0",
+		audio + ",aperms=random:seed=1,volume=0.5,aperms=rw,aperms=toggle,asidedata=delete",
+	} {
+		filtertest.Compare(t, text, avfilter.Formats{SampleFormats: avfilter.NewList(avutil.SampleS16)})
+	}
+	// FFmpeg makes the graph two times before the stream mapping.
+	first := regexp.MustCompile(`(?s)^.*?Stream mapping`)
+	for _, text := range []string{
+		video + ",perms=seed=77", audio + ",aperms=mode=random:seed=4294967295",
+		video + ",tmix=5,latency", video + ",reverse,latency", audio + ",areverse,alatency", video + ",tmix=5,latency=enable='gt(t,0.5)'",
+	} {
+		filtertest.CompareMessages(t, text, first)
+	}
+}
