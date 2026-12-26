@@ -12,7 +12,7 @@
 // MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
 // Lesser General Public License for more details.
 
-// Ported to Go from libavfilter/vf_yadif.c and libavfilter/bwdifdsp.c in FFmpeg 9.1.
+// Ported to Go from libavfilter/vf_yadif.c, libavfilter/bwdifdsp.c and libavfilter/vf_w3fdif.c in FFmpeg 9.1.
 
 //go:build goexperiment.simd
 
@@ -26,6 +26,7 @@ func init() {
 	supported := archsimd.X86.AVX2()
 	yadifMiddle.Add("avx2", yadifMiddleAVX2, supported)
 	bwdifMiddle.Add("avx2", bwdifMiddleAVX2, supported)
+	westonRows.Add("avx2", westonRowAVX2, supported)
 }
 
 // blockSize is the number of values in a vector.
@@ -127,6 +128,18 @@ func pairs(a, b words, factorA, factorB int16) (low, high archsimd.Int32x8) {
 	return a.InterleaveLoGrouped(b).DotProductPairs(factors), a.InterleaveHiGrouped(b).DotProductPairs(factors)
 }
 
+// otherSumsAVX2 returns the sums of the values at the distances 0, 2 and 4 in the other fields.
+//
+// Parameters:
+//   - x: the position in the rows.
+func (r *fieldRows) otherSumsAVX2(x int) (sum0, sum2, sum4 words) {
+	p, n := &r.same[0], &r.same[1]
+	sum0 = loadWords(p[2], x).Add(loadWords(n[2], x))
+	sum2 = loadWords(p[1], x).Add(loadWords(p[3], x)).Add(loadWords(n[1], x)).Add(loadWords(n[3], x))
+	sum4 = loadWords(p[0], x).Add(loadWords(p[4], x)).Add(loadWords(n[0], x)).Add(loadWords(n[4], x))
+	return sum0, sum2, sum4
+}
+
 // bwdifMiddleAVX2 is [bwdifMiddlePlain] with vectors.
 //
 // Parameters: refer to [spanFilter].
@@ -145,11 +158,7 @@ func bwdifMiddleAVX2(dst []uint16, r *fieldRows, first, last int, spatial bool) 
 		difference = r.checkSpatialAVX2(x, above, below, middle, difference)
 		near, far := above.Add(below), loadWords(r.farAbove, x).Add(loadWords(r.farBelow, x))
 
-		// These are the sums of the values at the distances 0, 2 and 4 in the other fields.
-		p, n := &r.same[0], &r.same[1]
-		sum0 := loadWords(p[2], x).Add(loadWords(n[2], x))
-		sum2 := loadWords(p[1], x).Add(loadWords(p[3], x)).Add(loadWords(n[1], x)).Add(loadWords(n[3], x))
-		sum4 := loadWords(p[0], x).Add(loadWords(p[4], x)).Add(loadWords(n[0], x)).Add(loadWords(n[4], x))
+		sum0, sum2, sum4 := r.otherSumsAVX2(x)
 		low, high := pairs(sum0, sum2, bwdifHigh0, -bwdifHigh1)
 		moreLow, moreHigh := pairs(sum4, words{}, bwdifHigh2, 0)
 		currentLow, currentHigh := pairs(near, far, bwdifLow0, -bwdifLow1)
@@ -163,6 +172,29 @@ func bwdifMiddleAVX2(dst []uint16, r *fieldRows, first, last int, spatial bool) 
 		v := moving.IfElse(above.Sub(below).Abs().Greater(change), alone)
 		v = v.Min(middle.Add(difference)).Max(middle.Sub(difference)).Max(words{}).Min(limit)
 		middle.IfElse(still, v).AsUint16x16().Store(dst[x:])
+	}
+	archsimd.ClearAVXUpperBits()
+}
+
+// westonRowAVX2 is [westonRowPlain] with vectors.
+//
+// Parameters: refer to [westonRow].
+func westonRowAVX2(dst []uint16, r *fieldRows, f weston) {
+	if len(dst) < blockSize {
+		westonRowPlain(dst, r, f)
+		return
+	}
+	limit := archsimd.BroadcastInt16x16(int16(r.limit))
+	// The last two blocks can have some of the same values.
+	for x := 0; x < len(dst); x += blockSize {
+		x = min(x, len(dst)-blockSize)
+		near, far := loadWords(r.above[1], x).Add(loadWords(r.below[1], x)), loadWords(r.farAbove, x).Add(loadWords(r.farBelow, x))
+		sum0, sum2, sum4 := r.otherSumsAVX2(x)
+		low, high := pairs(near, far, int16(f.near), int16(f.far))
+		more, moreHigh := pairs(sum0, sum2, int16(f.high[0]), int16(f.high[1]))
+		last, lastHigh := pairs(sum4, words{}, int16(f.high[2]), 0)
+		low, high = low.Add(more).Add(last).ShiftAllRight(15), high.Add(moreHigh).Add(lastHigh).ShiftAllRight(15)
+		low.SaturateToInt16ConcatGrouped(high).Max(words{}).Min(limit).AsUint16x16().Store(dst[x:])
 	}
 	archsimd.ClearAVXUpperBits()
 }
