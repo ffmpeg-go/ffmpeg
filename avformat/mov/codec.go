@@ -247,15 +247,7 @@ func (d *demuxer) readStreamDescriptor(atom) error {
 	}
 	r := d.r
 	r.Skip(4)
-	if kind, _ := isom.ReadDescriptor(r); kind == isom.StreamDescriptor {
-		isom.ReadStreamHeader(r)
-	} else {
-		r.Skip(2)
-	}
-	if kind, _ := isom.ReadDescriptor(r); kind == isom.DecoderConfig {
-		return isom.ReadDecoderConfig(r, &t.stream.Parameters)
-	}
-	return nil
+	return isom.ReadStreamDescriptor(r, &t.stream.Parameters)
 }
 
 // readDolbyVision reads the configuration of Dolby Vision.

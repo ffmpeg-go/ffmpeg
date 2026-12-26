@@ -154,3 +154,66 @@ func TestMatroskaAgainstFFmpeg(t *testing.T) {
 	)
 	compareAll(t, input, all)
 }
+
+// TestCAFAgainstFFmpeg compares the files that the CAF muxer writes, and the packets that the demuxer finds in files of the C
+// version.
+func TestCAFAgainstFFmpeg(t *testing.T) {
+	input := t.TempDir()
+	write(t, input, "in.wav", testmedia.WAVE(8000, 2, testmedia.Audio(8000, 2)))
+	in := func(name string) string { return filepath.Join(input, name) }
+	var all []comparison
+	for _, codec := range []string{
+		"pcm_s8", "pcm_s16le", "pcm_s16be", "pcm_s24le", "pcm_s32be", "pcm_f32le", "pcm_f64be", "pcm_alaw", "pcm_mulaw",
+		"alac", "flac", "adpcm_ima_qt", "adpcm_ima_wav", "adpcm_ms",
+	} {
+		name := codec + ".caf"
+		reftest.FFmpeg(t, "-i", in("in.wav"), "-c", codec, "-metadata", "title=T", "-metadata", "creation_time=2026-01-02", in(name))
+		all = append(all,
+			comparison{args: "-i " + name + " -c copy OUT/out.caf", out: "out.caf"},
+			comparison{args: "-i pipe: -c copy -f framecrc -", stdin: name, failure: codec == "alac" || codec == "flac"},
+			comparison{args: "-i " + name + " -c copy -f framecrc -"},
+			comparison{args: "-ss 0.4 -i " + name + " -c copy -t 0.2 -f framecrc -"},
+		)
+	}
+	for _, layout := range []string{"mono", "5.1", "5.1(side)", "4.1", "7.1", "hexagonal", "7.1.4", "4c"} {
+		all = append(all, comparison{args: "-f s16le -ch_layout " + layout + " -i in.wav -c copy OUT/out.caf", out: "out.caf"})
+	}
+	all = append(all,
+		comparison{args: "-i in.wav -bitexact OUT/out.caf", out: "out.caf"},
+		comparison{args: "-i in.wav -bitexact -f caf -"},
+		comparison{args: "-i flac.caf -c copy -f caf -", failure: true},
+		comparison{args: "-i in.wav -c pcm_u8 OUT/out.caf", failure: true},
+	)
+	compareAll(t, input, all)
+}
+
+// TestNUTAgainstFFmpeg compares the files that the NUT muxer writes, and the packets that the demuxer finds in files of the C
+// version.
+func TestNUTAgainstFFmpeg(t *testing.T) {
+	input := t.TempDir()
+	in := func(name string) string { return filepath.Join(input, name) }
+	write(t, input, "tags.txt", []byte(";FFMETADATA1\ntitle=T\nartist=A\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=0\nEND=500\ntitle=One\n"))
+	var all []comparison
+	for _, file := range []struct{ name, options string }{
+		{"mpeg4", "-c:v mpeg4 -bf 2 -c:a mp2 -disposition:a dub"},
+		{"many", "-map 0 -map 1 -map 1 -c:v ffv1 -c:a:0 flac -c:a:1 pcm_s24le"},
+		{"raw", "-c:v rawvideo -pix_fmt yuv422p10le -c:a vorbis -ac 2 -strict -2"},
+		{"none", "-c:v mpeg4 -c:a pcm_s16le -syncpoints none -strict -2"},
+		{"noindex", "-c:v mpeg4 -c:a ac3 -write_index 0"},
+		{"timestamped", "-c:v mjpeg -c:a adpcm_ms -syncpoints timestamped -strict -2"},
+	} {
+		name := file.name + ".nut"
+		arguments := []string{"-f", "lavfi", "-i", "testsrc2=s=128x96:r=25:d=2", "-f", "lavfi", "-i", "sine=440:d=2:r=48000", "-i", in("tags.txt"),
+			"-map_metadata", "2", "-map_chapters", "2"}
+		reftest.FFmpeg(t, append(append(arguments, strings.Fields(file.options)...), in(name))...)
+		for _, options := range []string{"", "-write_index 0", "-syncpoints none -strict -2", "-t 1.3 -bitexact"} {
+			all = append(all, comparison{args: "-i " + name + " -map 0 -c copy " + options + " OUT/out.nut", out: "out.nut"})
+		}
+		for _, options := range []string{"", "-ss 0.3", "-ss 1.9"} {
+			all = append(all, comparison{args: options + " -i " + name + " -map 0 -c copy -f framecrc -"})
+		}
+		all = append(all, comparison{args: "-i pipe: -map 0 -c copy -f framecrc -", stdin: name})
+	}
+	all = append(all, comparison{args: "-i raw.nut -c copy -syncpoints none OUT/out.nut", out: "out.nut", failure: true})
+	compareAll(t, input, all)
+}
