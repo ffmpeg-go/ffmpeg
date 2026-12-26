@@ -26,6 +26,7 @@ import (
 	"github.com/avsuite-go/ffmpeg/avutil"
 	"github.com/avsuite-go/ffmpeg/avutil/eval"
 	"github.com/avsuite-go/ffmpeg/avutil/tx"
+	"github.com/avsuite-go/ffmpeg/internal/gaincurve"
 	"github.com/avsuite-go/ffmpeg/internal/libm"
 	"github.com/avsuite-go/ffmpeg/internal/window"
 )
@@ -91,14 +92,15 @@ func init() {
 		},
 		Outputs: avfilter.AudioPads,
 		New: func(c *avfilter.Context, o *avutil.Options) (avfilter.Filter, error) {
-			curve := gainCurve{bands: numberList(standardBands), cubic: o.NamedInt("interp", 0, 0, 1, map[string]int{"linear": 0, "cubic": 1}) == 1}
+			curve := gainCurve{cubic: o.NamedInt("interp", 0, 0, 1, map[string]int{"linear": 0, "cubic": 1}) == 1}
+			curve.Positions = numberList(standardBands)
 			if preset := o.NamedInt("preset", 0, -1, len(equalizerPresets)-1, presets); preset >= 0 {
-				curve.gains = append(curve.gains, equalizerPresets[preset].gains[:]...)
+				curve.Values = append(curve.Values, equalizerPresets[preset].gains[:]...)
 			} else {
-				curve.gains = numberList(o.String("gains", "0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0"))
-				curve.bands = numberList(o.String("bands", standardBands))
+				curve.Values = numberList(o.String("gains", "0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0"))
+				curve.Positions = numberList(o.String("bands", standardBands))
 			}
-			if len(curve.bands) != len(curve.gains) || len(curve.bands) < 2 {
+			if len(curve.Positions) != len(curve.Values) || len(curve.Positions) < 2 {
 				return nil, errors.New("the numbers of bands and gains must be the same and not less than 2")
 			}
 			spectrum := curve.spectrum(o.Int("taps", 4096, 16, math.MaxUint16), o.Int("sample_rate", 44100, 1, math.MaxInt32))
@@ -209,8 +211,8 @@ func (p *phaseCurve) impulse(taps int, shape window.Function) ([]float32, error)
 
 // gainCurve is the frequency response for the source afireqsrc.
 type gainCurve struct {
-	bands, gains []float32 // The center frequencies and the gains in dB.
-	cubic        bool      // Use curves instead of lines between the bands.
+	gaincurve.Curve[float32]      // The center frequencies and the gains in dB.
+	cubic                    bool // Use curves instead of lines between the bands.
 }
 
 // spectrum returns the gains for a transform. The length is two times the number of coefficients.
@@ -219,16 +221,16 @@ type gainCurve struct {
 //   - taps: the number of coefficients.
 //   - rate: the sample rate.
 func (g *gainCurve) spectrum(taps, rate int) []tx.Complex[float32] {
-	half, last := float32(float64(rate)*0.5), len(g.bands)-1
-	g.bands, g.gains = append(g.bands, half), append(g.gains, g.gains[last])
+	half, last := float32(float64(rate)*0.5), len(g.Positions)-1
+	g.Positions, g.Values = append(g.Positions, half), append(g.Values, g.Values[last])
 	out := make([]tx.Complex[float32], 2*taps)
-	step := min(half, g.bands[last]) / float32(len(out))
-	gain := g.line
+	step := min(half, g.Positions[last]) / float32(len(out))
+	gain := g.Line
 	if g.cubic {
-		gain = g.curve
+		gain = g.Cubic
 	}
 	band := func(x float32) (int, bool) {
-		for i, upper := range g.bands[1:] {
+		for i, upper := range g.Positions[1:] {
 			if x <= upper {
 				return i, true
 			}
@@ -246,52 +248,6 @@ func (g *gainCurve) spectrum(taps, rate int) []tx.Complex[float32] {
 		out[i].Re = libm.Exp1032(out[i].Re / 20)
 	}
 	return out
-}
-
-// line returns the gain at a frequency from a line between two bands.
-//
-// Parameters:
-//   - x: the frequency.
-//   - i: the index of the band before the frequency.
-func (g *gainCurve) line(x float32, i int) float32 {
-	before, after := x-g.bands[i], g.bands[i+1]-x
-	switch {
-	case before == 0:
-		return g.gains[i]
-	case after == 0:
-		return g.gains[i+1]
-	}
-	return (float32(before*g.gains[i+1]) + float32(after*g.gains[i])) / (g.bands[i+1] - g.bands[i])
-}
-
-// curve returns the gain at a frequency from a curve of the order 3 between two bands.
-//
-// Parameters: refer to [gainCurve.line].
-func (g *gainCurve) curve(x float32, i int) float32 {
-	if x <= g.bands[i] {
-		return g.gains[i]
-	}
-	unit := g.bands[i+1] - g.bands[i]
-	// These are the slopes before, in and after the segment.
-	slope := func(i int) float32 {
-		if i < 0 || i+1 >= len(g.bands) {
-			return 0
-		}
-		return unit * (g.gains[i+1] - g.gains[i]) / (g.bands[i+1] - g.bands[i])
-	}
-	mean := func(a, b float32) float32 {
-		absolute := func(x float32) float32 { return float32(math.Abs(float64(x))) }
-		if sum := absolute(a) + absolute(b); sum > 0 {
-			return (float32(absolute(a)*b) + float32(absolute(b)*a)) / sum
-		}
-		return 0
-	}
-	inside := g.gains[i+1] - g.gains[i]
-	first, last := mean(slope(i-1), inside), mean(inside, slope(i+1))
-	b := float32(3*g.gains[i+1]) - last - float32(2*first) - float32(3*g.gains[i])
-	a := g.gains[i+1] - b - first - g.gains[i]
-	x = (x - g.bands[i]) / unit
-	return float32(a*float32(float32(x*x)*x)) + float32(b*float32(x*x)) + float32(first*x) + g.gains[i]
 }
 
 // linearPhaseImpulse returns the symmetrical coefficients for a frequency response.

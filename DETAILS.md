@@ -1049,6 +1049,7 @@ This table shows the processor time for audio filters. The input is 10 minutes o
 | `aiir`, order 2 (mono) | 650 | 287 |
 | `anequalizer`, two bands (mono) | 523 | 596 |
 | `superequalizer` (mono) | 38 | 363 |
+| `firequalizer` (mono) | 192 | 225 |
 
 For the filter `adeclip`, FFmpeg solves the equations for the incorrect samples with all values of a matrix. Most of these values are zero. The port does not calculate with the zeros at the start of each row, and it gives the same result.
 

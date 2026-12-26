@@ -13,6 +13,7 @@
 package avfilter_test
 
 import (
+	"bytes"
 	"fmt"
 	"io"
 	"math"
@@ -752,6 +753,25 @@ func TestEqualizerReference(t *testing.T) {
 	}
 	for _, text := range []string{"superequalizer", "superequalizer=1b=3:2b=0:9b=2:18b=0", "asetrate=8000,superequalizer=18b=0:17b=4:16b=3"} {
 		filtertest.Compare(t, source+",aformat=fltp,"+text, avfilter.Formats{}, "-cpuflags", "0", "-c", "pcm_f32le")
+	}
+	for _, options := range []string{
+		"", "=gain='if(lt(f,1000),0,-INF)'", "=gain_entry='entry(0,0);entry(250,4);entry(1000,0);entry(4000,-5);entry(16000,0)'",
+		"=gain='cubic_interpolate(f)':gain_entry='entry(100,0);entry(250,4);entry(1000,0);entry(4000,-5);entry(16000,3)':zero_phase=1",
+		"=gain='if(eq(ch,1),-6,f/2000)':multi=1:wfunc=tukey", "=min_phase=1:gain='-f/1000'",
+		"=min_phase=1:multi=1:gain='f/20000-ch*0.1':scale=linlin:delay=0.02", "=scale=loglog:gain='f-chs+sr/48000':accuracy=20:wfunc=nuttall",
+		"=delay=0.1:accuracy=2:wfunc=bharris:fixed=1:gain=mod(f/100\\,7)",
+	} {
+		filtertest.Compare(t, source+",aformat=fltp,firequalizer"+options, avfilter.Formats{}, "-cpuflags", "0", "-c", "pcm_f32le")
+	}
+	for _, options := range []string{"", ":min_phase=1", ":zero_phase=1:multi=1:dumpscale=loglin"} {
+		file := filepath.Join(t.TempDir(), "response")
+		filter := source + ",aformat=fltp,firequalizer=gain=-f/1000" + options + ":dumpfile=" + file
+		filtertest.Run(t, filter, avfilter.Formats{})
+		got, _ := os.ReadFile(file)
+		filtertest.Reference(t, filter, "-cpuflags", "0")
+		if want, err := os.ReadFile(file); err != nil || !bytes.Equal(got, want) {
+			t.Errorf("firequalizer writes a different file with the options %q", options)
+		}
 	}
 }
 
