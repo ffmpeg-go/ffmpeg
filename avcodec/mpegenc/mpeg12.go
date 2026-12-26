@@ -21,7 +21,6 @@ import (
 	"errors"
 	"fmt"
 	"math"
-	"math/bits"
 	"slices"
 	"sync"
 
@@ -88,6 +87,8 @@ const (
 	startExtension = 0x1B5
 	startGroup     = 0x1B8
 
+	mpeg12VectorBits = 5 // Refer to [writeVector].
+
 	lastSliceRow = 174 // The last row that has a start code in MPEG-1.
 )
 
@@ -127,7 +128,7 @@ var coefficientIndex struct {
 
 // These are the tables with the lengths of the codes for the search and for the trellis quantizer.
 var (
-	mpeg12VectorCosts                    [maxCode + 1][2*maxDistance + 1]uint8
+	mpeg12VectorCosts                    vectorCostTable
 	coefficientLengths, intraCodeLengths lengthTable
 )
 
@@ -152,18 +153,8 @@ var makeMPEG12Tables = sync.OnceFunc(func() {
 	setLengths(&coefficientLengths, &coefficientCodes)
 	setLengths(&intraCodeLengths, &intraCoefficientCodes)
 
-	for code := 1; code <= maxCode; code++ {
-		costs := &mpeg12VectorCosts[code]
-		costs[maxDistance] = 1
-		for size := 1; size <= maxDistance; size++ {
-			// Larger differences are not possible in the bitstream. Their cost is an estimate.
-			cost := 10 + 2 + code - 1
-			if index := (size-1)>>(code-1) + 1; index < len(vectorCodes) {
-				cost = int(vectorCodes[index].length) + 1 + code - 1
-			}
-			costs[maxDistance+size], costs[maxDistance-size] = uint8(cost), uint8(cost)
-		}
-	}
+	// Larger differences are not possible in the bitstream. Their cost is an estimate.
+	setVectorCosts(&mpeg12VectorCosts, mpeg12VectorBits, func(int) int { return 12 })
 })
 
 // setLengths calculates the length of the code for each coefficient.
@@ -565,7 +556,7 @@ func (m *mpeg12) writeSequenceExtension(e *encoder, w *bitio.Writer, bitRate, bu
 }
 
 // writePictureHeader implements [format].
-func (m *mpeg12) writePictureHeader(s *slice) {
+func (m *mpeg12) writePictureHeader(s *slice) error {
 	w := &s.bits[0]
 	if s.kind == avutil.PictureI {
 		m.writeSequence(s.encoder, w)
@@ -597,6 +588,7 @@ func (m *mpeg12) writePictureHeader(s *slice) {
 	m.writeUserData(s.encoder, w)
 	s.mbY = 0
 	m.startPacket(s)
+	return nil
 }
 
 // writePictureExtension writes the additional header of a picture in MPEG-2.
@@ -760,12 +752,6 @@ func (m *mpeg12) writeMacroblock(s *slice, v point) {
 	}
 }
 
-// write writes the code.
-//
-// Parameters:
-//   - w: the output.
-func (c *code) write(w *bitio.Writer) { w.Bits(int(c.length), uint32(c.bits)) }
-
 // canSkip tells if the bitstream can omit a macroblock without coefficients.
 //
 // Parameters:
@@ -859,54 +845,17 @@ func (m *mpeg12) writeVectors(s *slice, hasMotion bool) {
 		last, vectors := &s.lastVectors[direction], &s.mv[direction]
 		if s.vectorType == motion16x16 {
 			if hasMotion {
-				writeVector(w, vectors[0].sub(last[0]), code)
+				writeVector(w, vectors[0].sub(last[0]), code, mpeg12VectorBits)
 			}
 			last[0], last[1] = vectors[0], vectors[0]
 			continue
 		}
 		for i, v := range vectors[:2] {
 			w.Bits(1, uint32(s.fieldSelect[direction][i]))
-			writeVector(w, point{v.x - last[i].x, v.y - last[i].y>>1}, code)
+			writeVector(w, point{v.x - last[i].x, v.y - last[i].y>>1}, code, mpeg12VectorBits)
 			last[i] = point{v.x, 2 * v.y}
 		}
 	}
-}
-
-// writeVector writes the difference of two vectors.
-//
-// Parameters:
-//   - w: the output.
-//   - v: the difference.
-//   - code: the code for the range of the vectors.
-func writeVector(w *bitio.Writer, v point, code int) {
-	extra := code - 1 // The number of bits after the code.
-	for _, value := range [2]int{v.x, v.y} {
-		// Large differences continue at the other end of the range.
-		value = value << (59 - extra) >> (59 - extra)
-		if value == 0 {
-			vectorCodes[0].write(w)
-			continue
-		}
-		size := absolute(value) - 1
-		vectorCodes[size>>extra+1].write(w)
-		w.Flag(value < 0)
-		w.Bits(extra, uint32(size))
-	}
-}
-
-// writeMean writes the difference of two mean values.
-//
-// Parameters:
-//   - w: the output.
-//   - codes: the codes for the size of the difference.
-//   - difference: the difference.
-func writeMean(w *bitio.Writer, codes *[12]code, difference int) {
-	size := bits.Len(uint(absolute(difference)))
-	if difference < 0 {
-		difference--
-	}
-	codes[size].write(w)
-	w.Bits(size, uint32(difference))
 }
 
 // writeBlock writes the coefficients of a block.
@@ -918,9 +867,9 @@ func (m *mpeg12) writeBlock(s *slice, n int) {
 	w, b, codes := &s.bits[0], &s.coefficients[n], &coefficientCodes
 	first := 0
 	if s.intra {
-		component, sizes := 0, &lumaSizeCodes
+		component, sizes := 0, lumaSizeCodes[:]
 		if n > 3 {
-			component, sizes = n&1+1, &chromaSizeCodes
+			component, sizes = n&1+1, chromaSizeCodes[:]
 		}
 		mean := int(b[0])
 		writeMean(w, sizes, mean-s.lastMeans[component])

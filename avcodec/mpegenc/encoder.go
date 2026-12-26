@@ -47,7 +47,7 @@ type format interface {
 	// limitQuantizers changes the quantizers of the macroblocks to values that the format permits.
 	limitQuantizers(e *encoder)
 	// writePictureHeader writes the header to the first slice.
-	writePictureHeader(s *slice)
+	writePictureHeader(s *slice) error
 	// startsPacket tells if a packet starts at the macroblock. The parameter wanted tells if the encoder needs a packet.
 	startsPacket(s *slice, wanted bool) bool
 	// startPacket writes the header of a packet and resets the prediction.
@@ -86,7 +86,7 @@ type properties struct {
 
 	lumaMeanScales, chromaMeanScales *[32]uint8 // The scale of the mean value for each quantizer.
 	chromaScales                     *[32]uint8 // The quantizer of the chroma for each quantizer. Nil if it is the same.
-	vectorCosts                      *[maxCode + 1][2*maxDistance + 1]uint8
+	vectorCosts                      *vectorCostTable
 	smallestRange                    int // The range of the vectors for a code is this number, shifted by the code.
 	rangeLimit                       int // The vectors for which bestCode finds a code are smaller.
 

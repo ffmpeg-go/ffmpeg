@@ -30,6 +30,29 @@ var pixelAspects = [16]avutil.Rational{
 	{Den: 1}, {Den: 1}, {Den: 1}, {Den: 1}, {Den: 1}, {Den: 1}, {Den: 1}, {Den: 1}, {Den: 1}, {Den: 1},
 }
 
+// customAspect is the code for an aspect ratio that comes after the code.
+const customAspect = 15
+
+// WriteAspect writes the field that [ReadAspect] reads.
+//
+// Parameters:
+//   - w: the header.
+//   - aspect: the aspect ratio. Its values must not be larger than 255. If it is not known, the pixels are square.
+func WriteAspect(w *bitio.Writer, aspect avutil.Rational) {
+	if aspect.Num == 0 || aspect.Den == 0 {
+		aspect = avutil.Rational{Num: 1, Den: 1}
+	}
+	for code, known := range pixelAspects[:6] {
+		if known.Num != 0 && known.Compare(aspect) == 0 {
+			w.Bits(4, uint32(code))
+			return
+		}
+	}
+	w.Bits(4, customAspect)
+	w.Bits(8, uint32(aspect.Num))
+	w.Bits(8, uint32(aspect.Den))
+}
+
 // ReadAspect reads the aspect ratio of a pixel. MPEG-4 video has the same field.
 //
 // Parameters:
@@ -42,8 +65,7 @@ func ReadAspect(r *bitio.Reader) avutil.Rational { return readAspect(r, r.Bits(4
 //   - r: the header. It contains the aspect ratio if the code does not give it.
 //   - code: the code.
 func readAspect(r *bitio.Reader, code uint32) avutil.Rational {
-	const custom = 15
-	if code == custom {
+	if code == customAspect {
 		return avutil.Rational{Num: int(r.Bits(8)), Den: int(r.Bits(8))}
 	}
 	return pixelAspects[code]

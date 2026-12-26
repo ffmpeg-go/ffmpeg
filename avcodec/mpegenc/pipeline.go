@@ -765,7 +765,9 @@ func (e *encoder) encodePicture() error {
 		}
 		s.qscale, s.lambda, s.lambda2 = e.base.qscale, e.base.lambda, e.base.lambda2
 	}
-	e.format.writePictureHeader(first)
+	if err := e.format.writePictureHeader(first); err != nil {
+		return err
+	}
 	e.headerBits = first.bits[0].Len()
 	e.run((*slice).encode)
 	for _, s := range e.slices[1:] {

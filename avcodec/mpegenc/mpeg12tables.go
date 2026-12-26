@@ -13,15 +13,10 @@
 // MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
 // Lesser General Public License for more details.
 
-// Ported to Go from libavcodec/mpeg12data.c, libavcodec/mpegvideodata.c, and libavutil/mathtables.c in FFmpeg 9.1.
+// Ported to Go from libavcodec/mpeg12data.c, libavcodec/mpegvideodata.c, libavcodec/h263data.c, and
+// libavutil/mathtables.c in FFmpeg 9.1.
 
 package mpegenc
-
-// code is a code with a variable length.
-type code struct {
-	bits   uint16
-	length uint8
-}
 
 // zigzagOrder is the usual order of the coefficients.
 var zigzagOrder = [64]uint8{
@@ -117,8 +112,9 @@ var patternCodes = [64]code{
 	{5, 8}, {5, 9}, {12, 5}, {8, 8}, {4, 8}, {4, 9}, {7, 3}, {10, 5}, {8, 5}, {12, 6},
 }
 
-// vectorCodes has the codes for the absolute differences of vectors.
-var vectorCodes = [17]code{
+// vectorCodes has the codes for the absolute differences of vectors. MPEG-1 and MPEG-2 use only the first 17 codes.
+var vectorCodes = [33]code{
 	{1, 1}, {1, 2}, {1, 3}, {1, 4}, {3, 6}, {5, 7}, {4, 7}, {3, 7}, {11, 9}, {10, 9}, {9, 9}, {17, 10}, {16, 10}, {15, 10},
-	{14, 10}, {13, 10}, {12, 10},
+	{14, 10}, {13, 10}, {12, 10}, {11, 10}, {10, 10}, {9, 10}, {8, 10}, {7, 10}, {6, 10}, {5, 10}, {4, 10}, {7, 11}, {6, 11},
+	{5, 11}, {4, 11}, {3, 11}, {2, 11}, {3, 12}, {2, 12},
 }
