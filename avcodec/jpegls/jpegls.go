@@ -22,8 +22,8 @@ import (
 	"math"
 	"math/bits"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec/picture"
-	"github.com/ffmpeg-go/ffmpeg/internal/bitio"
+	"github.com/avsuite-go/ffmpeg/avcodec/picture"
+	"github.com/avsuite-go/ffmpeg/internal/bitio"
 )
 
 // Thresholds contains the parameters of a stream. If a number is zero, the usual value applies.

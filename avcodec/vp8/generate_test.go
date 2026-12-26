@@ -15,7 +15,7 @@ package vp8
 import (
 	"encoding/binary"
 
-	"github.com/ffmpeg-go/ffmpeg/internal/codectest"
+	"github.com/avsuite-go/ffmpeg/internal/codectest"
 )
 
 // frameWriter writes frames with correct headers and random data. Almost all sequences of bits are correct data for the

@@ -23,8 +23,8 @@ import (
 	"encoding/binary"
 	"strings"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec"
-	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/avcodec"
+	"github.com/avsuite-go/ffmpeg/avutil"
 )
 
 // These are the markers that are important here.

@@ -19,8 +19,8 @@
 package vp3
 
 import (
-	"github.com/ffmpeg-go/ffmpeg/avcodec/blocks"
-	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/avcodec/blocks"
+	"github.com/avsuite-go/ffmpeg/avutil"
 )
 
 // painter makes the pixels of one plane.

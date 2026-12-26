@@ -16,12 +16,12 @@ import (
 	"bytes"
 	"testing"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec"
-	"github.com/ffmpeg-go/ffmpeg/avformat"
-	_ "github.com/ffmpeg-go/ffmpeg/avformat/rawaudio"
-	"github.com/ffmpeg-go/ffmpeg/avutil"
-	"github.com/ffmpeg-go/ffmpeg/internal/formattest"
-	"github.com/ffmpeg-go/ffmpeg/internal/testmedia"
+	"github.com/avsuite-go/ffmpeg/avcodec"
+	"github.com/avsuite-go/ffmpeg/avformat"
+	_ "github.com/avsuite-go/ffmpeg/avformat/rawaudio"
+	"github.com/avsuite-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/internal/formattest"
+	"github.com/avsuite-go/ffmpeg/internal/testmedia"
 )
 
 // format is a format with the properties of its files.

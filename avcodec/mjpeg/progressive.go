@@ -22,8 +22,8 @@ package mjpeg
 import (
 	"math"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec/blocks"
-	"github.com/ffmpeg-go/ffmpeg/avcodec/picture"
+	"github.com/avsuite-go/ffmpeg/avcodec/blocks"
+	"github.com/avsuite-go/ffmpeg/avcodec/picture"
 )
 
 // A progressive picture has many scans. The first scans contain the most important bits of the coefficients, and the next ones

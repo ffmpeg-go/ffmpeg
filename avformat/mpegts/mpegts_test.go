@@ -23,14 +23,14 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec"
-	"github.com/ffmpeg-go/ffmpeg/avformat"
-	"github.com/ffmpeg-go/ffmpeg/avutil"
-	"github.com/ffmpeg-go/ffmpeg/avutil/crc"
-	"github.com/ffmpeg-go/ffmpeg/internal/formattest"
-	"github.com/ffmpeg-go/ffmpeg/internal/testmedia"
+	"github.com/avsuite-go/ffmpeg/avcodec"
+	"github.com/avsuite-go/ffmpeg/avformat"
+	"github.com/avsuite-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/avutil/crc"
+	"github.com/avsuite-go/ffmpeg/internal/formattest"
+	"github.com/avsuite-go/ffmpeg/internal/testmedia"
 
-	_ "github.com/ffmpeg-go/ffmpeg/internal/components"
+	_ "github.com/avsuite-go/ffmpeg/internal/components"
 )
 
 // files lists the files in testdata. FFmpeg made them. The file damaged.ts is a copy of programs.ts with errors and with

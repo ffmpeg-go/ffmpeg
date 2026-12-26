@@ -25,8 +25,8 @@ import (
 	"math/bits"
 	"sync"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec/mpegtables"
-	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/avcodec/mpegtables"
+	"github.com/avsuite-go/ffmpeg/avutil"
 )
 
 // h263VectorBits is the size of the differences of vectors. Refer to [writeVector].

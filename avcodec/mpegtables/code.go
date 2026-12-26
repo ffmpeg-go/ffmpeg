@@ -20,7 +20,7 @@
 // Flash video, MS MPEG-4 and WMV 7 and 8. The encoders and the decoders use them.
 package mpegtables
 
-import "github.com/ffmpeg-go/ffmpeg/internal/bitio"
+import "github.com/avsuite-go/ffmpeg/internal/bitio"
 
 // Code is a code with a variable length.
 type Code struct {

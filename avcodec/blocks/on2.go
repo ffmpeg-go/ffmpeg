@@ -18,7 +18,7 @@
 
 package blocks
 
-import "github.com/ffmpeg-go/ffmpeg/internal/kernel"
+import "github.com/avsuite-go/ffmpeg/internal/kernel"
 
 // InverseOn2 is the inverse transform of the older codecs from the company On2. It adds an offset to all results.
 var InverseOn2 = kernel.New(inverseOn2)

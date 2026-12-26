@@ -20,8 +20,8 @@ package level
 import (
 	"math"
 
-	"github.com/ffmpeg-go/ffmpeg/internal/libm"
-	"github.com/ffmpeg-go/ffmpeg/sox/effect"
+	"github.com/avsuite-go/ffmpeg/internal/libm"
+	"github.com/avsuite-go/ffmpeg/sox/effect"
 )
 
 // crossoverOrder is the order of the Linkwitz-Riley filters. The sum of their outputs has the level of the input at all

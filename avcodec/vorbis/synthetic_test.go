@@ -15,8 +15,8 @@ package vorbis
 import (
 	"math/rand/v2"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec/xiph"
-	"github.com/ffmpeg-go/ffmpeg/internal/bitio"
+	"github.com/avsuite-go/ffmpeg/avcodec/xiph"
+	"github.com/avsuite-go/ffmpeg/internal/bitio"
 )
 
 // syntheticStream writes correct streams with random contents. The encoder of FFmpeg uses only a few parts of the format, and

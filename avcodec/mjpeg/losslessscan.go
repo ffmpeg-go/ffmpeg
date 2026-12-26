@@ -21,9 +21,9 @@
 package mjpeg
 
 import (
-	"github.com/ffmpeg-go/ffmpeg/avcodec/jpegls"
-	"github.com/ffmpeg-go/ffmpeg/avcodec/picture"
-	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/avcodec/jpegls"
+	"github.com/avsuite-go/ffmpeg/avcodec/picture"
+	"github.com/avsuite-go/ffmpeg/avutil"
 )
 
 // predict returns the prediction for a sample.

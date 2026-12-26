@@ -20,7 +20,7 @@ package swscale
 import (
 	"strings"
 
-	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/avutil"
 )
 
 // withoutAlpha returns the little-endian format that has the same colors and no alpha.

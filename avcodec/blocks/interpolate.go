@@ -21,7 +21,7 @@
 
 package blocks
 
-import "github.com/ffmpeg-go/ffmpeg/internal/kernel"
+import "github.com/avsuite-go/ffmpeg/internal/kernel"
 
 // Plane is one plane of a picture that predicts blocks.
 type Plane struct {

@@ -17,7 +17,7 @@ package elementary_test
 import (
 	"testing"
 
-	"github.com/ffmpeg-go/ffmpeg/internal/formattest"
+	"github.com/avsuite-go/ffmpeg/internal/formattest"
 )
 
 const headersAPV = "headers.apv" // The tiles in this file have only the first bytes of their data.

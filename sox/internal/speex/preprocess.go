@@ -38,7 +38,7 @@ package speex
 import (
 	"math"
 
-	"github.com/ffmpeg-go/ffmpeg/internal/libm"
+	"github.com/avsuite-go/ffmpeg/internal/libm"
 )
 
 // Preprocessor processes the frames of one channel. The frames overlap by one half, thus the output has a delay of one frame.

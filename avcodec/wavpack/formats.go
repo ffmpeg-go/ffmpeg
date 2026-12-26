@@ -22,7 +22,7 @@ import (
 	"math"
 	"math/bits"
 
-	"github.com/ffmpeg-go/ffmpeg/internal/bitio"
+	"github.com/avsuite-go/ffmpeg/internal/bitio"
 )
 
 // integerFormat describes how to make integer samples from the samples of the prediction.

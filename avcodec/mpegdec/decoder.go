@@ -21,13 +21,13 @@ package mpegdec
 import (
 	"errors"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec"
-	"github.com/ffmpeg-go/ffmpeg/avcodec/blocks"
-	"github.com/ffmpeg-go/ffmpeg/avcodec/conceal"
-	"github.com/ffmpeg-go/ffmpeg/avcodec/mpegtables"
-	"github.com/ffmpeg-go/ffmpeg/avcodec/picture"
-	"github.com/ffmpeg-go/ffmpeg/avutil"
-	"github.com/ffmpeg-go/ffmpeg/internal/bitio"
+	"github.com/avsuite-go/ffmpeg/avcodec"
+	"github.com/avsuite-go/ffmpeg/avcodec/blocks"
+	"github.com/avsuite-go/ffmpeg/avcodec/conceal"
+	"github.com/avsuite-go/ffmpeg/avcodec/mpegtables"
+	"github.com/avsuite-go/ffmpeg/avcodec/picture"
+	"github.com/avsuite-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/internal/bitio"
 )
 
 // errNotCoded tells that a packet has no picture. This is not an error of the stream.

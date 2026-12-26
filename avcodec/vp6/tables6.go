@@ -17,7 +17,7 @@
 
 package vp6
 
-import "github.com/ffmpeg-go/ffmpeg/avcodec/blocks"
+import "github.com/avsuite-go/ffmpeg/avcodec/blocks"
 
 // firstBits6 has the first probabilities for the bits of a large vector.
 var firstBits6 = [2][8]uint8{{247, 210, 135, 68, 138, 220, 239, 246}, {244, 184, 201, 44, 173, 221, 239, 253}}

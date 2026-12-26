@@ -21,8 +21,8 @@ package vp9
 import (
 	"fmt"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec/vpx"
-	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/avcodec/vpx"
+	"github.com/avsuite-go/ffmpeg/avutil"
 )
 
 // The sizes of the transforms, and the value that lets each block select its size.

@@ -21,8 +21,8 @@ import (
 	"math"
 	"math/bits"
 
-	"github.com/ffmpeg-go/ffmpeg/avutil/tx"
-	"github.com/ffmpeg-go/ffmpeg/internal/bitio"
+	"github.com/avsuite-go/ffmpeg/avutil/tx"
+	"github.com/avsuite-go/ffmpeg/internal/bitio"
 )
 
 // These numbers are the limits of DTS Express.

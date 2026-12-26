@@ -26,13 +26,13 @@ import (
 	"errors"
 	"slices"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec"
-	"github.com/ffmpeg-go/ffmpeg/avcodec/blocks"
-	"github.com/ffmpeg-go/ffmpeg/avcodec/exif"
-	"github.com/ffmpeg-go/ffmpeg/avcodec/jpegls"
-	"github.com/ffmpeg-go/ffmpeg/avcodec/picture"
-	"github.com/ffmpeg-go/ffmpeg/avutil"
-	"github.com/ffmpeg-go/ffmpeg/internal/bitio"
+	"github.com/avsuite-go/ffmpeg/avcodec"
+	"github.com/avsuite-go/ffmpeg/avcodec/blocks"
+	"github.com/avsuite-go/ffmpeg/avcodec/exif"
+	"github.com/avsuite-go/ffmpeg/avcodec/jpegls"
+	"github.com/avsuite-go/ffmpeg/avcodec/picture"
+	"github.com/avsuite-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/internal/bitio"
 )
 
 func init() {

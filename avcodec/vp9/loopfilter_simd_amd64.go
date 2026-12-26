@@ -24,7 +24,7 @@ import (
 	"math"
 	"simd/archsimd"
 
-	"github.com/ffmpeg-go/ffmpeg/internal/pixels"
+	"github.com/avsuite-go/ffmpeg/internal/pixels"
 )
 
 // filterEdgeAVX2 is [filterEdge] with vectors.

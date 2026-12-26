@@ -24,8 +24,8 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec"
-	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/avcodec"
+	"github.com/avsuite-go/ffmpeg/avutil"
 )
 
 // StartOfPicture and EndOfPicture are the first and the last two bytes of a picture.

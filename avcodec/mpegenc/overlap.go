@@ -18,7 +18,7 @@
 
 package mpegenc
 
-import "github.com/ffmpeg-go/ffmpeg/avcodec/blocks"
+import "github.com/avsuite-go/ffmpeg/avcodec/blocks"
 
 // overlapBlocks predicts a macroblock with its vectors and the vectors of the blocks near it.
 //

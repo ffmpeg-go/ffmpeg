@@ -21,7 +21,7 @@ import (
 	"math/bits"
 	"sync"
 
-	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/avutil"
 )
 
 // law is a codec that keeps 16-bit samples as 8 bits on an approximately logarithmic scale.

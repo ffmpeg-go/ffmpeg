@@ -16,7 +16,7 @@
 
 package pixels
 
-import "github.com/ffmpeg-go/ffmpeg/avutil"
+import "github.com/avsuite-go/ffmpeg/avutil"
 
 // Table has the new value for each value of a component. Only one of the fields has a value.
 type Table struct {

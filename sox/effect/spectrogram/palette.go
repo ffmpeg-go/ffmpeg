@@ -22,7 +22,7 @@ import (
 	"image/color"
 	"math"
 
-	"github.com/ffmpeg-go/ffmpeg/internal/libm"
+	"github.com/avsuite-go/ffmpeg/internal/libm"
 )
 
 // style has the options that change only the drawing.

@@ -22,8 +22,8 @@
 package isom
 
 import (
-	"github.com/ffmpeg-go/ffmpeg/avcodec"
-	"github.com/ffmpeg-go/ffmpeg/avformat"
+	"github.com/avsuite-go/ffmpeg/avcodec"
+	"github.com/avsuite-go/ffmpeg/avformat"
 )
 
 // VideoTags lists the codes of the video sample descriptions. The first code of a codec is the usual one.

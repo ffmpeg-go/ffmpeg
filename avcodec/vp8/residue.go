@@ -21,7 +21,7 @@
 
 package vp8
 
-import "github.com/ffmpeg-go/ffmpeg/avcodec/vpx"
+import "github.com/avsuite-go/ffmpeg/avcodec/vpx"
 
 // These are the kinds of blocks with coefficients. The probabilities depend on the kind.
 const (

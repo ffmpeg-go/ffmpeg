@@ -24,8 +24,8 @@ package audiodsp
 import (
 	"math"
 
-	"github.com/ffmpeg-go/ffmpeg/internal/kernel"
-	"github.com/ffmpeg-go/ffmpeg/internal/libm"
+	"github.com/avsuite-go/ffmpeg/internal/kernel"
+	"github.com/avsuite-go/ffmpeg/internal/libm"
 )
 
 // The products in this file have an explicit conversion. It prevents a fused operation, which gives a different result.

@@ -18,9 +18,9 @@
 package vp6
 
 import (
-	"github.com/ffmpeg-go/ffmpeg/avcodec/blocks"
-	"github.com/ffmpeg-go/ffmpeg/avcodec/picture"
-	"github.com/ffmpeg-go/ffmpeg/avcodec/vpx"
+	"github.com/avsuite-go/ffmpeg/avcodec/blocks"
+	"github.com/avsuite-go/ffmpeg/avcodec/picture"
+	"github.com/avsuite-go/ffmpeg/avcodec/vpx"
 )
 
 // unknownContext5 is the context of the coefficients after the last one of a block.

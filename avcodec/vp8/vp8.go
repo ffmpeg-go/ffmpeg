@@ -24,7 +24,7 @@ package vp8
 import (
 	"encoding/binary"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec/picture"
+	"github.com/avsuite-go/ffmpeg/avcodec/picture"
 )
 
 // vp8 is the [version] for VP8.

@@ -20,7 +20,7 @@ package level
 import (
 	"math"
 
-	"github.com/ffmpeg-go/ffmpeg/sox/effect"
+	"github.com/avsuite-go/ffmpeg/sox/effect"
 )
 
 func init() {

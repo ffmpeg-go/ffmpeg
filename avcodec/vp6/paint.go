@@ -18,7 +18,7 @@
 package vp6
 
 import (
-	"github.com/ffmpeg-go/ffmpeg/avcodec/blocks"
+	"github.com/avsuite-go/ffmpeg/avcodec/blocks"
 )
 
 // movement has the pixels of a reference for one block with a vector that is not a full number of pixels.

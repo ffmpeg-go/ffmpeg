@@ -17,7 +17,7 @@
 
 package vp3
 
-import "github.com/ffmpeg-go/ffmpeg/internal/bitio"
+import "github.com/avsuite-go/ffmpeg/internal/bitio"
 
 // patternTables has the tables for the codes that tell which blocks of a macroblock are in the frame. The symbols are the numbers
 // from 1 to 14. Bit 3 is the first block.

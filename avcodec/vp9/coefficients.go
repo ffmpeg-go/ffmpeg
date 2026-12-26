@@ -18,7 +18,7 @@
 
 package vp9
 
-import "github.com/ffmpeg-go/ffmpeg/avcodec/vpx"
+import "github.com/avsuite-go/ffmpeg/avcodec/vpx"
 
 // The kinds of transforms. The first word is for the vertical direction and the second word is for the horizontal direction.
 const (

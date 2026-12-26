@@ -21,8 +21,8 @@ package mpegenc
 import (
 	"math/bits"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec/mpegtables"
-	"github.com/ffmpeg-go/ffmpeg/internal/bitio"
+	"github.com/avsuite-go/ffmpeg/avcodec/mpegtables"
+	"github.com/avsuite-go/ffmpeg/internal/bitio"
 )
 
 // writeMean writes the difference of two mean values.

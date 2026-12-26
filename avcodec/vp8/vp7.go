@@ -21,7 +21,7 @@
 
 package vp8
 
-import "github.com/ffmpeg-go/ffmpeg/avcodec/picture"
+import "github.com/avsuite-go/ffmpeg/avcodec/picture"
 
 // vp7 is the [version] for VP7.
 type vp7 struct{}

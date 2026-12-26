@@ -21,9 +21,9 @@ package vp3
 import (
 	"math/bits"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec/blocks"
-	"github.com/ffmpeg-go/ffmpeg/avcodec/picture"
-	"github.com/ffmpeg-go/ffmpeg/internal/bitio"
+	"github.com/avsuite-go/ffmpeg/avcodec/blocks"
+	"github.com/avsuite-go/ffmpeg/avcodec/picture"
+	"github.com/avsuite-go/ffmpeg/internal/bitio"
 )
 
 // readCount4 reads a number of macroblocks. The code is a sequence of ones and a zero, and then the lower bits of the number. Each

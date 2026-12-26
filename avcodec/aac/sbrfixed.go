@@ -23,7 +23,7 @@ import (
 	"math"
 	"math/bits"
 
-	"github.com/ffmpeg-go/ffmpeg/internal/softfloat"
+	"github.com/avsuite-go/ffmpeg/internal/softfloat"
 )
 
 // fixedReplication implements [replicationMath] for fixed-point numbers.

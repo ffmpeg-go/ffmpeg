@@ -19,8 +19,8 @@ package h264
 import (
 	"math"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec/cbs"
-	"github.com/ffmpeg-go/ffmpeg/avcodec/h2645"
+	"github.com/avsuite-go/ffmpeg/avcodec/cbs"
+	"github.com/avsuite-go/ffmpeg/avcodec/h2645"
 )
 
 // mostPeriod is the largest number of pictures for the repetition period of a message.

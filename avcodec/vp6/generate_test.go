@@ -12,7 +12,7 @@
 
 package vp6
 
-import "github.com/ffmpeg-go/ffmpeg/internal/codectest"
+import "github.com/avsuite-go/ffmpeg/internal/codectest"
 
 // frameWriter writes frames with correct headers and random data. Almost all sequences of bits are correct data for the
 // arithmetic decoder. Thus the macroblocks use all types and vectors, and encoders rarely do that.

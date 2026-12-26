@@ -22,10 +22,10 @@ import (
 	"math/rand/v2"
 	"unsafe"
 
-	"github.com/ffmpeg-go/ffmpeg/avfilter"
-	"github.com/ffmpeg-go/ffmpeg/avutil"
-	"github.com/ffmpeg-go/ffmpeg/internal/lfg"
-	"github.com/ffmpeg-go/ffmpeg/internal/pixels"
+	"github.com/avsuite-go/ffmpeg/avfilter"
+	"github.com/avsuite-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/internal/lfg"
+	"github.com/avsuite-go/ffmpeg/internal/pixels"
 )
 
 // fullPlaneFormats are the formats whose planes all have the size of the picture. FFmpeg does not permit all depths.

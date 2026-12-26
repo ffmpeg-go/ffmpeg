@@ -19,7 +19,7 @@
 package aac
 
 import (
-	"github.com/ffmpeg-go/ffmpeg/internal/libm"
+	"github.com/avsuite-go/ffmpeg/internal/libm"
 )
 
 const (

@@ -13,8 +13,8 @@
 package h264_test
 
 import (
-	"github.com/ffmpeg-go/ffmpeg/avcodec/nal"
-	"github.com/ffmpeg-go/ffmpeg/internal/bitio"
+	"github.com/avsuite-go/ffmpeg/avcodec/nal"
+	"github.com/avsuite-go/ffmpeg/internal/bitio"
 	"math/bits"
 	"math/rand/v2"
 )

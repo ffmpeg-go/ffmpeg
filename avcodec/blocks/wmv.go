@@ -17,7 +17,7 @@
 
 package blocks
 
-import "github.com/ffmpeg-go/ffmpeg/internal/kernel"
+import "github.com/avsuite-go/ffmpeg/internal/kernel"
 
 // InverseWMV is the inverse transform of Windows Media Video 8.
 var InverseWMV = kernel.New(inverseWMV)

@@ -21,7 +21,7 @@
 
 package vp8
 
-import "github.com/ffmpeg-go/ffmpeg/avcodec/vpx"
+import "github.com/avsuite-go/ffmpeg/avcodec/vpx"
 
 // vector is the distance between a block and its prediction in a different frame, in units of 1/4 pixel of luma.
 type vector struct{ x, y int16 }

@@ -18,8 +18,8 @@
 package bsf
 
 import (
-	"github.com/ffmpeg-go/ffmpeg/avcodec"
-	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/avcodec"
+	"github.com/avsuite-go/ffmpeg/avutil"
 )
 
 func init() { registerSimple("null", func(*avcodec.Packet) error { return nil }) }

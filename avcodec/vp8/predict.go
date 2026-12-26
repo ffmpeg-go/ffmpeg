@@ -26,7 +26,7 @@ import (
 	"encoding/binary"
 	"math"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec/blocks"
+	"github.com/avsuite-go/ffmpeg/avcodec/blocks"
 )
 
 // These are the sizes of the temporary memory for a macroblock and the pixels around it.

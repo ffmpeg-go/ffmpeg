@@ -20,7 +20,7 @@ package types
 import (
 	"math"
 
-	"github.com/ffmpeg-go/ffmpeg/sox/dolby/internal/compander"
+	"github.com/avsuite-go/ffmpeg/sox/dolby/internal/compander"
 )
 
 func init() { compander.Register("dolbys", System) }

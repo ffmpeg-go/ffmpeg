@@ -19,8 +19,8 @@
 package mpegenc
 
 import (
-	"github.com/ffmpeg-go/ffmpeg/avcodec/blocks"
-	"github.com/ffmpeg-go/ffmpeg/avcodec/mpegtables"
+	"github.com/avsuite-go/ffmpeg/avcodec/blocks"
+	"github.com/avsuite-go/ffmpeg/avcodec/mpegtables"
 )
 
 // filterEdges filters the edges of the current macroblock and of the blocks above it. The filter needs the pixels on both sides

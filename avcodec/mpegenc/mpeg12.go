@@ -24,11 +24,11 @@ import (
 	"slices"
 	"sync"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec"
-	"github.com/ffmpeg-go/ffmpeg/avcodec/mpegtables"
-	"github.com/ffmpeg-go/ffmpeg/avcodec/mpegvideo"
-	"github.com/ffmpeg-go/ffmpeg/avutil"
-	"github.com/ffmpeg-go/ffmpeg/internal/bitio"
+	"github.com/avsuite-go/ffmpeg/avcodec"
+	"github.com/avsuite-go/ffmpeg/avcodec/mpegtables"
+	"github.com/avsuite-go/ffmpeg/avcodec/mpegvideo"
+	"github.com/avsuite-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/internal/bitio"
 )
 
 // mpeg12Names has the options that only the encoders for MPEG-1 and MPEG-2 have.

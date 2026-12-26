@@ -22,8 +22,8 @@ package mjpeg
 import (
 	"slices"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec/picture"
-	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/avcodec/picture"
+	"github.com/avsuite-go/ffmpeg/avutil"
 )
 
 // readHeader reads the header of a picture and makes the frame.

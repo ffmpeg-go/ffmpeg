@@ -24,7 +24,7 @@ package blocks
 import (
 	"simd/archsimd"
 
-	"github.com/ffmpeg-go/ffmpeg/internal/pixels"
+	"github.com/avsuite-go/ffmpeg/internal/pixels"
 )
 
 func init() { Interpolator.Add("avx2", interpolateAVX2, archsimd.X86.AVX2()) }

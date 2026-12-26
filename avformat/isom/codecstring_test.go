@@ -19,10 +19,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec"
-	"github.com/ffmpeg-go/ffmpeg/avformat"
-	"github.com/ffmpeg-go/ffmpeg/avformat/isom"
-	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/avcodec"
+	"github.com/avsuite-go/ffmpeg/avformat"
+	"github.com/avsuite-go/ffmpeg/avformat/isom"
+	"github.com/avsuite-go/ffmpeg/avutil"
 )
 
 // TestCodecString finds the names of codecs. The program ffprobe of FFmpeg gave the name of the AV1 stream.

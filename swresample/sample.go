@@ -21,8 +21,8 @@ import (
 	"math"
 	"unsafe"
 
-	"github.com/ffmpeg-go/ffmpeg/avutil"
-	"github.com/ffmpeg-go/ffmpeg/internal/kernel"
+	"github.com/avsuite-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/internal/kernel"
 )
 
 // conversion converts the samples of one channel, or of all channels if the steps are 1.

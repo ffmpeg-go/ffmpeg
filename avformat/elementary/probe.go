@@ -26,9 +26,9 @@ import (
 	"iter"
 	"math/bits"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec/nal"
-	"github.com/ffmpeg-go/ffmpeg/avformat"
-	"github.com/ffmpeg-go/ffmpeg/internal/bitio"
+	"github.com/avsuite-go/ffmpeg/avcodec/nal"
+	"github.com/avsuite-go/ffmpeg/avformat"
+	"github.com/avsuite-go/ffmpeg/internal/bitio"
 )
 
 // aboveExtension is the score for a file that certainly has the format. It is one more than for the extension "mpg".

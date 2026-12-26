@@ -22,8 +22,8 @@
 package vp8
 
 import (
-	"github.com/ffmpeg-go/ffmpeg/avcodec/picture"
-	"github.com/ffmpeg-go/ffmpeg/avcodec/vpx"
+	"github.com/avsuite-go/ffmpeg/avcodec/picture"
+	"github.com/avsuite-go/ffmpeg/avcodec/vpx"
 )
 
 // header has the properties of a frame. Frames change only some of them.

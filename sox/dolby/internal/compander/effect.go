@@ -16,7 +16,7 @@ package compander
 import (
 	"slices"
 
-	"github.com/ffmpeg-go/ffmpeg/sox/effect"
+	"github.com/avsuite-go/ffmpeg/sox/effect"
 )
 
 // System makes the stages of an encoder in their order.

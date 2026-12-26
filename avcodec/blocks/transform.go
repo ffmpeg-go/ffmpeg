@@ -24,7 +24,7 @@ package blocks
 import (
 	"encoding/binary"
 
-	"github.com/ffmpeg-go/ffmpeg/internal/kernel"
+	"github.com/avsuite-go/ffmpeg/internal/kernel"
 )
 
 // Block has the pixels or the coefficients of a square with eight rows.

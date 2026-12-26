@@ -19,8 +19,8 @@ import (
 	"encoding/binary"
 	"math/rand/v2"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec/cbs"
-	"github.com/ffmpeg-go/ffmpeg/avcodec/evc"
+	"github.com/avsuite-go/ffmpeg/avcodec/cbs"
+	"github.com/avsuite-go/ffmpeg/avcodec/evc"
 )
 
 // generator writes random elements.

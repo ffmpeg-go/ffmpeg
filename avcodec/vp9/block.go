@@ -18,7 +18,7 @@
 
 package vp9
 
-import "github.com/ffmpeg-go/ffmpeg/avcodec/vpx"
+import "github.com/avsuite-go/ffmpeg/avcodec/vpx"
 
 // blockSize is the size of a block. The value is three times the level of the block, plus the partition. The levels are 0 for
 // squares of 64 samples to 3 for squares of 8 samples.

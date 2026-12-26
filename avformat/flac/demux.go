@@ -26,15 +26,15 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec"
-	"github.com/ffmpeg-go/ffmpeg/avcodec/flac"
-	"github.com/ffmpeg-go/ffmpeg/avformat"
-	"github.com/ffmpeg-go/ffmpeg/avformat/flacpicture"
-	"github.com/ffmpeg-go/ffmpeg/avformat/id3"
-	"github.com/ffmpeg-go/ffmpeg/avformat/raw"
-	"github.com/ffmpeg-go/ffmpeg/avformat/replaygain"
-	"github.com/ffmpeg-go/ffmpeg/avformat/vorbiscomment"
-	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/avcodec"
+	"github.com/avsuite-go/ffmpeg/avcodec/flac"
+	"github.com/avsuite-go/ffmpeg/avformat"
+	"github.com/avsuite-go/ffmpeg/avformat/flacpicture"
+	"github.com/avsuite-go/ffmpeg/avformat/id3"
+	"github.com/avsuite-go/ffmpeg/avformat/raw"
+	"github.com/avsuite-go/ffmpeg/avformat/replaygain"
+	"github.com/avsuite-go/ffmpeg/avformat/vorbiscomment"
+	"github.com/avsuite-go/ffmpeg/avutil"
 )
 
 // maskTag is the tag that contains the layout if it is not the usual one for the number of channels.

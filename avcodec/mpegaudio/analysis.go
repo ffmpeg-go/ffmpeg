@@ -19,7 +19,7 @@ package mpegaudio
 import (
 	"math/bits"
 
-	"github.com/ffmpeg-go/ffmpeg/internal/kernel"
+	"github.com/avsuite-go/ffmpeg/internal/kernel"
 )
 
 const (

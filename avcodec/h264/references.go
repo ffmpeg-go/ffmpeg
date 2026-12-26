@@ -22,7 +22,7 @@ import (
 	"slices"
 	"unsafe"
 
-	"github.com/ffmpeg-go/ffmpeg/avutil"
+	"github.com/avsuite-go/ffmpeg/avutil"
 )
 
 // waiting shows that a picture is not a reference, but that the decoder must still show it.

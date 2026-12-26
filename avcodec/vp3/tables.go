@@ -20,7 +20,7 @@ package vp3
 import (
 	"slices"
 
-	"github.com/ffmpeg-go/ffmpeg/internal/bitio"
+	"github.com/avsuite-go/ffmpeg/internal/bitio"
 )
 
 // newTable makes the table for a set of codes, and panics if the codes are not correct.

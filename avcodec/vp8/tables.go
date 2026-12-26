@@ -21,7 +21,7 @@
 
 package vp8
 
-import "github.com/ffmpeg-go/ffmpeg/avcodec/blocks"
+import "github.com/avsuite-go/ffmpeg/avcodec/blocks"
 
 // These are the modes of a macroblock. The first four predict all pixels from the pixels around the macroblock.
 const (

@@ -19,7 +19,7 @@ package dca
 import (
 	"math/bits"
 
-	"github.com/ffmpeg-go/ffmpeg/internal/bitio"
+	"github.com/avsuite-go/ffmpeg/internal/bitio"
 )
 
 // part is the position of a component in an extension substream, in bytes.

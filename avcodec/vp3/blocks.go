@@ -18,8 +18,8 @@
 package vp3
 
 import (
-	"github.com/ffmpeg-go/ffmpeg/avcodec/picture"
-	"github.com/ffmpeg-go/ffmpeg/internal/bitio"
+	"github.com/avsuite-go/ffmpeg/avcodec/picture"
+	"github.com/avsuite-go/ffmpeg/internal/bitio"
 )
 
 // These are the values for a superblock, which is a square of 32x32 pixels in one plane. VP4 uses them for the macroblocks.

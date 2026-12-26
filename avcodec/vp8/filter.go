@@ -21,7 +21,7 @@
 
 package vp8
 
-import "github.com/ffmpeg-go/ffmpeg/internal/kernel"
+import "github.com/avsuite-go/ffmpeg/internal/kernel"
 
 // limits has the properties of the filter for an edge.
 type limits struct {

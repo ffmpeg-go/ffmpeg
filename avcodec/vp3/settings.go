@@ -21,8 +21,8 @@ import (
 	"math/bits"
 	"sync"
 
-	"github.com/ffmpeg-go/ffmpeg/avcodec/picture"
-	"github.com/ffmpeg-go/ffmpeg/internal/bitio"
+	"github.com/avsuite-go/ffmpeg/avcodec/picture"
+	"github.com/avsuite-go/ffmpeg/internal/bitio"
 )
 
 // tokenTables is the number of sets of codes for the tokens: 16 for each group of coefficients.
