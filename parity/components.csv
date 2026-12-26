@@ -1276,7 +1276,7 @@ muxer,ast,core,yes,todo,,libavformat/ast.c libavformat/astenc.c,
 muxer,astc,core,yes,todo,,libavformat/astcenc.c,
 muxer,au,core,yes,todo,,libavformat/au.c libavformat/rawenc.c,
 muxer,avi,core,yes,todo,,libavformat/avienc.c libavformat/mpegtsenc.c libavformat/rawutils.c,riffenc
-muxer,avif,core,yes,todo,,,mov_muxer
+muxer,avif,core,yes,in_progress,avformat/mov,,mov_muxer
 muxer,avm2,core,yes,todo,,libavformat/swfenc.c libavformat/swf.c,
 muxer,avs2,core,yes,in_progress,avformat/elementary,libavformat/rawenc.c,
 muxer,avs3,core,yes,in_progress,avformat/elementary,libavformat/rawenc.c,
@@ -1297,7 +1297,7 @@ muxer,dts,core,yes,todo,,libavformat/rawenc.c,
 muxer,dv,core,yes,todo,,libavformat/dvenc.c,dvprofile
 muxer,eac3,core,yes,done,avformat/ac3,libavformat/rawenc.c,
 muxer,evc,core,yes,in_progress,avformat/elementary,libavformat/rawenc.c,
-muxer,f4v,core,yes,todo,,,mov_muxer
+muxer,f4v,core,yes,done,avformat/mov,,mov_muxer
 muxer,ffmetadata,core,yes,todo,,libavformat/ffmetaenc.c,
 muxer,fifo,core,yes,todo,,libavformat/fifo.c,threads
 muxer,filmstrip,core,yes,todo,,libavformat/filmstripenc.c libavformat/rawenc.c,
@@ -1326,9 +1326,9 @@ muxer,ico,core,yes,todo,,libavformat/icoenc.c,
 muxer,ilbc,core,yes,todo,,libavformat/ilbc.c libavformat/rawenc.c,
 muxer,image2,core,yes,todo,,libavformat/img2enc.c libavformat/img2.c,
 muxer,image2pipe,core,yes,todo,,libavformat/img2enc.c libavformat/img2.c,
-muxer,ipod,core,yes,todo,,,mov_muxer
+muxer,ipod,core,yes,done,avformat/mov,,mov_muxer
 muxer,ircam,core,yes,todo,,libavformat/ircamenc.c libavformat/ircam.c libavformat/rawenc.c,
-muxer,ismv,core,yes,todo,,,mov_muxer
+muxer,ismv,core,yes,done,avformat/mov,,mov_muxer
 muxer,iterm2,core,yes,todo,,libavformat/iterm2enc.c,
 muxer,ivf,core,yes,todo,,libavformat/ivfenc.c,av1_metadata_bsf vp9_superframe_bsf
 muxer,jacosub,core,yes,todo,,libavformat/jacosubenc.c libavformat/rawenc.c,
@@ -1348,10 +1348,10 @@ muxer,mjpeg,core,yes,done,avformat/elementary,libavformat/rawenc.c,
 muxer,mkvtimestamp_v2,core,yes,todo,,libavformat/mkvtimestamp_v2.c,
 muxer,mlp,core,yes,todo,,libavformat/rawenc.c,
 muxer,mmf,core,yes,todo,,libavformat/mmf.c libavformat/rawenc.c,riffenc
-muxer,mov,core,yes,todo,,libavformat/movenc.c libavformat/movenchint.c libavformat/mov_chan.c libavformat/rtp.c libavformat/movenccenc.c libavformat/movenc_ttml.c libavformat/rawutils.c libavformat/apv.c libavformat/dovi_isom.c libavformat/evc.c libavformat/mpegaudiotabs.c,cbs_apv_lavf cbs_av1_lavf iso_media iso_writer riffenc rtpenc_chain vp9_superframe_bsf aac_adtstoasc_bsf ac3_parser
+muxer,mov,core,yes,in_progress,avformat/mov,libavformat/movenc.c libavformat/movenchint.c libavformat/mov_chan.c libavformat/rtp.c libavformat/movenccenc.c libavformat/movenc_ttml.c libavformat/rawutils.c libavformat/apv.c libavformat/dovi_isom.c libavformat/evc.c libavformat/mpegaudiotabs.c,cbs_apv_lavf cbs_av1_lavf iso_media iso_writer riffenc rtpenc_chain vp9_superframe_bsf aac_adtstoasc_bsf ac3_parser
 muxer,mp2,core,yes,done,avformat/mp3,libavformat/rawenc.c,
 muxer,mp3,core,yes,done,avformat/mp3,libavformat/mp3enc.c libavformat/rawenc.c libavformat/id3v2enc.c libavformat/mpegaudiotabs.c,mpegaudioheader
-muxer,mp4,core,yes,todo,,,mov_muxer
+muxer,mp4,core,yes,in_progress,avformat/mov,,mov_muxer
 muxer,mpeg1system,core,yes,todo,,libavformat/mpegenc.c,
 muxer,mpeg1vcd,core,yes,todo,,libavformat/mpegenc.c,
 muxer,mpeg1video,core,yes,done,avformat/elementary,libavformat/rawenc.c,
@@ -1394,7 +1394,7 @@ muxer,pcm_u32le,core,yes,done,avformat/pcm,libavformat/pcmenc.c libavformat/rawe
 muxer,pcm_u8,core,yes,done,avformat/pcm,libavformat/pcmenc.c libavformat/rawenc.c,
 muxer,pcm_vidc,core,yes,done,avformat/pcm,libavformat/pcmenc.c libavformat/rawenc.c,
 muxer,pdv,core,yes,todo,,libavformat/pdvenc.c,
-muxer,psp,core,yes,todo,,,mov_muxer
+muxer,psp,core,yes,done,avformat/mov,,mov_muxer
 muxer,rawvideo,core,yes,done,avformat/rawvideo,libavformat/rawenc.c,
 muxer,rcwt,core,yes,todo,,libavformat/rcwtenc.c libavformat/subtitles.c,
 muxer,rm,core,yes,todo,,libavformat/rmenc.c libavformat/rm.c,
@@ -1419,8 +1419,8 @@ muxer,streamhash,core,yes,done,avformat/checksum,libavformat/hashenc.c libavform
 muxer,sup,core,yes,todo,,libavformat/supenc.c,
 muxer,swf,core,yes,todo,,libavformat/swfenc.c libavformat/swf.c,
 muxer,tee,core,yes,todo,,libavformat/tee.c libavformat/tee_common.c,fifo_muxer
-muxer,tg2,core,yes,todo,,,mov_muxer
-muxer,tgp,core,yes,todo,,,mov_muxer
+muxer,tg2,core,yes,done,avformat/mov,,mov_muxer
+muxer,tgp,core,yes,done,avformat/mov,,mov_muxer
 muxer,truehd,core,yes,todo,,libavformat/rawenc.c,
 muxer,tta,core,yes,todo,,libavformat/ttaenc.c libavformat/apetag.c libavformat/img2.c,
 muxer,ttml,core,yes,todo,,libavformat/ttmlenc.c,

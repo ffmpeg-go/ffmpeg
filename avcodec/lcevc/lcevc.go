@@ -191,18 +191,34 @@ func (l *parser) findEnd(data []byte) int {
 //   - p: the parser. The function sets the size and the pixel format.
 //   - r: the block.
 func readGlobal(p *avcodec.Parser, r *bitio.Reader) {
+	g := ParseGlobal(r)
+	p.Format = formats[g.Depth][g.Chroma]
+	p.Width, p.Height = g.Width, g.Height
+}
+
+// Global is the part of a block of the type [GlobalConfig] that describes the format of the picture.
+type Global struct {
+	Chroma        int // The number of the chroma format, as in H.264.
+	Depth         int // The bit depth minus 8, divided by two.
+	Width, Height int // The size of the picture, or zero if its number has no meaning.
+}
+
+// ParseGlobal reads the format of the picture.
+//
+// Parameters:
+//   - r: the block.
+func ParseGlobal(r *bitio.Reader) (g Global) {
 	hasPlanes := r.Flag()
 	size := r.Bits(6)
 	r.Skip(1)
-	chroma := r.Bits(2)
+	g.Chroma = int(r.Bits(2))
 	r.Skip(2)
-	p.Format = formats[r.Bits(2)][chroma]
+	g.Depth = int(r.Bits(2))
 	if size < customSize {
-		p.Width, p.Height = 0, 0
 		if size < uint32(len(sizes)) {
-			p.Width, p.Height = sizes[size][0], sizes[size][1]
+			g.Width, g.Height = sizes[size][0], sizes[size][1]
 		}
-		return
+		return g
 	}
 
 	// These fields change the number of bits before the size.
@@ -224,7 +240,8 @@ func readGlobal(p *avcodec.Parser, r *bitio.Reader) {
 			r.Skip(field.size)
 		}
 	}
-	p.Width, p.Height = int(r.Bits(16)), int(r.Bits(16))
+	g.Width, g.Height = int(r.Bits(16)), int(r.Bits(16))
+	return g
 }
 
 // formats gives the pixel format for each bit depth, for the formats gray, 4:2:0, 4:2:2 and 4:4:4.

@@ -17,6 +17,9 @@ package isom
 import (
 	"encoding/hex"
 	"testing"
+
+	"github.com/ffmpeg-go/ffmpeg/avcodec"
+	"github.com/ffmpeg-go/ffmpeg/avutil"
 )
 
 // TestRecords compares configuration records with the records of the C version. The parameter sets come from the samples of
@@ -95,6 +98,16 @@ func TestRecords(t *testing.T) {
 			"0000000167640028ac2b603c0113f200000168ee3cb0",
 			"01640028ffe1000b67640028ac2b603c0113f201000468ee3cb0fdf8f800",
 		},
+		{
+			"evc", AppendEVC, true,
+			"000000143200808f008101820283038420208316c001a020000000043400fb02",
+			"01011e01020304050607085200400030030298000100143200808f008101820283038420208316c001a02099000100043400fb02",
+		},
+		{
+			"lcevc", func(dst, extradata []byte, _ bool) ([]byte, error) { return AppendLCEVC(dst, extradata) }, false,
+			"000000017bffe5070004b400500002400140a10843d0800080",
+			"01000140ff0000028000000168ff011d000100157bffe5070004b400500002400140a10843d0800080",
+		},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			input, err := hex.DecodeString(c.input)
@@ -116,14 +129,65 @@ func TestRecords(t *testing.T) {
 	}
 }
 
+// TestVP9 finds the format from the stream and from the first frame.
+func TestVP9(t *testing.T) {
+	stream := avcodec.Parameters{Width: 352, Height: 288, PixelFormat: avutil.PixelFormatYUV420P}
+	frame := []byte{0x82, 0x49, 0x83, 0x42, 0x20} // Profile 0 with the matrix of BT.601 and the usual range.
+	for _, c := range []struct {
+		rate   int
+		format avutil.PixelFormat
+		want   VP9Features
+	}{
+		{0, avutil.PixelFormatYUV420P, VP9Features{Level: 20, Chroma: 1, BitDepth: 8}},
+		{60, avutil.PixelFormatYUV420P, VP9Features{Level: 21, Chroma: 1, BitDepth: 8}},
+		{30, avutil.PixelFormatYUV444P, VP9Features{Level: 20, BitDepth: 8, Chroma: 3}},
+	} {
+		stream.PixelFormat = c.format
+		got, err := FindVP9Features(&stream, frame, avutil.Rational{Num: c.rate, Den: 1})
+		if err != nil || got != c.want {
+			t.Errorf("%s at %d frames each second: got %+v and the error %v, want %+v", c.format, c.rate, got, err, c.want)
+		}
+	}
+	stream.PixelFormat = avutil.PixelNone
+	if _, err := FindVP9Features(&stream, frame, avutil.Rational{}); err == nil {
+		t.Error("there is no error for a stream without a pixel format")
+	}
+}
+
+// TestAPV collects the formats of the frames. A format must occur only one time in the record.
+func TestAPV(t *testing.T) {
+	packet, err := hex.DecodeString("61507631" + "0000001a01000100" + "21216000014000" + "00b422000000000000000000000000")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var record APVRecord
+	for range 2 {
+		if err := record.Add(packet); err != nil {
+			t.Fatal(err)
+		}
+	}
+	const want = "0101" + "0101" + "01212103" + "00000140" + "000000b4" + "2200"
+	if got := hex.EncodeToString(record.AppendTo(nil)); got != want {
+		t.Errorf("got %s, want %s", got, want)
+	}
+	for i := range packet {
+		if record.Add(packet[:i]) == nil && i != 4 {
+			t.Errorf("there is no error for a packet of %d bytes", i)
+		}
+	}
+}
+
 // FuzzRecords writes configuration records from random parameter sets.
 func FuzzRecords(f *testing.F) {
 	f.Add([]byte("\x00\x00\x00\x01\x40\x01\x0c\x01"), true)
 	f.Add([]byte("\x00\x00\x01\x00\x79\x00\x8d\x02"), false)
 	f.Fuzz(func(_ *testing.T, data []byte, complete bool) {
-		for _, write := range []func([]byte, []byte, bool) ([]byte, error){AppendHEVC, AppendLayeredHEVC, AppendVVC, AppendAV1} {
+		for _, write := range []func([]byte, []byte, bool) ([]byte, error){AppendHEVC, AppendLayeredHEVC, AppendVVC, AppendAV1, AppendEVC} {
 			_, _ = write(nil, data, complete)
 		}
 		_, _ = AppendAVC(nil, data)
+		_, _ = AppendLCEVC(nil, data)
+		_, _ = FindVP9Features(&avcodec.Parameters{PixelFormat: avutil.PixelFormatYUV420P}, data, avutil.Rational{})
+		_ = new(APVRecord).Add(data)
 	})
 }
