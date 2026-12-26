@@ -272,6 +272,16 @@ func (c *Coder) Infer[T comparable](name string, v *T, value T) {
 	*v = value
 }
 
+// Assume is the same as [Coder.Infer], but if the coder writes, the element can have any value.
+//
+// Parameters:
+//   - v, value: refer to [Coder.Infer].
+func (c *Coder) Assume[T comparable](v *T, value T) {
+	if c.Reading() {
+		*v = value
+	}
+}
+
 // UE codes an unsigned Exp-Golomb code.
 //
 // Parameters:

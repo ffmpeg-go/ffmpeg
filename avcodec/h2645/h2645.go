@@ -273,9 +273,20 @@ type SliceData struct {
 //   - c: the coder.
 //   - unit: the data of the unit, if the coder reads. The result uses the same memory.
 func (s *SliceData) Code(c *cbs.Coder, unit []byte) {
+	if c.Reading() && !hasMore(c) {
+		c.Fail("the slice has no data")
+	}
+	s.CodeAny(c, unit)
+}
+
+// CodeAny is the same as [SliceData.Code], but the data can contain only zeros.
+//
+// Parameters:
+//   - c, unit: refer to [SliceData.Code].
+func (s *SliceData) CodeAny(c *cbs.Coder, unit []byte) {
 	switch {
 	case c.Reading():
-		if !hasMore(c) {
+		if c.Left() == 0 {
 			c.Fail("the slice has no data")
 		}
 		position := c.Position()

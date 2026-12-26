@@ -96,6 +96,21 @@ var codecs = map[avcodec.ID]func() Codec{}
 //   - create: makes a [Codec] for one stream.
 func Register(id avcodec.ID, create func() Codec) { codecs[id] = create }
 
+// Indexed is a [Codec] with packets that can have an index of their units. The index is not in a unit. A [Stream] reads it only
+// to show its elements, because the method Split also uses it.
+type Indexed interface {
+	// Index returns the index of a packet. The result is nil if the packet has no index.
+	//
+	// Parameters:
+	//   - data: the packet. The method Split could read it.
+	Index(data []byte) []byte
+	// ReadIndex reads the elements of an index.
+	//
+	// Parameters:
+	//   - c: a coder that reads the index.
+	ReadIndex(c *Coder)
+}
+
 // Stream reads or writes the packets of one stream.
 type Stream struct {
 	Codec Codec
@@ -128,6 +143,15 @@ func (s *Stream) Read(data []byte, header bool) ([]Unit, error) {
 	units, err := s.Codec.Split(data, header)
 	if err != nil {
 		return nil, err
+	}
+	if codec, ok := s.Codec.(Indexed); ok && s.Log != nil {
+		if index := codec.Index(data); index != nil {
+			c := NewReader(index)
+			c.log = s.Log
+			if err := Try(func() { codec.ReadIndex(c) }); err != nil {
+				return nil, fmt.Errorf("cannot read the index of a packet: %w", err)
+			}
+		}
 	}
 	for i := range units {
 		u := &units[i]
