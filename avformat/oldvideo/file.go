@@ -12,7 +12,8 @@
 // MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
 // Lesser General Public License for more details.
 
-// Package oldvideo reads and writes old video formats: the files of computer games, game consoles, cameras, and old programs.
+// Package oldvideo reads and writes old and rare video formats: the files of computer games, game consoles, cameras, television
+// receivers, and old programs.
 //
 // Each format has a function that examines the start of a file and a function that reads the header. The second function fills
 // a [file] with the functions that read the packets and find a time.
@@ -49,6 +50,7 @@ type file struct {
 	seek  func(s *avformat.Stream, time int64, flags avformat.SeekFlags) error // It is nil if the format has no method of its own.
 	time  func(s *avformat.Stream, position, limit int64) (at, time int64)     // It is nil if the format cannot find the time at a position.
 	close func() error                                                         // It is nil if the format uses only one file.
+	moved func()                                                               // Receives a note that the program changed the position. It can be nil.
 }
 
 // demuxer implements [avformat.Demuxer] for all formats.
@@ -63,6 +65,13 @@ func (d demuxer) Close() error {
 		return nil
 	}
 	return d.close()
+}
+
+// Repositioned implements [avformat.Repositioner].
+func (d demuxer) Repositioned() {
+	if d.moved != nil {
+		d.moved()
+	}
 }
 
 // seekableDemuxer is a demuxer for a format with its own method to find a time.

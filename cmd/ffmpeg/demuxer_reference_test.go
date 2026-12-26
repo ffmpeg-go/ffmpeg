@@ -164,15 +164,17 @@ var needDecoder = map[string]bool{
 
 // cannotCopy lists the names or the extensions of the small files that the program cannot copy. AC-4 and SMPTE 337M files do not contain the
 // sample rate. The other files have no streams.
-var cannotCopy = map[string]bool{".ac4": true, ".s337m": true, "bad.txd": true, "none.scd": true, "none.nsp": true}
+var cannotCopy = map[string]bool{".ac4": true, ".s337m": true, "bad.txd": true, "none.scd": true, "none.nsp": true, "badtable.usm": true}
 
 // TestSmallFilesAgainstFFmpeg compares the demuxers for old and rare formats with the C version.
 func TestSmallFilesAgainstFFmpeg(t *testing.T) {
 	const reference = ".txt"
-	for _, name := range []string{"gameaudio", "oldvideo", "oma", "rareaudio", "rawaudio", "recorder"} {
+	archives := []string{"gameaudio/files", "oldvideo/files", "oldvideo/rare", "oma/files", "rareaudio/files", "rawaudio/files", "recorder/files"}
+	for _, name := range archives {
+		directory, archive := filepath.Split(name)
 		input := t.TempDir()
 		var all []comparison
-		files := formattest.Archive(t, "../../../avformat/"+name+"/testdata/files.zip")
+		files := formattest.Archive(t, "../../../avformat/"+directory+"testdata/"+archive+".zip")
 		for _, file := range slices.Sorted(maps.Keys(files)) {
 			// The archive has the results in text files. Both versions must refuse a file if its text starts with an error.
 			if strings.HasSuffix(file, reference) || strings.HasPrefix(string(files[file+reference]), "error") {
@@ -191,7 +193,7 @@ func TestSmallFilesAgainstFFmpeg(t *testing.T) {
 			}
 			from += base + " -c copy -copyinkf -f framecrc -"
 			c := comparison{args: from, failure: cannotCopy[base] || cannotCopy[filepath.Ext(base)]}
-			if name == "oldvideo" {
+			if directory == "oldvideo/" {
 				c.ignore = "#dimensions" // For some formats only the decoder knows the picture size, and most decoders do not exist yet.
 			}
 			startNeeds, seekNeeds := needDecoder[base]

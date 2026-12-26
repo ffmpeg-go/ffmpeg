@@ -86,6 +86,7 @@ type readState struct {
 	noParser    bool            // There is no parser for the codec.
 	describer   *avcodec.Parser // It finds the properties of a stream without a parser and without a decoder.
 	info        *streamInfo
+	hasPackets  bool                    // The demuxer found a packet of the stream.
 	infoPackets int                     // The number of packets that the search for the stream information read.
 	decoded     int                     // The number of frames that the search for the stream information decoded.
 	described   int                     // The number of packets from which a decoder would make a frame.
@@ -1023,6 +1024,7 @@ func (in *Input) readFrame(p *avcodec.Packet) error {
 		}
 		s := in.Streams[p.Stream]
 		r := &s.read
+		r.hasPackets = true
 		newExtradata := p.SideData.Has(avcodec.SideNewExtradata)
 		if newExtradata || r.codecStale {
 			in.refreshCodec(s, newExtradata)

@@ -26,8 +26,14 @@ import (
 // most of the formats.
 const files = "files.zip"
 
+// rare is an archive with files of security cameras, television receivers, scientific cameras and other rare devices.
+const rare = "rare.zip"
+
 // TestRead compares the packets and the streams with those of FFmpeg, and reads files with errors.
 func TestRead(t *testing.T) { formattest.CheckArchive(t, files) }
+
+// TestReadRare does the same as TestRead for the second archive.
+func TestReadRare(t *testing.T) { formattest.CheckArchive(t, rare) }
 
 // TestReadParts reads a recording that has four more files.
 func TestReadParts(t *testing.T) { formattest.CheckAddress(t, "mlv", "a.MLV") }
@@ -42,10 +48,16 @@ func TestWrite(t *testing.T) {
 		{File: "raw.cpk", Format: "film_cpk", Sum: "b839f3aff486e3d347608b2cede8082c"},
 		{File: "filmstrip/a.flm", Format: "filmstrip", Sum: "d873a5d90ec89058a6d89324568ae17d"},
 	})
+	formattest.CheckArchiveRemux(t, rare, []formattest.Rewrite{
+		{File: "a.pdv", Format: "pdv", Options: map[string]string{"max_frames": "40"}, Sum: "1b74c6f1e70d6647f981268b60fdae7d"},
+	})
 }
 
 // FuzzDemuxer reads files that the fuzzer makes.
 func FuzzDemuxer(f *testing.F) { formattest.FuzzArchive(f, files) }
+
+// FuzzRareDemuxer does the same as FuzzDemuxer for the second archive.
+func FuzzRareDemuxer(f *testing.F) { formattest.FuzzArchive(f, rare) }
 
 // BenchmarkRead measures the speed of demuxers with small packets, with an index and with compressed headers.
 func BenchmarkRead(b *testing.B) {

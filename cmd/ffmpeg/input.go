@@ -186,12 +186,16 @@ func (c *conversion) openInput(o *fileOptions) error {
 		return err
 	}
 	c.inputs = append(c.inputs, f)
+	// The search for the start can find more streams.
+	if err := f.goToStart(); err != nil {
+		return err
+	}
 	for index, s := range f.in.Streams {
 		if err := f.addStream(s, index); err != nil {
 			return err
 		}
 	}
-	return f.goToStart()
+	return nil
 }
 
 // goToStart goes to the start time that the user gave, and calculates the offset of the times.

@@ -132,6 +132,9 @@ func (r *readState) absorb(found *avcodec.Parameters) {
 // The result is false if there is no decoder.
 func (in *Input) openDecoder(s *Stream) bool {
 	r := &s.read
+	if r.codec.ID == avcodec.None {
+		r.codec.ID = s.ID // The demuxer found the codec after the header.
+	}
 	descriptor, err := avcodec.FindDecoder(s.ID)
 	if err != nil {
 		r.info.state, r.info.missing = decoderMissing, s.ID

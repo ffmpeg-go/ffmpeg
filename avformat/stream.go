@@ -174,8 +174,8 @@ func (s *Stream) SetTimeBase(wrapBits int, num, den int64) {
 	s.TimeBase, s.WrapBits = base, wrapBits
 }
 
-// HasPackets tells if the search for the stream information found packets of the stream.
-func (s *Stream) HasPackets() bool { return s.read.infoPackets > 0 }
+// HasPackets tells if the demuxer found packets of the stream. The packets can be too short for the parser to make a frame.
+func (s *Stream) HasPackets() bool { return s.read.hasPackets }
 
 // Attached tells if the stream is only one picture.
 func (s *Stream) Attached() bool { return s.Disposition&DispositionAttachedPicture != 0 }
