@@ -16,17 +16,11 @@
 
 // Ported to Go from libavcodec/msmpeg4data.c and libavcodec/msmpeg4_vc1_data.c in FFmpeg 9.1.
 
-package mpegenc
+package mpegtables
 
-// longCode is a code with a variable length that can have more than 16 bits.
-type longCode struct {
-	bits   uint32
-	length uint8
-}
-
-// changedPatternCodes has the codes for the type and the pattern of a macroblock in a P-picture. The first half is for intra
+// ChangedPatternCodes has the codes for the type and the pattern of a macroblock in a P-picture. The first half is for intra
 // macroblocks.
-var changedPatternCodes = [128]longCode{
+var ChangedPatternCodes = [128]LongCode{
 	{64, 7}, {5065, 13}, {2557, 12}, {508, 15}, {2556, 12}, {2691, 18}, {77108, 17}, {33724, 16}, {2106, 12}, {2040, 17},
 	{1021, 16}, {1023, 16}, {121, 13}, {2690, 18}, {38557, 16}, {676, 16}, {2424, 12}, {1347, 17}, {16863, 15}, {2041, 17},
 	{4851, 13}, {154219, 18}, {155385, 18}, {1018, 16}, {8430, 14}, {616875, 20}, {38556, 16}, {155384, 18}, {4818, 13}, {2693, 18},
@@ -41,8 +35,8 @@ var changedPatternCodes = [128]longCode{
 	{632, 10}, {594, 10}, {2408, 12}, {5, 5}, {11, 10}, {156, 8}, {14, 10},
 }
 
-// wmv2PatternCodes has the same codes as changedPatternCodes for Windows Media Video 8. The quantizer selects the table.
-var wmv2PatternCodes = [3][128]longCode{
+// Wmv2PatternCodes has the same codes as ChangedPatternCodes for Windows Media Video 8. The quantizer selects the table.
+var Wmv2PatternCodes = [3][128]LongCode{
 	{
 		{167, 14}, {111288, 18}, {111246, 18}, {222581, 19}, {27820, 16}, {2665, 18}, {10548, 20}, {21099, 21}, {27809, 16},
 		{111289, 18}, {10669, 20}, {168787, 24}, {27815, 16}, {27819, 16}, {111291, 18}, {667, 16}, {55620, 17}, {2666, 18},
@@ -89,8 +83,8 @@ var wmv2PatternCodes = [3][128]longCode{
 	},
 }
 
-// intraPatternCodes has the codes for the pattern of a macroblock in an I-picture.
-var intraPatternCodes = [...]code{
+// IntraPatternCodes has the codes for the pattern of a macroblock in an I-picture.
+var IntraPatternCodes = [...]Code{
 	{1, 1}, {23, 6}, {9, 5}, {5, 5}, {6, 5}, {71, 9}, {32, 7}, {16, 7}, {2, 5}, {124, 9}, {58, 7}, {29, 7}, {2, 6}, {236, 9},
 	{119, 8}, {0, 8}, {3, 5}, {183, 9}, {44, 7}, {19, 7}, {1, 6}, {360, 10}, {70, 8}, {63, 8}, {30, 6}, {1810, 13}, {181, 9},
 	{66, 8}, {34, 7}, {453, 11}, {286, 10}, {135, 9}, {6, 4}, {3, 9}, {30, 7}, {28, 6}, {18, 7}, {904, 12}, {68, 9}, {112, 9},
@@ -98,9 +92,9 @@ var intraPatternCodes = [...]code{
 	{455, 11}, {134, 9}, {25, 9}, {21, 6}, {475, 10}, {2, 9}, {70, 9}, {13, 8}, {1811, 13}, {474, 10}, {361, 10},
 }
 
-// microsoftMeanCodes has the codes for the differences of the mean values of luma and chroma blocks. The last code of each table is
+// MicrosoftMeanCodes has the codes for the differences of the mean values of luma and chroma blocks. The last code of each table is
 // for all larger differences.
-var microsoftMeanCodes = [2][120]longCode{
+var MicrosoftMeanCodes = [2][120]LongCode{
 	{
 		{2, 2}, {3, 2}, {3, 3}, {2, 4}, {5, 4}, {1, 5}, {3, 5}, {8, 5}, {0, 6}, {5, 6}, {13, 6}, {15, 6}, {19, 6}, {8, 7}, {24, 7},
 		{28, 7}, {36, 7}, {4, 8}, {6, 8}, {18, 8}, {50, 8}, {59, 8}, {74, 8}, {75, 8}, {11, 9}, {38, 9}, {39, 9}, {102, 9}, {116, 9},
@@ -133,34 +127,34 @@ var microsoftMeanCodes = [2][120]longCode{
 	},
 }
 
-// v2TypeCodes has the codes for the type of a macroblock and the pattern of its chroma in a P-picture of version 2. The last four
+// V2TypeCodes has the codes for the type of a macroblock and the pattern of its chroma in a P-picture of version 2. The last four
 // codes are for intra macroblocks.
-var v2TypeCodes = [...]code{
+var V2TypeCodes = [...]Code{
 	{1, 1}, {0, 2}, {3, 3}, {9, 5}, {5, 4}, {33, 7}, {32, 7}, {17, 6},
 }
 
-// v2IntraCodes has the codes for the pattern of the chroma in an I-picture of version 2.
-var v2IntraCodes = [...]code{
+// V2IntraCodes has the codes for the pattern of the chroma in an I-picture of version 2.
+var V2IntraCodes = [...]Code{
 	{1, 1}, {0, 3}, {1, 3}, {1, 2},
 }
 
 // These tables have the scale of the mean value for each quantizer.
 var (
-	wmvLumaScales = [32]uint8{
+	WMVLumaScales = [32]uint8{
 		0, 8, 8, 8, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13, 14, 14, 15, 15, 16, 16, 17, 17, 18, 18, 19, 19, 20, 20, 21, 21,
 	}
-	wmvChromaScales = [32]uint8{
+	WMVChromaScales = [32]uint8{
 		0, 8, 8, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13, 14, 14, 15, 15, 16, 16, 17, 17, 18, 18, 19, 19, 20, 20, 21, 21, 22,
 	}
 )
 
 // These are the orders of the coefficients in Windows Media Video.
 var (
-	wmvInterOrder = [64]uint8{
+	WMVInterOrder = [64]uint8{
 		0, 8, 1, 2, 9, 16, 24, 17, 10, 3, 4, 11, 18, 25, 32, 40, 48, 56, 41, 33, 26, 19, 12, 5, 6, 13, 20, 27, 34, 49, 57, 58, 50, 42,
 		35, 28, 21, 14, 7, 15, 22, 29, 36, 43, 51, 59, 60, 52, 44, 37, 30, 23, 31, 38, 45, 53, 61, 62, 54, 46, 39, 47, 55, 63,
 	}
-	wmvIntraOrder = [64]uint8{
+	WMVIntraOrder = [64]uint8{
 		0, 8, 1, 2, 9, 16, 24, 17, 10, 3, 4, 11, 18, 25, 32, 40, 33, 48, 26, 19, 12, 5, 6, 13, 20, 27, 34, 41, 56, 49, 57, 42, 35, 28,
 		21, 14, 7, 15, 22, 29, 36, 43, 50, 58, 51, 59, 44, 37, 30, 23, 31, 38, 45, 52, 60, 53, 61, 46, 39, 47, 54, 62, 55, 63,
 	}
@@ -169,7 +163,7 @@ var (
 // These tables have the vectors that have a code, and the lengths of the codes. The codes have increasing values. The value of a
 // vector is 256*x + y. The value 0 is for the code of all other vectors.
 var (
-	microsoftVectors = [1100]uint16{
+	MicrosoftVectors = [1100]uint16{
 		8224, 10791, 9013, 796, 13095, 9017, 4142, 8970, 7732, 16155, 14627, 10026, 10029, 6459, 8975, 13090, 7945, 12322, 545, 1567,
 		8753, 7723, 7210, 8499, 10011, 8490, 9497, 15394, 9788, 2342, 9761, 13088, 7702, 8471, 8216, 8218, 8221, 10269, 6935, 11805,
 		7950, 2334, 9005, 7473, 7947, 12064, 8240, 10019, 9503, 6434, 7705, 6174, 8985, 15648, 10008, 4120, 9239, 12832, 8237, 4897,
@@ -226,7 +220,7 @@ var (
 		7996, 7959, 8489, 8734, 8740, 8252, 7460, 9745, 6409, 12593, 12824, 5657, 7222, 15138, 2343, 15141, 1795, 7169, 14105, 4390,
 		1062, 9004, 12835, 5412, 7436, 11324, 12068, 4646, 6184, 4889, 6443, 7967,
 	}
-	microsoftVectorLengths = [1100]uint8{
+	MicrosoftVectorLengths = [1100]uint8{
 		2, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 14, 14, 14, 14, 14, 14, 14, 14, 14, 13, 13, 13, 14, 15, 15, 11, 13,
 		13, 12, 11, 10, 8, 14, 14, 14, 14, 14, 14, 14, 14, 13, 13, 12, 10, 12, 12, 12, 12, 10, 14, 15, 15, 13, 13, 13, 12, 12, 11, 13,
 		15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 9, 6, 9, 10, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15,
@@ -265,18 +259,18 @@ var (
 	}
 )
 
-// levelTable has the codes for the coefficients of a type of block.
-type levelTable struct {
-	codes        []code // The last code is for the coefficients that do not have a code.
-	runs, levels []uint8
-	firstLast    int // The index of the first code for the last coefficient of a block.
+// LevelTable has the codes for the coefficients of a type of block.
+type LevelTable struct {
+	Codes        []Code // The last Code is for the coefficients that do not have a Code.
+	Runs, Levels []uint8
+	FirstLast    int // The index of the first Code for the last coefficient of a block.
 }
 
-// microsoftLevels has the tables for the coefficients. The first three tables are for the luma of intra blocks, and the others are
+// MicrosoftLevels has the tables for the coefficients. The first three tables are for the luma of intra blocks, and the others are
 // for the other blocks. The bitstream tells which table is in use.
-var microsoftLevels = [6]levelTable{
+var MicrosoftLevels = [6]LevelTable{
 	{
-		[]code{
+		[]Code{
 			{1, 2}, {6, 3}, {15, 4}, {22, 5}, {32, 6}, {24, 7}, {8, 8}, {154, 8}, {86, 9}, {318, 9}, {240, 10}, {933, 10}, {119, 11},
 			{495, 11}, {154, 12}, {93, 13}, {1, 4}, {17, 5}, {2, 7}, {11, 8}, {18, 9}, {470, 9}, {638, 10}, {401, 11}, {234, 12},
 			{988, 12}, {315, 13}, {4, 5}, {20, 7}, {158, 8}, {9, 10}, {428, 11}, {482, 11}, {970, 12}, {95, 13}, {23, 5}, {78, 7},
@@ -305,7 +299,7 @@ var microsoftLevels = [6]levelTable{
 		85,
 	},
 	{
-		[]code{
+		[]Code{
 			{1, 2}, {5, 3}, {13, 4}, {18, 5}, {14, 6}, {21, 7}, {19, 8}, {63, 8}, {75, 9}, {287, 9}, {184, 10}, {995, 10}, {370, 11},
 			{589, 12}, {986, 12}, {733, 13}, {8021, 13}, {1465, 14}, {16046, 14}, {0, 4}, {16, 5}, {8, 7}, {32, 8}, {41, 9}, {500, 9},
 			{563, 10}, {480, 11}, {298, 12}, {989, 12}, {1290, 13}, {7977, 13}, {2626, 14}, {4722, 15}, {5943, 15}, {3, 5}, {17, 7},
@@ -340,9 +334,9 @@ var microsoftLevels = [6]levelTable{
 		},
 		119,
 	},
-	{append(intraRunCodes[:], code{3, 7}), intraRuns[:], intraLevels[:], 67},
+	{append(IntraRunCodes[:], Code{3, 7}), IntraRuns[:], IntraLevels[:], 67},
 	{
-		[]code{
+		[]Code{
 			{4, 3}, {20, 5}, {23, 7}, {127, 8}, {340, 9}, {498, 10}, {191, 11}, {101, 12}, {2730, 12}, {1584, 13}, {5527, 13}, {951, 14},
 			{11042, 14}, {3046, 15}, {11, 4}, {55, 7}, {98, 9}, {7, 11}, {358, 12}, {206, 13}, {5520, 13}, {1526, 14}, {3047, 15}, {7, 5},
 			{109, 8}, {3, 11}, {799, 12}, {1522, 14}, {2, 6}, {97, 9}, {85, 12}, {479, 14}, {26, 6}, {30, 10}, {2761, 12}, {11043, 14},
@@ -373,7 +367,7 @@ var microsoftLevels = [6]levelTable{
 		81,
 	},
 	{
-		[]code{
+		[]Code{
 			{0, 3}, {3, 4}, {11, 5}, {20, 6}, {63, 6}, {93, 7}, {162, 8}, {172, 9}, {366, 9}, {522, 10}, {738, 10}, {1074, 11},
 			{1481, 11}, {2087, 12}, {2900, 12}, {1254, 13}, {4191, 13}, {5930, 13}, {8370, 14}, {11598, 14}, {14832, 14}, {16757, 15},
 			{23198, 15}, {4, 4}, {30, 5}, {66, 7}, {182, 8}, {371, 9}, {917, 10}, {1838, 11}, {2964, 12}, {5796, 13}, {8371, 14},
@@ -407,5 +401,5 @@ var microsoftLevels = [6]levelTable{
 		},
 		99,
 	},
-	{append(interRunCodes[:], code{3, 7}), interRuns[:], interLevels[:], 58},
+	{append(InterRunCodes[:], Code{3, 7}), InterRuns[:], InterLevels[:], 58},
 }

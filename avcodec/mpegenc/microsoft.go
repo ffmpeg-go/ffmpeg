@@ -25,6 +25,7 @@ import (
 	"sync"
 
 	"github.com/ffmpeg-go/ffmpeg/avcodec"
+	"github.com/ffmpeg-go/ffmpeg/avcodec/mpegtables"
 	"github.com/ffmpeg-go/ffmpeg/avutil"
 	"github.com/ffmpeg-go/ffmpeg/internal/bitio"
 )
@@ -70,7 +71,7 @@ const (
 	thirdEscapeSize   = 17 // FFmpeg uses this length to select the tables.
 )
 
-// microsoftCodes has the codes for each table in [microsoftLevels]. The length is zero for coefficients that need the third type of
+// microsoftCodes has the codes for each table in [mpegtables.MicrosoftLevels]. The length is zero for coefficients that need the third type of
 // escape code.
 type microsoftCodes [6]runCodes
 
@@ -81,8 +82,8 @@ type microsoftCodes [6]runCodes
 //   - isStrict: true if the second type also needs a code for the subsequent run. Windows Media Video 7 has this rule.
 func makeMicrosoftCodes(difference int, isStrict bool) *microsoftCodes {
 	result := new(microsoftCodes)
-	for i := range microsoftLevels {
-		result[i].fillMicrosoft(&microsoftLevels[i], difference, isStrict)
+	for i := range mpegtables.MicrosoftLevels {
+		result[i].fillMicrosoft(&mpegtables.MicrosoftLevels[i], difference, isStrict)
 	}
 	return result
 }
@@ -100,22 +101,22 @@ var (
 // Parameters:
 //   - table: the table.
 //   - difference, isStrict: refer to [makeMicrosoftCodes].
-func (t *runCodes) fillMicrosoft(table *levelTable, difference int, isStrict bool) {
+func (t *runCodes) fillMicrosoft(table *mpegtables.LevelTable, difference int, isStrict bool) {
 	type position struct{ last, run, level int }
 	known := map[position]uint32{} // The code and, in the lowest 8 bits, its length.
 	var largest [2][maxLevel]int   // The largest coefficient for each run.
 	var longest [2][maxLevel]int   // The longest run for each coefficient.
-	for i, run := range table.runs {
-		p := position{0, int(run), int(table.levels[i])}
-		if i >= table.firstLast {
+	for i, run := range table.Runs {
+		p := position{0, int(run), int(table.Levels[i])}
+		if i >= table.FirstLast {
 			p.last = 1
 		}
-		known[p] = uint32(table.codes[i].bits)<<8 | uint32(table.codes[i].length)
+		known[p] = uint32(table.Codes[i].Bits)<<8 | uint32(table.Codes[i].Length)
 		largest[p.last][p.run] = max(largest[p.last][p.run], p.level)
 		longest[p.last][p.level] = max(longest[p.last][p.level], p.run)
 	}
-	escape := table.codes[len(table.codes)-1]
-	t.escapeBits, t.escapeLength = uint32(escape.bits), escape.length
+	escape := table.Codes[len(table.Codes)-1]
+	t.escapeBits, t.escapeLength = uint32(escape.Bits), escape.Length
 
 	// find returns the code after its prefix and before the sign. The length is zero if a coefficient has no short code.
 	find := func(p position) (value uint32, length int) {
@@ -124,13 +125,13 @@ func (t *runCodes) fillMicrosoft(table *levelTable, difference int, isStrict boo
 		}
 		if c, ok := known[position{p.last, p.run, p.level - largest[p.last][p.run]}]; ok {
 			length = int(c & 0xFF)
-			return (uint32(escape.bits)<<1|1)<<length | c>>8, int(escape.length) + 1 + length
+			return (uint32(escape.Bits)<<1|1)<<length | c>>8, int(escape.Length) + 1 + length
 		}
 		run := p.run - longest[p.last][p.level] - difference
 		_, hasNext := known[position{p.last, run + 1, p.level}]
 		if c, ok := known[position{p.last, run, p.level}]; ok && (hasNext || !isStrict) {
 			length = int(c & 0xFF)
-			return (uint32(escape.bits)<<2|1)<<length | c>>8, int(escape.length) + 2 + length
+			return (uint32(escape.Bits)<<2|1)<<length | c>>8, int(escape.Length) + 2 + length
 		}
 		return 0, 0
 	}
@@ -150,28 +151,22 @@ func (t *runCodes) fillMicrosoft(table *levelTable, difference int, isStrict boo
 }
 
 // makeMicrosoftVectors calculates the codes for the differences of vectors. The index is 64*x + y.
-func makeMicrosoftVectors() *[4096]longCode {
+func makeMicrosoftVectors() *[4096]mpegtables.LongCode {
 	const escape, escapeLength = 0xB, 4
-	codes := new([4096]longCode)
+	codes := new([4096]mpegtables.LongCode)
 	for i := range codes {
-		codes[i] = longCode{uint32(escape<<12 | i), escapeLength + 12}
+		codes[i] = mpegtables.LongCode{Bits: uint32(escape<<12 | i), Length: escapeLength + 12}
 	}
 	next := uint32(0) // The next code, with 32 bits.
-	for i, v := range microsoftVectors {
-		length := microsoftVectorLengths[i]
+	for i, v := range mpegtables.MicrosoftVectors {
+		length := mpegtables.MicrosoftVectorLengths[i]
 		if v != 0 {
-			codes[v>>8<<6|v&0xFF] = longCode{next >> (32 - length), length}
+			codes[v>>8<<6|v&0xFF] = mpegtables.LongCode{Bits: next >> (32 - length), Length: length}
 		}
 		next += 1 << (32 - length)
 	}
 	return codes
 }
-
-// write writes the code.
-//
-// Parameters:
-//   - w: the output.
-func (c *longCode) write(w *bitio.Writer) { w.Bits(int(c.length), c.bits) }
 
 // levelCounts has the number of coefficients of a type of block. The indexes are the level, the run, and 1 for the last coefficient.
 type levelCounts [maxLevel + 1][64][2]int
@@ -182,11 +177,11 @@ type microsoft struct {
 	version      microsoftVersion
 	intraCodes   *microsoftCodes
 	interCodes   *microsoftCodes
-	patternCodes *[128]longCode // The codes for the type and the pattern in a P-picture. Version 2 does not use them.
-	hasSkip      bool           // A bit before each macroblock of a P-picture tells if the macroblock has data.
-	usesPixels   bool           // The prediction of the mean values uses the decoded pixels.
+	patternCodes *[128]mpegtables.LongCode // The codes for the type and the pattern in a P-picture. Version 2 does not use them.
+	hasSkip      bool                      // A bit before each macroblock of a P-picture tells if the macroblock has data.
+	usesPixels   bool                      // The prediction of the mean values uses the decoded pixels.
 
-	lumaTable, chromaTable int // The tables for the coefficients in [microsoftLevels]. The second number is for all other blocks.
+	lumaTable, chromaTable int // The tables for the coefficients in [mpegtables.MicrosoftLevels]. The second number is for all other blocks.
 
 	// These are the numbers of coefficients in the last picture: inter blocks, intra luma blocks, and intra chroma blocks.
 	inter, luma, chroma levelCounts
@@ -204,7 +199,7 @@ func newMicrosoft(frames *avcodec.Parameters, o *avutil.Options, id avcodec.ID, 
 	e := &encoder{options: readOptions(o), remake: func(frames *avcodec.Parameters, o *avutil.Options) (avcodec.Encoder, error) {
 		return newMicrosoft(frames, o, id, version)
 	}}
-	m := &microsoft{version: version, patternCodes: &changedPatternCodes, hasSkip: version != versionWMV8}
+	m := &microsoft{version: version, patternCodes: &mpegtables.ChangedPatternCodes, hasSkip: version != versionWMV8}
 	e.properties = newH263Properties(m)
 	e.unrestricted, e.hasPrediction, e.predictsNextPacket = true, true, true
 	e.smallestRange = 8
@@ -217,7 +212,7 @@ func newMicrosoft(frames *avcodec.Parameters, o *avutil.Options, id avcodec.ID, 
 	case versionMS3:
 		m.intraCodes, m.interCodes = oldCodes(), usualCodes()
 		e.usualBuffer = usualMPEG4Buffer
-		e.lumaMeanScales, e.chromaMeanScales = &mpeg4LumaScales, &mpeg4ChromaScales
+		e.lumaMeanScales, e.chromaMeanScales = &mpegtables.MPEG4LumaScales, &mpegtables.MPEG4ChromaScales
 	case versionWMV7:
 		m.intraCodes, m.interCodes = wmv7Codes(), wmv7Codes()
 	case versionWMV8:
@@ -228,8 +223,8 @@ func newMicrosoft(frames *avcodec.Parameters, o *avutil.Options, id avcodec.ID, 
 		if frames.Width&1 != 0 {
 			return nil, errors.New("width must be multiple of 2")
 		}
-		e.lumaMeanScales, e.chromaMeanScales = &wmvLumaScales, &wmvChromaScales
-		e.scan, e.interScan = newScan(wmvIntraOrder), newScan(wmvInterOrder)
+		e.lumaMeanScales, e.chromaMeanScales = &mpegtables.WMVLumaScales, &mpegtables.WMVChromaScales
+		e.scan, e.interScan = newScan(mpegtables.WMVIntraOrder), newScan(mpegtables.WMVInterOrder)
 		e.tables.minLevel, e.tables.maxLevel = -255, 255
 	}
 	if version == versionWMV8 {
@@ -429,18 +424,18 @@ func (m *microsoft) writeInterType(s *slice, pattern int, v point) {
 		w.Flag(false)
 	}
 	if m.version > versionMS2 {
-		m.patternCodes[pattern+64].write(w)
+		m.patternCodes[pattern+64].Write(w)
 		s.otherBits += s.takeBits()
 		v = v.sub(s.predictVector(0))
 		// Large differences continue at the other end of the range. Not all vectors have a correct code.
-		vectorCodesMS()[(v.x%64+32)<<6|(v.y%64+32)].write(w)
+		vectorCodesMS()[(v.x%64+32)<<6|(v.y%64+32)].Write(w)
 	} else {
 		chroma, luma := pattern&3, pattern>>2
 		if chroma != 3 {
 			luma ^= 15
 		}
-		v2TypeCodes[chroma].write(w)
-		lumaPatternCodes[luma].write(w)
+		mpegtables.V2TypeCodes[chroma].Write(w)
+		mpegtables.LumaPatternCodes[luma].Write(w)
 		s.otherBits += s.takeBits()
 		writeVector(w, v.sub(s.predictVector(0)), 1, h263VectorBits)
 	}
@@ -460,17 +455,17 @@ func (m *microsoft) writeIntraType(s *slice, pattern int) {
 	switch {
 	case m.version == versionMS2:
 		if isIntra {
-			v2IntraCodes[pattern&3].write(w)
+			mpegtables.V2IntraCodes[pattern&3].Write(w)
 		} else {
-			v2TypeCodes[pattern&3+4].write(w)
+			mpegtables.V2TypeCodes[pattern&3+4].Write(w)
 		}
 		w.Flag(false) // There is no prediction of the coefficients.
-		lumaPatternCodes[pattern>>2].write(w)
+		mpegtables.LumaPatternCodes[pattern>>2].Write(w)
 	case isIntra:
-		intraPatternCodes[s.predictPattern(pattern)].write(w)
+		mpegtables.IntraPatternCodes[s.predictPattern(pattern)].Write(w)
 		w.Flag(false)
 	default:
-		m.patternCodes[pattern].write(w)
+		m.patternCodes[pattern].Write(w)
 		w.Flag(false)
 	}
 	if m.usesPixels {
@@ -560,22 +555,22 @@ func (m *microsoft) writeMean(s *slice, n int) {
 	s.predictedMeans[s.blocks[n]] = int16(mean * s.meanScale(n))
 	if m.version == versionMS2 {
 		// The codes are the same as in MPEG-4, but all bits of the code for the size are inverted.
-		codes := &lumaMeanCodes
+		codes := &mpegtables.LumaMeanCodes
 		if isChroma != 0 {
-			codes = &chromaMeanCodes
+			codes = &mpegtables.ChromaMeanCodes
 		}
 		inverted := *codes
 		for i := range inverted {
-			inverted[i].bits ^= 1<<inverted[i].length - 1
+			inverted[i].Bits ^= 1<<inverted[i].Length - 1
 		}
 		if writeMean(w, inverted[:], difference) > 8 {
 			w.Flag(true)
 		}
 		return
 	}
-	codes := &microsoftMeanCodes[isChroma]
+	codes := &mpegtables.MicrosoftMeanCodes[isChroma]
 	index := min(absolute(difference), len(codes)-1)
-	codes[index].write(w)
+	codes[index].Write(w)
 	if index == len(codes)-1 {
 		w.Bits(8, uint32(absolute(difference)))
 	}
@@ -701,7 +696,7 @@ func (m *wmv2) writePictureHeader(s *slice) error {
 		w.Flag(false)          // The usual filter for the motion compensation.
 		w.Flag(true)           // All macroblocks have the same size of the transform.
 		writeTableNumber(w, 0) // The size is 8x8.
-		m.patternCodes = &wmv2PatternCodes[min(s.qscale-1, 29)/10]
+		m.patternCodes = &mpegtables.Wmv2PatternCodes[min(s.qscale-1, 29)/10]
 	}
 	w.Flag(false) // The macroblocks do not select tables.
 	m.writeTables(s)

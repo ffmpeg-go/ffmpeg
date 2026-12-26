@@ -18,6 +18,8 @@
 
 package mpegenc
 
+import "github.com/ffmpeg-go/ffmpeg/avcodec/mpegtables"
+
 // filterEdges filters the edges of the current macroblock and of the blocks above it. The filter needs the pixels on both sides
 // of an edge, thus the last edges of a macroblock wait for the subsequent macroblocks.
 func (s *slice) filterEdges() {
@@ -75,7 +77,7 @@ func filterPlaneEdge(pixels []byte, at, stride, qscale int, down bool) {
 	if down {
 		across, along = stride, 1
 	}
-	strength := int(edgeStrengths[qscale])
+	strength := int(mpegtables.EdgeStrengths[qscale])
 	for i := range 8 {
 		p := pixels[at+i*along-2*across:][:3*across+1]
 		a, b, c, d := int(p[0]), int(p[across]), int(p[2*across]), int(p[3*across])

@@ -24,6 +24,7 @@ import (
 	"sync"
 
 	"github.com/ffmpeg-go/ffmpeg/avcodec"
+	"github.com/ffmpeg-go/ffmpeg/avcodec/mpegtables"
 	"github.com/ffmpeg-go/ffmpeg/avutil"
 	"github.com/ffmpeg-go/ffmpeg/internal/bitio"
 )
@@ -52,12 +53,12 @@ var (
 // makeH261Codes calculates the table with the codes for the coefficients.
 var makeH261Codes = sync.OnceFunc(func() {
 	codes261.fillEscapes(h261Escape)
-	for i, c := range runCodes261 {
-		index, level := int(runs261[i])*2*maxLevel+maxLevel, int(levels261[i])
+	for i, c := range mpegtables.RunCodes261 {
+		index, level := int(mpegtables.Runs261[i])*2*maxLevel+maxLevel, int(mpegtables.Levels261[i])
 		for sign, at := range [2]int{index + level, index - level} {
-			value := uint32(c.bits)<<1 | uint32(sign)
-			codes261.bits[0][at], codes261.lengths[0][at] = value, c.length+1
-			codes261.bits[1][at], codes261.lengths[1][at] = value<<2|endOfBlock, c.length+3
+			value := uint32(c.Bits)<<1 | uint32(sign)
+			codes261.bits[0][at], codes261.lengths[0][at] = value, c.Length+1
+			codes261.bits[1][at], codes261.lengths[1][at] = value<<2|endOfBlock, c.Length+3
 		}
 	}
 })
@@ -100,7 +101,7 @@ func newH261(frames *avcodec.Parameters, o *avutil.Options) (avcodec.Encoder, er
 	e.properties = properties{
 		format: h, family: familyH261, lowDelay: true, progressive: true,
 		lumaMeanScales: &mpeg12MeanScales[0], chromaMeanScales: &mpeg12MeanScales[0],
-		vectorCosts: &costs261, smallestRange: 16, scan: newScan(zigzagOrder), unquantize: unquantizeH263,
+		vectorCosts: &costs261, smallestRange: 16, scan: newScan(mpegtables.ZigzagOrder), unquantize: unquantizeH263,
 		lengths:          codeLengths{intra: codes261.runLengths(), inter: codes261.runLengths(), escape: 20},
 		tables:           quantizerTables{minLevel: -127, maxLevel: 127},
 		changePrediction: h.filterPrediction,
@@ -163,7 +164,7 @@ func (h *h261) startGroup(s *slice) {
 	s.skipRun = 0
 }
 
-// These values select the type of a macroblock in [typeLengths261]. The encoder adds them.
+// These values select the type of a macroblock in [mpegtables.TypeLengths261]. The encoder adds them.
 const (
 	type261Inter   = 1
 	type261Vector  = 3 // The macroblock has a vector.
@@ -184,7 +185,7 @@ func (h *h261) writeMacroblock(s *slice, v point) {
 			return
 		}
 	}
-	positionCodes[s.skipRun].write(w)
+	mpegtables.PositionCodes[s.skipRun].Write(w)
 	s.skipRun = 0
 
 	kind, hasVector := 0, false
@@ -206,7 +207,7 @@ func (h *h261) writeMacroblock(s *slice, v point) {
 	} else {
 		s.qscale -= s.change
 	}
-	w.Bits(typeLengths261[kind], 1)
+	w.Bits(mpegtables.TypeLengths261[kind], 1)
 	if changes {
 		s.setQuantizer(s.qscale + s.change) // FFmpeg adds the change a second time.
 		w.Bits(5, uint32(s.qscale))
@@ -220,7 +221,7 @@ func (h *h261) writeMacroblock(s *slice, v point) {
 		writeVector261(w, v.y-last.y)
 	}
 	if !s.intra && pattern != 0 {
-		patternCodes261[pattern-1].write(w)
+		mpegtables.PatternCodes261[pattern-1].Write(w)
 	}
 	for i := range s.blockCount {
 		h.writeBlock(s, i)
@@ -234,7 +235,7 @@ func (h *h261) writeMacroblock(s *slice, v point) {
 //   - difference: the difference of one coordinate. The decoder removes a multiple of 32.
 func writeVector261(w *bitio.Writer, difference int) {
 	difference = (difference+16)&31 - 16
-	vectorCodes261[absolute(difference)].write(w)
+	mpegtables.VectorCodes261[absolute(difference)].Write(w)
 	if difference != 0 {
 		w.Flag(difference < 0)
 	}

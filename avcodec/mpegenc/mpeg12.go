@@ -25,6 +25,7 @@ import (
 	"sync"
 
 	"github.com/ffmpeg-go/ffmpeg/avcodec"
+	"github.com/ffmpeg-go/ffmpeg/avcodec/mpegtables"
 	"github.com/ffmpeg-go/ffmpeg/avcodec/mpegvideo"
 	"github.com/ffmpeg-go/ffmpeg/avutil"
 	"github.com/ffmpeg-go/ffmpeg/internal/bitio"
@@ -116,7 +117,7 @@ type mpeg12 struct {
 	displayExtension int // 1 to always write the information about the display, 0 to omit it, and -1 to write it if it is necessary.
 	videoFormat      int
 	precision        int // The number of additional bits for the mean value.
-	intraCodes       *[coefficientCount + 2]code
+	intraCodes       *[mpegtables.CoefficientCount + 2]mpegtables.Code
 	tooTall          bool // The start code does not have all bits of the number of the row.
 }
 
@@ -144,14 +145,14 @@ var mpeg12MeanScales = func() (scales [4][32]uint8) {
 
 // makeMPEG12Tables calculates the tables of the formats.
 var makeMPEG12Tables = sync.OnceFunc(func() {
-	for i := len(coefficientRuns) - 1; i >= 0; i-- {
-		run := coefficientRuns[i]
+	for i := len(mpegtables.CoefficientRuns) - 1; i >= 0; i-- {
+		run := mpegtables.CoefficientRuns[i]
 		if coefficientIndex.first[run] = uint8(i); coefficientIndex.largest[run] == 0 {
-			coefficientIndex.largest[run] = coefficientLevels[i]
+			coefficientIndex.largest[run] = mpegtables.CoefficientLevels[i]
 		}
 	}
-	setLengths(&coefficientLengths, &coefficientCodes)
-	setLengths(&intraCodeLengths, &intraCoefficientCodes)
+	setLengths(&coefficientLengths, &mpegtables.CoefficientCodes)
+	setLengths(&intraCodeLengths, &mpegtables.IntraCoefficientCodes)
 
 	// Larger differences are not possible in the bitstream. Their cost is an estimate.
 	setVectorCosts(&mpeg12VectorCosts, mpeg12VectorBits, func(int) int { return 12 })
@@ -162,12 +163,12 @@ var makeMPEG12Tables = sync.OnceFunc(func() {
 // Parameters:
 //   - lengths: gets the results.
 //   - codes: the codes.
-func setLengths(lengths *lengthTable, codes *[coefficientCount + 2]code) {
+func setLengths(lengths *lengthTable, codes *[mpegtables.CoefficientCount + 2]mpegtables.Code) {
 	for run := range 64 {
 		for level := 1; level <= maxLevel; level++ {
-			length := codes[coefficientCount].length + 6 + 8
+			length := codes[mpegtables.CoefficientCount].Length + 6 + 8
 			if level <= int(coefficientIndex.largest[run]) {
-				length = codes[int(coefficientIndex.first[run])+level-1].length + 1
+				length = codes[int(coefficientIndex.first[run])+level-1].Length + 1
 			}
 			if lengths[run*2*maxLevel+maxLevel-level] = length; level < maxLevel {
 				lengths[run*2*maxLevel+maxLevel+level] = length
@@ -188,18 +189,18 @@ func newMPEG12(frames *avcodec.Parameters, o *avutil.Options, isMPEG2 bool) (avc
 	e.remake = func(p *avcodec.Parameters, o *avutil.Options) (avcodec.Encoder, error) {
 		return newMPEG12(p, o, isMPEG2)
 	}
-	m := &mpeg12{isMPEG2: isMPEG2, intraCodes: &coefficientCodes, videoFormat: unspecifiedFormat, tooTall: isMPEG2 && frames.Height > 2800}
+	m := &mpeg12{isMPEG2: isMPEG2, intraCodes: &mpegtables.CoefficientCodes, videoFormat: unspecifiedFormat, tooTall: isMPEG2 && frames.Height > 2800}
 	flags := e.options.flags
 	usesFields := flags.Has(avcodec.FlagFieldTransform) || flags.Has(avcodec.FlagFieldMotion)
 	e.properties = properties{
 		format: m, mpegMatrix: true, hasB: true, hasRanges: true, hasSlices: true, usualBuffer: usualMPEGBuffer, hasPackets: isMPEG2, lowDelay: flags.Has(avcodec.FlagLowDelay), progressive: !usesFields,
-		vectorCosts: &mpeg12VectorCosts, smallestRange: 8, scan: newScan(zigzagOrder), unquantize: unquantizeMPEG1,
+		vectorCosts: &mpeg12VectorCosts, smallestRange: 8, scan: newScan(mpegtables.ZigzagOrder), unquantize: unquantizeMPEG1,
 		lengths: codeLengths{
 			intra: runLengths{&coefficientLengths, &coefficientLengths}, inter: runLengths{&coefficientLengths, &coefficientLengths},
 		},
 	}
 	t := &e.tables
-	t.intraMatrix = intraMatrix
+	t.intraMatrix = mpegtables.IntraMatrix
 	for i := range t.interMatrix {
 		t.interMatrix[i] = 16
 	}
@@ -248,10 +249,10 @@ func (m *mpeg12) readOptions(e *encoder, o *avutil.Options) {
 		"component": 0, "pal": 1, "ntsc": 2, "secam": 3, "mac": 4, "unspecified": unspecifiedFormat,
 	})
 	if o.Bool("intra_vlc", false) {
-		m.intraCodes, e.lengths.intra = &intraCoefficientCodes, runLengths{&intraCodeLengths, &intraCodeLengths}
+		m.intraCodes, e.lengths.intra = &mpegtables.IntraCoefficientCodes, runLengths{&intraCodeLengths, &intraCodeLengths}
 	}
 	if o.Bool("alternate_scan", false) {
-		e.alternateScan, e.progressive, e.scan = true, false, newScan(alternateOrder)
+		e.alternateScan, e.progressive, e.scan = true, false, newScan(mpegtables.AlternateOrder)
 	}
 	e.tables.nonLinear = o.Bool("non_linear_quant", false)
 	if e.options.compliance >= avutil.ComplianceNormal {
@@ -427,7 +428,7 @@ func writeStart(w *bitio.Writer, code uint32) {
 func writeMatrix(w *bitio.Writer, matrix []uint16) {
 	w.Flag(matrix != nil)
 	if matrix != nil {
-		for _, j := range zigzagOrder {
+		for _, j := range mpegtables.ZigzagOrder {
 			w.Bits(8, uint32(matrix[j]))
 		}
 	}
@@ -617,7 +618,7 @@ func (m *mpeg12) writePictureExtension(s *slice, hasForward, hasBackward bool) {
 	w.Flag(m.framesOnly)
 	w.Flag(false) // There are no additional vectors in intra macroblocks.
 	w.Flag(s.tables.nonLinear)
-	w.Flag(m.intraCodes == &intraCoefficientCodes)
+	w.Flag(m.intraCodes == &mpegtables.IntraCoefficientCodes)
 	w.Flag(s.alternateScan)
 	w.Flag(false) // The decoder does not show a field again.
 	w.Flag(s.progressive && s.chromaShift == 1)
@@ -725,7 +726,7 @@ func (m *mpeg12) writeMacroblock(s *slice, v point) {
 	for ; run >= 33; run -= 33 {
 		w.Bits(11, 8)
 	}
-	skipCodes[run].write(w)
+	mpegtables.SkipCodes[run].Write(w)
 	s.skipRun = 0
 
 	hasMotion := m.writeType(s, v, pattern)
@@ -737,9 +738,9 @@ func (m *mpeg12) writeMacroblock(s *slice, v point) {
 		m.writeVectors(s, hasMotion)
 		s.vectorBits += s.takeBits()
 		if pattern != 0 && s.chromaShift == 1 {
-			patternCodes[pattern].write(w)
+			mpegtables.PatternCodes[pattern].Write(w)
 		} else if pattern != 0 {
-			patternCodes[pattern>>2].write(w)
+			mpegtables.PatternCodes[pattern>>2].Write(w)
 			w.Bits(2, pattern)
 		}
 	}
@@ -784,37 +785,38 @@ func (m *mpeg12) writeType(s *slice, v point, pattern uint32) (hasMotion bool) {
 	changes, isCoded := s.change != 0 && pattern != 0, pattern != 0
 	direction := uint8(s.directions) // 1 for forward, 2 for backward, and 3 for both.
 	hasMotion = !s.intra && (s.kind == avutil.PictureB || !isCoded || s.vectorType != motion16x16 || v != point{})
-	var c code
+	var value uint32
+	var length uint8
 	switch {
 	case s.kind == avutil.PictureI && changes:
-		c = code{1, 2}
+		value, length = 1, 2
 	case s.kind == avutil.PictureI:
-		c = code{1, 1}
+		value, length = 1, 1
 	case s.intra && changes:
-		c = code{1, 6}
+		value, length = 1, 6
 	case s.intra:
-		c = code{3, 5}
+		value, length = 3, 5
 	case s.kind == avutil.PictureP && !isCoded:
-		c = code{1, 3}
+		value, length = 1, 3
 	case s.kind == avutil.PictureP && changes && hasMotion:
-		c = code{2, 5}
+		value, length = 2, 5
 	case s.kind == avutil.PictureP && changes:
-		c = code{1, 5}
+		value, length = 1, 5
 	case s.kind == avutil.PictureP && hasMotion:
-		c = code{1, 1}
+		value, length = 1, 1
 	case s.kind == avutil.PictureP:
-		c = code{1, 2}
+		value, length = 1, 2
 	case !isCoded:
-		c = code{2, 5 - direction}
+		value, length = 2, 5-direction
 	case changes && s.directions == moveForward:
-		c = code{3, 6}
+		value, length = 3, 6
 	case changes:
-		c = code{2, 8 - direction}
+		value, length = 2, 8-direction
 	default:
-		c = code{3, 5 - direction}
+		value, length = 3, 5-direction
 	}
 	w := &s.bits[0]
-	c.write(w)
+	w.Bits(int(length), value)
 	if !m.framesOnly {
 		const fieldMotion, frameMotion = 1, 2
 		if hasMotion && s.vectorType == motionFields {
@@ -867,12 +869,12 @@ func (m *mpeg12) writeVectors(s *slice, hasMotion bool) {
 //   - s: the state of the slice.
 //   - n: the number of the block in the macroblock.
 func (m *mpeg12) writeBlock(s *slice, n int) {
-	w, b, codes := &s.bits[0], &s.coefficients[n], &coefficientCodes
+	w, b, codes := &s.bits[0], &s.coefficients[n], &mpegtables.CoefficientCodes
 	first := 0
 	if s.intra {
-		component, sizes := 0, lumaSizeCodes[:]
+		component, sizes := 0, mpegtables.LumaSizeCodes[:]
 		if n > 3 {
-			component, sizes = n&1+1, chromaSizeCodes[:]
+			component, sizes = n&1+1, mpegtables.ChromaSizeCodes[:]
 		}
 		mean := int(b[0])
 		writeMean(w, sizes, mean-s.lastMeans[component])
@@ -896,7 +898,7 @@ func (m *mpeg12) writeBlock(s *slice, n int) {
 		}
 		if last = i; size <= int(coefficientIndex.largest[run]) {
 			c := &codes[int(coefficientIndex.first[run])+size-1]
-			w.Bits(int(c.length)+1, uint32(c.bits)<<1|sign)
+			w.Bits(int(c.Length)+1, uint32(c.Bits)<<1|sign)
 			continue
 		}
 		w.Bits(12, 1<<6|uint32(run))
@@ -911,5 +913,5 @@ func (m *mpeg12) writeBlock(s *slice, n int) {
 			w.Bits(16, uint32(level))
 		}
 	}
-	codes[coefficientCount+1].write(w)
+	codes[mpegtables.CoefficientCount+1].Write(w)
 }

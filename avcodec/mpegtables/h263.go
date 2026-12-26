@@ -18,10 +18,10 @@
 
 // Ported to Go from libavcodec/h263data.c, libavcodec/h263dsp.c, and libavcodec/ituh263enc.c in FFmpeg 9.1.
 
-package mpegenc
+package mpegtables
 
-// advancedRunCodes has the codes for the coefficients of intra blocks in the advanced intra mode of H.263+.
-var advancedRunCodes = [h263CodeCount]code{
+// AdvancedRunCodes has the codes for the coefficients of intra blocks in the advanced intra mode of H.263+.
+var AdvancedRunCodes = [H263CodeCount]Code{
 	{2, 2}, {6, 3}, {14, 4}, {12, 5}, {13, 5}, {16, 6}, {17, 6}, {18, 6}, {22, 7}, {27, 8}, {32, 9}, {33, 9}, {26, 9},
 	{27, 9}, {28, 9}, {29, 9}, {30, 9}, {31, 9}, {35, 11}, {34, 11}, {87, 12}, {86, 12}, {85, 12}, {84, 12}, {83, 12},
 	{15, 4}, {20, 6}, {20, 7}, {30, 8}, {15, 10}, {33, 11}, {80, 12}, {11, 5}, {21, 7}, {14, 10}, {9, 10}, {21, 6}, {29, 8},
@@ -33,41 +33,41 @@ var advancedRunCodes = [h263CodeCount]code{
 	{90, 12},
 }
 
-// advancedRuns has the number of zeros before the coefficient for each code.
-var advancedRuns = [h263CodeCount]uint8{
+// AdvancedRuns has the number of zeros before the coefficient for each code.
+var AdvancedRuns = [H263CodeCount]uint8{
 	0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3,
 	4, 4, 4, 5, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 11, 12, 13, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 3, 3, 3, 4,
 	4, 5, 5, 6, 6, 7, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23,
 }
 
-// advancedLevels has the absolute coefficient for each code.
-var advancedLevels = [h263CodeCount]uint8{
+// AdvancedLevels has the absolute coefficient for each code.
+var AdvancedLevels = [H263CodeCount]uint8{
 	1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 1, 2, 3, 4, 5, 6, 7, 1, 2, 3,
 	4, 1, 2, 3, 4, 1, 2, 3, 1, 2, 3, 1, 2, 1, 2, 1, 2, 1, 2, 1, 1, 1, 1, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 1, 2, 3, 4, 1, 2, 3,
 	1, 2, 3, 1, 2, 1, 2, 1, 2, 1, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
 }
 
-// wrongRuns has the number of positions that a decoder moves if it reads each code of advancedRunCodes with the wrong table.
-var wrongRuns = [h263CodeCount]uint8{
+// WrongRuns has the number of positions that a decoder moves if it reads each code of advancedRunCodes with the wrong table.
+var WrongRuns = [H263CodeCount]uint8{
 	1, 2, 3, 5, 4, 10, 9, 8, 11, 15, 17, 16, 23, 22, 21, 20, 19, 18, 25, 24, 27, 26, 11, 7, 6, 1, 2, 13, 2, 2, 2, 2, 6, 12,
 	3, 9, 1, 3, 4, 3, 7, 4, 1, 1, 5, 5, 14, 6, 1, 7, 1, 8, 1, 1, 1, 1, 10, 1, 1, 5, 9, 17, 25, 24, 29, 33, 32, 41, 2, 23,
 	28, 31, 3, 22, 30, 4, 27, 40, 8, 26, 6, 39, 7, 38, 16, 37, 15, 10, 11, 12, 13, 14, 1, 21, 20, 18, 19, 2, 1, 34, 35, 36,
 }
 
-// doubledScales has the scale of the mean value for each quantizer in the advanced intra mode.
-var doubledScales = func() (scales [32]uint8) {
+// DoubledScales has the scale of the mean value for each quantizer in the advanced intra mode.
+var DoubledScales = func() (scales [32]uint8) {
 	for q := range scales {
 		scales[q] = uint8(2 * q)
 	}
 	return scales
 }()
 
-// modifiedChromaScales has the quantizer of the chroma for each quantizer of the luma, if H.263+ changes the quantizer.
-var modifiedChromaScales = [32]uint8{
+// ModifiedChromaScales has the quantizer of the chroma for each quantizer of the luma, if H.263+ changes the quantizer.
+var ModifiedChromaScales = [32]uint8{
 	0, 1, 2, 3, 4, 5, 6, 6, 7, 8, 9, 9, 10, 10, 11, 11, 12, 12, 12, 13, 13, 13, 14, 14, 14, 14, 14, 15, 15, 15, 15, 15,
 }
 
-// edgeStrengths has the strength of the filter for the edges of the blocks for each quantizer.
-var edgeStrengths = [32]uint8{
+// EdgeStrengths has the strength of the filter for the edges of the blocks for each quantizer.
+var EdgeStrengths = [32]uint8{
 	0, 1, 1, 2, 2, 3, 3, 4, 4, 4, 5, 5, 6, 6, 7, 7, 7, 8, 8, 8, 9, 9, 9, 10, 10, 10, 11, 11, 11, 12, 12, 12,
 }

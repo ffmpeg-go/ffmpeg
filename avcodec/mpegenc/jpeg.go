@@ -26,6 +26,7 @@ import (
 
 	"github.com/ffmpeg-go/ffmpeg/avcodec"
 	"github.com/ffmpeg-go/ffmpeg/avcodec/mjpeg"
+	"github.com/ffmpeg-go/ffmpeg/avcodec/mpegtables"
 	"github.com/ffmpeg-go/ffmpeg/avutil"
 	"github.com/ffmpeg-go/ffmpeg/internal/bitio"
 )
@@ -115,7 +116,7 @@ func newJPEG(frames *avcodec.Parameters, o *avutil.Options, j *jpeg, id avcodec.
 	}
 	e.properties = properties{
 		family: familyJPEG, mpegMatrix: true, joinsSlices: true, lowDelay: true, progressive: true,
-		vectorCosts: &costs261, smallestRange: 16, scan: newScan(zigzagOrder), unquantize: unquantizeMPEG1,
+		vectorCosts: &costs261, smallestRange: 16, scan: newScan(mpegtables.ZigzagOrder), unquantize: unquantizeMPEG1,
 		lengths: codeLengths{
 			intra: runLengths{&j.lengths[0], &j.lengths[0]}, intraChroma: &runLengths{&j.lengths[1], &j.lengths[1]},
 		},
@@ -169,7 +170,7 @@ const longRun = 0xF0
 //   - e: the encoder.
 func (j *jpeg) selectFactors(e *encoder) {
 	t := &e.tables
-	for i, k := range zigzagOrder {
+	for i, k := range mpegtables.ZigzagOrder {
 		j.matrices[0][i], j.matrices[1][i] = byte(t.intraMatrix[k]), byte(t.chroma.matrix[k])
 	}
 	for i := range 64 {
@@ -379,7 +380,7 @@ type motionJPEG struct {
 //   - frames: the format of the frames.
 //   - o: the options.
 func newMotionJPEG(frames *avcodec.Parameters, o *avutil.Options) (avcodec.Encoder, error) {
-	j := &motionJPEG{precision: o.Int("intra_dc_precision", 0, 0, 3), lumaMatrix: intraMatrix, chromaMatrix: intraMatrix}
+	j := &motionJPEG{precision: o.Int("intra_dc_precision", 0, 0, 3), lumaMatrix: mpegtables.IntraMatrix, chromaMatrix: mpegtables.IntraMatrix}
 	e, err := newJPEG(frames, o, &j.jpeg, avcodec.MJPEG)
 	if err != nil {
 		return nil, err
@@ -482,7 +483,7 @@ func newAMV(frames *avcodec.Parameters, o *avutil.Options) (avcodec.Encoder, err
 	e.format, e.upsideDown, e.remake = a, true, newAMV
 	e.lumaMeanScales, e.chromaMeanScales = &amvScales[0], &amvScales[1]
 	a.firstMeans = [3]int{128 * 8 / amvLumaScale, 128 * 8 / amvChromaScale, 128 * 8 / amvChromaScale}
-	for i, k := range zigzagOrder {
+	for i, k := range mpegtables.ZigzagOrder {
 		e.tables.intraMatrix[k], e.tables.chroma.matrix[k] = amvMatrices[0][i], amvMatrices[1][i]
 	}
 	return e, e.setUp(frames, o)

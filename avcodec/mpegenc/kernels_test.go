@@ -16,6 +16,7 @@ import (
 	"fmt"
 	"testing"
 
+	"github.com/ffmpeg-go/ffmpeg/avcodec/mpegtables"
 	"github.com/ffmpeg-go/ffmpeg/internal/kernel"
 	"github.com/ffmpeg-go/ffmpeg/internal/kerneltest"
 )
@@ -55,7 +56,7 @@ func kernelCases() (cases []kerneltest.Case) {
 			}
 			cases = append(cases, kerneltest.NewCase(fmt.Sprintf("quantizer bias %d scale %d", bias>>13, scale), quantizeLevels,
 				func(f func(b *block, factors *[64]int32, bias int64, ranks *[64]uint8) (int, int)) kerneltest.Call {
-					ranks := &newScan(zigzagOrder).rank
+					ranks := &newScan(mpegtables.ZigzagOrder).rank
 					return func(_, _, _ []byte, words *[64]int16) int {
 						rank, all := f(words, &factors, bias, ranks)
 						return rank<<32 | all

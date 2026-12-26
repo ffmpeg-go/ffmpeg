@@ -25,13 +25,14 @@ import (
 	"math/bits"
 	"sync"
 
+	"github.com/ffmpeg-go/ffmpeg/avcodec/mpegtables"
 	"github.com/ffmpeg-go/ffmpeg/avutil"
 )
 
 // h263VectorBits is the size of the differences of vectors. Refer to [writeVector].
 const h263VectorBits = 6
 
-// These values select a code in [interTypeCodes]. The sum of typeIntra or typeBlocks and typeChange is also valid.
+// These values select a code in [mpegtables.InterTypeCodes]. The sum of typeIntra or typeBlocks and typeChange is also valid.
 const (
 	typeIntra  = 4
 	typeChange = 8 // The quantizer changes.
@@ -131,10 +132,10 @@ func (s *slice) selectPattern(v point) (pattern int) {
 	}
 	lambda := s.lambda2 >> (lambdaShift - 6)
 	// best finds the pattern with the lowest score for a number of blocks. The last block has the lowest bit.
-	best := func(codes []code, inverse, last, count int) (pattern, score int) {
+	best := func(codes []mpegtables.Code, inverse, last, count int) (pattern, score int) {
 		score = math.MaxInt32
 		for i := range 1 << count {
-			current := int(codes[i^inverse].length) * lambda
+			current := int(codes[i^inverse].Length) * lambda
 			for bit := range count {
 				if i>>bit&1 != 0 {
 					current += s.codedScore[last-bit]
@@ -146,8 +147,8 @@ func (s *slice) selectPattern(v point) (pattern int) {
 		}
 		return pattern, score
 	}
-	chroma, chromaScore := best(interTypeCodes[first:], 0, 5, 2)
-	luma, lumaScore := best(lumaPatternCodes[:], 15, 3, 4)
+	chroma, chromaScore := best(mpegtables.InterTypeCodes[first:], 0, 5, 2)
+	luma, lumaScore := best(mpegtables.LumaPatternCodes[:], 15, 3, 4)
 	pattern = chroma + 4*luma
 	if v == (point{}) && s.change == 0 && s.vectorType == motion16x16 && lumaScore+chromaScore+2*lambda >= 0 {
 		pattern = 0
